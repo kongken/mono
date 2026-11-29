@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -21,10 +22,10 @@ import (
 )
 
 type githubResponse struct {
-	status int
-	body   string
-	header http.Header
-	block  bool
+	status    int
+	body      string
+	header    http.Header
+	onBlocked func()
 }
 
 // The transport redirects only official, pinned URLs to a local TLS server.
@@ -136,7 +137,8 @@ func (f *fakeGitHub) serve(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
-	if response.block {
+	if response.onBlocked != nil {
+		response.onBlocked()
 		select {
 		case <-r.Context().Done():
 		case <-f.done:
@@ -330,15 +332,22 @@ func TestGitHubTokenResponseValidation(t *testing.T) {
 }
 
 func TestGitHubCancellationCoversEveryStage(t *testing.T) {
-	for _, path := range []string{"/login/oauth/access_token", "/user", "/user/emails"} {
+	requests := []string{"/login/oauth/access_token", "/user", "/user/emails?per_page=100&page=1"}
+	for stage, request := range requests {
+		path, _, _ := strings.Cut(request, "?")
 		t.Run(path, func(t *testing.T) {
 			f := newFakeGitHub(t)
-			f.respond(path, githubResponse{block: true})
-			ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+			const maxWait = 5 * time.Second
+			ctx, cancel := context.WithTimeout(context.Background(), maxWait)
 			defer cancel()
+			f.respond(path, githubResponse{onBlocked: cancel})
 			start := time.Now()
-			if i, err := f.adapter.ExchangeCode(ctx, f.issue()); !errors.Is(err, ErrUnavailable) || i != (ProviderIdentity{}) || time.Since(start) > 2*time.Second || f.posts.Load() != 1 {
-				t.Fatal("cancelled flow did not terminate without retry/partial identity")
+			i, err := f.adapter.ExchangeCode(ctx, f.issue())
+			if ctx.Err() != context.Canceled || !errors.Is(err, ErrUnavailable) || i != (ProviderIdentity{}) || time.Since(start) > maxWait {
+				t.Fatalf("expected prompt cancellation without partial identity: context=%v, exchange=%v, empty identity=%t", ctx.Err(), err, i == (ProviderIdentity{}))
+			}
+			if got, want := f.requestPaths(), requests[:stage+1]; !slices.Equal(got, want) {
+				t.Fatalf("requests = %v, want %v", got, want)
 			}
 		})
 	}
