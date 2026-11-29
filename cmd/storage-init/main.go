@@ -1,4 +1,6 @@
-// storage-init provisions the configured bucket explicitly; the server never creates buckets.
+// storage-init provisions the bucket filesrv is configured with: the bucket itself, the
+// browser direct-upload CORS rule and the staging-prefix expiry rule. It reads filesrv's
+// configuration (the only one with S3 settings) and is never run by a service at startup.
 package main
 
 import (
@@ -17,8 +19,18 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/aws/smithy-go"
-	"github.com/kongken/mono/internal/tripmap/config"
+	"github.com/kongken/mono/internal/filesrv/config"
+	"github.com/kongken/mono/internal/filesrv/files"
 	"gopkg.in/yaml.v3"
+)
+
+// Rule IDs. The tripmap- and timeline-era IDs are replaced, not kept: no business service owns
+// bucket rules any more.
+const (
+	uploadCORSRule       = "filesrv-upload"
+	stagingRule          = "filesrv-staging"
+	legacyUploadCORSRule = "tripmap-media-upload"
+	legacyStagingRule    = "tripmap-media-staging"
 )
 
 func run(path string, origins string, stagingLifecycle bool) error {
@@ -105,12 +117,12 @@ func configureMediaBucket(ctx context.Context, client *s3.Client, bucket, prefix
 			}
 		} else {
 			for _, r := range out.CORSRules {
-				if aws.ToString(r.ID) != "tripmap-media-upload" {
+				if id := aws.ToString(r.ID); id != uploadCORSRule && id != legacyUploadCORSRule {
 					rules = append(rules, r)
 				}
 			}
 		}
-		rules = append(rules, types.CORSRule{ID: aws.String("tripmap-media-upload"), AllowedOrigins: allowed, AllowedMethods: []string{"PUT"}, AllowedHeaders: []string{"content-type", "content-length", "x-amz-*"}, MaxAgeSeconds: aws.Int32(600)})
+		rules = append(rules, types.CORSRule{ID: aws.String(uploadCORSRule), AllowedOrigins: allowed, AllowedMethods: []string{"PUT"}, AllowedHeaders: []string{"content-type", "content-length", "x-amz-*"}, MaxAgeSeconds: aws.Int32(600)})
 		if _, err = client.PutBucketCors(ctx, &s3.PutBucketCorsInput{Bucket: aws.String(bucket), CORSConfiguration: &types.CORSConfiguration{CORSRules: rules}}); err != nil {
 			return fmt.Errorf("set media CORS: %w", err)
 		}
@@ -126,7 +138,7 @@ func configureMediaBucket(ctx context.Context, client *s3.Client, bucket, prefix
 			}
 		} else {
 			for _, r := range out.Rules {
-				if aws.ToString(r.ID) != "tripmap-media-staging" {
+				if id := aws.ToString(r.ID); id != stagingRule && id != legacyStagingRule {
 					rules = append(rules, r)
 				}
 			}
@@ -135,8 +147,8 @@ func configureMediaBucket(ctx context.Context, client *s3.Client, bucket, prefix
 		if staging != "" {
 			staging += "/"
 		}
-		staging += "media/staging/"
-		rules = append(rules, types.LifecycleRule{ID: aws.String("tripmap-media-staging"), Status: types.ExpirationStatusEnabled, Filter: &types.LifecycleRuleFilter{Prefix: aws.String(staging)}, Expiration: &types.LifecycleExpiration{Days: aws.Int32(2)}})
+		staging += files.StagingPrefix
+		rules = append(rules, types.LifecycleRule{ID: aws.String(stagingRule), Status: types.ExpirationStatusEnabled, Filter: &types.LifecycleRuleFilter{Prefix: aws.String(staging)}, Expiration: &types.LifecycleExpiration{Days: aws.Int32(2)}})
 		if _, err = client.PutBucketLifecycleConfiguration(ctx, &s3.PutBucketLifecycleConfigurationInput{Bucket: aws.String(bucket), LifecycleConfiguration: &types.BucketLifecycleConfiguration{Rules: rules}}); err != nil {
 			return fmt.Errorf("set staging lifecycle: %w", err)
 		}
@@ -145,9 +157,9 @@ func configureMediaBucket(ctx context.Context, client *s3.Client, bucket, prefix
 	return nil
 }
 func main() {
-	path := flag.String("config", "config.tripmap.yaml", "YAML configuration file")
-	origins := flag.String("media-cors-origins", "", "comma-separated frontend origins allowed to PUT media")
-	lifecycle := flag.Bool("media-staging-lifecycle", false, "expire temporary media uploads after two days, preserving other lifecycle rules")
+	path := flag.String("config", "config.filesrv.yaml", "filesrv YAML configuration file")
+	origins := flag.String("media-cors-origins", "", "comma-separated frontend origins allowed to PUT uploads straight to S3")
+	lifecycle := flag.Bool("media-staging-lifecycle", false, "expire the staging/ prefix of temporary uploads after two days, preserving other lifecycle rules")
 	flag.Parse()
 	if err := run(*path, *origins, *lifecycle); err != nil {
 		fmt.Fprintln(os.Stderr, err)

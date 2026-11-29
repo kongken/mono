@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+package filesrv.v1;
+
+import "platform/v1/options.proto";
+
+option go_package = "github.com/kongken/mono/pkg/proto/filesrv/v1;filesrvv1";
+
+// SystemService exposes read-only infrastructure readiness, not file data.
+service SystemService {
+  rpc GetStatus(GetStatusRequest) returns (GetStatusResponse) {
+    option (platform.v1.anonymous) = true;
+  }
+}
+
+message GetStatusRequest {}
+
+message GetStatusResponse {
+  bool ready = 1;
+  // postgres and s3.
+  repeated DependencyStatus dependencies = 2;
+}
+
+message DependencyStatus {
+  string name = 1;
+  bool ready = 2;
+}

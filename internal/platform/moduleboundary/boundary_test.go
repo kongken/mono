@@ -12,44 +12,34 @@ import (
 // Each service binary must only depend on its own business tree and platform:
 // no business tree may reach into another, and the BFF reaches products only
 // through their proto contracts.
-var boundaries = map[string][]string{
-	"github.com/kongken/mono/cmd/bff": {
-		"github.com/kongken/mono/internal/tripmap",
-		"github.com/kongken/mono/internal/timeline",
-		"github.com/kongken/mono/internal/metro",
-		"github.com/kongken/mono/internal/usersrv",
-	},
-	"github.com/kongken/mono/cmd/tripmap": {
-		"github.com/kongken/mono/internal/bff",
-		"github.com/kongken/mono/internal/metro",
-		"github.com/kongken/mono/internal/usersrv",
-		"github.com/kongken/mono/internal/timeline",
-	},
-	"github.com/kongken/mono/cmd/metro": {
-		"github.com/kongken/mono/internal/bff",
-		"github.com/kongken/mono/internal/tripmap",
-		"github.com/kongken/mono/internal/usersrv",
-		"github.com/kongken/mono/internal/timeline",
-	},
-	"github.com/kongken/mono/cmd/usersrv": {
-		"github.com/kongken/mono/internal/bff",
-		"github.com/kongken/mono/internal/tripmap",
-		"github.com/kongken/mono/internal/metro",
-		"github.com/kongken/mono/internal/timeline",
-	},
-	"github.com/kongken/mono/cmd/timeline": {
-		"github.com/kongken/mono/internal/bff",
-		"github.com/kongken/mono/internal/tripmap",
-		"github.com/kongken/mono/internal/metro",
-		"github.com/kongken/mono/internal/usersrv",
-	},
+var boundaries = forbidOtherTrees(map[string]string{
+	"bff":      "bff",
+	"tripmap":  "tripmap",
+	"metro":    "metro",
+	"usersrv":  "usersrv",
+	"timeline": "timeline",
+	"filesrv":  "filesrv",
 	// The operator tool is part of the usersrv image tree and has the same limits.
-	"github.com/kongken/mono/cmd/usersrv-admin": {
-		"github.com/kongken/mono/internal/bff",
-		"github.com/kongken/mono/internal/tripmap",
-		"github.com/kongken/mono/internal/metro",
-		"github.com/kongken/mono/internal/timeline",
-	},
+	"usersrv-admin": "usersrv",
+	// The storage bootstrap tool reads filesrv's configuration and nothing else.
+	"storage-init": "filesrv",
+})
+
+// forbidOtherTrees maps every cmd/<name> to the business trees it must not reach:
+// all trees but its own.
+func forbidOtherTrees(own map[string]string) map[string][]string {
+	trees := []string{"bff", "tripmap", "timeline", "metro", "usersrv", "filesrv"}
+	out := map[string][]string{}
+	for cmd, tree := range own {
+		var forbidden []string
+		for _, other := range trees {
+			if other != tree {
+				forbidden = append(forbidden, "github.com/kongken/mono/internal/"+other)
+			}
+		}
+		out["github.com/kongken/mono/cmd/"+cmd] = forbidden
+	}
+	return out
 }
 
 func moduleRoot(t *testing.T) string {
@@ -96,7 +86,7 @@ func TestServiceImportBoundaries(t *testing.T) {
 	}
 }
 
-var businessTrees = []string{"bff", "tripmap", "timeline", "metro", "usersrv"}
+var businessTrees = []string{"bff", "tripmap", "timeline", "metro", "usersrv", "filesrv"}
 
 // depsOf lists the import paths a package pattern depends on (tests excluded).
 func depsOf(t *testing.T, pattern string) []string {

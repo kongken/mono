@@ -1,0 +1,131 @@
+syntax = "proto3";
+
+package filesrv.v1;
+
+import "google/protobuf/timestamp.proto";
+import "platform/v1/options.proto";
+
+option go_package = "github.com/kongken/mono/pkg/proto/filesrv/v1;filesrvv1";
+
+// FileService is the internal file platform: the only service that holds S3
+// access. It is reached through the BFF only (Ed25519 service credentials);
+// business services keep an opaque file_ref and never talk to it directly.
+//
+// Browsers upload straight to S3 with the presigned PUT from PrepareUpload and
+// read through the short-lived URLs from IssueDownloadURL, so file bytes never
+// travel over this API.
+service FileService {
+  // PrepareUpload reserves a file for the caller and returns a presigned PUT.
+  // The same idempotency_key with the same parameters returns the same file_ref.
+  rpc PrepareUpload(PrepareUploadRequest) returns (PrepareUploadResponse);
+  // AbortUpload discards a pending reservation that was never confirmed. A
+  // missing, foreign or already confirmed file is left alone and reported as ok.
+  rpc AbortUpload(AbortUploadRequest) returns (AbortUploadResponse);
+  // CompleteUpload validates the uploaded bytes, writes the canonical objects and
+  // records the consumer's claim in one transaction. It is safe to repeat.
+  rpc CompleteUpload(CompleteUploadRequest) returns (CompleteUploadResponse);
+  rpc GetFile(GetFileRequest) returns (GetFileResponse);
+  // IssueDownloadURL signs a short-lived GET for a file owned by the caller.
+  rpc IssueDownloadURL(IssueDownloadURLRequest) returns (IssueDownloadURLResponse);
+  // IssueAuthorizedDownload signs a GET for any ready file. The BFF calls it only
+  // after the owning business service authorized the read (shared trips, share
+  // pages); filesrv does not decide who may read.
+  rpc IssueAuthorizedDownload(IssueAuthorizedDownloadRequest) returns (IssueDownloadURLResponse) {
+    option (platform.v1.anonymous) = true;
+  }
+  // ReleaseClaim drops one claim. When the last claim goes the file is deleted.
+  // Releasing an unknown file or claim succeeds, so compensation can retry.
+  rpc ReleaseClaim(ReleaseClaimRequest) returns (ReleaseClaimResponse) {
+    option (platform.v1.anonymous) = true;
+  }
+  rpc BatchReleaseClaims(BatchReleaseClaimsRequest) returns (BatchReleaseClaimsResponse) {
+    option (platform.v1.anonymous) = true;
+  }
+}
+
+enum FileVariant {
+  FILE_VARIANT_UNSPECIFIED = 0;
+  FILE_VARIANT_ORIGINAL = 1;
+  FILE_VARIANT_THUMBNAIL = 2;
+}
+
+message FileInfo {
+  string file_ref = 1;
+  string namespace = 2;
+  string filename = 3;
+  string content_type = 4;
+  int64 size_bytes = 5;
+  string sha256 = 6;
+  int32 width = 7;
+  int32 height = 8;
+  bool has_thumbnail = 9;
+  // pending, ready or deleting.
+  string state = 10;
+  google.protobuf.Timestamp created_at = 11;
+}
+
+message PrepareUploadRequest {
+  string namespace = 1;
+  string filename = 2;
+  string content_type = 3;
+  int64 size_bytes = 4;
+  // Unique per (caller, namespace). Retrying with the same key and the same
+  // parameters is safe; other parameters are rejected with ALREADY_EXISTS.
+  string idempotency_key = 5;
+}
+
+message PrepareUploadResponse {
+  FileInfo file = 1;
+  // Empty when the file is already ready.
+  string upload_url = 2;
+  map<string, string> headers = 3;
+  google.protobuf.Timestamp expires_at = 4;
+}
+
+message AbortUploadRequest { string file_ref = 1; }
+message AbortUploadResponse {}
+
+message CompleteUploadRequest {
+  string file_ref = 1;
+  // The claim recorded together with readiness: the business service name and
+  // its own opaque reference to the record that uses the file.
+  string consumer = 2;
+  string consumer_ref = 3;
+}
+
+message CompleteUploadResponse { FileInfo file = 1; }
+
+message GetFileRequest { string file_ref = 1; }
+message GetFileResponse { FileInfo file = 1; }
+
+message IssueDownloadURLRequest {
+  string file_ref = 1;
+  FileVariant variant = 2;
+}
+
+message IssueAuthorizedDownloadRequest {
+  string file_ref = 1;
+  FileVariant variant = 2;
+}
+
+message IssueDownloadURLResponse {
+  string url = 1;
+  google.protobuf.Timestamp expires_at = 2;
+  string content_type = 3;
+  string filename = 4;
+}
+
+message ClaimRef {
+  string file_ref = 1;
+  string consumer = 2;
+  string consumer_ref = 3;
+}
+
+message ReleaseClaimRequest { ClaimRef claim = 1; }
+message ReleaseClaimResponse {
+  // True when this call removed the file's last claim and queued its objects.
+  bool file_deleted = 1;
+}
+
+message BatchReleaseClaimsRequest { repeated ClaimRef claims = 1; }
+message BatchReleaseClaimsResponse { int32 files_deleted = 1; }

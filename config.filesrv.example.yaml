@@ -1,0 +1,61 @@
+# Local-only filesrv (internal file service) configuration. Copy to ignored config.filesrv.yaml.
+# filesrv is the ONLY service with S3 credentials: tripmap, timeline and every future business
+# service keep an opaque file_ref and have no storage section at all.
+log:
+  level: info
+  format: text
+  add_source: false
+
+db_store: filesrv
+
+auto_migrate: true
+
+grpc:
+  listen: 127.0.0.1:18091
+  transport: h2c
+
+storage:
+  s3_store: files
+  # Optional bucket-wide prefix; `make storage-init` applies the same prefix to the
+  # staging lifecycle rule.
+  key_prefix: files/
+
+# Optional per-namespace overrides of the built-in policies (tripmap, timeline).
+# Zero or missing values keep the defaults: 10 MiB, 60 reservations per hour
+# (timeline 120), 10 minute upload window, 5 minute download links.
+# namespaces:
+#   tripmap:
+#     issue_limit_per_hour: 60
+#     download_ttl: 5m
+
+processing:
+  max_concurrent: 2
+  complete_timeout: 60s
+
+internal_auth:
+  issuer: tripmap-bff
+  audience: filesrv
+  trusted_keys:
+    - kid: dev-1
+      public_key_file: dev-secrets/bff.pub
+
+store:
+  db:
+    filesrv:
+      driver: postgres
+      host: 127.0.0.1
+      port: 15432
+      user: tripmap
+      password: tripmap-local
+      # filesrv has a database of its own; its tables are versioned in migrations/filesrv.
+      db_name: filesrv
+      ssl_mode: disable
+  s3:
+    files:
+      endpoint: http://127.0.0.1:19000
+      region: us-east-1
+      bucket: tripmap
+      access_key_id: tripmap-local
+      secret_access_key: tripmap-local-secret
+      use_path_style: true
+      use_ssl: false

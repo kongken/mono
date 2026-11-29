@@ -1,4 +1,4 @@
-.PHONY: metro-migration timeline-migration bff-migration usersrv-migration build test ent ent-bff ent-metro ent-timeline ent-usersrv buf dev dev-bff dev-tripmap dev-metro dev-timeline dev-usersrv dev-metro-web dev-secrets deps-up deps-down storage-init migration vapid-keys check-import-boundaries check-docs
+.PHONY: filesrv-migration ent-filesrv dev-filesrv metro-migration timeline-migration bff-migration usersrv-migration build test ent ent-bff ent-metro ent-timeline ent-usersrv buf dev dev-bff dev-tripmap dev-metro dev-timeline dev-usersrv dev-metro-web dev-secrets deps-up deps-down storage-init migration vapid-keys check-import-boundaries check-docs
 
 build:
 	go build -o bin/bff ./cmd/bff
@@ -6,6 +6,7 @@ build:
 	go build -o bin/metro ./cmd/metro
 	go build -o bin/timeline ./cmd/timeline
 	go build -o bin/usersrv ./cmd/usersrv
+	go build -o bin/filesrv ./cmd/filesrv
 	go build -o bin/usersrv-admin ./cmd/usersrv-admin
 
 test:
@@ -32,6 +33,9 @@ ent-timeline:
 ent-usersrv:
 	go generate ./internal/usersrv/ent
 
+ent-filesrv:
+	go generate ./internal/filesrv/ent
+
 buf:
 	buf generate
 	node scripts/normalize-generated-api.mjs
@@ -53,6 +57,10 @@ metro-migration:
 usersrv-migration:
 	go run ./cmd/migrate-gen -name "$(NAME)" -dev "$(DEV_DSN)" -dir migrations/usersrv
 
+# Same for the filesrv database (migrations/filesrv/).
+filesrv-migration:
+	go run ./cmd/migrate-gen -name "$(NAME)" -dev "$(DEV_DSN)" -dir migrations/filesrv
+
 timeline-migration:
 	go run ./cmd/migrate-gen -name "$(NAME)" -dev "$(DEV_DSN)" -dir migrations/timeline
 
@@ -68,7 +76,7 @@ dev-secrets:
 # product: 18084 (HTTP) and 18085 (gRPC); it needs its own database (see config.metro.example.yaml).
 # Run `make dev-secrets` first, or configure matching inline signing keys.
 dev:
-	$(MAKE) -j4 dev-bff dev-tripmap dev-metro dev-timeline dev-usersrv
+	$(MAKE) -j5 dev-bff dev-tripmap dev-metro dev-timeline dev-usersrv dev-filesrv
 
 dev-bff:
 	BUTTERFLY_CONFIG_TYPE=file BUTTERFLY_CONFIG_FILE_PATH=./config.bff.yaml PORT=18081 go run ./cmd/bff
@@ -84,6 +92,12 @@ dev-metro:
 # so `make dev` starts it too.
 dev-usersrv:
 	BUTTERFLY_CONFIG_TYPE=file BUTTERFLY_CONFIG_FILE_PATH=./config.usersrv.yaml PORT=18086 go run ./cmd/usersrv
+
+# The internal file service (filesrv): HTTP 18090 (/ping, /readyz) and gRPC 18091. It is the only
+# service with S3 settings and needs its own database (see config.filesrv.example.yaml); the BFF
+# reaches it through upstreams.filesrv, and tripmap/timeline media need it.
+dev-filesrv:
+	BUTTERFLY_CONFIG_TYPE=file BUTTERFLY_CONFIG_FILE_PATH=./config.filesrv.yaml PORT=18090 go run ./cmd/filesrv
 
 dev-timeline:
 	BUTTERFLY_CONFIG_TYPE=file BUTTERFLY_CONFIG_FILE_PATH=./config.timeline.yaml PORT=18088 go run ./cmd/timeline
