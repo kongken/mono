@@ -14,6 +14,19 @@
 
 详见 [usersrv 规格](docs/usersrv/spec.md) 与 [后端初始化](docs/backend.md#usersrv-服务账号核心p1)。
 
+## 文件服务（filesrv）
+
+| 术语 | 含义 |
+| --- | --- |
+| filesrv | 内部文件服务：唯一持有 S3 配置与凭据、唯一读写 bucket 的服务，只接受 BFF 签发的 Ed25519 凭证，不调用其他服务；见 [ADR 0003](docs/adr/0003-filesrv-internal-file-service.md) |
+| `file_ref` | filesrv 返回的不透明文件引用；tripmap 与 timeline 只保存它，不保存对象 key、bucket 或 URL，也不出现在浏览器可见的 `media_ref` 里 |
+| 命名空间（namespace） | filesrv 里一类调用方的策略边界（`tripmap`、`timeline`）：大小上限、每小时预留数、上传窗口与下载链接时长；文件属于其创建时的命名空间和所有者 |
+| 认领（claim） | `(file_ref, consumer, consumer_ref)` 一条记录，表示某个业务行在使用这个文件；最后一条认领被释放后文件进入 `deleting` 并排队物理删除 |
+| 编排者 | BFF：唯一依次调用 filesrv 与业务服务的一方（预留、完成、释放）；业务服务之间、业务服务到 filesrv 没有调用 |
+| 释放发件箱（`file_release_outbox`） | BFF 库里的表：业务删除已落库但 filesrv 暂不可用时，持久化待释放的认领并重试，保证不留永久孤儿 |
+| 签名地址 | filesrv 签发的短时预签名 PUT（上传）或 GET（读取，默认 5 分钟）；字节不经过 BFF，也没有长期公开链接 |
+| 账号数据删除（`DeleteAccountData`） | filesrv 在注销工作流里的清理器：同一事务删除该账号全部文件行并把对象入清理队列，之后由后台任务物理删除，所以对象存储故障不会卡住注销 |
+
 ## 第三方登录（待实现）
 
 以下术语对应 [ADR 0001](docs/adr/0001-third-party-auth-contract.md) 的已确认范围；KON-38 已加入基础模型与内部能力消息，KON-39/KON-40 已加入独立 Google/GitHub 身份校验 adapter；KON-41 已加入 usersrv 持久挑战、邮件交接、注册/身份事务、回执和通知；BFF/OzID 完整流程仍待实现。

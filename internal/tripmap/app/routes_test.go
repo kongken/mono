@@ -38,7 +38,7 @@ func TestRoutesBeforeBootstrap(t *testing.T) {
 	}
 	status := application.NewSystemService(handlers, func() bool { return false })
 	response, err := status.GetStatus(context.Background(), &tripmapv1.GetStatusRequest{})
-	if err != nil || response.Ready || len(response.Dependencies) != 3 || response.FootprintSchema < 2 {
+	if err != nil || response.Ready || len(response.Dependencies) != 2 || response.FootprintSchema < 2 {
 		t.Fatalf("readiness before wiring: response=%v err=%v", response, err)
 	}
 	handlers.resources.Store(&Resources{Health: health.New(health.Probe{Name: "test", Check: func(context.Context) error { return nil }})})

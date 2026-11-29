@@ -77,7 +77,7 @@ func (h *Handlers) Check(ctx context.Context) []health.Status {
 	if r := h.resources.Load(); r != nil {
 		return r.Health.Check(ctx)
 	}
-	return []health.Status{{Name: "postgres"}, {Name: "redis"}, {Name: "s3"}}
+	return []health.Status{{Name: "postgres"}, {Name: "redis"}}
 }
 
 // Bootstrap runs after Butterfly loads YAML and registers its named store clients.

@@ -9,6 +9,7 @@
 | `ghcr.io/kongken/mono-tripmap` | `deploy/tripmap/Dockerfile` | tripmap 业务服务，18081（HTTP）与 18083（内部 gRPC，默认 TLS，可显式配置 h2c）端口，运行时挂载配置、证书与 BFF 公钥，只在内网暴露 |
 | `ghcr.io/kongken/mono-bff` | `deploy/bff/Dockerfile` | BFF 公网入口，18081 端口，运行时挂载配置、CA 与签名私钥（见 [BFF](bff.md)） |
 | `ghcr.io/kongken/mono-usersrv` | `deploy/usersrv/Dockerfile` | usersrv 账号服务，18086（HTTP，仅 `/ping`、`/readyz`）与 18087（内部 gRPC，默认 TLS）；镜像里还有运维命令 `/usersrv-admin`（用 `--entrypoint` 运行，见 [部署](deployment.md#usersrv-的部署)），运行时挂载配置、BFF 公钥和（TLS 时）证书，只在内网暴露 |
+| `ghcr.io/kongken/mono-filesrv` | `deploy/filesrv/Dockerfile` | filesrv 内部文件服务，18090（HTTP，仅 `/ping`、`/readyz`）与 18091（内部 gRPC）；唯一持有 S3 配置；镜像里还有一次性命令 `/storage-init`（用 `--entrypoint` 运行，创建 bucket、直传 CORS 与 staging 过期规则，见 [部署](deployment.md#filesrv-的部署)），运行时挂载配置与 BFF 公钥，只在内网暴露 |
 | `ghcr.io/kongken/mono-trip-map-web` | `deploy/trip-map-web/Dockerfile` | Nginx 提供 Vite 静态文件，80 端口，只转发分享、通知、底图与探针路径（T12 起其余同源 `/api/` 与 `/auth/` 返回 404）；配置后端时需构建参数 `VITE_API_BASE_URL`（绝对地址）与 `VITE_OZID_ORIGIN`（T10），不传则为纯本地模式 |
 | `ghcr.io/kongken/mono-metro` | `deploy/metro/Dockerfile` | metro 业务服务（地铁足迹），18084（HTTP，仅 `/ping`、`/readyz`）与 18085（内部 gRPC），运行时挂载配置与 BFF 公钥，只在内网暴露 |
 | `ghcr.io/kongken/mono-ozid-web` | `deploy/ozid-web/Dockerfile` | Nginx 提供 `apps/ozid` 静态文件（OzID 用户中心），80 端口，**不转发任何请求**；构建参数 `VITE_API_BASE_URL` 默认 `/`，运行时 `API_ORIGIN` 默认留空（CSP 只允许同源连接）。发布镜像使用默认值，前置网关须把同源 BFF 路径转给 BFF；API 在独立主机时用绝对 https API base 重新构建，并设置对应 `API_ORIGIN`，见 [OzID 功能描述](ozid/features.md#构建镜像与运行) |
@@ -49,7 +50,7 @@ Docker action 上传的 `.dockerbuild` 构建记录保留 7 天，job summary �
 
 ## 构建检查
 
-tripmap 与 BFF 镜像只复制本服务和 `internal/platform` 的代码，只运行这些包的 Go 单元测试再生成静态二进制，因此业务之间的越界 import 会使镜像构建失败；没有实际存储测试连接时，集成测试会跳过。实际 PostgreSQL/Redis/S3 验证仍通过 `make test-integration` 单独运行。
+tripmap 与 BFF 镜像只复制本服务和 `internal/platform` 的代码，只运行这些包的 Go 单元测试再生成静态二进制，因此业务之间的越界 import 会使镜像构建失败；没有实际存储测试连接时，集成测试会跳过。实际 PostgreSQL/Redis/S3 验证仍通过 `make test-integration` 单独运行。filesrv 镜像复制 `cmd/filesrv`、`cmd/storage-init`、`internal/filesrv`、`internal/platform`、`pkg/` 与 `migrations/filesrv`，只有它（和 `storage-init`）链接 AWS SDK。
 
 前端 Docker 构建会运行 `npm run test:trip-map`、`npm run check:maps` 和 `npm run build:trip-map`；这些检查会读取 `internal/tripmap/share/assets/geometry.json`（F6 预览几何）和 `internal/tripmap/regions/{regions,catalog}.json`（F10 两端索引/摘要校验），Dockerfile 已单独 COPY 它们；前端镜像按 workspace 复制各 `package.json` 后 `npm ci`，再复制 `packages/` 与 `apps/trip-map`（不含浏览器测试），产物取自 `apps/trip-map/dist`；同时复制前端构建配方用于输入清单回归检查。它们只在构建阶段使用，不随前端运行镜像发布。tripmap 镜像构建的测试读取 `packages/fixtures`、`migrations/tripmap` 与 `migrations/timeline`（共享迁移计划的测试需要两个目录的真实 SQL 与 `atlas.sum`，只复制静态文件，不复制 Timeline 代码），也已 COPY；BFF 镜像构建的测试读取 `config.bff.example.yaml`，并复制 `pkg/`（生成的契约）；预览资源在 `internal` 下随源码进入镜像，`CGO_ENABLED=0` 即可构建。地图 GeoJSON 和静态资源随镜像发布。
 

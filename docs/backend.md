@@ -9,7 +9,7 @@
 | 拓扑 | 状态 | 原因 / 做法 |
 | --- | --- | --- |
 | Timeline 与 Tripmap 在**同一个** PostgreSQL database（Tripmap 的库，两份配置的 `db_store` 指向同一个库） | 生产唯一支持 | `media_entry_links(entry_ref,user_id)` 外键指向 `timeline_entries(public_ref,user_id)`，`media_objects` 的 owner 外键与 `timeline_mutations` 回执表被两个服务共用；跨库无法建立这些外键，也无法在同一事务里写回执 |
-| 只有 Timeline、没有 Tripmap 的独立库 | 仅本地开发或只部署 Timeline 的环境 | 按文件名顺序执行 `migrations/timeline/`（5 个文件）即可；同一环境随后要运行 Tripmap 时，对这个库运行 `cmd/migrate-shared`，它会识别并采用已有 Timeline 结构，再补上 Tripmap |
+| 只有 Timeline、没有 Tripmap 的独立库 | 仅本地开发或只部署 Timeline 的环境 | 按文件名顺序执行 `migrations/timeline/` 即可；同一环境随后要运行 Tripmap 时，对这个库运行 `cmd/migrate-shared`，它会识别并采用已有 Timeline 结构，再补上 Tripmap |
 | Timeline 在独立 `timeline` 库、Tripmap 在 `tripmap` 库 | 不支持运行 | 先按下文“跨库转同库”把 Timeline 数据并入 Tripmap 库，再把 Timeline 的 `db_store` 指向它 |
 
 回执访问边界：`timeline_mutations` 由两个服务共同写入，但每次读写都带认证账号（`(user_id, mutation_id)` 唯一键，`media_ref` / `entry_ref` 只在同一账号内解析），触发器 `timeline_mutations_immutable` 拒绝改写已写入的回执字段。生产应给两个服务各自的数据库角色只授 `SELECT, INSERT`（过期清理角色另加 `DELETE`），不授 `UPDATE`；授权由运维在维护窗口执行，仓库不替你改任何真实环境的权限。
@@ -23,7 +23,7 @@ go run ./cmd/migrate-shared -check -dsn "$SHARED_MIGRATION_DSN" -root .
 go run ./cmd/migrate-shared -dsn "$SHARED_MIGRATION_DSN" -root . -link-import ./deploy/sql/media_entry_links.sql
 ```
 
-阶段按依赖顺序：Timeline baseline → Tripmap baseline → Timeline refs/receipts → Tripmap 20261014 baseline 之后、link staging 之前的 8 个既有增量 → link staging → 外部 link import → Tripmap media/receipt → Timeline 的三个后续迁移（`20261112000000_media_upload_mutations`、`20261112010000_amount_presence`、`20261112011000_categories`）。`migrations/timeline` 与 `migrations/tripmap` 里的每个文件都必须在计划中恰好出现一次，两个目录的 `atlas.sum` 也要与文件一致（`internal/platform/migrations/shared_test.go` 校验）。部署后不要再单独执行这些目录里的文件。
+阶段按依赖顺序：Timeline baseline → Tripmap baseline → Timeline refs/receipts → Tripmap 20261014 baseline 之后、link staging 之前的 8 个既有增量 → link staging → 外部 link import → Tripmap media/receipt → Tripmap `file_refs`（`20261129050000_tripmap_file_refs`）→ Timeline 的后续迁移（`20261112000000_media_upload_mutations`、`20261112010000_amount_presence`、`20261112011000_categories`、`20261129040000_timeline_file_refs`），共 19 个阶段。两个 `file_refs` 迁移把对象/上传/缩略图 key 列替换为不透明的 `file_ref`，并删除各自的清理队列表（对象从此由 filesrv 管理，见 [ADR 0003](adr/0003-filesrv-internal-file-service.md)）；它们带 `-- reviewed-destructive:` 审查标记，媒体表仍有行或旧清理队列非空时 `RAISE EXCEPTION` 拒绝执行——线上没有附件数据是迁移要验证的前提；若有残留，先用旧版本排空队列并确认没有媒体行。filesrv 自己的库另有 `migrations/filesrv/`（`atlas.sum` 校验，生产 `auto_migrate: false` 并在启动 filesrv 之前应用），与这个共享计划无关。`migrations/timeline` 与 `migrations/tripmap` 里的每个文件都必须在计划中恰好出现一次，两个目录的 `atlas.sum` 也要与文件一致（`internal/platform/migrations/shared_test.go` 校验）。部署后不要再单独执行这些目录里的文件。
 
 ### 已有数据库如何被识别
 
@@ -50,7 +50,7 @@ go run ./cmd/migrate-shared -dsn "$SHARED_MIGRATION_DSN" -root . -link-import ./
 3. 若有 Tripmap 媒体行，生成一次性 link import：每个媒体行需要一个同账号的 Timeline entry，导入文件可以先 `INSERT INTO timeline_entries (...)` 再 `INSERT INTO media_entry_links (media_id,user_id,entry_ref)`（模板见 `deploy/sql/media_entry_links.sql`；`entry_ref` 形如 `ent_` + 26 位小写十六进制）。缺链接、Entry 不存在、跨账号链接都会让迁移事务失败。
 4. 执行迁移；输出的每个阶段是 `recorded` / `adopt` / `apply` / `skip` 之一。重复执行是空操作（全部 `recorded`）。
 5. 部署新版 Tripmap、Timeline、BFF。生产保持 `auto_migrate: false`，两个服务的 `db_store` 指向同一个库；迁移永远是显式步骤。
-6. 验收：再次运行 `-check`（应无待执行阶段）、抽查原有用户/足迹/快照/行程/分享/媒体行，以及 `timeline_media_objects` 与 `timeline_entries` 的 `user_id` 一致。
+6. 验收：再次运行 `-check`（应无待执行阶段）、抽查原有用户/足迹/快照/行程/分享/媒体行，以及 `timeline_media_objects` 与 `timeline_entries` 的 `user_id` 一致。filesrv 的库与 bucket 要先准备好：先应用 `migrations/filesrv/`，再 `storage-init`，再启动 filesrv，BFF 的 `upstreams.filesrv` 必填。
 
 **失败与恢复。** 所有 DDL、导入与核对在一个事务内：任何阶段失败、导入失败或核对失败都会回滚，数据库保持迁移前的样子，可以修正后重跑；被拒绝的检查也没有写入，旧版本服务仍可启动。迁移**成功之后**不能直接回退到旧版服务（`media_objects.public_ref` 等新增非空约束使旧 Tripmap 无法再写入）；回退等同于恢复步骤 1 的备份，并把服务也回退到旧版本。
 
@@ -61,17 +61,17 @@ go run ./cmd/migrate-shared -dsn "$TRIPMAP_DB_DSN" -root . \
   -timeline-source-dsn "$TIMELINE_DB_DSN" [-link-import ./import.sql]
 ```
 
-前置条件：来源 Timeline 库已执行到当前版本的全部 5 个 `migrations/timeline/` 文件，且没有本工具不认识的 `timeline_*` 表；目标库没有任何 Timeline 表（已有 Timeline 结构的目标库会被拒绝，避免把两份数据合并）；两边都已停写。工具在目标库的同一个事务里完成：采用/执行 Tripmap 一侧的阶段、创建 Timeline 结构、按父子顺序复制 `timeline_entries`、`timeline_media_objects`、`timeline_cleanup_objects`、`timeline_mutations`、`timeline_categories`，然后用行数和 MD5 摘要逐表核对，最后跑上面的归属核对；任何不一致都回滚目标库。来源库只读，复制完成并验收后保留为备份。对象存储里的文件不随数据库移动（对象键在行里），Timeline 继续使用原来的桶。完成后把 Timeline 配置的 `db_store` 指向目标库并重启。
+前置条件：来源 Timeline 库已执行到当前版本的全部 `migrations/timeline/` 文件（含 `file_refs`），且没有本工具不认识的 `timeline_*` 表；目标库没有任何 Timeline 表（已有 Timeline 结构的目标库会被拒绝，避免把两份数据合并）；两边都已停写。工具在目标库的同一个事务里完成：采用/执行 Tripmap 一侧的阶段、创建 Timeline 结构、按父子顺序复制 `timeline_entries`、`timeline_media_objects`、`timeline_mutations`、`timeline_categories`（`timeline_cleanup_objects` 已随 `file_refs` 迁移删除），然后用行数和 MD5 摘要逐表核对，最后跑上面的归属核对；任何不一致都回滚目标库。来源库只读，复制完成并验收后保留为备份。对象存储里的文件不随数据库移动；`file_ref` 迁移要求媒体表为空（线上没有附件数据），文件只存在于 filesrv。完成后把 Timeline 配置的 `db_store` 指向目标库并重启。
 
 ### 验证
 
 `internal/timeline/integration/shared_upgrade_test.go`（`TIMELINE_TEST_POSTGRES_DSN`，CI 的 Timeline 数据库作业逐个要求其 PASS 且不得 SKIP）在随机 schema 里先写入真实数据再升级：只有 Tripmap 数据的旧库（用户、足迹、快照、分享、好友、世界文档、媒体，逐表摘要对比，媒体链接与 owner 外键）、独立 Timeline 库（两种版本，摘要对比）、旧版工具留下的共享库、全新安装（16 个阶段与两个目录里文件的校验和一一对应、重复执行不变）、八种被拒绝的状态（拒绝后 schema、行数、列、索引完全不变）、导入中途失败的整体回滚后重跑、`-check` 不写入，以及跨库转同库（摘要一致、来源不变、重复执行被拒绝、跨账号外键仍然生效）。
 
-后端基础设施已初始化，参考 `neo-box` 的技术栈和分层：Go 1.26.5+、Butterfly、Gin、ConnectRPC、Ent、PostgreSQL、Redis、AWS SDK for Go v2（S3）。依赖版本以 `go.mod` 为准，RPC 契约使用 Buf 生成 Go 与 TypeScript 代码。
+后端基础设施已初始化，参考 `neo-box` 的技术栈和分层：Go 1.26.5+、Butterfly、Gin、ConnectRPC、Ent、PostgreSQL、Redis、AWS SDK for Go v2（S3，只在 filesrv 与 storage-init 里）。依赖版本以 `go.mod` 为准，RPC 契约使用 Buf 生成 Go 与 TypeScript 代码。
 
-当前已实现服务启动、依赖检查、Ent 建表、S3 对象存储封装与基础客户端。浏览器账号由自建的用户系统 usersrv 提供：BFF（`bff.v1.AuthService`）经内部 gRPC 调用 usersrv 完成注册、登录、改密码与注销，自己只保存 Cookie/CSRF 会话和注销工作流；tripmap 只保留业务数据（用户 UUID 对应的展示投影）与内部 gRPC，不再挂载浏览器 Connect。Logto 已从运行时移除；KON-42 新增默认关闭的独立 Google/GitHub 浏览器流程，配置、迁移与验证边界见 [BFF S4](bff.md#第三方浏览器流程kon-42--s4)。BFF 会话迁移见 `migrations/bff/20261024161800_usersrv_sessions.sql`，旧表的手动清理见 `deploy/sql/bff/retire_logto_identities.sql`。足迹读写经 `bff.tripmap.v1.FootprintService` → tripmap gRPC（服务端校验、用户隔离、revision 与限流），见 [功能描述](trip-map/features.md) 与 [BFF](bff.md)。前端持久化离线修改、重连三方合并及同记录冲突选择已实现。已补齐账号数据删除、增量变更日志与批量同步；云端快照与恢复（F3，`SnapshotService`）已实现；F4 照片与附件已实现；F6 公开分享页与预览图已实现（默认关闭，见 [公开分享页与预览图](trip-map/sharing.md)）；F12 提醒与通知已实现（邮件与浏览器推送默认关闭，见下文 F12）。未登录的城市足迹继续保存在浏览器；本地足迹迁移（F2）完全由前端经批量同步接口发起，后端没有专门的迁移接口，也不会自行读取或覆盖本地记录；云端已有足迹时，前端会在迁移前调用 `CreateSnapshot` 保存一份快照。
+当前已实现服务启动、依赖检查、Ent 建表。对象存储收口在独立的内部文件服务 filesrv（见下文“内部文件服务 filesrv”和 [ADR 0003](adr/0003-filesrv-internal-file-service.md)）：只有它持有 S3 配置与凭据，tripmap 与 timeline 只保存不透明的 `file_ref`。浏览器账号由自建的用户系统 usersrv 提供：BFF（`bff.v1.AuthService`）经内部 gRPC 调用 usersrv 完成注册、登录、改密码与注销，自己只保存 Cookie/CSRF 会话和注销工作流；tripmap 只保留业务数据（用户 UUID 对应的展示投影）与内部 gRPC，不再挂载浏览器 Connect。Logto 已从运行时移除；KON-42 新增默认关闭的独立 Google/GitHub 浏览器流程，配置、迁移与验证边界见 [BFF S4](bff.md#第三方浏览器流程kon-42--s4)。BFF 会话迁移见 `migrations/bff/20261024161800_usersrv_sessions.sql`，旧表的手动清理见 `deploy/sql/bff/retire_logto_identities.sql`。足迹读写经 `bff.tripmap.v1.FootprintService` → tripmap gRPC（服务端校验、用户隔离、revision 与限流），见 [功能描述](trip-map/features.md) 与 [BFF](bff.md)。前端持久化离线修改、重连三方合并及同记录冲突选择已实现。已补齐账号数据删除、增量变更日志与批量同步；云端快照与恢复（F3，`SnapshotService`）已实现；F4 照片与附件已实现；F6 公开分享页与预览图已实现（默认关闭，见 [公开分享页与预览图](trip-map/sharing.md)）；F12 提醒与通知已实现（邮件与浏览器推送默认关闭，见下文 F12）。未登录的城市足迹继续保存在浏览器；本地足迹迁移（F2）完全由前端经批量同步接口发起，后端没有专门的迁移接口，也不会自行读取或覆盖本地记录；云端已有足迹时，前端会在迁移前调用 `CreateSnapshot` 保存一份快照。
 
-Redis 客户端已接入，后续用于会话、缓存或限流；本次没有把城市足迹存入 Redis。对象内容使用 S3，PostgreSQL 只存业务记录和媒体元数据。
+Redis 客户端已接入，后续用于会话、缓存或限流；本次没有把城市足迹存入 Redis。对象内容使用 S3（只有 filesrv 访问），PostgreSQL 只存业务记录和媒体的 `file_ref` 与元数据。
 
 ## 项目结构
 
@@ -82,7 +82,7 @@ Redis 客户端已接入，后续用于会话、缓存或限流；本次没有�
 | `cmd/bff/`、`internal/bff/`（共用的账号与会话；各产品的领域适配在 `internal/bff/<产品>/`，tripmap 的在 `internal/bff/tripmap/`） | BFF：公网唯一浏览器 RPC（`bff.v1` 账号、`bff.<产品>.v1` 业务，Connect、Cookie/CSRF），经内部 gRPC（TLS / h2c）调 tripmap（[说明](bff.md)） |
 | `cmd/tripmap/` | Butterfly 服务入口，配置加载、启动、退出资源清理 |
 | `cmd/metro/`、`internal/metro/`（`app`、`application`、`config`、`ent`、`testutil`） | 地铁足迹业务服务：入口、装配与内部 gRPC、`CatalogService`/`AdminService`/`RiderService`/`AccountCleanupService`、配置、Ent 模型、隔离 schema 的测试辅助（[说明](#metro-服务地铁足迹)） |
-| `cmd/timeline/`、`internal/timeline/`（`app`、`application`、`config`、`ent`、`accountcleanup`） | Timeline 业务服务：账号归属记录、媒体元数据、无用户身份的对象清理队列与内部 `AccountCleanupService` |
+| `cmd/timeline/`、`internal/timeline/`（`app`、`application`、`config`、`ent`、`accountcleanup`） | Timeline 业务服务：账号归属记录、媒体元数据（`file_ref`）与内部 `AccountCleanupService`；没有存储配置、AWS SDK 和清理队列 |
 | `cmd/usersrv/`、`internal/usersrv/`（`app`、`application`、`account`、`identity`、`passwordhash`、`ratelimit`、`worker`、`mailer`、`outbox`、`config`、`ent`、`testutil`、`integration`）、`cmd/usersrv-admin/` | 自建用户系统（规格 [usersrv](usersrv/spec.md)）：服务入口、内部 gRPC `usersrv.v1`、账号与角色、Argon2id、限流、邮件 adapter 与加密 outbox、注册/登录/找回密码、运维命令；BFF 经内部 gRPC 调用（[账号核心](#usersrv-服务账号核心p1)、[邮件模块](#usersrv-邮件模块p2)、[账号流程](#usersrv-账号流程p3)） |
 | `proto/usersrv/v1/`、`migrations/usersrv/` | usersrv 的内部契约与版本化迁移 |
 | `internal/bff/metro/` | 地铁足迹的 BFF 适配（目录手写映射；管理与骑行者经 `relay` 线格式转换）与账号清理器 |
@@ -99,15 +99,18 @@ Redis 客户端已接入，后续用于会话、缓存或限流；本次没有�
 | `cmd/vapid-keygen/` | `make vapid-keys`：生成 Web Push 的 VAPID 密钥对 |
 | `internal/tripmap/regions/` | 嵌入的行政区域索引，供服务端校验区域 ID、名称与归属 |
 | `internal/tripmap/testutil/` | 带独立 schema 和 Redis key 前缀的集成测试辅助 |
-| `internal/platform/blobstore/` | S3 Put/Get/Delete 与 bucket 检查，不依赖具体供应方 |
+| `internal/platform/blobstore/` | S3 Put/Get/Delete、预签名上传/下载与 bucket 检查，不依赖具体供应方；只有 `cmd/filesrv` 与 `cmd/storage-init` 可以依赖它和 AWS SDK（由模块边界测试保证） |
+| `cmd/filesrv/`、`internal/filesrv/`（`app`、`application`、`config`、`files`、`imaging`、`ent`、`testutil`、`integration`） | 内部文件服务：预留与签名上传、内容校验与图片处理、认领、签名读取、物理清理队列、账号清理；见下文“内部文件服务 filesrv” |
+| `proto/filesrv/v1/`、`migrations/filesrv/` | filesrv 的内部契约与版本化迁移 |
+| `internal/bff/filesrv/` | BFF 的 filesrv 客户端、释放 outbox（`file_release_outbox`）、账号清理器与编排辅助 |
 | `internal/tripmap/ent/schema/` | 数据库 schema 源文件 |
 | `internal/tripmap/ent/` | 生成的 Ent 客户端与迁移结构 |
 | `proto/tripmap/v1/` | Protobuf 接口定义 |
 | `pkg/proto/`、`packages/api-client/src/` | 生成的 Go / TypeScript 契约 |
 | `apps/trip-map/src/api/system.ts` | 前端 Connect-Web 匿名状态客户端（`bff.tripmap.v1.StatusService`，无 Authorization、无 Cookie） |
 | `apps/trip-map/src/components/StatusPage.tsx` | 公开的 `/status` 服务状态页 |
-| `cmd/storage-init/` | 显式初始化配置中指定的 S3 bucket |
-| `internal/tripmap/integration/` | 可选的实际 PostgreSQL、Redis、S3 集成测试 |
+| `cmd/storage-init/` | 读取 filesrv 的配置，显式初始化其 S3 bucket、浏览器直传 CORS（规则 `filesrv-upload`）与 staging 过期规则（`filesrv-staging`）；随 filesrv 镜像发布（入口 `/storage-init`） |
+| `internal/tripmap/integration/` | 可选的实际 PostgreSQL、Redis 集成与迁移测试（没有 S3） |
 | `internal/platform/health/` | 跨服务共享：有超时的依赖就绪检查 |
 | `internal/platform/httpx/` | 跨服务共享：客户端地址、跨域应答、来源校验与追踪脱敏 |
 | `internal/platform/servicetoken/` | 跨服务共享：BFF 与业务服务之间 60 秒 Ed25519 内部凭证的签发、校验与密钥加载 |
@@ -117,43 +120,68 @@ Redis 客户端已接入，后续用于会话、缓存或限流；本次没有�
 | `internal/e2e/` | 仅测试：真实 BFF → 内部 gRPC（TLS 与 h2c）→ 真实 tripmap 的端到端测试（[说明](bff.md#验证)） |
 | `cmd/dev-secrets/` | `make dev-secrets`：生成本地开发签名密钥对；显式 `-tls` 才生成 CA 与证书 |
 
-## 媒体接口（F4，`bff.tripmap.v1.MediaService` → `tripmap.v1.MediaService`）
+## 媒体接口（F4，`bff.tripmap.v1.MediaService` → `tripmap.v1.MediaService` + filesrv）
 
-浏览器经 BFF `bff.tripmap.v1.MediaService`（Cookie 会话，写操作 CSRF）；BFF 适配 tripmap gRPC `MediaService`（内部 Ed25519 凭证 + 用户 ID）。全部方法只取当前用户 ID；旅行附件写权限入口为 `AuthorizeTripMediaWrite`（共同旅行 active 的 owner/editor 可上传，viewer 拒绝；共享列表/读取走 `SharedTripService`）。媒体使用 `region_code` 关联目的地，和足迹 revision、快照独立。tripmap HTTP 不再挂载 `MediaService` Connect。
+浏览器经 BFF `bff.tripmap.v1.MediaService`（Cookie 会话，写操作 CSRF）。照片的字节与对象只在 filesrv：tripmap 的 `media_objects` 行保存业务元数据与不透明的 `file_ref`，没有对象 key、存储配置、图片处理和清理队列，也不调用 filesrv。**BFF 是唯一编排者**，先后调用 filesrv 与 tripmap 的内部 gRPC（内部 Ed25519 凭证 + 用户 ID）。旅行附件写权限入口为 `AuthorizeTripMediaWrite`（共同旅行 active 的 owner/editor 可上传，viewer 拒绝；共享列表/读取走 `SharedTripService`）。媒体使用 `region_code` 关联目的地，和足迹 revision、快照独立。tripmap HTTP 不挂载 `MediaService` Connect，也不再挂载公开分享照片路由（由 BFF 提供）。
+
+tripmap 的内部方法（`tripmap.v1.MediaService`）：
 
 | 方法 | 行为 |
 | --- | --- |
-| `PrepareUpload` | 接收区域、可选 `trip_id`、文件名、MIME、大小和 UUID `upload_id`；`trip_id` 非空时该旅行必须属于同一用户和该区域（版本 1 账号只接受 `legacy-<区域 ID>`），否则 `invalid_argument`；原子预留数量，返回媒体 ID、10 分钟上传 URL 与必须携带的头。相同 ID/内容重放返回原预留；内容不同返回 `already_exists`。已完成项不再签发上传 URL，过期预留需删除后重新创建 |
-| `CompleteUpload` | 读取临时对象，限量读取并校验实际大小/图片格式、尺寸、解码或 PDF 头尾，生成处理后文件与缩略图，再标记 `ready`；响应丢失可重复确认，失败仍可重试，超过 24 小时拒绝确认 |
-| `ListMedia` | 返回当前用户媒体元数据，可按区域和 `trip_id` 筛选，元数据含 `trip_id`；包括 `pending`，隐藏 `deleting`，不泄露对象 key |
-| `ReadMedia` | 只读取本人 `ready` 文件/缩略图，默认以 RPC bytes 返回；配置 `storage.cdn_domain` 时返回公开 `url`（`data` 为空），`Cache-Control: no-store`；他人、不存在或已删除项不提供内容，PDF 不提供缩略图 |
-| `DeleteMedia` | 先关闭访问再清理三个对象 key，重复删除幂等；S3 失败返回 `unavailable`，保留清理任务供重试与维护任务处理 |
+| `ReserveMedia` | 校验区域、可选 `trip_id`、文件名、MIME、大小与 UUID `upload_id`（`trip_id` 非空时该旅行必须属于同一用户和该区域，版本 1 账号只接受 `legacy-<区域 ID>`），限流、原子预留数量（20 个/城市，含待确认），写入 `pending` 行并记录 BFF 传来的 `file_ref`；相同 `upload_id` 与内容重放返回原预留，内容不同返回 `already_exists` |
+| `GetMediaForComplete` | 返回本人 `pending` 行的 `file_ref` 与 `consumer_ref`（媒体公开引用）；他人、不存在或已删除项 `not_found`，已完成项返回当前状态 |
+| `ConfirmMediaReady` | BFF 在 filesrv 认领成功后调用，写入 filesrv 报告的规范化类型、文件名、大小与尺寸并置 `ready`；幂等，已删除或对应其他文件的行拒绝 |
+| `ListMedia` | 返回当前用户媒体元数据，可按区域和 `trip_id` 筛选；包括 `pending`，隐藏 `deleting`，不含 `file_ref` |
+| `AuthorizeMediaRead` / `AuthorizeSharedTripMediaRead` | 只授权，不取内容：本人 `ready` 行，或 active 共同旅行成员可读的行，返回 `file_ref`、类型与文件名；他人、不存在或已删除项 `not_found` |
+| `DeleteMedia` | 同一事务里删除媒体行并写入不可变幂等回执，响应携带需要释放的 `file_ref`（重放返回同样的释放列表）；BFF 把它们写入 `file_release_outbox` 并立即投递 |
+| `ResolveSharePhoto`（`SharePublicService`） | 校验分享令牌、限流和照片句柄，返回 `file_ref`，或要直接发给访客的未命中/限流响应 |
 
-默认 JPEG/PNG/WebP/PDF，10 MiB，20 个/城市（含待确认），签发 60 次/用户/小时；图片最多 24 MP、最长边 8000 px，缩略图最长边 480 px。照片重新编码 JPEG 不复制 EXIF/GPS；PDF 只校验头尾、供下载，不做内容解析或杀毒。上传/确认通过用户行锁串行，与云端数据删除互斥；服务端并发图像处理最多两个，并在像素解码前检查尺寸。确认最多 30 秒。`trip_id` 是软引用（无外键）：删除旅行、取消城市、快照恢复都不改写或删除媒体；媒体接口不受 F5 请求头门控，旧客户端仍可上传和读取。尚未支持 HEIC、媒体离线队列和分享。
+BFF 的编排顺序见 [ADR 0003](adr/0003-filesrv-internal-file-service.md#编排山海足迹timeline-同构)：预签名先 `filesrv.PrepareUpload`（幂等键为 `upload_id`）再 `ReserveMedia`，业务明确拒绝时 `AbortUpload`；确认先 `GetMediaForComplete`，再 `filesrv.CompleteUpload`（转码、规范 key 与认领在 filesrv 同一事务），最后 `ConfirmMediaReady`，业务因并发删除拒绝确认时经 outbox 释放认领；读取先 `Authorize*` 再 `filesrv.IssueDownloadURL`（本人）或 `IssueAuthorizedDownload`（共同旅行、公开分享页），响应带 `url`、`expires_at` 并且 `Cache-Control: no-store`，不再返回字节；公开分享页照片返回 `302`（`no-store`、`Referrer-Policy: no-referrer`）。
 
-临时 URL 仅签发随机 staging key；确认后的 canonical key 不可用该 URL 改写。[S3 签名 URL 可在有效期内重复使用](https://docs.aws.amazon.com/AmazonS3/latest/userguide/PresignedUrlUploadObject.html)，因此删除账号时仍保留不含身份的临时对象清理队列。每小时处理删除失败与 24 小时未完成的上传；队列 24 小时后再次删除临时对象。超长在途上传需由 staging 生命周期兜底；该规则不会删除处理后照片。
+默认 JPEG/PNG/WebP/PDF，10 MiB，签发 60 次/用户/小时（Timeline 命名空间 120 次）；图片最多 24 MP、最长边 8000 px，缩略图最长边 480 px。照片由 filesrv 重新编码为 JPEG 且不复制 EXIF/GPS（文件名随之改为 `.jpg`，响应里的类型与文件名是规范化后的值）；PDF 只校验头尾、供下载，不做内容解析或杀毒。服务端并发图像处理最多两个，并在像素解码前检查尺寸；确认最多 60 秒。`trip_id` 是软引用（无外键）：删除旅行、取消城市、快照恢复都不改写或删除媒体；媒体接口不受 F5 请求头门控。尚未支持 HEIC、媒体离线队列。
+
+预签名 URL 在有效期内可重复使用，所以 filesrv 只签发随机 staging key，确认后的规范 key 不可用该 URL 改写；staging 对象由清理队列与存储桶的 `filesrv-staging` 生命周期规则兜底。读取地址默认 5 分钟过期：退出共同旅行、解除好友、撤销分享或删除照片后，已发出的地址最多还能使用到过期。公开 CDN 读取（旧的 `storage.cdn_domain`）已删除。
+
+### 删除、释放与注销
+
+文件由 filesrv 的认领决定生死：最后一条认领被释放时文件进入 `deleting`，其全部对象 key 进入 filesrv 的清理队列（无用户标识，失败退避重试，由 filesrv 每分钟的维护循环处理）。tripmap 的删除不会因 filesrv 暂时不可用而失败：业务回执落库后，释放进入 BFF 的 `file_release_outbox`，后台每 30 秒重试（租约 2 分钟、指数退避 5 秒到 1 小时）直到成功。账号注销时 BFF 对 tripmap 与 filesrv 各调用一次清理（`auth.account_cleanup`）：tripmap 只删业务行，filesrv 的 `DeleteAccountData` 在一个事务里删除该用户的全部文件行并把对象 key 入队，所以存储不可用不会让注销停在“删除中”，对象最终由队列删除。
+
+已接受的窗口：BFF 在 `filesrv.CompleteUpload` 成功后、`ConfirmMediaReady` 前崩溃，且 pending 行随后被 24 小时维护清理时，这条认领无人释放，文件保留；需要进程恰好在两个调用之间崩溃并且用户不再重试。
 
 ### 直传部署配置
 
-先升级后端 schema（新增媒体字段和 `media_cleanups`），再部署前端。S3 endpoint 必须同时被后端和浏览器访问，正式站点使用 HTTPS；不可把容器内网地址签发给公网浏览器。Bucket 应为本项目私有、非版本化存储，不配置公共读取策略。
+先升级数据库（先运行 filesrv 迁移，再运行 tripmap/Timeline 的共享迁移，见“版本化数据库迁移”），再部署 filesrv、BFF 与前端。S3 endpoint 必须同时被 filesrv 和浏览器访问，正式站点使用 HTTPS；不可把容器内网地址签发给公网浏览器。Bucket 应为本项目私有、非版本化存储，不配置公共读取策略。
 
-可选 `storage.cdn_domain: https://cdn.example.com` 为媒体启用**公开 CDN 读取**，留空保持原有私有读取。填写带协议的 HTTP(S) origin（正式站点使用 HTTPS），不含路径、凭据、查询串或片段。个人 `ReadMedia` 和共同旅行 `ReadSharedTripMedia` 仍先校验权限和 `ready` 状态，再返回 `url`、MIME 和文件名；`data` 为空。前端无 Cookie、Authorization 或 Referer 地请求 CDN，失败显示下载错误，不回退读取源站。未配置时仍返回原 RPC bytes。
-
-URL 规则为 `<cdn_domain>/<storage.key_prefix>/<对象 key>`，前缀为空则省略，不自动添加 bucket 名。例如 `key_prefix: tripmap` 对应 `https://cdn.example.com/tripmap/media/files/<媒体ID>`，缩略图为 `tripmap/media/thumbnails/<媒体ID>`。CDN 需将此路径映射到 S3 bucket 内相同 key，可用私有源站授权，无需把整个 bucket 设为公开；仅开放处理后的 `media/files/` 和 `media/thumbnails/` 前缀，禁止公开 `media/staging/`。CDN 还需允许前端 origin 跨域 GET（CORS）；若部署配置了 CSP，需在 `connect-src` 允许 CDN origin。上传签名、确认、维护与删除仍使用 `store.s3` 客户端和原 endpoint。
-
-**启用后的隐私和缓存限制：** 持有 CDN URL 者无需登录即可读取，没有 URL 签名或到期时间；退出共同旅行、解除好友或关闭本配置，只阻止 API 再次提供 URL，不使已知链接失效。删除会清理 S3 对象，但已缓存内容需通过 CDN TTL 或运维刷新失效；服务不自动刷新 CDN。公开分享页继续使用原有令牌路由，不改写为 CDN 地址。应先部署支持 `url` 字段的新前端和 BFF，再启用本配置；旧客户端只读取 `data`，无法显示 CDN 模式的文件。不涉及数据库或对象 key 迁移。
-
-浏览器直传需要 S3 CORS（和 API 的 `auth.cors_allowed_origins` 分开配置）。`storage-init` 提供显式选项，保留其他规则，仅替换 ID 为 `tripmap-media-upload` / `tripmap-media-staging` 的规则；不会在服务启动时更改 bucket：
+浏览器直传需要 S3 CORS（和 API 的 `auth.cors_allowed_origins` 分开配置）。`storage-init` 读取 filesrv 的配置，保留其他规则，仅替换 ID 为 `filesrv-upload` / `filesrv-staging` 的规则（旧的 `tripmap-media-upload` / `tripmap-media-staging` 一并替换，不再有业务服务拥有存储规则）；不会在服务启动时更改 bucket：
 
 ```bash
-go run ./cmd/storage-init -config config.tripmap.yaml \
+go run ./cmd/storage-init -config config.filesrv.yaml \
   -media-cors-origins 'http://localhost:5173,http://127.0.0.1:5173' \
   -media-staging-lifecycle
 ```
 
-正式环境换成实际前端来源，不允许 `*`；CORS 允许 PUT 与签名所需的请求头。生命周期仅对配置前缀下的 `media/staging/` 设置 2 天过期，用于清理极长在途或重放上传。初始化权限另需读写 bucket CORS / Lifecycle；运行服务只需已有对象读写删除权限。兼容供应方须支持这两类规则；不支持时由供应方配置等效临时目录清理任务。
+正式环境换成实际前端来源（山海足迹与 Timeline 的站点），不允许 `*`；CORS 允许 PUT 与签名所需的请求头。生命周期仅对配置前缀下的 `staging/` 设置 2 天过期，用于清理极长在途或重放上传。初始化权限另需读写 bucket CORS / Lifecycle；运行服务只需已有对象读写删除权限。兼容供应方须支持这两类规则；不支持时由供应方配置等效临时目录清理任务。
 
-CI 增加真实 S3 签名 PUT→校验/缩略图→私有读取→删除链路，真实 PostgreSQL/Redis 验证跨用户隔离、并发配额、请求重放、删除失败拒绝读取及删除云端数据后的临时清理；浏览器测试使用模拟 RPC，覆盖桌面/手机上传、丢失响应重试、下载、删除与格式拒绝，不表示正式部署已验收。
+公开分享页的 `Content-Security-Policy` 默认 `img-src 'self' data: blob:`，照片重定向到签名地址后会被它拦截：在 `config.tripmap.yaml` 设置 `share.file_origin`（存储或其前面的 CDN 的 origin，`scheme://host[:port]`，不含路径、凭据和查询串）即可只放行这个 origin；自定义 `share.html_csp` 时由部署者自行写入。
+
+CI 增加真实 S3 签名 PUT→校验/缩略图→签名读取→释放→清理队列删除链路（`internal/filesrv/integration`），以及账号注销链路对真实 S3 的验证（`internal/e2e`，`E2E_REQUIRE_REAL_S3=1`）；真实 PostgreSQL/Redis 验证跨用户隔离、并发配额、请求重放；浏览器测试使用模拟 RPC，覆盖桌面/手机上传、丢失响应重试、下载、删除与格式拒绝，不表示正式部署已验收。
+
+## 内部文件服务 filesrv
+
+filesrv 是唯一持有 S3 配置、凭据、S3 客户端、图片处理和物理清理队列的服务（[ADR 0003](adr/0003-filesrv-internal-file-service.md)）。它只有内部 gRPC（`filesrv.v1.FileService`、`AccountCleanupService`、`SystemService`）和 `GET /ping`、`GET /readyz`（检查 PostgreSQL 与 S3 bucket），只接受 BFF 签发的 Ed25519 内部凭证（`internal_auth.audience: filesrv`，凭证绑定方法），没有业务服务到它的调用。HTTP 18090、gRPC 18091 都不对公网开放。
+
+| 配置 | 含义 |
+| --- | --- |
+| `db_store` | 指向 `store.db` 里 filesrv 自己的 PostgreSQL 数据库（`filesrv`，表由 `migrations/filesrv/` 版本化） |
+| `storage.s3_store`、`storage.key_prefix` | 指向 `store.s3` 的命名客户端；对象 key 前缀（`storage-init` 的生命周期规则使用同一个前缀） |
+| `namespaces.<名>` | 覆盖内置策略（`tripmap`、`timeline`）的 `max_bytes`、`issue_limit_per_hour`、`upload_ttl`、`download_ttl`；0 或缺省保持默认（10 MiB、60 次/小时（timeline 120）、10 分钟上传窗口、5 分钟下载链接） |
+| `processing.max_concurrent`、`processing.complete_timeout` | 并发图像处理上限（默认 2）与单次确认超时（默认 60 秒） |
+| `grpc`、`internal_auth` | 与其他内部服务相同 |
+| `auto_migrate` | 本地用 Ent 建表；生产设为 `false` 并先应用 `migrations/filesrv/` |
+
+数据模型：`files`（状态 `pending`/`ready`/`deleting`、三个 key：staging、规范文件、缩略图）、`file_claims`（`file_id` + `consumer` + `consumer_ref` 唯一）、`file_cleanup_objects`（只含不透明 key）。维护循环每分钟回收放弃的 pending 预留（上传窗口加 1 小时宽限）、清理 30 天前已删除的文件行并处理清理队列。新增命名空间只需在配置里增加一项，不需要新的存储代码。
+
+本地开发：`cp config.filesrv.example.yaml config.filesrv.yaml`，`make deps-up`、`make storage-init`、`make dev-secrets`，再 `make dev`（含 `dev-filesrv`）；BFF 的 `upstreams.filesrv`、`grpc.services.filesrv` 必填，BFF 信任同一个公钥。
 
 ## 前端独立运行
 
@@ -249,18 +277,17 @@ BFF 设置相同环境变量，在其 `kongken/prod/bff` key 写入 BFF 配置�
 
 - `db_store` 指向 `store.db` 的命名连接，必须为 PostgreSQL。
 - `redis_store` 指向 `store.redis` 的命名连接。
-- `storage.s3_store` 指向 `store.s3` 的命名客户端，必须配置 bucket。
-- `storage.key_prefix` 设置对象 key 前缀，示例为 `tripmap`。
+- tripmap 没有 `storage` 配置，也没有 `store.s3`：对象存储只在 filesrv（见“内部文件服务 filesrv”）。
 - `auth.client_ip_header` 用于分享/退订限流；生产在 BFF 之后设为 `X-Real-IP`。账号会话/CSRF 在 `config.bff.yaml`（[BFF 配置](bff.md#配置)）。
 - `grpc.listen` 必填，`grpc.transport` 为 `tls`（默认）或 `h2c`：tripmap 自管的原生 gRPC 监听（业务 RPC 只在这里提供，BFF 调用）。`tls` 要求 `grpc.cert_file`、`grpc.key_file`；`h2c`（明文 HTTP/2，仅限经批准的可信内网）不加载证书，仍配置 cert/key 则启动失败；未知值启动失败，也不会按证书缺失推测为 h2c。`grpc.max_message_bytes` 默认 20 MiB。`internal_auth`（下一条）在两种模式下都必填，风险与切换见 [BFF 内部 gRPC 与凭证](bff.md#内部-grpc-与凭证)。
 - `internal_auth.issuer`、`audience`、`trusted_keys[]` 必填；每项需要 `kid`，以及 `public_key`（内联 PKIX Ed25519 PEM）或 `public_key_file` **二选一**。缺失、同时设置、格式错误或非 Ed25519 均启动失败，不会回退另一来源。可选 `clock_skew`（默认 10 秒）：只接受这些 BFF 公钥签名的内部凭证，规则见 [内部 gRPC 与凭证](bff.md#内部-grpc-与凭证)。本地可用 `make dev-secrets` 生成文件或[在配置内填写 PEM](bff.md#配置内联签名密钥)。
 - `mapbox_tiles.enabled` 开启 Mapbox 瓦片代理（默认关闭），`token`、`username`、`style_id` 等见下文“Mapbox 瓦片代理（可选）”。
-- `share.public_base_url` 开启公开分享（为空即关闭）；`share.app_index_url`、`share.html_csp` 与限流项见下文 F6 一节。
+- `share.public_base_url` 开启公开分享（为空即关闭）；`share.app_index_url`、`share.html_csp`、`share.file_origin`（公开照片重定向到的存储 origin，放行页面的 `img-src`）与限流项见下文 F6 一节。
 - `auto_migrate: true` 在启动时通过 Ent 创建或补充表结构。本地示例开启；生产环境应设为 `false`，改由下文“版本化数据库迁移”中评审过的 SQL 文件升级，再启动新版本后端。
 
-启动时检查 PostgreSQL、Redis 与 S3 bucket，缺失或不可连接则启动失败。后端不会在启动时自动创建 bucket；`make storage-init` 是独立显式操作，bucket 已存在且可访问时直接成功，不会配置公共访问策略。
+启动时检查 PostgreSQL 与 Redis，缺失或不可连接则启动失败。filesrv 启动时另外检查 S3 bucket，后端从不在启动时自动创建 bucket；`make storage-init` 是独立显式操作，bucket 已存在且可访问时直接成功，不会配置公共访问策略。
 
-S3 兼容服务可设置 endpoint 和 `use_path_style: true`；AWS S3 可省略 endpoint 并按供应方配置 region 和访问凭据。该 Butterfly 版本使用配置文件中的静态凭据。PostgreSQL 密码在框架内直接拼接 DSN，需避免 `@ : / ? # %` 等未转义字符。
+filesrv 的 S3 兼容服务可设置 endpoint 和 `use_path_style: true`；AWS S3 可省略 endpoint 并按供应方配置 region 和访问凭据。该 Butterfly 版本使用配置文件中的静态凭据。PostgreSQL 密码在框架内直接拼接 DSN，需避免 `@ : / ? # %` 等未转义字符。
 
 ## 已实现接口
 
@@ -269,7 +296,7 @@ S3 兼容服务可设置 endpoint 和 `use_path_style: true`；AWS S3 可省略 
 | 接口 | 行为 |
 | --- | --- |
 | `GET /ping` | 存活检查，返回 `{"message":"pong"}` |
-| `GET /readyz` | 检查 PostgreSQL、Redis 和 S3 bucket；全部可用返回 200，否则 503 |
+| `GET /readyz` | 检查 PostgreSQL 和 Redis；全部可用返回 200，否则 503（S3 只由 filesrv 检查） |
 | gRPC `tripmap.v1.SystemService/GetStatus` | 仅在内部 gRPC 端口（TLS / h2c），匿名方法但仍需 BFF 凭证；返回 `ready`、各依赖的 `name` / `ready`、`footprint_schema`、`share_enabled`、`region_version` |
 | `POST /api/bff.tripmap.v1.StatusService/GetStatus`（BFF） | 浏览器的匿名状态查询，内容与上一行相同，由 BFF 经内部 gRPC 获取 |
 
@@ -585,7 +612,7 @@ curl --fail http://127.0.0.1:18081/api/bff.tripmap.v1.StatusService/GetStatus \
 | `notification_deliveries` | F12：所属用户、`kind`、`channel`、`period`、`status`（pending / sent / failed / skipped）、尝试次数；`(user_id, kind, channel, period)` 唯一，`created_at` 索引，30 天后清理 |
 | `snapshots` | 所属用户、`reason`（manual / scheduled / before_migration / before_restore）、快照时的 `revision`、城市、旅行（`trip_count`）与省份标记数量、`schema_version`（旧行为 1）、gzip 压缩的 `SnapshotData` 载荷、创建时间；所有字段不可修改；`user_id + created_at`、`user_id + revision` 索引；用户删除时级联 |
 
-城市足迹与省份独立标记分表。删除城市不影响省份独立标记；用户归属为必填外键，删除用户时数据库级联删除这些元数据。云端数据删除服务先清理 S3 实体对象，再级联删除元数据；对象清理失败时注销工作流保持“删除中”以便重试。
+城市足迹与省份独立标记分表。删除城市不影响省份独立标记；用户归属为必填外键，删除用户时数据库级联删除这些元数据。tripmap 的云端数据删除服务只删除业务元数据（包括媒体行），不接触对象；文件与对象由 filesrv 的账号清理处理（同事务删除文件行并把对象 key 入清理队列），任一产品清理失败时注销工作流保持“删除中”以便重试。
 
 时间戳默认 UTC。旅行日期仍是 `YYYY-MM-DD` 字符串，允许空值，不做时区转换。Ent 验证日期是否为有效日历日期（年份 `0000` 与前端一致地接受，`packages/fixtures/trip-dates.json` 同时驱动前端测试和 `TestTripDatesMatchTheSharedFrontendFixtures`），并限制颜色为前端五种色值、备注按与前端一致的 UTF-16 长度限制为最多 1000。区域有效性、名称与归属由 `FootprintService` 在写入前校验。
 
@@ -826,11 +853,11 @@ npm run build
 make test-integration
 ```
 
-该命令使用 Compose 示例的本地地址和开发凭据，运行 `internal/tripmap/integration`、`internal/tripmap/application` 与 `internal/e2e`；同时设置 `USERSRV_TEST_POSTGRES_DSN`、`USERSRV_TEST_REDIS_ADDR`、`USERSRV_TEST_REDIS_PASSWORD`，因为 `internal/e2e` 的真实账号链需要 usersrv——**没有这些变量时账号链的测试会整体跳过（不算通过）**。使用其他测试环境时，设置 `TRIPMAP_TEST_POSTGRES_DSN`、`TRIPMAP_TEST_REDIS_ADDR`、`TRIPMAP_TEST_REDIS_PASSWORD`、`TRIPMAP_TEST_S3_ENDPOINT`、`TRIPMAP_TEST_S3_ACCESS_KEY`、`TRIPMAP_TEST_S3_SECRET_KEY`、`TRIPMAP_TEST_S3_BUCKET` 与上述 `USERSRV_TEST_*`，运行 `go test -v ./internal/tripmap/integration ./internal/tripmap/application ./internal/e2e`。**Redis 必须是真实的 Redis**：限流窗口过期（`ratelimit.TestWindowExpires`）依赖真实的 TTL，用内存模拟的 Redis 会让它失败；PostgreSQL 与 S3 也用与 CI 相同的版本（PostgreSQL 17、`rustfs/rustfs:1.0.1`）验证过。`internal/e2e` 另有真实 S3 的注销清理测试（`real_s3_deletion_chain_test.go`，设置 `TRIPMAP_TEST_S3_*` 时运行，带照片与未完成上传的账号注销后对象全部删除、他人对象保留）。设置 `E2E_REQUIRE_REAL_S3=1`（`make test-integration` 与 CI 的 Backend 任务已设置）后，这个测试与 `TestChainCloseAccountRecoversFromAnObjectStoreOutage` 在缺少任何 `TRIPMAP_TEST_S3_*` 变量时直接失败，而不是跳过或回退到内存存储；不设置时本地保持默认（内存存储 / 跳过）。
+该命令使用 Compose 示例的本地地址和开发凭据，运行 `internal/tripmap/integration`、`internal/tripmap/application`、`internal/filesrv/integration` 与 `internal/e2e`；同时设置 `USERSRV_TEST_POSTGRES_DSN`、`USERSRV_TEST_REDIS_ADDR`、`USERSRV_TEST_REDIS_PASSWORD`，因为 `internal/e2e` 的真实账号链需要 usersrv——**没有这些变量时账号链的测试会整体跳过（不算通过）**。使用其他测试环境时，设置 `TRIPMAP_TEST_POSTGRES_DSN`、`TRIPMAP_TEST_REDIS_ADDR`、`TRIPMAP_TEST_REDIS_PASSWORD`、`FILESRV_TEST_S3_ENDPOINT`、`FILESRV_TEST_S3_ACCESS_KEY`、`FILESRV_TEST_S3_SECRET_KEY`、`FILESRV_TEST_S3_BUCKET`（filesrv 是唯一访问 S3 的服务，所以也是唯一的 S3 测试变量；先用 `storage-init` 创建该 bucket）与上述 `USERSRV_TEST_*`，运行 `go test -v ./internal/tripmap/integration ./internal/tripmap/application ./internal/filesrv/integration ./internal/e2e`。**Redis 必须是真实的 Redis**：限流窗口过期（`ratelimit.TestWindowExpires`）依赖真实的 TTL，用内存模拟的 Redis 会让它失败；PostgreSQL 与 S3 也用与 CI 相同的版本（PostgreSQL 17、`rustfs/rustfs:1.0.1`）验证过。`internal/filesrv/integration/storage_test.go` 用真实 PostgreSQL 与真实 S3 验证签名 PUT（含“自带 Content-Type 的 PUT 被拒绝”）、规范化 JPEG 与缩略图的签名 GET、最后一条认领释放后清理队列删除全部对象，以及账号注销只删除该所有者的对象；`internal/e2e` 另有真实 S3 的注销清理测试（`real_s3_deletion_chain_test.go`，设置 `FILESRV_TEST_S3_*` 时运行，带照片与未完成上传的账号注销后对象全部删除、他人对象保留）。设置 `E2E_REQUIRE_REAL_S3=1`（`make test-integration` 与 CI 的 Backend 任务已设置）后，这个测试与 `TestChainCloseAccountRecoversFromAnObjectStoreOutage` 在缺少任何 `FILESRV_TEST_S3_*` 变量时直接失败，而不是跳过或回退到内存存储；不设置时本地保持默认（内存存储 / 跳过）。
 
-PostgreSQL 测试创建独立随机 schema 并清理，Redis 测试使用随机 key 和 TTL，S3 测试仅操作随机测试对象并删除。测试覆盖城市唯一约束、非法日期/颜色、省份标记独立性、用户级联、Redis 读写和 S3 上传下载删除，以及版本化迁移的升级校验（见上文“版本化数据库迁移”）。
+PostgreSQL 测试创建独立随机 schema 并清理，Redis 测试使用随机 key 和 TTL，S3 测试（filesrv 的集成测试）仅操作带随机前缀的测试对象并删除。测试覆盖城市唯一约束、非法日期/颜色、省份标记独立性、用户级联、Redis 读写和 filesrv 的 S3 上传下载删除，以及版本化迁移的升级校验（见上文“版本化数据库迁移”）。
 
-`internal/e2e/` 提供 **`ChainHarness`**（`chain_harness_test.go`）：在设置 `TRIPMAP_TEST_POSTGRES_DSN`、`TRIPMAP_TEST_REDIS_ADDR` 与 `USERSRV_TEST_POSTGRES_DSN`、`USERSRV_TEST_REDIS_ADDR` 时启动真实 BFF（独立 schema + Redis 前缀）→ 内部 gRPC（默认 TLS，可选 h2c）→ 真实 usersrv 与 tripmap（各自独立 schema，邮件远端换成本地收件箱），经 httptest 暴露 BFF 公网 URL。`FreshBrowser()` 返回带 cookie jar 的 **`Browser`**，自动处理 CSRF（`IssueCSRFToken` + `X-CSRF-Token`）与足迹读所需的 `X-Tripmap-Schema` / `X-Tripmap-Regions`；`Register`/`Login` 等辅助方法走真实的 `RequestRegistration` → 收件箱取令牌 → `CompleteRegistration` → `LoginWithEmail`；`Me` / `Logout` / 足迹读与 sync（`GetFootprints`、`GetChanges`、`SyncChanges`）走 Connect 公共客户端；`region_chain_test.go` 覆盖 `bff.tripmap.v1.RegionService` 金门迁移、阻止项与 CSRF；`sessions_chain_test.go` 覆盖 `ListSessions`/`RevokeSession`；`notification_test.go` 覆盖 `bff.tripmap.v1.NotificationService` 与 BFF 公开退订 HTTP；`snapshot_chain_test.go` 覆盖快照创建、去重、恢复、幂等重放与用户隔离；`media_chain_test.go` 覆盖 `bff.tripmap.v1.MediaService` 预留/确认/读/删与用户隔离（内存 blob，非真实 S3）；`report_chain_test.go` 覆盖 `bff.tripmap.v1.ReportService` / `SearchService` 与用户隔离；`shared_trip_chain_test.go` 覆盖 `bff.tripmap.v1.SharedTripService` 邀请/viewer 写入拒绝、editor 足迹 sync、共享媒体与解除好友撤销。后续 ticket 只追加场景测试，复用该 harness。运行：`go test ./internal/e2e/ -count=1`（与 `make test-integration` 同一套 PG/Redis 环境；无需 S3，默认 noop blob，媒体场景可注入 `chainMediaBlobs`）。
+`internal/e2e/` 提供 **`ChainHarness`**（`chain_harness_test.go`）：在设置 `TRIPMAP_TEST_POSTGRES_DSN`、`TRIPMAP_TEST_REDIS_ADDR` 与 `USERSRV_TEST_POSTGRES_DSN`、`USERSRV_TEST_REDIS_ADDR` 时启动真实 BFF（独立 schema + Redis 前缀）→ 内部 gRPC（默认 TLS，可选 h2c）→ 真实 usersrv 与 tripmap（各自独立 schema，邮件远端换成本地收件箱），经 httptest 暴露 BFF 公网 URL。`FreshBrowser()` 返回带 cookie jar 的 **`Browser`**，自动处理 CSRF（`IssueCSRFToken` + `X-CSRF-Token`）与足迹读所需的 `X-Tripmap-Schema` / `X-Tripmap-Regions`；`Register`/`Login` 等辅助方法走真实的 `RequestRegistration` → 收件箱取令牌 → `CompleteRegistration` → `LoginWithEmail`；`Me` / `Logout` / 足迹读与 sync（`GetFootprints`、`GetChanges`、`SyncChanges`）走 Connect 公共客户端；`region_chain_test.go` 覆盖 `bff.tripmap.v1.RegionService` 金门迁移、阻止项与 CSRF；`sessions_chain_test.go` 覆盖 `ListSessions`/`RevokeSession`；`notification_test.go` 覆盖 `bff.tripmap.v1.NotificationService` 与 BFF 公开退订 HTTP；`snapshot_chain_test.go` 覆盖快照创建、去重、恢复、幂等重放与用户隔离；`media_chain_test.go` 覆盖 `bff.tripmap.v1.MediaService` 经 filesrv 的预留/直传/确认/签名读取/删除与用户隔离、重放，以及 filesrv 故障时删除经 BFF 释放 outbox 重试直到对象被清理（默认内存对象存储；`share_test.go` 还覆盖公开分享页照片的签名地址重定向、删除后立即失效）；`report_chain_test.go` 覆盖 `bff.tripmap.v1.ReportService` / `SearchService` 与用户隔离；`shared_trip_chain_test.go` 覆盖 `bff.tripmap.v1.SharedTripService` 邀请/viewer 写入拒绝、editor 足迹 sync、共享媒体与解除好友撤销。后续 ticket 只追加场景测试，复用该 harness。harness 还启动真实 filesrv（独立 schema，默认内存对象存储，可传入 `filesrvfiles.Store` 换成真实 S3 或故障包装，也可用 `ChainFilesrvUnary` 向 filesrv 注入 gRPC 故障；`Browser`/`ChainHarness.UploadPhoto` 走完整的预留→PUT→确认链路）。运行：`go test ./internal/e2e/ -count=1`（与 `make test-integration` 同一套 PG/Redis 环境；无需 S3）。
 
 `internal/bff/auth`、`internal/bff/session`、`internal/bff/ingress`、`internal/bff/usersrv` 的测试覆盖会话状态、入口策略、错误映射与注销工作流；`internal/e2e/` 覆盖真实 BFF + usersrv + PostgreSQL/Redis + 两个产品服务的账号链（只替换邮件远端）。真实邮件厂商验收仍需部署凭据。
 
@@ -842,7 +869,7 @@ PostgreSQL 测试创建独立随机 schema 并清理，Redis 测试使用随机 
 
 ## F1 新接口与部署
 
-- **浏览器注销账号（BFF）：** `bff.v1.AuthService/DeleteAccount` 请求 `confirmation: "DELETE"` 与幂等键；首次要求最近 15 分钟内验证过密码。BFF 把工作流写库后依次执行 usersrv `BeginDeletion`、各产品内部 gRPC `CleanupUserData`（tripmap 含 S3 与业务元数据；metro 清理骑行者资料与乘坐记录；均幂等）、usersrv `FinishDeletion` 与本地清理，失败可重试（见 [BFF](bff.md#账号会话与注销p4)），完成回执 24 小时。注销会删除账号本身。
+- **浏览器注销账号（BFF）：** `bff.v1.AuthService/DeleteAccount` 请求 `confirmation: "DELETE"` 与幂等键；首次要求最近 15 分钟内验证过密码。BFF 把工作流写库后依次执行 usersrv `BeginDeletion`、各产品内部 gRPC `CleanupUserData`（tripmap 清理业务元数据；metro 清理骑行者资料与乘坐记录；filesrv 删除该用户的全部文件并把对象入清理队列；均幂等）、usersrv `FinishDeletion` 与本地清理，失败可重试（见 [BFF](bff.md#账号会话与注销p4)），完成回执 24 小时。注销会删除账号本身。
 - **浏览器身份与云端数据删除** 仅经 BFF `bff.v1.AuthService`；tripmap 不提供公网 Auth Connect，内部 `AccountCleanupService` 供 BFF 编排业务数据删除调用。
 - `FootprintService.GetChanges`：参数 `since_revision` / `limit`，返回有序 `changes`、`next_revision`、`current_revision`、`has_more` 与 `resync_required`。
 - `FootprintService.SyncChanges`：参数 `mutation_id`、`base_revision` 和 1–2000 条 oneof 变更（F5 前为 600；上限容纳一次完整迁移：497 个城市、每城市多次旅行与 34 个省份标记，更大的改动由客户端拆成连续批次）。变更为旧版 `upsert_visit`（城市加 `legacy-<区域 ID>` 旅行）、`delete_visit`（连同旅行）、`upsert_mark`、`delete_mark` 以及 F5 新增的 `upsert_city`（只改城市字段）、`upsert_trip`（城市必须已存在，在账号中或在同一批次更早的位置）、`delete_trip`。旅行的所属城市不可更改。全批原子处理，冲突返回 ABORTED；同一 ID 相同内容返回原结果，复用 ID 提交不同内容返回 ALREADY_EXISTS。日志、revision、回执与记录在同一事务提交。
@@ -867,7 +894,7 @@ F1 代码范围已覆盖云端数据删除与增量同步；真实邮件厂商�
 
 **请求体与限流。** 一个满批（2000 项、每项备注 1000 个字符）按 JSON 最坏估计约 6–12 MB。Footprint 处理器 Connect 读上限为 16 MiB；前端镜像 Nginx `/api` 为 `client_max_body_size 20m`（`deploy/trip-map-web/default.conf.template`，含 framing 余量）；自行部署的边缘代理应 ≥20 MiB，见 [部署与发布](deployment.md#请求体大小)。批量限流按项计（每用户每分钟 6000 项），单条写入仍为每分钟 600 次。
 
-**验证。** `make test` 在没有数据库连接时跳过存储相关测试；F5 的 Go 测试需要 `TRIPMAP_TEST_POSTGRES_DSN` 与 `TRIPMAP_TEST_REDIS_ADDR`（媒体测试使用内存对象存储，不需要 S3；真实 S3 测试另需 `make test-integration` 的环境）。
+**验证。** `make test` 在没有数据库连接时跳过存储相关测试；F5 的 Go 测试需要 `TRIPMAP_TEST_POSTGRES_DSN` 与 `TRIPMAP_TEST_REDIS_ADDR`（媒体测试经 filesrv 与内存对象存储，不需要 S3；真实 S3 测试另需 `make test-integration` 的环境）。
 
 ## 跨功能加固测试覆盖
 
