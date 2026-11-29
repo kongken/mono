@@ -18,9 +18,6 @@ type Friendship func(*sql.Selector)
 // Itinerary is the predicate function for itinerary builders.
 type Itinerary func(*sql.Selector)
 
-// MediaCleanup is the predicate function for mediacleanup builders.
-type MediaCleanup func(*sql.Selector)
-
 // MediaDeleteReceipt is the predicate function for mediadeletereceipt builders.
 type MediaDeleteReceipt func(*sql.Selector)
 

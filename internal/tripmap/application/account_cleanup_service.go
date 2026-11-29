@@ -34,14 +34,11 @@ func (s *AccountCleanupService) CleanupUserData(ctx context.Context, req *tripma
 	if err != nil {
 		return nil, grpcError(err)
 	}
-	if err := accountcleanup.Run(ctx, &accountcleanup.Store{DB: st.DB, Blobs: st.Blobs}, userID); err != nil {
+	if err := accountcleanup.Run(ctx, &accountcleanup.Store{DB: st.DB}, userID); err != nil {
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			return nil, status.Error(codes.Canceled, err.Error())
 		}
-		if errors.Is(err, accountcleanup.ErrObjectStorageUnavailable) {
-			return nil, status.Error(codes.Unavailable, "object cleanup unavailable; retry account deletion")
-		}
-		return nil, status.Error(codes.Unavailable, "object cleanup incomplete; retry account deletion")
+		return nil, status.Error(codes.Unavailable, "data cleanup incomplete; retry account deletion")
 	}
 	return &tripmapv1.CleanupUserDataResponse{}, nil
 }

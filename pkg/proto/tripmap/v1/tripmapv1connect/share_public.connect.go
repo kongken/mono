@@ -42,9 +42,9 @@ const (
 	// SharePublicServiceGetSharePreviewImageProcedure is the fully-qualified name of the
 	// SharePublicService's GetSharePreviewImage RPC.
 	SharePublicServiceGetSharePreviewImageProcedure = "/tripmap.v1.SharePublicService/GetSharePreviewImage"
-	// SharePublicServiceGetSharePhotoProcedure is the fully-qualified name of the SharePublicService's
-	// GetSharePhoto RPC.
-	SharePublicServiceGetSharePhotoProcedure = "/tripmap.v1.SharePublicService/GetSharePhoto"
+	// SharePublicServiceResolveSharePhotoProcedure is the fully-qualified name of the
+	// SharePublicService's ResolveSharePhoto RPC.
+	SharePublicServiceResolveSharePhotoProcedure = "/tripmap.v1.SharePublicService/ResolveSharePhoto"
 )
 
 // SharePublicServiceClient is a client for the tripmap.v1.SharePublicService service.
@@ -52,7 +52,10 @@ type SharePublicServiceClient interface {
 	GetSharePage(context.Context, *connect.Request[v1.GetSharePageRequest]) (*connect.Response[v1.GetSharePageResponse], error)
 	GetShareData(context.Context, *connect.Request[v1.GetShareDataRequest]) (*connect.Response[v1.GetShareDataResponse], error)
 	GetSharePreviewImage(context.Context, *connect.Request[v1.GetSharePreviewImageRequest]) (*connect.Response[v1.GetSharePreviewImageResponse], error)
-	GetSharePhoto(context.Context, *connect.Request[v1.GetSharePhotoRequest]) (*connect.Response[v1.GetSharePhotoResponse], error)
+	// ResolveSharePhoto validates the token and the photo handle. A photo that may be shown answers with its
+	// file_ref (the BFF then redirects to a short-lived signed address); anything else answers with the HTTP
+	// response to send instead (not found, rate limited, unavailable).
+	ResolveSharePhoto(context.Context, *connect.Request[v1.ResolveSharePhotoRequest]) (*connect.Response[v1.ResolveSharePhotoResponse], error)
 }
 
 // NewSharePublicServiceClient constructs a client for the tripmap.v1.SharePublicService service. By
@@ -84,10 +87,10 @@ func NewSharePublicServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			connect.WithSchema(sharePublicServiceMethods.ByName("GetSharePreviewImage")),
 			connect.WithClientOptions(opts...),
 		),
-		getSharePhoto: connect.NewClient[v1.GetSharePhotoRequest, v1.GetSharePhotoResponse](
+		resolveSharePhoto: connect.NewClient[v1.ResolveSharePhotoRequest, v1.ResolveSharePhotoResponse](
 			httpClient,
-			baseURL+SharePublicServiceGetSharePhotoProcedure,
-			connect.WithSchema(sharePublicServiceMethods.ByName("GetSharePhoto")),
+			baseURL+SharePublicServiceResolveSharePhotoProcedure,
+			connect.WithSchema(sharePublicServiceMethods.ByName("ResolveSharePhoto")),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -98,7 +101,7 @@ type sharePublicServiceClient struct {
 	getSharePage         *connect.Client[v1.GetSharePageRequest, v1.GetSharePageResponse]
 	getShareData         *connect.Client[v1.GetShareDataRequest, v1.GetShareDataResponse]
 	getSharePreviewImage *connect.Client[v1.GetSharePreviewImageRequest, v1.GetSharePreviewImageResponse]
-	getSharePhoto        *connect.Client[v1.GetSharePhotoRequest, v1.GetSharePhotoResponse]
+	resolveSharePhoto    *connect.Client[v1.ResolveSharePhotoRequest, v1.ResolveSharePhotoResponse]
 }
 
 // GetSharePage calls tripmap.v1.SharePublicService.GetSharePage.
@@ -116,9 +119,9 @@ func (c *sharePublicServiceClient) GetSharePreviewImage(ctx context.Context, req
 	return c.getSharePreviewImage.CallUnary(ctx, req)
 }
 
-// GetSharePhoto calls tripmap.v1.SharePublicService.GetSharePhoto.
-func (c *sharePublicServiceClient) GetSharePhoto(ctx context.Context, req *connect.Request[v1.GetSharePhotoRequest]) (*connect.Response[v1.GetSharePhotoResponse], error) {
-	return c.getSharePhoto.CallUnary(ctx, req)
+// ResolveSharePhoto calls tripmap.v1.SharePublicService.ResolveSharePhoto.
+func (c *sharePublicServiceClient) ResolveSharePhoto(ctx context.Context, req *connect.Request[v1.ResolveSharePhotoRequest]) (*connect.Response[v1.ResolveSharePhotoResponse], error) {
+	return c.resolveSharePhoto.CallUnary(ctx, req)
 }
 
 // SharePublicServiceHandler is an implementation of the tripmap.v1.SharePublicService service.
@@ -126,7 +129,10 @@ type SharePublicServiceHandler interface {
 	GetSharePage(context.Context, *connect.Request[v1.GetSharePageRequest]) (*connect.Response[v1.GetSharePageResponse], error)
 	GetShareData(context.Context, *connect.Request[v1.GetShareDataRequest]) (*connect.Response[v1.GetShareDataResponse], error)
 	GetSharePreviewImage(context.Context, *connect.Request[v1.GetSharePreviewImageRequest]) (*connect.Response[v1.GetSharePreviewImageResponse], error)
-	GetSharePhoto(context.Context, *connect.Request[v1.GetSharePhotoRequest]) (*connect.Response[v1.GetSharePhotoResponse], error)
+	// ResolveSharePhoto validates the token and the photo handle. A photo that may be shown answers with its
+	// file_ref (the BFF then redirects to a short-lived signed address); anything else answers with the HTTP
+	// response to send instead (not found, rate limited, unavailable).
+	ResolveSharePhoto(context.Context, *connect.Request[v1.ResolveSharePhotoRequest]) (*connect.Response[v1.ResolveSharePhotoResponse], error)
 }
 
 // NewSharePublicServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -154,10 +160,10 @@ func NewSharePublicServiceHandler(svc SharePublicServiceHandler, opts ...connect
 		connect.WithSchema(sharePublicServiceMethods.ByName("GetSharePreviewImage")),
 		connect.WithHandlerOptions(opts...),
 	)
-	sharePublicServiceGetSharePhotoHandler := connect.NewUnaryHandler(
-		SharePublicServiceGetSharePhotoProcedure,
-		svc.GetSharePhoto,
-		connect.WithSchema(sharePublicServiceMethods.ByName("GetSharePhoto")),
+	sharePublicServiceResolveSharePhotoHandler := connect.NewUnaryHandler(
+		SharePublicServiceResolveSharePhotoProcedure,
+		svc.ResolveSharePhoto,
+		connect.WithSchema(sharePublicServiceMethods.ByName("ResolveSharePhoto")),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/tripmap.v1.SharePublicService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -168,8 +174,8 @@ func NewSharePublicServiceHandler(svc SharePublicServiceHandler, opts ...connect
 			sharePublicServiceGetShareDataHandler.ServeHTTP(w, r)
 		case SharePublicServiceGetSharePreviewImageProcedure:
 			sharePublicServiceGetSharePreviewImageHandler.ServeHTTP(w, r)
-		case SharePublicServiceGetSharePhotoProcedure:
-			sharePublicServiceGetSharePhotoHandler.ServeHTTP(w, r)
+		case SharePublicServiceResolveSharePhotoProcedure:
+			sharePublicServiceResolveSharePhotoHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -191,6 +197,6 @@ func (UnimplementedSharePublicServiceHandler) GetSharePreviewImage(context.Conte
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tripmap.v1.SharePublicService.GetSharePreviewImage is not implemented"))
 }
 
-func (UnimplementedSharePublicServiceHandler) GetSharePhoto(context.Context, *connect.Request[v1.GetSharePhotoRequest]) (*connect.Response[v1.GetSharePhotoResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tripmap.v1.SharePublicService.GetSharePhoto is not implemented"))
+func (UnimplementedSharePublicServiceHandler) ResolveSharePhoto(context.Context, *connect.Request[v1.ResolveSharePhotoRequest]) (*connect.Response[v1.ResolveSharePhotoResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tripmap.v1.SharePublicService.ResolveSharePhoto is not implemented"))
 }

@@ -21,8 +21,8 @@ const (
 	FieldPublicRef = "public_ref"
 	// FieldEntryPublicRef holds the string denoting the entry_public_ref field in the database.
 	FieldEntryPublicRef = "entry_public_ref"
-	// FieldObjectKey holds the string denoting the object_key field in the database.
-	FieldObjectKey = "object_key"
+	// FieldFileRef holds the string denoting the file_ref field in the database.
+	FieldFileRef = "file_ref"
 	// FieldContentType holds the string denoting the content_type field in the database.
 	FieldContentType = "content_type"
 	// FieldSizeBytes holds the string denoting the size_bytes field in the database.
@@ -39,10 +39,6 @@ const (
 	FieldUploadID = "upload_id"
 	// FieldRequestHash holds the string denoting the request_hash field in the database.
 	FieldRequestHash = "request_hash"
-	// FieldUploadKey holds the string denoting the upload_key field in the database.
-	FieldUploadKey = "upload_key"
-	// FieldThumbnailKey holds the string denoting the thumbnail_key field in the database.
-	FieldThumbnailKey = "thumbnail_key"
 	// FieldUploadExpiresAt holds the string denoting the upload_expires_at field in the database.
 	FieldUploadExpiresAt = "upload_expires_at"
 	// FieldWidth holds the string denoting the width field in the database.
@@ -74,7 +70,7 @@ var Columns = []string{
 	FieldUserID,
 	FieldPublicRef,
 	FieldEntryPublicRef,
-	FieldObjectKey,
+	FieldFileRef,
 	FieldContentType,
 	FieldSizeBytes,
 	FieldRevision,
@@ -83,8 +79,6 @@ var Columns = []string{
 	FieldFilename,
 	FieldUploadID,
 	FieldRequestHash,
-	FieldUploadKey,
-	FieldThumbnailKey,
 	FieldUploadExpiresAt,
 	FieldWidth,
 	FieldHeight,
@@ -108,8 +102,8 @@ var (
 	PublicRefValidator func(string) error
 	// EntryPublicRefValidator is a validator for the "entry_public_ref" field. It is called by the builders before save.
 	EntryPublicRefValidator func(string) error
-	// ObjectKeyValidator is a validator for the "object_key" field. It is called by the builders before save.
-	ObjectKeyValidator func(string) error
+	// FileRefValidator is a validator for the "file_ref" field. It is called by the builders before save.
+	FileRefValidator func(string) error
 	// ContentTypeValidator is a validator for the "content_type" field. It is called by the builders before save.
 	ContentTypeValidator func(string) error
 	// SizeBytesValidator is a validator for the "size_bytes" field. It is called by the builders before save.
@@ -126,10 +120,6 @@ var (
 	DefaultUploadID string
 	// DefaultRequestHash holds the default value on creation for the "request_hash" field.
 	DefaultRequestHash string
-	// DefaultUploadKey holds the default value on creation for the "upload_key" field.
-	DefaultUploadKey string
-	// DefaultThumbnailKey holds the default value on creation for the "thumbnail_key" field.
-	DefaultThumbnailKey string
 	// DefaultWidth holds the default value on creation for the "width" field.
 	DefaultWidth int
 	// WidthValidator is a validator for the "width" field. It is called by the builders before save.
@@ -200,9 +190,9 @@ func ByEntryPublicRef(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldEntryPublicRef, opts...).ToFunc()
 }
 
-// ByObjectKey orders the results by the object_key field.
-func ByObjectKey(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldObjectKey, opts...).ToFunc()
+// ByFileRef orders the results by the file_ref field.
+func ByFileRef(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldFileRef, opts...).ToFunc()
 }
 
 // ByContentType orders the results by the content_type field.
@@ -243,16 +233,6 @@ func ByUploadID(opts ...sql.OrderTermOption) OrderOption {
 // ByRequestHash orders the results by the request_hash field.
 func ByRequestHash(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldRequestHash, opts...).ToFunc()
-}
-
-// ByUploadKey orders the results by the upload_key field.
-func ByUploadKey(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldUploadKey, opts...).ToFunc()
-}
-
-// ByThumbnailKey orders the results by the thumbnail_key field.
-func ByThumbnailKey(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldThumbnailKey, opts...).ToFunc()
 }
 
 // ByUploadExpiresAt orders the results by the upload_expires_at field.

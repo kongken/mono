@@ -2,7 +2,6 @@ package application
 
 import (
 	"context"
-	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -10,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/kongken/mono/internal/platform/blobstore"
 	"github.com/kongken/mono/internal/platform/httpx"
 	"github.com/kongken/mono/internal/tripmap/config"
 	"github.com/kongken/mono/internal/tripmap/ent"
@@ -31,7 +29,6 @@ const (
 	// carries the share ID and version, and is only read after the share was
 	// looked up and found public, so it never keeps a revoked page reachable.
 	ogCacheTTL       = 10 * time.Minute
-	sharePhotoMax    = 12 << 20
 	shareRenderLimit = 2
 )
 
@@ -190,7 +187,12 @@ func (p *SharePublic) csp() string {
 	if p.cfg.Share.HTMLCSP != "" {
 		return p.cfg.Share.HTMLCSP
 	}
-	return "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; frame-ancestors 'none'"
+	img := "'self' data: blob:"
+	if origin := strings.TrimRight(p.cfg.Share.FileOrigin, "/"); origin != "" {
+		// Photos are redirects to short-lived addresses of the file service; the page may load from that origin only.
+		img += " " + origin
+	}
+	return "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src " + img + "; connect-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; frame-ancestors 'none'"
 }
 
 // Page serves /s/<token>: the application's index with Open Graph tags.
@@ -276,54 +278,35 @@ func (p *SharePublic) Image(w http.ResponseWriter, r *http.Request, token string
 	_, _ = w.Write(img)
 }
 
-// Photo serves /api/share/<token>/photos/<handle>?size=thumb|full. Each request
-// re-checks the media row, so a deleted photo is gone at once.
-func (p *SharePublic) Photo(w http.ResponseWriter, r *http.Request, token, handle string) {
+// PhotoRef validates a public photo request (/api/share/<token>/photos/<handle>?size=thumb|full) and names the
+// file to show. Each request re-checks the media row, so a deleted photo is gone at once. Tripmap holds no
+// bytes: the BFF turns the file_ref into a short-lived signed address and redirects to it. When the photo
+// cannot be shown the miss or error response has already been written to w and ok is false.
+func (p *SharePublic) PhotoRef(w http.ResponseWriter, r *http.Request, token, handle string) (fileRef, size string, ok bool) {
 	st, row, payload, ok := p.resolve(w, r, token, "share-photo", limitOr(p.cfg.Share.PhotoRatePerMinute, sharePhotoLimit))
 	if !ok {
-		return
+		return "", "", false
 	}
-	size := r.URL.Query().Get("size")
+	size = r.URL.Query().Get("size")
 	if size == "" {
 		size = "thumb"
 	}
 	mediaID, listed := payload.Photos[handle]
 	if !listed || (size != "thumb" && size != "full") || !payload.Content.Fields.Photos {
 		p.miss(w, r, st)
-		return
+		return "", "", false
 	}
 	media, err := st.DB.MediaObject.Query().Where(mediaobject.ID(mediaID), mediaobject.UserID(row.UserID), mediaobject.StatusEQ(mediaobject.StatusReady),
 		mediaobject.ContentType("image/jpeg"), mediaobject.WidthGT(0)).Only(r.Context())
 	if ent.IsNotFound(err) {
 		p.miss(w, r, st)
-		return
+		return "", "", false
 	}
-	if err != nil || st.Blobs == nil {
-		plain(w, http.StatusServiceUnavailable, false)
-		return
-	}
-	key := media.ObjectKey
-	if size == "thumb" {
-		key = media.ThumbnailKey
-	}
-	body, err := st.Blobs.Get(r.Context(), key)
 	if err != nil {
-		if errors.Is(err, blobstore.ErrNotFound) {
-			p.miss(w, r, st)
-			return
-		}
 		plain(w, http.StatusServiceUnavailable, false)
-		return
+		return "", "", false
 	}
-	defer body.Close()
-	h := w.Header()
-	secure(h)
-	h.Set("Content-Type", "image/jpeg")
-	h.Set("Content-Disposition", "inline")
-	h.Set("X-Robots-Tag", "noindex, nofollow")
-	h.Set("Content-Security-Policy", "default-src 'none'")
-	h.Set("Cross-Origin-Resource-Policy", "cross-origin")
-	_, _ = io.Copy(w, io.LimitReader(body, sharePhotoMax))
+	return media.FileRef, size, true
 }
 
 // SplitSharePath splits the part of a public path after its prefix into a token

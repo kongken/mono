@@ -314,7 +314,7 @@ func (h *Handlers) publicAPI(clients *upstream.Clients) (http.Handler, error) {
 			}
 		}
 		if conn != nil {
-			bfftripmap.MountRPC(mux, conn, opts)
+			bfftripmap.MountRPC(mux, conn, h.files.Load(), h.releaser(), opts)
 		}
 		if metroConn := clients.Conn(bffmetro.Service); metroConn != nil {
 			bffmetro.MountRPC(mux, metroConn, opts)
@@ -471,7 +471,7 @@ func (h *Handlers) mountPublicHTTP(r *gin.Engine) {
 	if res := h.resources.Load(); res != nil {
 		limiter = ratelimit.New(res.Redis, res.KeyPrefix)
 	}
-	bfftripmap.MountPublicHTTP(r, conn, limiter, h.cfg.ClientIPHeader)
+	bfftripmap.MountPublicHTTP(r, conn, h.files.Load(), limiter, h.cfg.ClientIPHeader)
 }
 
 func (h *Handlers) Shutdown() error {

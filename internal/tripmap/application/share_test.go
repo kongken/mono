@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -23,6 +24,7 @@ import (
 	"github.com/redis/go-redis/v9"
 	"github.com/kongken/mono/internal/platform/health"
 	"github.com/kongken/mono/internal/platform/httpx"
+	"github.com/kongken/mono/internal/platform/rpcauth"
 	"github.com/kongken/mono/internal/tripmap/app"
 	"github.com/kongken/mono/internal/tripmap/application"
 	"github.com/kongken/mono/internal/tripmap/config"
@@ -44,10 +46,11 @@ const (
 )
 
 // shareEnv runs the real routes (Gin, interceptor, share handlers) over an
-// isolated PostgreSQL schema and Redis prefix, with an in-memory object store.
+// isolated PostgreSQL schema and Redis prefix. Tripmap holds no object storage: a public photo request
+// resolves to a file reference, which the BFF turns into a redirect (see the e2e share chain).
 type shareEnv struct {
 	*env
-	mem       *mediaMemory
+	public    *application.SharePublic
 	server    *httptest.Server
 	share     tripmapv1connect.ShareServiceClient
 	index     *httptest.Server
@@ -75,13 +78,11 @@ func newShareEnv(t *testing.T, mutate ...func(*config.AppConfig)) *shareEnv {
 		c.Share = config.ShareConfig{PublicBaseURL: shareBase, AppIndexURL: se.index.URL + "/"}
 	}}, mutate...)
 	se.env = newEnv(t, mutators...)
-	se.mem = &mediaMemory{files: map[string][]byte{}}
-	se.store.Blobs = se.mem
 	rdb, ok := se.store.Redis.(*redis.Client)
 	if !ok {
 		t.Fatal("test Redis is not a client")
 	}
-	se.resources = &app.Resources{DB: se.store.DB, Redis: rdb, Blobs: se.mem, KeyPrefix: se.store.KeyPrefix,
+	se.resources = &app.Resources{DB: se.store.DB, Redis: rdb, KeyPrefix: se.store.KeyPrefix,
 		Health: health.New(health.Probe{Name: "test", Check: func(context.Context) error { return nil }})}
 	se.handlers = app.New(se.cfg)
 	se.handlers.SetResources(se.resources)
@@ -95,7 +96,8 @@ func newShareEnv(t *testing.T, mutate ...func(*config.AppConfig)) *shareEnv {
 	api := router.Group("/api", httpx.CORS(func() []string { return se.cfg.Auth.CORSAllowedOrigins }, "X-Tripmap-Schema", "X-Tripmap-Regions"))
 	path, handler := tripmapv1connect.NewShareServiceHandler(application.NewShareService(se.cfg, se.handlers, index), opts)
 	api.Any(path+"*path", gin.WrapH(http.StripPrefix("/api", handler)))
-	app.MountShare(router, api, application.NewSharePublic(se.cfg, se.handlers))
+	se.public = application.NewSharePublic(se.cfg, se.handlers)
+	app.MountShare(router, api, se.public)
 	se.server = httptest.NewServer(router)
 	t.Cleanup(se.server.Close)
 	se.share = tripmapv1connect.NewShareServiceClient(se.server.Client(), se.server.URL+"/api")
@@ -108,8 +110,39 @@ type response struct {
 	body   []byte
 }
 
+// photoPath matches /api/share/<token>/photos/<handle>[?size=...], which the BFF serves (a redirect to a signed
+// address); Tripmap only resolves it to a file reference.
+var photoPath = regexp.MustCompile(`^/api/share/([^/]+)/photos/([^/?]+)(?:\?size=(.*))?$`)
+
+// resolvePhoto plays the BFF's part for a public photo: Tripmap's answer is either the HTTP response to send or
+// the file to redirect to.
+func (se *shareEnv) resolvePhoto(m []string, headers ...string) response {
+	ip := "127.0.0.1"
+	for i := 0; i+1 < len(headers); i += 2 {
+		if headers[i] == "X-Real-IP" {
+			ip = headers[i+1]
+		}
+	}
+	ctx := rpcauth.WithCall(context.Background(), rpcauth.Call{ClientIP: ip})
+	out, err := application.SharePublicGRPC(se.public).ResolveSharePhoto(ctx, &tripmapv1.ResolveSharePhotoRequest{Token: m[1], Handle: m[2], Size: m[3]})
+	if err != nil {
+		se.t.Fatal(err)
+	}
+	if out.GetFileRef() == "" {
+		h := http.Header{}
+		for k, v := range out.GetHttp().GetHeaders() {
+			h.Set(k, v)
+		}
+		return response{int(out.GetHttp().GetStatus()), h, out.GetHttp().GetBody()}
+	}
+	return response{http.StatusFound, http.Header{"Location": {"https://files.example/" + out.GetFileRef() + "?size=" + out.GetSize()}}, nil}
+}
+
 func (se *shareEnv) get(path string, headers ...string) response {
 	se.t.Helper()
+	if m := photoPath.FindStringSubmatch(path); m != nil {
+		return se.resolvePhoto(m, headers...)
+	}
 	req, err := http.NewRequest(http.MethodGet, se.server.URL+path, nil)
 	if err != nil {
 		se.t.Fatal(err)
@@ -182,20 +215,14 @@ func (se *shareEnv) publish(token string, s *tripmapv1.ShareSettings) *tripmapv1
 
 func (se *shareEnv) uploadPhoto(token, tripID string) string {
 	se.t.Helper()
-	ctx := context.Background()
-	data := photo(se.t)
-	r := preparePhoto(data)
+	r := preparePhoto(photo(se.t))
 	r.TripId = tripID
-	res, err := se.media.PrepareUpload(ctx, bearer(token, r))
+	res, err := se.media.ReserveMedia(context.Background(), bearer(token, r))
 	if err != nil {
 		se.t.Fatal(err)
 	}
 	id := res.Msg.Media.Id
-	m := se.store.DB.MediaObject.GetX(ctx, id)
-	if err = se.mem.Put(ctx, m.UploadKey, bytes.NewReader(data), int64(len(data)), "image/png"); err != nil {
-		se.t.Fatal(err)
-	}
-	if _, err = se.media.CompleteUpload(ctx, bearer(token, &tripmapv1.CompleteUploadRequest{Id: id})); err != nil {
+	if _, err = se.media.ConfirmMediaReady(context.Background(), bearer(token, confirmPhoto(id, r.FileRef))); err != nil {
 		se.t.Fatal(err)
 	}
 	return id
@@ -585,7 +612,11 @@ func TestShareRevocationClosesEveryRouteWithOneUniform404(t *testing.T) {
 		}
 	}
 	for name, path := range routes(id) {
-		if res := se.get(path); res.status != 200 {
+		want := 200
+		if name == "thumb" || name == "full" {
+			want = http.StatusFound // the BFF redirects a photo to a signed address
+		}
+		if res := se.get(path); res.status != want {
 			t.Fatalf("%s before revoke: %d", name, res.status)
 		}
 	}
@@ -641,17 +672,15 @@ func TestSharePhotosAreChosenOneByOneAndStayRevocable(t *testing.T) {
 	unchosen := se.uploadPhoto(tok, "")
 	foreign := se.uploadPhoto(other, "")
 	// A PDF is never shareable; neither are other people's or unknown photos.
-	pdf := []byte("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF")
-	res, err := se.media.PrepareUpload(ctx, bearer(tok, &tripmapv1.PrepareUploadRequest{RegionCode: "330100", Filename: "ticket.pdf", ContentType: "application/pdf", SizeBytes: int64(len(pdf)), UploadId: uuid.NewString()}))
+	pdfReq := &tripmapv1.ReserveMediaRequest{RegionCode: "330100", EntryRef: "ent_00000000000000000000000000", Filename: "ticket.pdf", ContentType: "application/pdf", SizeBytes: 44, UploadId: uuid.NewString(), FileRef: newFileRef()}
+	res, err := se.media.ReserveMedia(ctx, bearer(tok, pdfReq))
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := se.store.DB.MediaObject.GetX(ctx, res.Msg.Media.Id)
-	_ = se.mem.Put(ctx, m.UploadKey, bytes.NewReader(pdf), int64(len(pdf)), "application/pdf")
-	if _, err = se.media.CompleteUpload(ctx, bearer(tok, &tripmapv1.CompleteUploadRequest{Id: res.Msg.Media.Id})); err != nil {
+	if _, err = se.media.ConfirmMediaReady(ctx, bearer(tok, &tripmapv1.ConfirmMediaReadyRequest{Id: res.Msg.Media.Id, FileRef: pdfReq.FileRef, ContentType: "application/pdf", Filename: "ticket.pdf", SizeBytes: 44})); err != nil {
 		t.Fatal(err)
 	}
-	pendingPhoto, err := se.media.PrepareUpload(ctx, bearer(tok, preparePhoto(photo(t))))
+	pendingPhoto, err := se.media.ReserveMedia(ctx, bearer(tok, preparePhoto(photo(t))))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -673,21 +702,13 @@ func TestSharePhotosAreChosenOneByOneAndStayRevocable(t *testing.T) {
 	}
 	assertNoSecrets(t, "data", res0.body, append(se.secrets("share_photos", chosen, unchosen), "photos/"+chosen))
 	handle := doc.Cities[0].Trips[0].Photos[0].ID
+	chosenFile := se.store.DB.MediaObject.GetX(ctx, chosen).FileRef
 	thumb := se.get("/api/share/" + id + "/photos/" + handle)
-	cfg, err := jpegConfig(thumb.body)
-	if thumb.status != 200 || thumb.header.Get("Content-Type") != "image/jpeg" || err != nil || cfg == 0 {
-		t.Fatalf("thumb %d %v %v", thumb.status, thumb.header, err)
+	if thumb.status != http.StatusFound || thumb.header.Get("Location") != "https://files.example/"+chosenFile+"?size=thumb" || len(thumb.body) != 0 {
+		t.Fatalf("thumb %d %v", thumb.status, thumb.header)
 	}
-	for h, want := range map[string]string{"Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "Content-Security-Policy": "default-src 'none'", "X-Content-Type-Options": "nosniff"} {
-		if thumb.header.Get(h) != want {
-			t.Errorf("photo header %s = %q", h, thumb.header.Get(h))
-		}
-	}
-	if strings.Contains(thumb.header.Get("Content-Disposition"), "西湖") {
-		t.Fatal("file name leaked")
-	}
-	if full := se.get("/api/share/" + id + "/photos/" + handle + "?size=full"); full.status != 200 {
-		t.Fatalf("full %d", full.status)
+	if full := se.get("/api/share/" + id + "/photos/" + handle + "?size=full"); full.status != http.StatusFound || full.header.Get("Location") != "https://files.example/"+chosenFile+"?size=full" {
+		t.Fatalf("full %d %v", full.status, full.header)
 	}
 	reference := se.get("/s/" + strings.Repeat("Z", 43))
 	for name, path := range map[string]string{
@@ -699,11 +720,10 @@ func TestSharePhotosAreChosenOneByOneAndStayRevocable(t *testing.T) {
 	// Tokens of other shares never resolve this share's handles.
 	otherInfo := se.publish(other, settings("link", true, false, false, false))
 	uniform(t, "handle on another share", se.get("/api/share/"+tokenOf(otherInfo.Url)+"/photos/"+handle), reference)
-	// Deleting the photo closes the share path at once, even with storage down.
-	se.mem.fail = true
-	_, err = se.media.DeleteMedia(ctx, bearer(tok, &tripmapv1.DeleteMediaRequest{Id: chosen}))
-	wantCode(t, err, connect.CodeUnavailable)
-	se.mem.fail = false
+	// Deleting the photo closes the share path at once: the row is gone, so nothing is left to resolve.
+	if _, err = se.media.DeleteMedia(ctx, bearer(tok, &tripmapv1.DeleteMediaRequest{Id: chosen})); err != nil {
+		t.Fatal(err)
+	}
 	uniform(t, "thumb after delete", se.get("/api/share/"+id+"/photos/"+handle), reference)
 	uniform(t, "full after delete", se.get("/api/share/"+id+"/photos/"+handle+"?size=full"), reference)
 	// The page itself stays; republishing with the deleted photo is refused.
@@ -713,8 +733,7 @@ func TestSharePhotosAreChosenOneByOneAndStayRevocable(t *testing.T) {
 	version := se.get1(tok).Version
 	_, err = se.save(tok, version, settings("link", true, true, false, true, chosen), true, se.preview(tok, settings("link", false, false, false, false)).FootprintRevision)
 	wantCode(t, err, connect.CodeAborted)
-	// Nothing in the storage can be reached through a sibling: a photo uploaded
-	// later is not published until it is chosen.
+	// A photo uploaded later is not published until it is chosen.
 	late := se.uploadPhoto(tok, "")
 	if doc, _ = se.data(id); len(doc.Cities[0].Photos) != 0 {
 		t.Fatalf("a new photo appeared by itself: %+v (%s)", doc, late)
@@ -722,13 +741,6 @@ func TestSharePhotosAreChosenOneByOneAndStayRevocable(t *testing.T) {
 	if n := se.store.DB.MediaObject.Query().Where(mediaobject.ID(late)).CountX(ctx); n != 1 {
 		t.Fatal("test photo missing")
 	}
-}
-
-func jpegConfig(b []byte) (int, error) {
-	if len(b) < 3 || b[0] != 0xff || b[1] != 0xd8 {
-		return 0, io.ErrUnexpectedEOF
-	}
-	return len(b), nil
 }
 
 func TestShareSaveAndRevokeAreIdempotentOnTheExactRequest(t *testing.T) {
@@ -914,7 +926,7 @@ func TestShareRateLimitsGuessingAndFailsClosedWithoutRedis(t *testing.T) {
 	// Redis down: public routes close with 503, they never open.
 	broken := redis.NewClient(&redis.Options{Addr: "127.0.0.1:1", DialTimeout: 200 * time.Millisecond, MaxRetries: -1})
 	t.Cleanup(func() { _ = broken.Close() })
-	se.handlers.SetResources(&app.Resources{DB: se.store.DB, Redis: broken, Blobs: se.mem, KeyPrefix: se.store.KeyPrefix,
+	se.handlers.SetResources(&app.Resources{DB: se.store.DB, Redis: broken, KeyPrefix: se.store.KeyPrefix,
 		Health: se.resources.Health})
 	for _, path := range []string{"/s/" + id, "/s/" + id + "/og.png", "/api/share/" + id + "/data", "/api/share/" + id + "/photos/pxxxxxxxx"} {
 		if res := se.get(path, "X-Real-IP", "192.0.2.77"); res.status != http.StatusServiceUnavailable || bytes.Contains(res.body, []byte("og:")) {
@@ -1026,5 +1038,23 @@ func TestSharePathsNeverReachTheApplication(t *testing.T) {
 	_ = res.Body.Close()
 	if res.StatusCode == 200 {
 		t.Fatal("POST accepted")
+	}
+}
+
+// Photos are redirects to the file service, so the share page must be allowed to load images from that origin and
+// from nowhere else.
+func TestSharePageCSPAllowsOnlyTheFileOriginForImages(t *testing.T) {
+	for origin, want := range map[string]string{
+		"":                          "img-src 'self' data: blob:;",
+		"https://files.example.com": "img-src 'self' data: blob: https://files.example.com;",
+	} {
+		se := newShareEnv(t, func(c *config.AppConfig) { c.Share.FileOrigin = origin })
+		tok := se.register("share_csp")
+		se.footprint(tok)
+		info := se.publish(tok, settings("link", true, true, true, false))
+		page := se.get("/s/" + tokenOf(info.Url))
+		if csp := page.header.Get("Content-Security-Policy"); page.status != 200 || !strings.Contains(csp, want) || strings.Contains(csp, "*") {
+			t.Fatalf("origin %q: status %d, CSP %q", origin, page.status, csp)
+		}
 	}
 }

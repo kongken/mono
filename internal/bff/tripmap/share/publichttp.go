@@ -5,8 +5,10 @@ import (
 	"net/http"
 	"strings"
 
+	bfffilesrv "github.com/kongken/mono/internal/bff/filesrv"
 	"github.com/kongken/mono/internal/platform/httpx"
 	"github.com/kongken/mono/internal/platform/rpcauth"
+	filesrvv1 "github.com/kongken/mono/pkg/proto/filesrv/v1"
 	tripmapv1 "github.com/kongken/mono/pkg/proto/tripmap/v1"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -17,11 +19,18 @@ var shareMethods = []string{http.MethodGet, http.MethodHead}
 // PublicHTTP terminates public share routes at the BFF and calls tripmap gRPC.
 type PublicHTTP struct {
 	client         tripmapv1.SharePublicServiceClient
+	files          filesrvv1.FileServiceClient
 	clientIPHeader string
 }
 
-func NewPublicHTTP(client tripmapv1.SharePublicServiceClient, clientIPHeader string) *PublicHTTP {
-	return &PublicHTTP{client: client, clientIPHeader: clientIPHeader}
+// NewPublicHTTP wires the public share routes. files signs the short-lived photo addresses; without it a photo
+// request answers 503.
+func NewPublicHTTP(client tripmapv1.SharePublicServiceClient, files *bfffilesrv.Client, clientIPHeader string) *PublicHTTP {
+	p := &PublicHTTP{client: client, clientIPHeader: clientIPHeader}
+	if files != nil {
+		p.files = files.Files()
+	}
+	return p
 }
 
 func (p *PublicHTTP) Methods() []string { return shareMethods }
@@ -94,14 +103,53 @@ func (p *PublicHTTP) servePreview(w http.ResponseWriter, r *http.Request, token 
 	})
 }
 
+// servePhoto lets Tripmap validate the token and the photo handle, then redirects to a short-lived signed address
+// from filesrv. The redirect is never cacheable and carries no referrer: the address is a bearer capability, and
+// a deleted photo must stop resolving at once.
 func (p *PublicHTTP) servePhoto(w http.ResponseWriter, r *http.Request, token, handle, size string) {
-	p.invoke(w, r, func(ctx context.Context) (*tripmapv1.SharePublicHTTPBody, error) {
-		out, err := p.client.GetSharePhoto(ctx, &tripmapv1.GetSharePhotoRequest{Token: token, Handle: handle, Size: size})
-		if err != nil {
-			return nil, err
+	if !contains(shareMethods, r.Method) {
+		w.Header().Set("Allow", strings.Join(shareMethods, ", "))
+		http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
+		return
+	}
+	if p.files == nil {
+		plain(w, http.StatusServiceUnavailable, false)
+		return
+	}
+	ip := httpx.ClientAddr(p.clientIPHeader, r.Header, r.RemoteAddr)
+	ctx := rpcauth.WithCall(r.Context(), rpcauth.Call{ClientIP: ip})
+	out, err := p.client.ResolveSharePhoto(ctx, &tripmapv1.ResolveSharePhotoRequest{Token: token, Handle: handle, Size: size})
+	if err != nil {
+		if status.Code(err) == codes.ResourceExhausted {
+			plain(w, http.StatusTooManyRequests, true)
+			return
 		}
-		return out.GetHttp(), nil
-	})
+		plain(w, http.StatusServiceUnavailable, false)
+		return
+	}
+	if out.GetFileRef() == "" {
+		writePublicHTTP(w, r, out.GetHttp())
+		return
+	}
+	variant := filesrvv1.FileVariant_FILE_VARIANT_ORIGINAL
+	if out.GetSize() == "thumb" {
+		variant = filesrvv1.FileVariant_FILE_VARIANT_THUMBNAIL
+	}
+	d, err := p.files.IssueAuthorizedDownload(ctx, &filesrvv1.IssueAuthorizedDownloadRequest{FileRef: out.GetFileRef(), Variant: variant})
+	if err != nil {
+		if status.Code(err) == codes.NotFound {
+			plain(w, http.StatusNotFound, false)
+			return
+		}
+		plain(w, http.StatusServiceUnavailable, false)
+		return
+	}
+	h := w.Header()
+	h.Set("Cache-Control", "no-store")
+	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("X-Robots-Tag", "noindex, nofollow")
+	h.Set("Location", d.GetUrl())
+	w.WriteHeader(http.StatusFound)
 }
 
 type grpcCall func(context.Context) (*tripmapv1.SharePublicHTTPBody, error)

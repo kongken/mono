@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -186,7 +187,7 @@ func TestRetiredRegionUpgradePreservesTripIDsMediaAndSnapshotBytes(t *testing.T)
 	client, snapshots, footprints := serveRegionIndex(t, e, idx)
 	ctx := t.Context()
 	visit := regionCity(t, e, u.ID, "old-hangzhou", "旧杭州", "330000")
-	media, err := e.store.DB.MediaObject.Create().SetUserID(u.ID).SetPublicRef("med_" + uuid.NewString()).SetEntryPublicRef("ent_" + uuid.NewString()).SetRevision(1).SetRegionCode(visit.RegionCode).SetTripID("legacy-old-hangzhou").SetObjectKey("region-test/" + u.ID).SetContentType("image/jpeg").SetSizeBytes(3).SetStatus(mediaobject.StatusReady).Save(ctx)
+	media, err := e.store.DB.MediaObject.Create().SetUserID(u.ID).SetPublicRef("med_" + uuid.NewString()).SetEntryPublicRef("ent_" + uuid.NewString()).SetRevision(1).SetRegionCode(visit.RegionCode).SetTripID("legacy-old-hangzhou").SetFileRef("fil_region" + strings.ReplaceAll(u.ID, "-", "")).SetContentType("image/jpeg").SetSizeBytes(3).SetStatus(mediaobject.StatusReady).Save(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,7 +211,7 @@ func TestRetiredRegionUpgradePreservesTripIDsMediaAndSnapshotBytes(t *testing.T)
 		t.Fatalf("trip: %v %v", journey, err)
 	}
 	file, _ := e.store.DB.MediaObject.Get(ctx, media.ID)
-	if file.RegionCode != "330100" || file.TripID != media.TripID || file.ObjectKey != media.ObjectKey || file.UploadKey != media.UploadKey {
+	if file.RegionCode != "330100" || file.TripID != media.TripID || file.FileRef != media.FileRef {
 		t.Fatal("media references or blob keys changed")
 	}
 	old, _ := e.store.DB.Snapshot.Get(ctx, applied.Msg.SnapshotId)
@@ -330,7 +331,7 @@ func TestRegionUpgradeOrphanMediaReferences(t *testing.T) {
 	idx := retiredIndex(t)
 	client, _, _ := serveRegionIndex(t, e, idx)
 	ctx := t.Context()
-	media, err := e.store.DB.MediaObject.Create().SetUserID(u.ID).SetPublicRef("med_" + uuid.NewString()).SetEntryPublicRef("ent_" + uuid.NewString()).SetRevision(1).SetRegionCode("old-hangzhou").SetObjectKey("orphan-region/" + u.ID).SetContentType("application/pdf").SetSizeBytes(2).Save(ctx)
+	media, err := e.store.DB.MediaObject.Create().SetUserID(u.ID).SetPublicRef("med_" + uuid.NewString()).SetEntryPublicRef("ent_" + uuid.NewString()).SetRevision(1).SetRegionCode("old-hangzhou").SetFileRef("fil_orphan" + strings.ReplaceAll(u.ID, "-", "")).SetContentType("application/pdf").SetSizeBytes(2).Save(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -343,7 +344,7 @@ func TestRegionUpgradeOrphanMediaReferences(t *testing.T) {
 		t.Fatalf("orphan upgrade: %v %v", result, err)
 	}
 	file, _ := e.store.DB.MediaObject.Get(ctx, media.ID)
-	if file.RegionCode != "330100" || file.ObjectKey != media.ObjectKey {
+	if file.RegionCode != "330100" || file.FileRef != media.FileRef {
 		t.Fatal("lost orphan media")
 	}
 	account, _ := e.store.DB.User.Get(ctx, u.ID)

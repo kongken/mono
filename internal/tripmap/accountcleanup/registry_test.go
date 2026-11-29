@@ -9,8 +9,7 @@ import (
 )
 
 // TestUserEdgeRegistry ensures every User edge in ent/schema still has a cleanup
-// story: ON DELETE CASCADE via users row delete and/or cutPublicAccess /
-// purgeObjectStorage. Update this test when internal/tripmap/ent/schema/*.go
+// story: ON DELETE CASCADE via users row delete and/or cutPublicAccess. Update this test when internal/tripmap/ent/schema/*.go
 // User.Edges() changes.
 func TestUserEdgeRegistry(t *testing.T) {
 	t.Helper()
@@ -37,7 +36,7 @@ func TestUserEdgeRegistry(t *testing.T) {
 		"share": true, "sent_friendships": true, "received_friendships": true,
 		"owned_shared_trips": true, "trip_memberships": true, "itineraries": true,
 	}
-	// MediaCleanup is not a User edge; staging keys are purged by media maintenance.
+	// Attachment files are not Tripmap's: filesrv removes them in its own DeleteAccountData step.
 	wantTypes := map[string]bool{
 		"CityVisit": true, "Trip": true, "ProvinceMark": true, "MediaObject": true,
 		"FootprintChange": true, "SyncReceipt": true, "Snapshot": true,

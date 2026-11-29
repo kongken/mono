@@ -1543,7 +1543,7 @@ func (s *CollaborationService) ListSharedTripMedia(ctx context.Context, req *con
 	return connect.NewResponse(&tripmapv1.ListSharedTripMediaResponse{Media: items}), nil
 }
 
-func (s *CollaborationService) ReadSharedTripMedia(ctx context.Context, req *connect.Request[tripmapv1.ReadSharedTripMediaRequest]) (*connect.Response[tripmapv1.ReadSharedTripMediaResponse], error) {
+func (s *CollaborationService) AuthorizeSharedTripMediaRead(ctx context.Context, req *connect.Request[tripmapv1.AuthorizeSharedTripMediaReadRequest]) (*connect.Response[tripmapv1.AuthorizeSharedTripMediaReadResponse], error) {
 	st, p, err := mediaStore(ctx, s.src)
 	if err != nil {
 		return nil, err
@@ -1594,33 +1594,14 @@ func (s *CollaborationService) ReadSharedTripMedia(ctx context.Context, req *con
 	if !allowedUploader || mRow.TripID != expectedTripID {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("media not found"))
 	}
-	key, mime := mRow.ObjectKey, mRow.ContentType
+	mime := mRow.ContentType
 	if req.Msg.GetThumbnail() {
 		if mRow.Width == 0 {
 			return nil, invalid("attachment has no thumbnail")
 		}
-		key, mime = mRow.ThumbnailKey, "image/jpeg"
+		mime = "image/jpeg"
 	}
-	if url := st.Storage.MediaURL(key); url != "" {
-		res := connect.NewResponse(&tripmapv1.ReadSharedTripMediaResponse{Url: url, ContentType: mime, Filename: mRow.Filename})
-		res.Header().Set("Cache-Control", "no-store")
-		return res, nil
-	}
-
-	r, err := st.Blobs.Get(ctx, key)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeUnavailable, errors.New("media unavailable"))
-	}
-	defer r.Close()
-	data, err := boundedMedia(r)
-	if err != nil {
-		return nil, internalError(err)
-	}
-	res := connect.NewResponse(&tripmapv1.ReadSharedTripMediaResponse{
-		Data:        data,
-		ContentType: mime,
-		Filename:    mRow.Filename,
-	})
+	res := connect.NewResponse(&tripmapv1.AuthorizeSharedTripMediaReadResponse{FileRef: mRow.FileRef, ContentType: mime, Filename: mRow.Filename})
 	res.Header().Set("Cache-Control", "no-store")
 	return res, nil
 }

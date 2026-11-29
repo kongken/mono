@@ -16,7 +16,6 @@ import (
 	"github.com/kongken/mono/internal/tripmap/ent/footprintchange"
 	"github.com/kongken/mono/internal/tripmap/ent/friendship"
 	"github.com/kongken/mono/internal/tripmap/ent/itinerary"
-	"github.com/kongken/mono/internal/tripmap/ent/mediacleanup"
 	"github.com/kongken/mono/internal/tripmap/ent/mediadeletereceipt"
 	"github.com/kongken/mono/internal/tripmap/ent/mediaobject"
 	"github.com/kongken/mono/internal/tripmap/ent/notificationdelivery"
@@ -98,7 +97,6 @@ func checkColumn(t, c string) error {
 			footprintchange.Table:      footprintchange.ValidColumn,
 			friendship.Table:           friendship.ValidColumn,
 			itinerary.Table:            itinerary.ValidColumn,
-			mediacleanup.Table:         mediacleanup.ValidColumn,
 			mediadeletereceipt.Table:   mediadeletereceipt.ValidColumn,
 			mediaobject.Table:          mediaobject.ValidColumn,
 			notificationdelivery.Table: notificationdelivery.ValidColumn,

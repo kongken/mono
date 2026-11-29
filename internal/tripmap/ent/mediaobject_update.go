@@ -42,16 +42,16 @@ func (_u *MediaObjectUpdate) SetNillableEntryPublicRef(v *string) *MediaObjectUp
 	return _u
 }
 
-// SetObjectKey sets the "object_key" field.
-func (_u *MediaObjectUpdate) SetObjectKey(v string) *MediaObjectUpdate {
-	_u.mutation.SetObjectKey(v)
+// SetFileRef sets the "file_ref" field.
+func (_u *MediaObjectUpdate) SetFileRef(v string) *MediaObjectUpdate {
+	_u.mutation.SetFileRef(v)
 	return _u
 }
 
-// SetNillableObjectKey sets the "object_key" field if the given value is not nil.
-func (_u *MediaObjectUpdate) SetNillableObjectKey(v *string) *MediaObjectUpdate {
+// SetNillableFileRef sets the "file_ref" field if the given value is not nil.
+func (_u *MediaObjectUpdate) SetNillableFileRef(v *string) *MediaObjectUpdate {
 	if v != nil {
-		_u.SetObjectKey(*v)
+		_u.SetFileRef(*v)
 	}
 	return _u
 }
@@ -178,34 +178,6 @@ func (_u *MediaObjectUpdate) SetRequestHash(v string) *MediaObjectUpdate {
 func (_u *MediaObjectUpdate) SetNillableRequestHash(v *string) *MediaObjectUpdate {
 	if v != nil {
 		_u.SetRequestHash(*v)
-	}
-	return _u
-}
-
-// SetUploadKey sets the "upload_key" field.
-func (_u *MediaObjectUpdate) SetUploadKey(v string) *MediaObjectUpdate {
-	_u.mutation.SetUploadKey(v)
-	return _u
-}
-
-// SetNillableUploadKey sets the "upload_key" field if the given value is not nil.
-func (_u *MediaObjectUpdate) SetNillableUploadKey(v *string) *MediaObjectUpdate {
-	if v != nil {
-		_u.SetUploadKey(*v)
-	}
-	return _u
-}
-
-// SetThumbnailKey sets the "thumbnail_key" field.
-func (_u *MediaObjectUpdate) SetThumbnailKey(v string) *MediaObjectUpdate {
-	_u.mutation.SetThumbnailKey(v)
-	return _u
-}
-
-// SetNillableThumbnailKey sets the "thumbnail_key" field if the given value is not nil.
-func (_u *MediaObjectUpdate) SetNillableThumbnailKey(v *string) *MediaObjectUpdate {
-	if v != nil {
-		_u.SetThumbnailKey(*v)
 	}
 	return _u
 }
@@ -340,9 +312,9 @@ func (_u *MediaObjectUpdate) check() error {
 			return &ValidationError{Name: "entry_public_ref", err: fmt.Errorf(`ent: validator failed for field "MediaObject.entry_public_ref": %w`, err)}
 		}
 	}
-	if v, ok := _u.mutation.ObjectKey(); ok {
-		if err := mediaobject.ObjectKeyValidator(v); err != nil {
-			return &ValidationError{Name: "object_key", err: fmt.Errorf(`ent: validator failed for field "MediaObject.object_key": %w`, err)}
+	if v, ok := _u.mutation.FileRef(); ok {
+		if err := mediaobject.FileRefValidator(v); err != nil {
+			return &ValidationError{Name: "file_ref", err: fmt.Errorf(`ent: validator failed for field "MediaObject.file_ref": %w`, err)}
 		}
 	}
 	if v, ok := _u.mutation.ContentType(); ok {
@@ -396,8 +368,8 @@ func (_u *MediaObjectUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	if value, ok := _u.mutation.EntryPublicRef(); ok {
 		_spec.SetField(mediaobject.FieldEntryPublicRef, field.TypeString, value)
 	}
-	if value, ok := _u.mutation.ObjectKey(); ok {
-		_spec.SetField(mediaobject.FieldObjectKey, field.TypeString, value)
+	if value, ok := _u.mutation.FileRef(); ok {
+		_spec.SetField(mediaobject.FieldFileRef, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.ContentType(); ok {
 		_spec.SetField(mediaobject.FieldContentType, field.TypeString, value)
@@ -428,12 +400,6 @@ func (_u *MediaObjectUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	}
 	if value, ok := _u.mutation.RequestHash(); ok {
 		_spec.SetField(mediaobject.FieldRequestHash, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.UploadKey(); ok {
-		_spec.SetField(mediaobject.FieldUploadKey, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.ThumbnailKey(); ok {
-		_spec.SetField(mediaobject.FieldThumbnailKey, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.UploadExpiresAt(); ok {
 		_spec.SetField(mediaobject.FieldUploadExpiresAt, field.TypeTime, value)
@@ -493,16 +459,16 @@ func (_u *MediaObjectUpdateOne) SetNillableEntryPublicRef(v *string) *MediaObjec
 	return _u
 }
 
-// SetObjectKey sets the "object_key" field.
-func (_u *MediaObjectUpdateOne) SetObjectKey(v string) *MediaObjectUpdateOne {
-	_u.mutation.SetObjectKey(v)
+// SetFileRef sets the "file_ref" field.
+func (_u *MediaObjectUpdateOne) SetFileRef(v string) *MediaObjectUpdateOne {
+	_u.mutation.SetFileRef(v)
 	return _u
 }
 
-// SetNillableObjectKey sets the "object_key" field if the given value is not nil.
-func (_u *MediaObjectUpdateOne) SetNillableObjectKey(v *string) *MediaObjectUpdateOne {
+// SetNillableFileRef sets the "file_ref" field if the given value is not nil.
+func (_u *MediaObjectUpdateOne) SetNillableFileRef(v *string) *MediaObjectUpdateOne {
 	if v != nil {
-		_u.SetObjectKey(*v)
+		_u.SetFileRef(*v)
 	}
 	return _u
 }
@@ -629,34 +595,6 @@ func (_u *MediaObjectUpdateOne) SetRequestHash(v string) *MediaObjectUpdateOne {
 func (_u *MediaObjectUpdateOne) SetNillableRequestHash(v *string) *MediaObjectUpdateOne {
 	if v != nil {
 		_u.SetRequestHash(*v)
-	}
-	return _u
-}
-
-// SetUploadKey sets the "upload_key" field.
-func (_u *MediaObjectUpdateOne) SetUploadKey(v string) *MediaObjectUpdateOne {
-	_u.mutation.SetUploadKey(v)
-	return _u
-}
-
-// SetNillableUploadKey sets the "upload_key" field if the given value is not nil.
-func (_u *MediaObjectUpdateOne) SetNillableUploadKey(v *string) *MediaObjectUpdateOne {
-	if v != nil {
-		_u.SetUploadKey(*v)
-	}
-	return _u
-}
-
-// SetThumbnailKey sets the "thumbnail_key" field.
-func (_u *MediaObjectUpdateOne) SetThumbnailKey(v string) *MediaObjectUpdateOne {
-	_u.mutation.SetThumbnailKey(v)
-	return _u
-}
-
-// SetNillableThumbnailKey sets the "thumbnail_key" field if the given value is not nil.
-func (_u *MediaObjectUpdateOne) SetNillableThumbnailKey(v *string) *MediaObjectUpdateOne {
-	if v != nil {
-		_u.SetThumbnailKey(*v)
 	}
 	return _u
 }
@@ -804,9 +742,9 @@ func (_u *MediaObjectUpdateOne) check() error {
 			return &ValidationError{Name: "entry_public_ref", err: fmt.Errorf(`ent: validator failed for field "MediaObject.entry_public_ref": %w`, err)}
 		}
 	}
-	if v, ok := _u.mutation.ObjectKey(); ok {
-		if err := mediaobject.ObjectKeyValidator(v); err != nil {
-			return &ValidationError{Name: "object_key", err: fmt.Errorf(`ent: validator failed for field "MediaObject.object_key": %w`, err)}
+	if v, ok := _u.mutation.FileRef(); ok {
+		if err := mediaobject.FileRefValidator(v); err != nil {
+			return &ValidationError{Name: "file_ref", err: fmt.Errorf(`ent: validator failed for field "MediaObject.file_ref": %w`, err)}
 		}
 	}
 	if v, ok := _u.mutation.ContentType(); ok {
@@ -877,8 +815,8 @@ func (_u *MediaObjectUpdateOne) sqlSave(ctx context.Context) (_node *MediaObject
 	if value, ok := _u.mutation.EntryPublicRef(); ok {
 		_spec.SetField(mediaobject.FieldEntryPublicRef, field.TypeString, value)
 	}
-	if value, ok := _u.mutation.ObjectKey(); ok {
-		_spec.SetField(mediaobject.FieldObjectKey, field.TypeString, value)
+	if value, ok := _u.mutation.FileRef(); ok {
+		_spec.SetField(mediaobject.FieldFileRef, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.ContentType(); ok {
 		_spec.SetField(mediaobject.FieldContentType, field.TypeString, value)
@@ -909,12 +847,6 @@ func (_u *MediaObjectUpdateOne) sqlSave(ctx context.Context) (_node *MediaObject
 	}
 	if value, ok := _u.mutation.RequestHash(); ok {
 		_spec.SetField(mediaobject.FieldRequestHash, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.UploadKey(); ok {
-		_spec.SetField(mediaobject.FieldUploadKey, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.ThumbnailKey(); ok {
-		_spec.SetField(mediaobject.FieldThumbnailKey, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.UploadExpiresAt(); ok {
 		_spec.SetField(mediaobject.FieldUploadExpiresAt, field.TypeTime, value)

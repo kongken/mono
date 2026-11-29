@@ -21,7 +21,9 @@ var shareMethods = []string{http.MethodGet, http.MethodHead}
 //	GET /s/<token>                         HTML with Open Graph tags
 //	GET /s/<token>/og.png                  preview image
 //	GET /api/share/<token>/data            public JSON
-//	GET /api/share/<token>/photos/<handle> a chosen photo
+//
+// Photos are not served here: Tripmap holds no bytes. The BFF answers
+// /api/share/<token>/photos/<handle> with a redirect to a short-lived address from filesrv.
 //
 // Every other path below those prefixes is the same uniform 404, so nothing under
 // /s/ can fall through to a personal map.
@@ -45,8 +47,6 @@ func mountShare(r *gin.Engine, api *gin.RouterGroup, public *application.SharePu
 		switch {
 		case token != "" && len(tail) == 1 && tail[0] == "data":
 			public.Data(c.Writer, c.Request, token)
-		case token != "" && len(tail) == 2 && tail[0] == "photos":
-			public.Photo(c.Writer, c.Request, token, tail[1])
 		default:
 			public.NotFound(c.Writer)
 		}

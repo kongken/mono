@@ -42,9 +42,9 @@ func (_c *MediaObjectCreate) SetEntryPublicRef(v string) *MediaObjectCreate {
 	return _c
 }
 
-// SetObjectKey sets the "object_key" field.
-func (_c *MediaObjectCreate) SetObjectKey(v string) *MediaObjectCreate {
-	_c.mutation.SetObjectKey(v)
+// SetFileRef sets the "file_ref" field.
+func (_c *MediaObjectCreate) SetFileRef(v string) *MediaObjectCreate {
+	_c.mutation.SetFileRef(v)
 	return _c
 }
 
@@ -140,34 +140,6 @@ func (_c *MediaObjectCreate) SetRequestHash(v string) *MediaObjectCreate {
 func (_c *MediaObjectCreate) SetNillableRequestHash(v *string) *MediaObjectCreate {
 	if v != nil {
 		_c.SetRequestHash(*v)
-	}
-	return _c
-}
-
-// SetUploadKey sets the "upload_key" field.
-func (_c *MediaObjectCreate) SetUploadKey(v string) *MediaObjectCreate {
-	_c.mutation.SetUploadKey(v)
-	return _c
-}
-
-// SetNillableUploadKey sets the "upload_key" field if the given value is not nil.
-func (_c *MediaObjectCreate) SetNillableUploadKey(v *string) *MediaObjectCreate {
-	if v != nil {
-		_c.SetUploadKey(*v)
-	}
-	return _c
-}
-
-// SetThumbnailKey sets the "thumbnail_key" field.
-func (_c *MediaObjectCreate) SetThumbnailKey(v string) *MediaObjectCreate {
-	_c.mutation.SetThumbnailKey(v)
-	return _c
-}
-
-// SetNillableThumbnailKey sets the "thumbnail_key" field if the given value is not nil.
-func (_c *MediaObjectCreate) SetNillableThumbnailKey(v *string) *MediaObjectCreate {
-	if v != nil {
-		_c.SetThumbnailKey(*v)
 	}
 	return _c
 }
@@ -334,14 +306,6 @@ func (_c *MediaObjectCreate) defaults() {
 		v := mediaobject.DefaultRequestHash
 		_c.mutation.SetRequestHash(v)
 	}
-	if _, ok := _c.mutation.UploadKey(); !ok {
-		v := mediaobject.DefaultUploadKey
-		_c.mutation.SetUploadKey(v)
-	}
-	if _, ok := _c.mutation.ThumbnailKey(); !ok {
-		v := mediaobject.DefaultThumbnailKey
-		_c.mutation.SetThumbnailKey(v)
-	}
 	if _, ok := _c.mutation.Width(); !ok {
 		v := mediaobject.DefaultWidth
 		_c.mutation.SetWidth(v)
@@ -389,12 +353,12 @@ func (_c *MediaObjectCreate) check() error {
 			return &ValidationError{Name: "entry_public_ref", err: fmt.Errorf(`ent: validator failed for field "MediaObject.entry_public_ref": %w`, err)}
 		}
 	}
-	if _, ok := _c.mutation.ObjectKey(); !ok {
-		return &ValidationError{Name: "object_key", err: errors.New(`ent: missing required field "MediaObject.object_key"`)}
+	if _, ok := _c.mutation.FileRef(); !ok {
+		return &ValidationError{Name: "file_ref", err: errors.New(`ent: missing required field "MediaObject.file_ref"`)}
 	}
-	if v, ok := _c.mutation.ObjectKey(); ok {
-		if err := mediaobject.ObjectKeyValidator(v); err != nil {
-			return &ValidationError{Name: "object_key", err: fmt.Errorf(`ent: validator failed for field "MediaObject.object_key": %w`, err)}
+	if v, ok := _c.mutation.FileRef(); ok {
+		if err := mediaobject.FileRefValidator(v); err != nil {
+			return &ValidationError{Name: "file_ref", err: fmt.Errorf(`ent: validator failed for field "MediaObject.file_ref": %w`, err)}
 		}
 	}
 	if _, ok := _c.mutation.ContentType(); !ok {
@@ -440,12 +404,6 @@ func (_c *MediaObjectCreate) check() error {
 	}
 	if _, ok := _c.mutation.RequestHash(); !ok {
 		return &ValidationError{Name: "request_hash", err: errors.New(`ent: missing required field "MediaObject.request_hash"`)}
-	}
-	if _, ok := _c.mutation.UploadKey(); !ok {
-		return &ValidationError{Name: "upload_key", err: errors.New(`ent: missing required field "MediaObject.upload_key"`)}
-	}
-	if _, ok := _c.mutation.ThumbnailKey(); !ok {
-		return &ValidationError{Name: "thumbnail_key", err: errors.New(`ent: missing required field "MediaObject.thumbnail_key"`)}
 	}
 	if _, ok := _c.mutation.Width(); !ok {
 		return &ValidationError{Name: "width", err: errors.New(`ent: missing required field "MediaObject.width"`)}
@@ -519,9 +477,9 @@ func (_c *MediaObjectCreate) createSpec() (*MediaObject, *sqlgraph.CreateSpec) {
 		_spec.SetField(mediaobject.FieldEntryPublicRef, field.TypeString, value)
 		_node.EntryPublicRef = value
 	}
-	if value, ok := _c.mutation.ObjectKey(); ok {
-		_spec.SetField(mediaobject.FieldObjectKey, field.TypeString, value)
-		_node.ObjectKey = value
+	if value, ok := _c.mutation.FileRef(); ok {
+		_spec.SetField(mediaobject.FieldFileRef, field.TypeString, value)
+		_node.FileRef = value
 	}
 	if value, ok := _c.mutation.ContentType(); ok {
 		_spec.SetField(mediaobject.FieldContentType, field.TypeString, value)
@@ -554,14 +512,6 @@ func (_c *MediaObjectCreate) createSpec() (*MediaObject, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.RequestHash(); ok {
 		_spec.SetField(mediaobject.FieldRequestHash, field.TypeString, value)
 		_node.RequestHash = value
-	}
-	if value, ok := _c.mutation.UploadKey(); ok {
-		_spec.SetField(mediaobject.FieldUploadKey, field.TypeString, value)
-		_node.UploadKey = value
-	}
-	if value, ok := _c.mutation.ThumbnailKey(); ok {
-		_spec.SetField(mediaobject.FieldThumbnailKey, field.TypeString, value)
-		_node.ThumbnailKey = value
 	}
 	if value, ok := _c.mutation.UploadExpiresAt(); ok {
 		_spec.SetField(mediaobject.FieldUploadExpiresAt, field.TypeTime, value)
@@ -668,15 +618,15 @@ func (u *MediaObjectUpsert) UpdateEntryPublicRef() *MediaObjectUpsert {
 	return u
 }
 
-// SetObjectKey sets the "object_key" field.
-func (u *MediaObjectUpsert) SetObjectKey(v string) *MediaObjectUpsert {
-	u.Set(mediaobject.FieldObjectKey, v)
+// SetFileRef sets the "file_ref" field.
+func (u *MediaObjectUpsert) SetFileRef(v string) *MediaObjectUpsert {
+	u.Set(mediaobject.FieldFileRef, v)
 	return u
 }
 
-// UpdateObjectKey sets the "object_key" field to the value that was provided on create.
-func (u *MediaObjectUpsert) UpdateObjectKey() *MediaObjectUpsert {
-	u.SetExcluded(mediaobject.FieldObjectKey)
+// UpdateFileRef sets the "file_ref" field to the value that was provided on create.
+func (u *MediaObjectUpsert) UpdateFileRef() *MediaObjectUpsert {
+	u.SetExcluded(mediaobject.FieldFileRef)
 	return u
 }
 
@@ -785,30 +735,6 @@ func (u *MediaObjectUpsert) SetRequestHash(v string) *MediaObjectUpsert {
 // UpdateRequestHash sets the "request_hash" field to the value that was provided on create.
 func (u *MediaObjectUpsert) UpdateRequestHash() *MediaObjectUpsert {
 	u.SetExcluded(mediaobject.FieldRequestHash)
-	return u
-}
-
-// SetUploadKey sets the "upload_key" field.
-func (u *MediaObjectUpsert) SetUploadKey(v string) *MediaObjectUpsert {
-	u.Set(mediaobject.FieldUploadKey, v)
-	return u
-}
-
-// UpdateUploadKey sets the "upload_key" field to the value that was provided on create.
-func (u *MediaObjectUpsert) UpdateUploadKey() *MediaObjectUpsert {
-	u.SetExcluded(mediaobject.FieldUploadKey)
-	return u
-}
-
-// SetThumbnailKey sets the "thumbnail_key" field.
-func (u *MediaObjectUpsert) SetThumbnailKey(v string) *MediaObjectUpsert {
-	u.Set(mediaobject.FieldThumbnailKey, v)
-	return u
-}
-
-// UpdateThumbnailKey sets the "thumbnail_key" field to the value that was provided on create.
-func (u *MediaObjectUpsert) UpdateThumbnailKey() *MediaObjectUpsert {
-	u.SetExcluded(mediaobject.FieldThumbnailKey)
 	return u
 }
 
@@ -961,17 +887,17 @@ func (u *MediaObjectUpsertOne) UpdateEntryPublicRef() *MediaObjectUpsertOne {
 	})
 }
 
-// SetObjectKey sets the "object_key" field.
-func (u *MediaObjectUpsertOne) SetObjectKey(v string) *MediaObjectUpsertOne {
+// SetFileRef sets the "file_ref" field.
+func (u *MediaObjectUpsertOne) SetFileRef(v string) *MediaObjectUpsertOne {
 	return u.Update(func(s *MediaObjectUpsert) {
-		s.SetObjectKey(v)
+		s.SetFileRef(v)
 	})
 }
 
-// UpdateObjectKey sets the "object_key" field to the value that was provided on create.
-func (u *MediaObjectUpsertOne) UpdateObjectKey() *MediaObjectUpsertOne {
+// UpdateFileRef sets the "file_ref" field to the value that was provided on create.
+func (u *MediaObjectUpsertOne) UpdateFileRef() *MediaObjectUpsertOne {
 	return u.Update(func(s *MediaObjectUpsert) {
-		s.UpdateObjectKey()
+		s.UpdateFileRef()
 	})
 }
 
@@ -1098,34 +1024,6 @@ func (u *MediaObjectUpsertOne) SetRequestHash(v string) *MediaObjectUpsertOne {
 func (u *MediaObjectUpsertOne) UpdateRequestHash() *MediaObjectUpsertOne {
 	return u.Update(func(s *MediaObjectUpsert) {
 		s.UpdateRequestHash()
-	})
-}
-
-// SetUploadKey sets the "upload_key" field.
-func (u *MediaObjectUpsertOne) SetUploadKey(v string) *MediaObjectUpsertOne {
-	return u.Update(func(s *MediaObjectUpsert) {
-		s.SetUploadKey(v)
-	})
-}
-
-// UpdateUploadKey sets the "upload_key" field to the value that was provided on create.
-func (u *MediaObjectUpsertOne) UpdateUploadKey() *MediaObjectUpsertOne {
-	return u.Update(func(s *MediaObjectUpsert) {
-		s.UpdateUploadKey()
-	})
-}
-
-// SetThumbnailKey sets the "thumbnail_key" field.
-func (u *MediaObjectUpsertOne) SetThumbnailKey(v string) *MediaObjectUpsertOne {
-	return u.Update(func(s *MediaObjectUpsert) {
-		s.SetThumbnailKey(v)
-	})
-}
-
-// UpdateThumbnailKey sets the "thumbnail_key" field to the value that was provided on create.
-func (u *MediaObjectUpsertOne) UpdateThumbnailKey() *MediaObjectUpsertOne {
-	return u.Update(func(s *MediaObjectUpsert) {
-		s.UpdateThumbnailKey()
 	})
 }
 
@@ -1458,17 +1356,17 @@ func (u *MediaObjectUpsertBulk) UpdateEntryPublicRef() *MediaObjectUpsertBulk {
 	})
 }
 
-// SetObjectKey sets the "object_key" field.
-func (u *MediaObjectUpsertBulk) SetObjectKey(v string) *MediaObjectUpsertBulk {
+// SetFileRef sets the "file_ref" field.
+func (u *MediaObjectUpsertBulk) SetFileRef(v string) *MediaObjectUpsertBulk {
 	return u.Update(func(s *MediaObjectUpsert) {
-		s.SetObjectKey(v)
+		s.SetFileRef(v)
 	})
 }
 
-// UpdateObjectKey sets the "object_key" field to the value that was provided on create.
-func (u *MediaObjectUpsertBulk) UpdateObjectKey() *MediaObjectUpsertBulk {
+// UpdateFileRef sets the "file_ref" field to the value that was provided on create.
+func (u *MediaObjectUpsertBulk) UpdateFileRef() *MediaObjectUpsertBulk {
 	return u.Update(func(s *MediaObjectUpsert) {
-		s.UpdateObjectKey()
+		s.UpdateFileRef()
 	})
 }
 
@@ -1595,34 +1493,6 @@ func (u *MediaObjectUpsertBulk) SetRequestHash(v string) *MediaObjectUpsertBulk 
 func (u *MediaObjectUpsertBulk) UpdateRequestHash() *MediaObjectUpsertBulk {
 	return u.Update(func(s *MediaObjectUpsert) {
 		s.UpdateRequestHash()
-	})
-}
-
-// SetUploadKey sets the "upload_key" field.
-func (u *MediaObjectUpsertBulk) SetUploadKey(v string) *MediaObjectUpsertBulk {
-	return u.Update(func(s *MediaObjectUpsert) {
-		s.SetUploadKey(v)
-	})
-}
-
-// UpdateUploadKey sets the "upload_key" field to the value that was provided on create.
-func (u *MediaObjectUpsertBulk) UpdateUploadKey() *MediaObjectUpsertBulk {
-	return u.Update(func(s *MediaObjectUpsert) {
-		s.UpdateUploadKey()
-	})
-}
-
-// SetThumbnailKey sets the "thumbnail_key" field.
-func (u *MediaObjectUpsertBulk) SetThumbnailKey(v string) *MediaObjectUpsertBulk {
-	return u.Update(func(s *MediaObjectUpsert) {
-		s.SetThumbnailKey(v)
-	})
-}
-
-// UpdateThumbnailKey sets the "thumbnail_key" field to the value that was provided on create.
-func (u *MediaObjectUpsertBulk) UpdateThumbnailKey() *MediaObjectUpsertBulk {
-	return u.Update(func(s *MediaObjectUpsert) {
-		s.UpdateThumbnailKey()
 	})
 }
 

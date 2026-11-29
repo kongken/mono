@@ -134,6 +134,15 @@ function fakeCollaboration(page: Page, { backend }: FakeCollabOptions) {
       await page.route("**/upload-target/**", (route) =>
         route.fulfill({ status: 200, body: "" }),
       );
+      // Reads go to a short-lived signed address of the file service.
+      await page.route("https://files.example.com/**", (route) =>
+        route.fulfill({
+          status: 200,
+          headers: { "Access-Control-Allow-Origin": "*" },
+          contentType: "image/png",
+          body: onePixelPng,
+        }),
+      );
       await page.route("**/api/bff.tripmap.v1.MediaService/**", async (route) => {
         const method = route.request().url().split("/").pop();
         const body = route.request().postDataJSON?.() ?? {};
@@ -489,7 +498,7 @@ function fakeCollaboration(page: Page, { backend }: FakeCollabOptions) {
 
           case "ReadSharedTripMedia": {
             return ok({
-              data: onePixelPng.toString("base64"),
+              url: "https://files.example.com/shared/photo?sig=1",
               contentType: "image/png",
               filename: "断桥残雪.jpg",
             });

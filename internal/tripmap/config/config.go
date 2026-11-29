@@ -11,14 +11,14 @@ import (
 	"github.com/kongken/mono/internal/tripmap/tiles"
 )
 
-// AppConfig shares the YAML file with Butterfly's store.db/redis/s3 definitions.
+// AppConfig shares the YAML file with Butterfly's store.db/redis definitions. Tripmap has no object storage:
+// files live in filesrv (ADR 0003).
 type AppConfig struct {
-	DBStore     string        `yaml:"db_store"`
-	RedisStore  string        `yaml:"redis_store"`
-	AutoMigrate bool          `yaml:"auto_migrate"`
-	Storage     StorageConfig `yaml:"storage"`
-	Auth        AuthConfig    `yaml:"auth"`
-	Share       ShareConfig   `yaml:"share"`
+	DBStore     string      `yaml:"db_store"`
+	RedisStore  string      `yaml:"redis_store"`
+	AutoMigrate bool        `yaml:"auto_migrate"`
+	Auth        AuthConfig  `yaml:"auth"`
+	Share       ShareConfig `yaml:"share"`
 	// GRPC is the TLS listener the BFF calls; business RPCs are served only here.
 	GRPC grpcx.ServerConfig `yaml:"grpc"`
 	// InternalAuth lists the BFF public keys that may call this service.
@@ -44,6 +44,10 @@ type ShareConfig struct {
 	// HTMLCSP overrides the Content-Security-Policy of the share HTML. Empty uses a
 	// strict same-origin policy; Vite's development server needs a looser one.
 	HTMLCSP string `yaml:"html_csp"`
+	// FileOrigin is the origin the public photo redirect points to (the object store or the CDN in front of it, for
+	// example https://files.example.com). The share page allows exactly this origin in img-src; without it a
+	// redirected photo is blocked by the page's own policy. Origin only: no path, query or credentials.
+	FileOrigin string `yaml:"file_origin"`
 	// Per-client-address request limits per minute; zero keeps the defaults.
 	PageRatePerMinute  int `yaml:"page_rate_per_minute"`
 	ImageRatePerMinute int `yaml:"image_rate_per_minute"`
@@ -74,6 +78,14 @@ func (s ShareConfig) validate() error {
 			return fmt.Errorf("share.%s must not be negative", name)
 		}
 	}
+	if s.FileOrigin != "" {
+		if err := shareURL("share.file_origin", s.FileOrigin, true); err != nil {
+			return err
+		}
+		if u, _ := url.Parse(s.FileOrigin); u.Path != "" && u.Path != "/" {
+			return fmt.Errorf("share.file_origin must be an origin without a path")
+		}
+	}
 	if s.PublicBaseURL == "" {
 		if s.AppIndexURL != "" {
 			return fmt.Errorf("share.app_index_url requires share.public_base_url")
@@ -100,31 +112,6 @@ func (s ShareConfig) validate() error {
 	return nil
 }
 
-type StorageConfig struct {
-	S3Store   string `yaml:"s3_store"`
-	KeyPrefix string `yaml:"key_prefix"`
-	// CDNDomain opts into public media URLs; empty keeps authenticated byte reads.
-	CDNDomain string `yaml:"cdn_domain"`
-}
-
-// MediaURL returns the public object URL, or empty when CDN reads are disabled.
-// The CDN origin must expose bucket-relative keys, including KeyPrefix.
-func (s StorageConfig) MediaURL(key string) string {
-	if s.CDNDomain == "" {
-		return ""
-	}
-	u, err := url.Parse(s.CDNDomain)
-	if err != nil {
-		return "" // Invalid configuration is rejected at startup.
-	}
-	u.Path = "/" + strings.Trim(s.KeyPrefix, "/")
-	if u.Path != "/" {
-		u.Path += "/"
-	}
-	u.Path += key
-	return u.String()
-}
-
 // AuthConfig holds tripmap settings for client address resolution on public HTTP
 // adapters used in tests. Account sessions live on the BFF and accounts in usersrv.
 type AuthConfig struct {
@@ -138,17 +125,8 @@ type AuthConfig struct {
 
 func (c *AppConfig) Print() {}
 func (c *AppConfig) Validate() error {
-	if c.DBStore == "" || c.RedisStore == "" || c.Storage.S3Store == "" {
-		return fmt.Errorf("db_store, redis_store and storage.s3_store are required")
-	}
-	if c.Storage.CDNDomain != "" {
-		if err := shareURL("storage.cdn_domain", c.Storage.CDNDomain, false); err != nil {
-			return err
-		}
-		u, _ := url.Parse(c.Storage.CDNDomain)
-		if u.Hostname() == "" {
-			return fmt.Errorf("storage.cdn_domain must include a hostname")
-		}
+	if c.DBStore == "" || c.RedisStore == "" {
+		return fmt.Errorf("db_store and redis_store are required")
 	}
 	if err := c.GRPC.Validate(); err != nil {
 		return err

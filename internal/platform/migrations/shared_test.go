@@ -18,13 +18,14 @@ func TestDiscoverPlanCoversFullTripmapLifecycle(t *testing.T) {
 		t.Fatalf("Timeline increments = %d, want the four post-refs migrations", len(plan.TimelineIncrements))
 	}
 	phases := plan.phases()
-	if len(phases) != 18 {
-		t.Fatalf("phase count = %d, want 18", len(phases))
+	if len(phases) != 19 {
+		t.Fatalf("phase count = %d, want 19", len(phases))
 	}
 	want := map[int]string{
 		0: "timeline-baseline", 1: "tripmap-baseline", 2: "timeline-refs", 3: "tripmap-increment-00", 10: "tripmap-increment-07",
 		11: "media-entry-links", 12: "media-entry-link-import", 13: "tripmap-media",
-		14: "timeline-20261112000000_media_upload_mutations", 15: "timeline-20261112010000_amount_presence", 16: "timeline-20261112011000_categories", 17: "timeline-20261129040000_timeline_file_refs",
+		14: "tripmap-file-refs",
+		15: "timeline-20261112000000_media_upload_mutations", 16: "timeline-20261112010000_amount_presence", 17: "timeline-20261112011000_categories", 18: "timeline-20261129040000_timeline_file_refs",
 	}
 	for i, name := range want {
 		if phases[i].name != name {

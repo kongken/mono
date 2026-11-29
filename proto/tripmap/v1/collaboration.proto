@@ -41,8 +41,9 @@ service CollaborationService {
   rpc DeleteSharedTrip(DeleteSharedTripRequest) returns (DeleteSharedTripResponse);
   // ListSharedTripMedia lists ready media attached to the shared trip by active members.
   rpc ListSharedTripMedia(ListSharedTripMediaRequest) returns (ListSharedTripMediaResponse);
-  // ReadSharedTripMedia reads a ready media file or thumbnail attached to the shared trip.
-  rpc ReadSharedTripMedia(ReadSharedTripMediaRequest) returns (ReadSharedTripMediaResponse);
+  // AuthorizeSharedTripMediaRead checks that the caller is an active member of the shared trip and the media is a
+  // ready file attached to it, and names the file the BFF may sign a short-lived address for.
+  rpc AuthorizeSharedTripMediaRead(AuthorizeSharedTripMediaReadRequest) returns (AuthorizeSharedTripMediaReadResponse);
 }
 
 message FriendUser {
@@ -252,16 +253,14 @@ message ListSharedTripMediaResponse {
   repeated SharedTripMediaInfo media = 1;
 }
 
-message ReadSharedTripMediaRequest {
+message AuthorizeSharedTripMediaReadRequest {
   string shared_trip_id = 1;
   string media_id = 2;
   bool thumbnail = 3;
 }
 
-message ReadSharedTripMediaResponse {
-  bytes data = 1;
+message AuthorizeSharedTripMediaReadResponse {
+  string file_ref = 1;
   string content_type = 2;
   string filename = 3;
-  // Public CDN URL when configured; data is empty. Otherwise data contains the file.
-  string url = 4;
 }

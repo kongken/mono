@@ -11,6 +11,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/gin-gonic/gin"
+	bfffilesrv "github.com/kongken/mono/internal/bff/filesrv"
 	"github.com/kongken/mono/internal/bff/ingress"
 	"github.com/kongken/mono/internal/bff/publichttp"
 	"github.com/kongken/mono/internal/bff/ratelimit"
@@ -35,14 +36,14 @@ import (
 // Service is the upstream name in the gateway route table and BFF configuration.
 const Service = "tripmap"
 
-// HeavyProcedures are the tripmap procedures that get the long request deadline.
+// HeavyProcedures are the tripmap procedures that get the long request deadline. CompleteUpload makes filesrv read
+// and process the uploaded image; reads only sign an address and are cheap.
 func HeavyProcedures() map[string]bool {
 	return map[string]bool{
-		bfftripmapv1connect.FootprintServiceSyncChangesProcedure:          true,
-		bfftripmapv1connect.SnapshotServiceRestoreSnapshotProcedure:       true,
-		bfftripmapv1connect.MediaServicePrepareUploadProcedure:            true,
-		bfftripmapv1connect.MediaServiceCompleteUploadProcedure:           true,
-		bfftripmapv1connect.SharedTripServiceReadSharedTripMediaProcedure: true,
+		bfftripmapv1connect.FootprintServiceSyncChangesProcedure:    true,
+		bfftripmapv1connect.SnapshotServiceRestoreSnapshotProcedure: true,
+		bfftripmapv1connect.MediaServicePrepareUploadProcedure:      true,
+		bfftripmapv1connect.MediaServiceCompleteUploadProcedure:     true,
 	}
 }
 
@@ -53,17 +54,18 @@ func MountStatus(mux *http.ServeMux, conn *grpc.ClientConn, opts []connect.Handl
 }
 
 // MountRPC registers the signed-in services. Callers mount it only when the
-// session layer can authenticate the browser.
-func MountRPC(mux *http.ServeMux, conn *grpc.ClientConn, opts []connect.HandlerOption) {
+// session layer can authenticate the browser. files and releases are the BFF's filesrv client and release outbox:
+// media is orchestrated here, never by Tripmap itself (ADR 0003).
+func MountRPC(mux *http.ServeMux, conn *grpc.ClientConn, files *bfffilesrv.Client, releases bfffilesrv.Releaser, opts []connect.HandlerOption) {
 	mount := func(route string, handler http.Handler) { mux.Handle(route, ingress.ConnectOnly(handler)) }
 	collab := tripmapv1.NewCollaborationServiceClient(conn)
 	mount(bfftripmapv1connect.NewFootprintServiceHandler(footprint.New(tripmapv1.NewFootprintServiceClient(conn)), opts...))
 	mount(bfftripmapv1connect.NewSnapshotServiceHandler(snapshot.New(tripmapv1.NewSnapshotServiceClient(conn)), opts...))
 	mount(bfftripmapv1connect.NewNotificationServiceHandler(notification.New(tripmapv1.NewNotificationServiceClient(conn)), opts...))
 	mount(bfftripmapv1connect.NewFriendServiceHandler(friends.New(collab), opts...))
-	mount(bfftripmapv1connect.NewSharedTripServiceHandler(sharedtrip.New(collab), opts...))
+	mount(bfftripmapv1connect.NewSharedTripServiceHandler(sharedtrip.New(collab, files), opts...))
 	mount(bfftripmapv1connect.NewItineraryServiceHandler(itinerary.New(tripmapv1.NewItineraryServiceClient(conn)), opts...))
-	mount(bfftripmapv1connect.NewMediaServiceHandler(media.New(tripmapv1.NewMediaServiceClient(conn)), opts...))
+	mount(bfftripmapv1connect.NewMediaServiceHandler(media.New(tripmapv1.NewMediaServiceClient(conn), files, releases), opts...))
 	mount(bfftripmapv1connect.NewShareServiceHandler(share.New(tripmapv1.NewShareServiceClient(conn)), opts...))
 	mount(bfftripmapv1connect.NewReportServiceHandler(report.New(tripmapv1.NewReportServiceClient(conn)), opts...))
 	mount(bfftripmapv1connect.NewSearchServiceHandler(search.New(tripmapv1.NewSearchServiceClient(conn)), append(opts, connect.WithReadMaxBytes(4096))...))
@@ -72,8 +74,8 @@ func MountRPC(mux *http.ServeMux, conn *grpc.ClientConn, opts []connect.HandlerO
 }
 
 // MountPublicHTTP registers the credential-free HTTP paths: email unsubscribe
-// and the public share page, data and preview image.
-func MountPublicHTTP(r *gin.Engine, conn *grpc.ClientConn, limiter *ratelimit.Limiter, clientIPHeader string) {
+// and the public share page, data, preview image and photo redirect.
+func MountPublicHTTP(r *gin.Engine, conn *grpc.ClientConn, files *bfffilesrv.Client, limiter *ratelimit.Limiter, clientIPHeader string) {
 	reg := publichttp.New(limiter, clientIPHeader)
 	unsub := notification.NewUnsubscribeHTTP(tripmapv1.NewNotificationPublicServiceClient(conn), clientIPHeader)
 	reg.Mount(r, publichttp.Route{
@@ -83,7 +85,7 @@ func MountPublicHTTP(r *gin.Engine, conn *grpc.ClientConn, limiter *ratelimit.Li
 		Limit:        &publichttp.Limit{KeyPrefix: "unsubscribe:", Max: 30, Window: time.Minute},
 		Handler:      unsub,
 	})
-	sharePub := share.NewPublicHTTP(tripmapv1.NewSharePublicServiceClient(conn), clientIPHeader)
+	sharePub := share.NewPublicHTTP(tripmapv1.NewSharePublicServiceClient(conn), files, clientIPHeader)
 	shareLimit := func(prefix string, max int64) *publichttp.Limit {
 		return &publichttp.Limit{KeyPrefix: prefix, Max: max, Window: time.Minute}
 	}

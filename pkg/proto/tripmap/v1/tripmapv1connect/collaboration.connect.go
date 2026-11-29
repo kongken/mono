@@ -75,9 +75,9 @@ const (
 	// CollaborationServiceListSharedTripMediaProcedure is the fully-qualified name of the
 	// CollaborationService's ListSharedTripMedia RPC.
 	CollaborationServiceListSharedTripMediaProcedure = "/tripmap.v1.CollaborationService/ListSharedTripMedia"
-	// CollaborationServiceReadSharedTripMediaProcedure is the fully-qualified name of the
-	// CollaborationService's ReadSharedTripMedia RPC.
-	CollaborationServiceReadSharedTripMediaProcedure = "/tripmap.v1.CollaborationService/ReadSharedTripMedia"
+	// CollaborationServiceAuthorizeSharedTripMediaReadProcedure is the fully-qualified name of the
+	// CollaborationService's AuthorizeSharedTripMediaRead RPC.
+	CollaborationServiceAuthorizeSharedTripMediaReadProcedure = "/tripmap.v1.CollaborationService/AuthorizeSharedTripMediaRead"
 )
 
 // CollaborationServiceClient is a client for the tripmap.v1.CollaborationService service.
@@ -112,8 +112,9 @@ type CollaborationServiceClient interface {
 	DeleteSharedTrip(context.Context, *connect.Request[v1.DeleteSharedTripRequest]) (*connect.Response[v1.DeleteSharedTripResponse], error)
 	// ListSharedTripMedia lists ready media attached to the shared trip by active members.
 	ListSharedTripMedia(context.Context, *connect.Request[v1.ListSharedTripMediaRequest]) (*connect.Response[v1.ListSharedTripMediaResponse], error)
-	// ReadSharedTripMedia reads a ready media file or thumbnail attached to the shared trip.
-	ReadSharedTripMedia(context.Context, *connect.Request[v1.ReadSharedTripMediaRequest]) (*connect.Response[v1.ReadSharedTripMediaResponse], error)
+	// AuthorizeSharedTripMediaRead checks that the caller is an active member of the shared trip and the media is a
+	// ready file attached to it, and names the file the BFF may sign a short-lived address for.
+	AuthorizeSharedTripMediaRead(context.Context, *connect.Request[v1.AuthorizeSharedTripMediaReadRequest]) (*connect.Response[v1.AuthorizeSharedTripMediaReadResponse], error)
 }
 
 // NewCollaborationServiceClient constructs a client for the tripmap.v1.CollaborationService
@@ -211,10 +212,10 @@ func NewCollaborationServiceClient(httpClient connect.HTTPClient, baseURL string
 			connect.WithSchema(collaborationServiceMethods.ByName("ListSharedTripMedia")),
 			connect.WithClientOptions(opts...),
 		),
-		readSharedTripMedia: connect.NewClient[v1.ReadSharedTripMediaRequest, v1.ReadSharedTripMediaResponse](
+		authorizeSharedTripMediaRead: connect.NewClient[v1.AuthorizeSharedTripMediaReadRequest, v1.AuthorizeSharedTripMediaReadResponse](
 			httpClient,
-			baseURL+CollaborationServiceReadSharedTripMediaProcedure,
-			connect.WithSchema(collaborationServiceMethods.ByName("ReadSharedTripMedia")),
+			baseURL+CollaborationServiceAuthorizeSharedTripMediaReadProcedure,
+			connect.WithSchema(collaborationServiceMethods.ByName("AuthorizeSharedTripMediaRead")),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -222,21 +223,21 @@ func NewCollaborationServiceClient(httpClient connect.HTTPClient, baseURL string
 
 // collaborationServiceClient implements CollaborationServiceClient.
 type collaborationServiceClient struct {
-	getCollaborationOverview *connect.Client[v1.GetCollaborationOverviewRequest, v1.GetCollaborationOverviewResponse]
-	updateFriendSettings     *connect.Client[v1.UpdateFriendSettingsRequest, v1.UpdateFriendSettingsResponse]
-	sendFriendRequest        *connect.Client[v1.SendFriendRequestRequest, v1.SendFriendRequestResponse]
-	respondFriendRequest     *connect.Client[v1.RespondFriendRequestRequest, v1.RespondFriendRequestResponse]
-	removeFriend             *connect.Client[v1.RemoveFriendRequest, v1.RemoveFriendResponse]
-	getFriendFootprints      *connect.Client[v1.GetFriendFootprintsRequest, v1.GetFriendFootprintsResponse]
-	inviteToSharedTrip       *connect.Client[v1.InviteToSharedTripRequest, v1.InviteToSharedTripResponse]
-	respondSharedTripInvite  *connect.Client[v1.RespondSharedTripInviteRequest, v1.RespondSharedTripInviteResponse]
-	updateSharedTrip         *connect.Client[v1.UpdateSharedTripRequest, v1.UpdateSharedTripResponse]
-	setSharedTripMemberRole  *connect.Client[v1.SetSharedTripMemberRoleRequest, v1.SetSharedTripMemberRoleResponse]
-	removeSharedTripMember   *connect.Client[v1.RemoveSharedTripMemberRequest, v1.RemoveSharedTripMemberResponse]
-	leaveSharedTrip          *connect.Client[v1.LeaveSharedTripRequest, v1.LeaveSharedTripResponse]
-	deleteSharedTrip         *connect.Client[v1.DeleteSharedTripRequest, v1.DeleteSharedTripResponse]
-	listSharedTripMedia      *connect.Client[v1.ListSharedTripMediaRequest, v1.ListSharedTripMediaResponse]
-	readSharedTripMedia      *connect.Client[v1.ReadSharedTripMediaRequest, v1.ReadSharedTripMediaResponse]
+	getCollaborationOverview     *connect.Client[v1.GetCollaborationOverviewRequest, v1.GetCollaborationOverviewResponse]
+	updateFriendSettings         *connect.Client[v1.UpdateFriendSettingsRequest, v1.UpdateFriendSettingsResponse]
+	sendFriendRequest            *connect.Client[v1.SendFriendRequestRequest, v1.SendFriendRequestResponse]
+	respondFriendRequest         *connect.Client[v1.RespondFriendRequestRequest, v1.RespondFriendRequestResponse]
+	removeFriend                 *connect.Client[v1.RemoveFriendRequest, v1.RemoveFriendResponse]
+	getFriendFootprints          *connect.Client[v1.GetFriendFootprintsRequest, v1.GetFriendFootprintsResponse]
+	inviteToSharedTrip           *connect.Client[v1.InviteToSharedTripRequest, v1.InviteToSharedTripResponse]
+	respondSharedTripInvite      *connect.Client[v1.RespondSharedTripInviteRequest, v1.RespondSharedTripInviteResponse]
+	updateSharedTrip             *connect.Client[v1.UpdateSharedTripRequest, v1.UpdateSharedTripResponse]
+	setSharedTripMemberRole      *connect.Client[v1.SetSharedTripMemberRoleRequest, v1.SetSharedTripMemberRoleResponse]
+	removeSharedTripMember       *connect.Client[v1.RemoveSharedTripMemberRequest, v1.RemoveSharedTripMemberResponse]
+	leaveSharedTrip              *connect.Client[v1.LeaveSharedTripRequest, v1.LeaveSharedTripResponse]
+	deleteSharedTrip             *connect.Client[v1.DeleteSharedTripRequest, v1.DeleteSharedTripResponse]
+	listSharedTripMedia          *connect.Client[v1.ListSharedTripMediaRequest, v1.ListSharedTripMediaResponse]
+	authorizeSharedTripMediaRead *connect.Client[v1.AuthorizeSharedTripMediaReadRequest, v1.AuthorizeSharedTripMediaReadResponse]
 }
 
 // GetCollaborationOverview calls tripmap.v1.CollaborationService.GetCollaborationOverview.
@@ -309,9 +310,9 @@ func (c *collaborationServiceClient) ListSharedTripMedia(ctx context.Context, re
 	return c.listSharedTripMedia.CallUnary(ctx, req)
 }
 
-// ReadSharedTripMedia calls tripmap.v1.CollaborationService.ReadSharedTripMedia.
-func (c *collaborationServiceClient) ReadSharedTripMedia(ctx context.Context, req *connect.Request[v1.ReadSharedTripMediaRequest]) (*connect.Response[v1.ReadSharedTripMediaResponse], error) {
-	return c.readSharedTripMedia.CallUnary(ctx, req)
+// AuthorizeSharedTripMediaRead calls tripmap.v1.CollaborationService.AuthorizeSharedTripMediaRead.
+func (c *collaborationServiceClient) AuthorizeSharedTripMediaRead(ctx context.Context, req *connect.Request[v1.AuthorizeSharedTripMediaReadRequest]) (*connect.Response[v1.AuthorizeSharedTripMediaReadResponse], error) {
+	return c.authorizeSharedTripMediaRead.CallUnary(ctx, req)
 }
 
 // CollaborationServiceHandler is an implementation of the tripmap.v1.CollaborationService service.
@@ -346,8 +347,9 @@ type CollaborationServiceHandler interface {
 	DeleteSharedTrip(context.Context, *connect.Request[v1.DeleteSharedTripRequest]) (*connect.Response[v1.DeleteSharedTripResponse], error)
 	// ListSharedTripMedia lists ready media attached to the shared trip by active members.
 	ListSharedTripMedia(context.Context, *connect.Request[v1.ListSharedTripMediaRequest]) (*connect.Response[v1.ListSharedTripMediaResponse], error)
-	// ReadSharedTripMedia reads a ready media file or thumbnail attached to the shared trip.
-	ReadSharedTripMedia(context.Context, *connect.Request[v1.ReadSharedTripMediaRequest]) (*connect.Response[v1.ReadSharedTripMediaResponse], error)
+	// AuthorizeSharedTripMediaRead checks that the caller is an active member of the shared trip and the media is a
+	// ready file attached to it, and names the file the BFF may sign a short-lived address for.
+	AuthorizeSharedTripMediaRead(context.Context, *connect.Request[v1.AuthorizeSharedTripMediaReadRequest]) (*connect.Response[v1.AuthorizeSharedTripMediaReadResponse], error)
 }
 
 // NewCollaborationServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -441,10 +443,10 @@ func NewCollaborationServiceHandler(svc CollaborationServiceHandler, opts ...con
 		connect.WithSchema(collaborationServiceMethods.ByName("ListSharedTripMedia")),
 		connect.WithHandlerOptions(opts...),
 	)
-	collaborationServiceReadSharedTripMediaHandler := connect.NewUnaryHandler(
-		CollaborationServiceReadSharedTripMediaProcedure,
-		svc.ReadSharedTripMedia,
-		connect.WithSchema(collaborationServiceMethods.ByName("ReadSharedTripMedia")),
+	collaborationServiceAuthorizeSharedTripMediaReadHandler := connect.NewUnaryHandler(
+		CollaborationServiceAuthorizeSharedTripMediaReadProcedure,
+		svc.AuthorizeSharedTripMediaRead,
+		connect.WithSchema(collaborationServiceMethods.ByName("AuthorizeSharedTripMediaRead")),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/tripmap.v1.CollaborationService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -477,8 +479,8 @@ func NewCollaborationServiceHandler(svc CollaborationServiceHandler, opts ...con
 			collaborationServiceDeleteSharedTripHandler.ServeHTTP(w, r)
 		case CollaborationServiceListSharedTripMediaProcedure:
 			collaborationServiceListSharedTripMediaHandler.ServeHTTP(w, r)
-		case CollaborationServiceReadSharedTripMediaProcedure:
-			collaborationServiceReadSharedTripMediaHandler.ServeHTTP(w, r)
+		case CollaborationServiceAuthorizeSharedTripMediaReadProcedure:
+			collaborationServiceAuthorizeSharedTripMediaReadHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -544,6 +546,6 @@ func (UnimplementedCollaborationServiceHandler) ListSharedTripMedia(context.Cont
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tripmap.v1.CollaborationService.ListSharedTripMedia is not implemented"))
 }
 
-func (UnimplementedCollaborationServiceHandler) ReadSharedTripMedia(context.Context, *connect.Request[v1.ReadSharedTripMediaRequest]) (*connect.Response[v1.ReadSharedTripMediaResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tripmap.v1.CollaborationService.ReadSharedTripMedia is not implemented"))
+func (UnimplementedCollaborationServiceHandler) AuthorizeSharedTripMediaRead(context.Context, *connect.Request[v1.AuthorizeSharedTripMediaReadRequest]) (*connect.Response[v1.AuthorizeSharedTripMediaReadResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tripmap.v1.CollaborationService.AuthorizeSharedTripMediaRead is not implemented"))
 }

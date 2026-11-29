@@ -37,11 +37,17 @@ func (p sharePublicGRPC) GetSharePreviewImage(ctx context.Context, req *tripmapv
 	})}, nil
 }
 
-func (p sharePublicGRPC) GetSharePhoto(ctx context.Context, req *tripmapv1.GetSharePhotoRequest) (*tripmapv1.GetSharePhotoResponse, error) {
-	return &tripmapv1.GetSharePhotoResponse{Http: p.capture(ctx, func(w http.ResponseWriter, r *http.Request) {
+func (p sharePublicGRPC) ResolveSharePhoto(ctx context.Context, req *tripmapv1.ResolveSharePhotoRequest) (*tripmapv1.ResolveSharePhotoResponse, error) {
+	var fileRef, size string
+	var shown bool
+	body := p.capture(ctx, func(w http.ResponseWriter, r *http.Request) {
 		r.URL.RawQuery = "size=" + req.GetSize()
-		p.SharePublic.Photo(w, r, req.GetToken(), req.GetHandle())
-	})}, nil
+		fileRef, size, shown = p.SharePublic.PhotoRef(w, r, req.GetToken(), req.GetHandle())
+	})
+	if !shown {
+		return &tripmapv1.ResolveSharePhotoResponse{Http: body}, nil
+	}
+	return &tripmapv1.ResolveSharePhotoResponse{FileRef: fileRef, Size: size}, nil
 }
 
 func (p sharePublicGRPC) capture(ctx context.Context, fn func(http.ResponseWriter, *http.Request)) *tripmapv1.SharePublicHTTPBody {

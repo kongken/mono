@@ -24,8 +24,8 @@ type MediaObject struct {
 	PublicRef string `json:"public_ref,omitempty"`
 	// EntryPublicRef holds the value of the "entry_public_ref" field.
 	EntryPublicRef string `json:"entry_public_ref,omitempty"`
-	// ObjectKey holds the value of the "object_key" field.
-	ObjectKey string `json:"object_key,omitempty"`
+	// FileRef holds the value of the "file_ref" field.
+	FileRef string `json:"file_ref,omitempty"`
 	// ContentType holds the value of the "content_type" field.
 	ContentType string `json:"content_type,omitempty"`
 	// SizeBytes holds the value of the "size_bytes" field.
@@ -42,10 +42,6 @@ type MediaObject struct {
 	UploadID string `json:"upload_id,omitempty"`
 	// RequestHash holds the value of the "request_hash" field.
 	RequestHash string `json:"request_hash,omitempty"`
-	// UploadKey holds the value of the "upload_key" field.
-	UploadKey string `json:"upload_key,omitempty"`
-	// ThumbnailKey holds the value of the "thumbnail_key" field.
-	ThumbnailKey string `json:"thumbnail_key,omitempty"`
 	// UploadExpiresAt holds the value of the "upload_expires_at" field.
 	UploadExpiresAt *time.Time `json:"upload_expires_at,omitempty"`
 	// Width holds the value of the "width" field.
@@ -91,7 +87,7 @@ func (*MediaObject) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case mediaobject.FieldSizeBytes, mediaobject.FieldRevision, mediaobject.FieldWidth, mediaobject.FieldHeight:
 			values[i] = new(sql.NullInt64)
-		case mediaobject.FieldID, mediaobject.FieldUserID, mediaobject.FieldPublicRef, mediaobject.FieldEntryPublicRef, mediaobject.FieldObjectKey, mediaobject.FieldContentType, mediaobject.FieldStatus, mediaobject.FieldRegionCode, mediaobject.FieldFilename, mediaobject.FieldUploadID, mediaobject.FieldRequestHash, mediaobject.FieldUploadKey, mediaobject.FieldThumbnailKey, mediaobject.FieldTripID:
+		case mediaobject.FieldID, mediaobject.FieldUserID, mediaobject.FieldPublicRef, mediaobject.FieldEntryPublicRef, mediaobject.FieldFileRef, mediaobject.FieldContentType, mediaobject.FieldStatus, mediaobject.FieldRegionCode, mediaobject.FieldFilename, mediaobject.FieldUploadID, mediaobject.FieldRequestHash, mediaobject.FieldTripID:
 			values[i] = new(sql.NullString)
 		case mediaobject.FieldUploadExpiresAt, mediaobject.FieldCreatedAt, mediaobject.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -134,11 +130,11 @@ func (_m *MediaObject) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.EntryPublicRef = value.String
 			}
-		case mediaobject.FieldObjectKey:
+		case mediaobject.FieldFileRef:
 			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field object_key", values[i])
+				return fmt.Errorf("unexpected type %T for field file_ref", values[i])
 			} else if value.Valid {
-				_m.ObjectKey = value.String
+				_m.FileRef = value.String
 			}
 		case mediaobject.FieldContentType:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -187,18 +183,6 @@ func (_m *MediaObject) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field request_hash", values[i])
 			} else if value.Valid {
 				_m.RequestHash = value.String
-			}
-		case mediaobject.FieldUploadKey:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field upload_key", values[i])
-			} else if value.Valid {
-				_m.UploadKey = value.String
-			}
-		case mediaobject.FieldThumbnailKey:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field thumbnail_key", values[i])
-			} else if value.Valid {
-				_m.ThumbnailKey = value.String
 			}
 		case mediaobject.FieldUploadExpiresAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -287,8 +271,8 @@ func (_m *MediaObject) String() string {
 	builder.WriteString("entry_public_ref=")
 	builder.WriteString(_m.EntryPublicRef)
 	builder.WriteString(", ")
-	builder.WriteString("object_key=")
-	builder.WriteString(_m.ObjectKey)
+	builder.WriteString("file_ref=")
+	builder.WriteString(_m.FileRef)
 	builder.WriteString(", ")
 	builder.WriteString("content_type=")
 	builder.WriteString(_m.ContentType)
@@ -313,12 +297,6 @@ func (_m *MediaObject) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("request_hash=")
 	builder.WriteString(_m.RequestHash)
-	builder.WriteString(", ")
-	builder.WriteString("upload_key=")
-	builder.WriteString(_m.UploadKey)
-	builder.WriteString(", ")
-	builder.WriteString("thumbnail_key=")
-	builder.WriteString(_m.ThumbnailKey)
 	builder.WriteString(", ")
 	if v := _m.UploadExpiresAt; v != nil {
 		builder.WriteString("upload_expires_at=")

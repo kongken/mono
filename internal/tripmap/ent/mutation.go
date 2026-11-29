@@ -15,7 +15,6 @@ import (
 	"github.com/kongken/mono/internal/tripmap/ent/footprintchange"
 	"github.com/kongken/mono/internal/tripmap/ent/friendship"
 	"github.com/kongken/mono/internal/tripmap/ent/itinerary"
-	"github.com/kongken/mono/internal/tripmap/ent/mediacleanup"
 	"github.com/kongken/mono/internal/tripmap/ent/mediadeletereceipt"
 	"github.com/kongken/mono/internal/tripmap/ent/mediaobject"
 	"github.com/kongken/mono/internal/tripmap/ent/notificationdelivery"
@@ -50,7 +49,6 @@ const (
 	TypeFootprintChange      = "FootprintChange"
 	TypeFriendship           = "Friendship"
 	TypeItinerary            = "Itinerary"
-	TypeMediaCleanup         = "MediaCleanup"
 	TypeMediaDeleteReceipt   = "MediaDeleteReceipt"
 	TypeMediaObject          = "MediaObject"
 	TypeNotificationDelivery = "NotificationDelivery"
@@ -3259,392 +3257,6 @@ func (m *ItineraryMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Itinerary edge %s", name)
 }
 
-// MediaCleanupMutation represents an operation that mutates the MediaCleanup nodes in the graph.
-type MediaCleanupMutation struct {
-	config
-	op            Op
-	typ           string
-	id            *string
-	object_key    *string
-	delete_after  *time.Time
-	clearedFields map[string]struct{}
-	done          bool
-	oldValue      func(context.Context) (*MediaCleanup, error)
-	predicates    []predicate.MediaCleanup
-}
-
-var _ ent.Mutation = (*MediaCleanupMutation)(nil)
-
-// mediacleanupOption allows management of the mutation configuration using functional options.
-type mediacleanupOption func(*MediaCleanupMutation)
-
-// newMediaCleanupMutation creates new mutation for the MediaCleanup entity.
-func newMediaCleanupMutation(c config, op Op, opts ...mediacleanupOption) *MediaCleanupMutation {
-	m := &MediaCleanupMutation{
-		config:        c,
-		op:            op,
-		typ:           TypeMediaCleanup,
-		clearedFields: make(map[string]struct{}),
-	}
-	for _, opt := range opts {
-		opt(m)
-	}
-	return m
-}
-
-// withMediaCleanupID sets the ID field of the mutation.
-func withMediaCleanupID(id string) mediacleanupOption {
-	return func(m *MediaCleanupMutation) {
-		var (
-			err   error
-			once  sync.Once
-			value *MediaCleanup
-		)
-		m.oldValue = func(ctx context.Context) (*MediaCleanup, error) {
-			once.Do(func() {
-				if m.done {
-					err = errors.New("querying old values post mutation is not allowed")
-				} else {
-					value, err = m.Client().MediaCleanup.Get(ctx, id)
-				}
-			})
-			return value, err
-		}
-		m.id = &id
-	}
-}
-
-// withMediaCleanup sets the old MediaCleanup of the mutation.
-func withMediaCleanup(node *MediaCleanup) mediacleanupOption {
-	return func(m *MediaCleanupMutation) {
-		m.oldValue = func(context.Context) (*MediaCleanup, error) {
-			return node, nil
-		}
-		m.id = &node.ID
-	}
-}
-
-// Client returns a new `ent.Client` from the mutation. If the mutation was
-// executed in a transaction (ent.Tx), a transactional client is returned.
-func (m MediaCleanupMutation) Client() *Client {
-	client := &Client{config: m.config}
-	client.init()
-	return client
-}
-
-// Tx returns an `ent.Tx` for mutations that were executed in transactions;
-// it returns an error otherwise.
-func (m MediaCleanupMutation) Tx() (*Tx, error) {
-	if _, ok := m.driver.(*txDriver); !ok {
-		return nil, errors.New("ent: mutation is not running in a transaction")
-	}
-	tx := &Tx{config: m.config}
-	tx.init()
-	return tx, nil
-}
-
-// SetID sets the value of the id field. Note that this
-// operation is only accepted on creation of MediaCleanup entities.
-func (m *MediaCleanupMutation) SetID(id string) {
-	m.id = &id
-}
-
-// ID returns the ID value in the mutation. Note that the ID is only available
-// if it was provided to the builder or after it was returned from the database.
-func (m *MediaCleanupMutation) ID() (id string, exists bool) {
-	if m.id == nil {
-		return
-	}
-	return *m.id, true
-}
-
-// IDs queries the database and returns the entity ids that match the mutation's predicate.
-// That means, if the mutation is applied within a transaction with an isolation level such
-// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
-// or updated by the mutation.
-func (m *MediaCleanupMutation) IDs(ctx context.Context) ([]string, error) {
-	switch {
-	case m.op.Is(OpUpdateOne | OpDeleteOne):
-		id, exists := m.ID()
-		if exists {
-			return []string{id}, nil
-		}
-		fallthrough
-	case m.op.Is(OpUpdate | OpDelete):
-		return m.Client().MediaCleanup.Query().Where(m.predicates...).IDs(ctx)
-	default:
-		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
-	}
-}
-
-// SetObjectKey sets the "object_key" field.
-func (m *MediaCleanupMutation) SetObjectKey(s string) {
-	m.object_key = &s
-}
-
-// ObjectKey returns the value of the "object_key" field in the mutation.
-func (m *MediaCleanupMutation) ObjectKey() (r string, exists bool) {
-	v := m.object_key
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldObjectKey returns the old "object_key" field's value of the MediaCleanup entity.
-// If the MediaCleanup object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *MediaCleanupMutation) OldObjectKey(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldObjectKey is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldObjectKey requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldObjectKey: %w", err)
-	}
-	return oldValue.ObjectKey, nil
-}
-
-// ResetObjectKey resets all changes to the "object_key" field.
-func (m *MediaCleanupMutation) ResetObjectKey() {
-	m.object_key = nil
-}
-
-// SetDeleteAfter sets the "delete_after" field.
-func (m *MediaCleanupMutation) SetDeleteAfter(t time.Time) {
-	m.delete_after = &t
-}
-
-// DeleteAfter returns the value of the "delete_after" field in the mutation.
-func (m *MediaCleanupMutation) DeleteAfter() (r time.Time, exists bool) {
-	v := m.delete_after
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldDeleteAfter returns the old "delete_after" field's value of the MediaCleanup entity.
-// If the MediaCleanup object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *MediaCleanupMutation) OldDeleteAfter(ctx context.Context) (v time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldDeleteAfter is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldDeleteAfter requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldDeleteAfter: %w", err)
-	}
-	return oldValue.DeleteAfter, nil
-}
-
-// ResetDeleteAfter resets all changes to the "delete_after" field.
-func (m *MediaCleanupMutation) ResetDeleteAfter() {
-	m.delete_after = nil
-}
-
-// Where appends a list predicates to the MediaCleanupMutation builder.
-func (m *MediaCleanupMutation) Where(ps ...predicate.MediaCleanup) {
-	m.predicates = append(m.predicates, ps...)
-}
-
-// WhereP appends storage-level predicates to the MediaCleanupMutation builder. Using this method,
-// users can use type-assertion to append predicates that do not depend on any generated package.
-func (m *MediaCleanupMutation) WhereP(ps ...func(*sql.Selector)) {
-	p := make([]predicate.MediaCleanup, len(ps))
-	for i := range ps {
-		p[i] = ps[i]
-	}
-	m.Where(p...)
-}
-
-// Op returns the operation name.
-func (m *MediaCleanupMutation) Op() Op {
-	return m.op
-}
-
-// SetOp allows setting the mutation operation.
-func (m *MediaCleanupMutation) SetOp(op Op) {
-	m.op = op
-}
-
-// Type returns the node type of this mutation (MediaCleanup).
-func (m *MediaCleanupMutation) Type() string {
-	return m.typ
-}
-
-// Fields returns all fields that were changed during this mutation. Note that in
-// order to get all numeric fields that were incremented/decremented, call
-// AddedFields().
-func (m *MediaCleanupMutation) Fields() []string {
-	fields := make([]string, 0, 2)
-	if m.object_key != nil {
-		fields = append(fields, mediacleanup.FieldObjectKey)
-	}
-	if m.delete_after != nil {
-		fields = append(fields, mediacleanup.FieldDeleteAfter)
-	}
-	return fields
-}
-
-// Field returns the value of a field with the given name. The second boolean
-// return value indicates that this field was not set, or was not defined in the
-// schema.
-func (m *MediaCleanupMutation) Field(name string) (ent.Value, bool) {
-	switch name {
-	case mediacleanup.FieldObjectKey:
-		return m.ObjectKey()
-	case mediacleanup.FieldDeleteAfter:
-		return m.DeleteAfter()
-	}
-	return nil, false
-}
-
-// OldField returns the old value of the field from the database. An error is
-// returned if the mutation operation is not UpdateOne, or the query to the
-// database failed.
-func (m *MediaCleanupMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
-	switch name {
-	case mediacleanup.FieldObjectKey:
-		return m.OldObjectKey(ctx)
-	case mediacleanup.FieldDeleteAfter:
-		return m.OldDeleteAfter(ctx)
-	}
-	return nil, fmt.Errorf("unknown MediaCleanup field %s", name)
-}
-
-// SetField sets the value of a field with the given name. It returns an error if
-// the field is not defined in the schema, or if the type mismatched the field
-// type.
-func (m *MediaCleanupMutation) SetField(name string, value ent.Value) error {
-	switch name {
-	case mediacleanup.FieldObjectKey:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetObjectKey(v)
-		return nil
-	case mediacleanup.FieldDeleteAfter:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetDeleteAfter(v)
-		return nil
-	}
-	return fmt.Errorf("unknown MediaCleanup field %s", name)
-}
-
-// AddedFields returns all numeric fields that were incremented/decremented during
-// this mutation.
-func (m *MediaCleanupMutation) AddedFields() []string {
-	return nil
-}
-
-// AddedField returns the numeric value that was incremented/decremented on a field
-// with the given name. The second boolean return value indicates that this field
-// was not set, or was not defined in the schema.
-func (m *MediaCleanupMutation) AddedField(name string) (ent.Value, bool) {
-	return nil, false
-}
-
-// AddField adds the value to the field with the given name. It returns an error if
-// the field is not defined in the schema, or if the type mismatched the field
-// type.
-func (m *MediaCleanupMutation) AddField(name string, value ent.Value) error {
-	switch name {
-	}
-	return fmt.Errorf("unknown MediaCleanup numeric field %s", name)
-}
-
-// ClearedFields returns all nullable fields that were cleared during this
-// mutation.
-func (m *MediaCleanupMutation) ClearedFields() []string {
-	return nil
-}
-
-// FieldCleared returns a boolean indicating if a field with the given name was
-// cleared in this mutation.
-func (m *MediaCleanupMutation) FieldCleared(name string) bool {
-	_, ok := m.clearedFields[name]
-	return ok
-}
-
-// ClearField clears the value of the field with the given name. It returns an
-// error if the field is not defined in the schema.
-func (m *MediaCleanupMutation) ClearField(name string) error {
-	return fmt.Errorf("unknown MediaCleanup nullable field %s", name)
-}
-
-// ResetField resets all changes in the mutation for the field with the given name.
-// It returns an error if the field is not defined in the schema.
-func (m *MediaCleanupMutation) ResetField(name string) error {
-	switch name {
-	case mediacleanup.FieldObjectKey:
-		m.ResetObjectKey()
-		return nil
-	case mediacleanup.FieldDeleteAfter:
-		m.ResetDeleteAfter()
-		return nil
-	}
-	return fmt.Errorf("unknown MediaCleanup field %s", name)
-}
-
-// AddedEdges returns all edge names that were set/added in this mutation.
-func (m *MediaCleanupMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
-	return edges
-}
-
-// AddedIDs returns all IDs (to other nodes) that were added for the given edge
-// name in this mutation.
-func (m *MediaCleanupMutation) AddedIDs(name string) []ent.Value {
-	return nil
-}
-
-// RemovedEdges returns all edge names that were removed in this mutation.
-func (m *MediaCleanupMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
-	return edges
-}
-
-// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
-// the given name in this mutation.
-func (m *MediaCleanupMutation) RemovedIDs(name string) []ent.Value {
-	return nil
-}
-
-// ClearedEdges returns all edge names that were cleared in this mutation.
-func (m *MediaCleanupMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
-	return edges
-}
-
-// EdgeCleared returns a boolean which indicates if the edge with the given name
-// was cleared in this mutation.
-func (m *MediaCleanupMutation) EdgeCleared(name string) bool {
-	return false
-}
-
-// ClearEdge clears the value of the edge with the given name. It returns an error
-// if that edge is not defined in the schema.
-func (m *MediaCleanupMutation) ClearEdge(name string) error {
-	return fmt.Errorf("unknown MediaCleanup unique edge %s", name)
-}
-
-// ResetEdge resets all changes to the edge with the given name in this mutation.
-// It returns an error if the edge is not defined in the schema.
-func (m *MediaCleanupMutation) ResetEdge(name string) error {
-	return fmt.Errorf("unknown MediaCleanup edge %s", name)
-}
-
 // MediaDeleteReceiptMutation represents an operation that mutates the MediaDeleteReceipt nodes in the graph.
 type MediaDeleteReceiptMutation struct {
 	config
@@ -4309,7 +3921,7 @@ type MediaObjectMutation struct {
 	id                *string
 	public_ref        *string
 	entry_public_ref  *string
-	object_key        *string
+	file_ref          *string
 	content_type      *string
 	size_bytes        *int64
 	addsize_bytes     *int64
@@ -4320,8 +3932,6 @@ type MediaObjectMutation struct {
 	filename          *string
 	upload_id         *string
 	request_hash      *string
-	upload_key        *string
-	thumbnail_key     *string
 	upload_expires_at *time.Time
 	width             *int
 	addwidth          *int
@@ -4550,40 +4160,40 @@ func (m *MediaObjectMutation) ResetEntryPublicRef() {
 	m.entry_public_ref = nil
 }
 
-// SetObjectKey sets the "object_key" field.
-func (m *MediaObjectMutation) SetObjectKey(s string) {
-	m.object_key = &s
+// SetFileRef sets the "file_ref" field.
+func (m *MediaObjectMutation) SetFileRef(s string) {
+	m.file_ref = &s
 }
 
-// ObjectKey returns the value of the "object_key" field in the mutation.
-func (m *MediaObjectMutation) ObjectKey() (r string, exists bool) {
-	v := m.object_key
+// FileRef returns the value of the "file_ref" field in the mutation.
+func (m *MediaObjectMutation) FileRef() (r string, exists bool) {
+	v := m.file_ref
 	if v == nil {
 		return
 	}
 	return *v, true
 }
 
-// OldObjectKey returns the old "object_key" field's value of the MediaObject entity.
+// OldFileRef returns the old "file_ref" field's value of the MediaObject entity.
 // If the MediaObject object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *MediaObjectMutation) OldObjectKey(ctx context.Context) (v string, err error) {
+func (m *MediaObjectMutation) OldFileRef(ctx context.Context) (v string, err error) {
 	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldObjectKey is only allowed on UpdateOne operations")
+		return v, errors.New("OldFileRef is only allowed on UpdateOne operations")
 	}
 	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldObjectKey requires an ID field in the mutation")
+		return v, errors.New("OldFileRef requires an ID field in the mutation")
 	}
 	oldValue, err := m.oldValue(ctx)
 	if err != nil {
-		return v, fmt.Errorf("querying old value for OldObjectKey: %w", err)
+		return v, fmt.Errorf("querying old value for OldFileRef: %w", err)
 	}
-	return oldValue.ObjectKey, nil
+	return oldValue.FileRef, nil
 }
 
-// ResetObjectKey resets all changes to the "object_key" field.
-func (m *MediaObjectMutation) ResetObjectKey() {
-	m.object_key = nil
+// ResetFileRef resets all changes to the "file_ref" field.
+func (m *MediaObjectMutation) ResetFileRef() {
+	m.file_ref = nil
 }
 
 // SetContentType sets the "content_type" field.
@@ -4912,78 +4522,6 @@ func (m *MediaObjectMutation) OldRequestHash(ctx context.Context) (v string, err
 // ResetRequestHash resets all changes to the "request_hash" field.
 func (m *MediaObjectMutation) ResetRequestHash() {
 	m.request_hash = nil
-}
-
-// SetUploadKey sets the "upload_key" field.
-func (m *MediaObjectMutation) SetUploadKey(s string) {
-	m.upload_key = &s
-}
-
-// UploadKey returns the value of the "upload_key" field in the mutation.
-func (m *MediaObjectMutation) UploadKey() (r string, exists bool) {
-	v := m.upload_key
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldUploadKey returns the old "upload_key" field's value of the MediaObject entity.
-// If the MediaObject object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *MediaObjectMutation) OldUploadKey(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldUploadKey is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldUploadKey requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldUploadKey: %w", err)
-	}
-	return oldValue.UploadKey, nil
-}
-
-// ResetUploadKey resets all changes to the "upload_key" field.
-func (m *MediaObjectMutation) ResetUploadKey() {
-	m.upload_key = nil
-}
-
-// SetThumbnailKey sets the "thumbnail_key" field.
-func (m *MediaObjectMutation) SetThumbnailKey(s string) {
-	m.thumbnail_key = &s
-}
-
-// ThumbnailKey returns the value of the "thumbnail_key" field in the mutation.
-func (m *MediaObjectMutation) ThumbnailKey() (r string, exists bool) {
-	v := m.thumbnail_key
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldThumbnailKey returns the old "thumbnail_key" field's value of the MediaObject entity.
-// If the MediaObject object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *MediaObjectMutation) OldThumbnailKey(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldThumbnailKey is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldThumbnailKey requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldThumbnailKey: %w", err)
-	}
-	return oldValue.ThumbnailKey, nil
-}
-
-// ResetThumbnailKey resets all changes to the "thumbnail_key" field.
-func (m *MediaObjectMutation) ResetThumbnailKey() {
-	m.thumbnail_key = nil
 }
 
 // SetUploadExpiresAt sets the "upload_expires_at" field.
@@ -5316,7 +4854,7 @@ func (m *MediaObjectMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *MediaObjectMutation) Fields() []string {
-	fields := make([]string, 0, 20)
+	fields := make([]string, 0, 18)
 	if m.user != nil {
 		fields = append(fields, mediaobject.FieldUserID)
 	}
@@ -5326,8 +4864,8 @@ func (m *MediaObjectMutation) Fields() []string {
 	if m.entry_public_ref != nil {
 		fields = append(fields, mediaobject.FieldEntryPublicRef)
 	}
-	if m.object_key != nil {
-		fields = append(fields, mediaobject.FieldObjectKey)
+	if m.file_ref != nil {
+		fields = append(fields, mediaobject.FieldFileRef)
 	}
 	if m.content_type != nil {
 		fields = append(fields, mediaobject.FieldContentType)
@@ -5352,12 +4890,6 @@ func (m *MediaObjectMutation) Fields() []string {
 	}
 	if m.request_hash != nil {
 		fields = append(fields, mediaobject.FieldRequestHash)
-	}
-	if m.upload_key != nil {
-		fields = append(fields, mediaobject.FieldUploadKey)
-	}
-	if m.thumbnail_key != nil {
-		fields = append(fields, mediaobject.FieldThumbnailKey)
 	}
 	if m.upload_expires_at != nil {
 		fields = append(fields, mediaobject.FieldUploadExpiresAt)
@@ -5391,8 +4923,8 @@ func (m *MediaObjectMutation) Field(name string) (ent.Value, bool) {
 		return m.PublicRef()
 	case mediaobject.FieldEntryPublicRef:
 		return m.EntryPublicRef()
-	case mediaobject.FieldObjectKey:
-		return m.ObjectKey()
+	case mediaobject.FieldFileRef:
+		return m.FileRef()
 	case mediaobject.FieldContentType:
 		return m.ContentType()
 	case mediaobject.FieldSizeBytes:
@@ -5409,10 +4941,6 @@ func (m *MediaObjectMutation) Field(name string) (ent.Value, bool) {
 		return m.UploadID()
 	case mediaobject.FieldRequestHash:
 		return m.RequestHash()
-	case mediaobject.FieldUploadKey:
-		return m.UploadKey()
-	case mediaobject.FieldThumbnailKey:
-		return m.ThumbnailKey()
 	case mediaobject.FieldUploadExpiresAt:
 		return m.UploadExpiresAt()
 	case mediaobject.FieldWidth:
@@ -5440,8 +4968,8 @@ func (m *MediaObjectMutation) OldField(ctx context.Context, name string) (ent.Va
 		return m.OldPublicRef(ctx)
 	case mediaobject.FieldEntryPublicRef:
 		return m.OldEntryPublicRef(ctx)
-	case mediaobject.FieldObjectKey:
-		return m.OldObjectKey(ctx)
+	case mediaobject.FieldFileRef:
+		return m.OldFileRef(ctx)
 	case mediaobject.FieldContentType:
 		return m.OldContentType(ctx)
 	case mediaobject.FieldSizeBytes:
@@ -5458,10 +4986,6 @@ func (m *MediaObjectMutation) OldField(ctx context.Context, name string) (ent.Va
 		return m.OldUploadID(ctx)
 	case mediaobject.FieldRequestHash:
 		return m.OldRequestHash(ctx)
-	case mediaobject.FieldUploadKey:
-		return m.OldUploadKey(ctx)
-	case mediaobject.FieldThumbnailKey:
-		return m.OldThumbnailKey(ctx)
 	case mediaobject.FieldUploadExpiresAt:
 		return m.OldUploadExpiresAt(ctx)
 	case mediaobject.FieldWidth:
@@ -5504,12 +5028,12 @@ func (m *MediaObjectMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetEntryPublicRef(v)
 		return nil
-	case mediaobject.FieldObjectKey:
+	case mediaobject.FieldFileRef:
 		v, ok := value.(string)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
-		m.SetObjectKey(v)
+		m.SetFileRef(v)
 		return nil
 	case mediaobject.FieldContentType:
 		v, ok := value.(string)
@@ -5566,20 +5090,6 @@ func (m *MediaObjectMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetRequestHash(v)
-		return nil
-	case mediaobject.FieldUploadKey:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetUploadKey(v)
-		return nil
-	case mediaobject.FieldThumbnailKey:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetThumbnailKey(v)
 		return nil
 	case mediaobject.FieldUploadExpiresAt:
 		v, ok := value.(time.Time)
@@ -5741,8 +5251,8 @@ func (m *MediaObjectMutation) ResetField(name string) error {
 	case mediaobject.FieldEntryPublicRef:
 		m.ResetEntryPublicRef()
 		return nil
-	case mediaobject.FieldObjectKey:
-		m.ResetObjectKey()
+	case mediaobject.FieldFileRef:
+		m.ResetFileRef()
 		return nil
 	case mediaobject.FieldContentType:
 		m.ResetContentType()
@@ -5767,12 +5277,6 @@ func (m *MediaObjectMutation) ResetField(name string) error {
 		return nil
 	case mediaobject.FieldRequestHash:
 		m.ResetRequestHash()
-		return nil
-	case mediaobject.FieldUploadKey:
-		m.ResetUploadKey()
-		return nil
-	case mediaobject.FieldThumbnailKey:
-		m.ResetThumbnailKey()
 		return nil
 	case mediaobject.FieldUploadExpiresAt:
 		m.ResetUploadExpiresAt()

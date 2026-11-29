@@ -24,12 +24,15 @@ import (
 // partially present, out of order, or would destroy data is refused before the
 // first write. Everything runs in one transaction.
 type SharedPlan struct {
-	TimelineBaseline   string
-	TripmapBaseline    string
-	TripmapIncrements  []string
-	TimelineRefs       string
-	LinkStaging        string
-	TripmapMedia       string
+	TimelineBaseline  string
+	TripmapBaseline   string
+	TripmapIncrements []string
+	TimelineRefs      string
+	LinkStaging       string
+	TripmapMedia      string
+	// TripmapFileRefs moves Tripmap attachments to filesrv file references (ADR 0003). It comes after the
+	// media receipts increment, which still addresses the legacy object columns.
+	TripmapFileRefs    string
 	LinkImport         string
 	TimelineIncrements []string
 	// AcceptRetireLegacySessions allows the retire_tripmap_sessions increment
@@ -69,6 +72,7 @@ func (p SharedPlan) phases() []phase {
 		mk("media-entry-links", p.LinkStaging, chainTripmap),
 		phase{name: "media-entry-link-import", path: p.LinkImport, chain: chainTripmap},
 		mk("tripmap-media", p.TripmapMedia, chainTripmap),
+		mk("tripmap-file-refs", p.TripmapFileRefs, chainTripmap),
 	)
 	for _, path := range p.TimelineIncrements {
 		phases = append(phases, mk("timeline-"+strings.TrimSuffix(filepath.Base(path), ".sql"), path, chainTimeline))
@@ -166,10 +170,14 @@ func probesFor(base string) ([]probe, bool) {
 	case strings.HasSuffix(base, "_timeline_file_refs.sql"):
 		// Attachments keep a file_ref (the cleanup queue goes in the same transaction, ADR 0003).
 		return []probe{col("timeline_media_objects", "file_ref")}, false
+	case strings.HasSuffix(base, "_tripmap_file_refs.sql"):
+		// Attachments keep a file_ref (the cleanup queue goes in the same transaction, ADR 0003).
+		return []probe{col("media_objects", "file_ref")}, false
 	case strings.HasSuffix(base, "_categories.sql"):
 		return []probe{tbl("timeline_categories"), col("timeline_categories", "public_ref"), col("timeline_categories", "user_id"), col("timeline_categories", "is_default"), col("timeline_categories", "is_other"), col("timeline_categories", "revision")}, false
 	case strings.HasSuffix(base, "_baseline.sql"):
-		return []probe{tbl("users"), tbl("city_visits"), tbl("footprint_changes"), tbl("media_objects"), tbl("province_marks"), tbl("snapshots"), tbl("sync_receipts"), tbl("media_cleanups")}, false
+		// The cleanup queue table of this baseline is dropped again by the file_refs increment.
+		return []probe{tbl("users"), tbl("city_visits"), tbl("footprint_changes"), tbl("media_objects"), tbl("province_marks"), tbl("snapshots"), tbl("sync_receipts")}, false
 	case strings.HasSuffix(base, "_f5_multiple_trips.sql"):
 		return []probe{col("media_objects", "trip_id"), tbl("city_trips"), col("users", "schema_version")}, false
 	case strings.HasSuffix(base, "_f6_shares.sql"):
@@ -622,6 +630,10 @@ func (p SharedPlan) verify(ctx context.Context, tx *sql.Tx, insp *inspection) er
 			// The Timeline cleanup queue moved to filesrv; the migration drops it (its pending rows are refused first).
 			retired["timeline_cleanup_objects"] = true
 		}
+		if strings.HasSuffix(ph.path, "_tripmap_file_refs.sql") {
+			// Likewise for Tripmap's own queue.
+			retired["media_cleanups"] = true
+		}
 	}
 	for table, before := range insp.before {
 		if retired[table] {
@@ -825,6 +837,7 @@ func DiscoverPlan(root string) SharedPlan {
 		TimelineRefs:       filepath.Join(timelineDir, "20261107180000_refs_mutations.sql"),
 		LinkStaging:        filepath.Join(tripmapDir, "20261107900000_media_entry_links.sql"),
 		TripmapMedia:       filepath.Join(tripmapDir, "20261108000000_media_delete_receipts.sql"),
+		TripmapFileRefs:    filepath.Join(tripmapDir, "20261129050000_tripmap_file_refs.sql"),
 		TimelineIncrements: timelineIncrements,
 	}
 }

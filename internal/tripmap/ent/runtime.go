@@ -9,7 +9,6 @@ import (
 	"github.com/kongken/mono/internal/tripmap/ent/footprintchange"
 	"github.com/kongken/mono/internal/tripmap/ent/friendship"
 	"github.com/kongken/mono/internal/tripmap/ent/itinerary"
-	"github.com/kongken/mono/internal/tripmap/ent/mediacleanup"
 	"github.com/kongken/mono/internal/tripmap/ent/mediadeletereceipt"
 	"github.com/kongken/mono/internal/tripmap/ent/mediaobject"
 	"github.com/kongken/mono/internal/tripmap/ent/notificationdelivery"
@@ -186,12 +185,6 @@ func init() {
 	itineraryDescID := itineraryFields[0].Descriptor()
 	// itinerary.DefaultID holds the default value on creation for the id field.
 	itinerary.DefaultID = itineraryDescID.Default.(func() string)
-	mediacleanupFields := schema.MediaCleanup{}.Fields()
-	_ = mediacleanupFields
-	// mediacleanupDescID is the schema descriptor for id field.
-	mediacleanupDescID := mediacleanupFields[0].Descriptor()
-	// mediacleanup.DefaultID holds the default value on creation for the id field.
-	mediacleanup.DefaultID = mediacleanupDescID.Default.(func() string)
 	mediadeletereceiptFields := schema.MediaDeleteReceipt{}.Fields()
 	_ = mediadeletereceiptFields
 	// mediadeletereceiptDescUserID is the schema descriptor for user_id field.
@@ -232,10 +225,10 @@ func init() {
 	mediaobjectDescEntryPublicRef := mediaobjectFields[3].Descriptor()
 	// mediaobject.EntryPublicRefValidator is a validator for the "entry_public_ref" field. It is called by the builders before save.
 	mediaobject.EntryPublicRefValidator = mediaobjectDescEntryPublicRef.Validators[0].(func(string) error)
-	// mediaobjectDescObjectKey is the schema descriptor for object_key field.
-	mediaobjectDescObjectKey := mediaobjectFields[4].Descriptor()
-	// mediaobject.ObjectKeyValidator is a validator for the "object_key" field. It is called by the builders before save.
-	mediaobject.ObjectKeyValidator = mediaobjectDescObjectKey.Validators[0].(func(string) error)
+	// mediaobjectDescFileRef is the schema descriptor for file_ref field.
+	mediaobjectDescFileRef := mediaobjectFields[4].Descriptor()
+	// mediaobject.FileRefValidator is a validator for the "file_ref" field. It is called by the builders before save.
+	mediaobject.FileRefValidator = mediaobjectDescFileRef.Validators[0].(func(string) error)
 	// mediaobjectDescContentType is the schema descriptor for content_type field.
 	mediaobjectDescContentType := mediaobjectFields[5].Descriptor()
 	// mediaobject.ContentTypeValidator is a validator for the "content_type" field. It is called by the builders before save.
@@ -266,36 +259,28 @@ func init() {
 	mediaobjectDescRequestHash := mediaobjectFields[12].Descriptor()
 	// mediaobject.DefaultRequestHash holds the default value on creation for the request_hash field.
 	mediaobject.DefaultRequestHash = mediaobjectDescRequestHash.Default.(string)
-	// mediaobjectDescUploadKey is the schema descriptor for upload_key field.
-	mediaobjectDescUploadKey := mediaobjectFields[13].Descriptor()
-	// mediaobject.DefaultUploadKey holds the default value on creation for the upload_key field.
-	mediaobject.DefaultUploadKey = mediaobjectDescUploadKey.Default.(string)
-	// mediaobjectDescThumbnailKey is the schema descriptor for thumbnail_key field.
-	mediaobjectDescThumbnailKey := mediaobjectFields[14].Descriptor()
-	// mediaobject.DefaultThumbnailKey holds the default value on creation for the thumbnail_key field.
-	mediaobject.DefaultThumbnailKey = mediaobjectDescThumbnailKey.Default.(string)
 	// mediaobjectDescWidth is the schema descriptor for width field.
-	mediaobjectDescWidth := mediaobjectFields[16].Descriptor()
+	mediaobjectDescWidth := mediaobjectFields[14].Descriptor()
 	// mediaobject.DefaultWidth holds the default value on creation for the width field.
 	mediaobject.DefaultWidth = mediaobjectDescWidth.Default.(int)
 	// mediaobject.WidthValidator is a validator for the "width" field. It is called by the builders before save.
 	mediaobject.WidthValidator = mediaobjectDescWidth.Validators[0].(func(int) error)
 	// mediaobjectDescHeight is the schema descriptor for height field.
-	mediaobjectDescHeight := mediaobjectFields[17].Descriptor()
+	mediaobjectDescHeight := mediaobjectFields[15].Descriptor()
 	// mediaobject.DefaultHeight holds the default value on creation for the height field.
 	mediaobject.DefaultHeight = mediaobjectDescHeight.Default.(int)
 	// mediaobject.HeightValidator is a validator for the "height" field. It is called by the builders before save.
 	mediaobject.HeightValidator = mediaobjectDescHeight.Validators[0].(func(int) error)
 	// mediaobjectDescTripID is the schema descriptor for trip_id field.
-	mediaobjectDescTripID := mediaobjectFields[18].Descriptor()
+	mediaobjectDescTripID := mediaobjectFields[16].Descriptor()
 	// mediaobject.DefaultTripID holds the default value on creation for the trip_id field.
 	mediaobject.DefaultTripID = mediaobjectDescTripID.Default.(string)
 	// mediaobjectDescCreatedAt is the schema descriptor for created_at field.
-	mediaobjectDescCreatedAt := mediaobjectFields[19].Descriptor()
+	mediaobjectDescCreatedAt := mediaobjectFields[17].Descriptor()
 	// mediaobject.DefaultCreatedAt holds the default value on creation for the created_at field.
 	mediaobject.DefaultCreatedAt = mediaobjectDescCreatedAt.Default.(func() time.Time)
 	// mediaobjectDescUpdatedAt is the schema descriptor for updated_at field.
-	mediaobjectDescUpdatedAt := mediaobjectFields[20].Descriptor()
+	mediaobjectDescUpdatedAt := mediaobjectFields[18].Descriptor()
 	// mediaobject.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	mediaobject.DefaultUpdatedAt = mediaobjectDescUpdatedAt.Default.(func() time.Time)
 	// mediaobject.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.

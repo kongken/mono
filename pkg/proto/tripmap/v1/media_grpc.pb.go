@@ -19,23 +19,37 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	MediaService_PrepareUpload_FullMethodName  = "/tripmap.v1.MediaService/PrepareUpload"
-	MediaService_CompleteUpload_FullMethodName = "/tripmap.v1.MediaService/CompleteUpload"
-	MediaService_ListMedia_FullMethodName      = "/tripmap.v1.MediaService/ListMedia"
-	MediaService_ReadMedia_FullMethodName      = "/tripmap.v1.MediaService/ReadMedia"
-	MediaService_DeleteMedia_FullMethodName    = "/tripmap.v1.MediaService/DeleteMedia"
+	MediaService_ReserveMedia_FullMethodName        = "/tripmap.v1.MediaService/ReserveMedia"
+	MediaService_GetMediaForComplete_FullMethodName = "/tripmap.v1.MediaService/GetMediaForComplete"
+	MediaService_ConfirmMediaReady_FullMethodName   = "/tripmap.v1.MediaService/ConfirmMediaReady"
+	MediaService_ListMedia_FullMethodName           = "/tripmap.v1.MediaService/ListMedia"
+	MediaService_AuthorizeMediaRead_FullMethodName  = "/tripmap.v1.MediaService/AuthorizeMediaRead"
+	MediaService_DeleteMedia_FullMethodName         = "/tripmap.v1.MediaService/DeleteMedia"
 )
 
 // MediaServiceClient is the client API for MediaService service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// City media. Reads require authorization; optional CDN URLs are public.
+// City media, business side only. Tripmap decides who may attach, read and delete what; it holds no object
+// storage and never calls filesrv. The BFF orchestrates both: it reserves the file at filesrv, records the
+// reservation here, claims the file once uploaded and confirms it here, and releases the claim after a delete.
+// file_ref is filesrv's opaque reference; it never appears in MediaInfo.
 type MediaServiceClient interface {
-	PrepareUpload(ctx context.Context, in *PrepareUploadRequest, opts ...grpc.CallOption) (*PrepareUploadResponse, error)
-	CompleteUpload(ctx context.Context, in *CompleteUploadRequest, opts ...grpc.CallOption) (*CompleteUploadResponse, error)
+	// ReserveMedia records a pending attachment for an upload the BFF has reserved at filesrv. Exact replays of
+	// upload_id return the same row.
+	ReserveMedia(ctx context.Context, in *ReserveMediaRequest, opts ...grpc.CallOption) (*ReserveMediaResponse, error)
+	// GetMediaForComplete returns the file of a pending attachment the caller may complete.
+	GetMediaForComplete(ctx context.Context, in *GetMediaForCompleteRequest, opts ...grpc.CallOption) (*GetMediaForCompleteResponse, error)
+	// ConfirmMediaReady marks the attachment ready with the metadata filesrv produced. It is rejected when the
+	// attachment was deleted meanwhile; the BFF then releases its claim.
+	ConfirmMediaReady(ctx context.Context, in *ConfirmMediaReadyRequest, opts ...grpc.CallOption) (*ConfirmMediaReadyResponse, error)
 	ListMedia(ctx context.Context, in *ListMediaRequest, opts ...grpc.CallOption) (*ListMediaResponse, error)
-	ReadMedia(ctx context.Context, in *ReadMediaRequest, opts ...grpc.CallOption) (*ReadMediaResponse, error)
+	// AuthorizeMediaRead re-checks ownership and the ready state and names the file to sign a short-lived
+	// address for.
+	AuthorizeMediaRead(ctx context.Context, in *AuthorizeMediaReadRequest, opts ...grpc.CallOption) (*AuthorizeMediaReadResponse, error)
+	// DeleteMedia closes the attachment. releases are the file claims the BFF must release at filesrv; a replay
+	// returns them again.
 	DeleteMedia(ctx context.Context, in *DeleteMediaRequest, opts ...grpc.CallOption) (*DeleteMediaResponse, error)
 }
 
@@ -47,20 +61,30 @@ func NewMediaServiceClient(cc grpc.ClientConnInterface) MediaServiceClient {
 	return &mediaServiceClient{cc}
 }
 
-func (c *mediaServiceClient) PrepareUpload(ctx context.Context, in *PrepareUploadRequest, opts ...grpc.CallOption) (*PrepareUploadResponse, error) {
+func (c *mediaServiceClient) ReserveMedia(ctx context.Context, in *ReserveMediaRequest, opts ...grpc.CallOption) (*ReserveMediaResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(PrepareUploadResponse)
-	err := c.cc.Invoke(ctx, MediaService_PrepareUpload_FullMethodName, in, out, cOpts...)
+	out := new(ReserveMediaResponse)
+	err := c.cc.Invoke(ctx, MediaService_ReserveMedia_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *mediaServiceClient) CompleteUpload(ctx context.Context, in *CompleteUploadRequest, opts ...grpc.CallOption) (*CompleteUploadResponse, error) {
+func (c *mediaServiceClient) GetMediaForComplete(ctx context.Context, in *GetMediaForCompleteRequest, opts ...grpc.CallOption) (*GetMediaForCompleteResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(CompleteUploadResponse)
-	err := c.cc.Invoke(ctx, MediaService_CompleteUpload_FullMethodName, in, out, cOpts...)
+	out := new(GetMediaForCompleteResponse)
+	err := c.cc.Invoke(ctx, MediaService_GetMediaForComplete_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *mediaServiceClient) ConfirmMediaReady(ctx context.Context, in *ConfirmMediaReadyRequest, opts ...grpc.CallOption) (*ConfirmMediaReadyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ConfirmMediaReadyResponse)
+	err := c.cc.Invoke(ctx, MediaService_ConfirmMediaReady_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -77,10 +101,10 @@ func (c *mediaServiceClient) ListMedia(ctx context.Context, in *ListMediaRequest
 	return out, nil
 }
 
-func (c *mediaServiceClient) ReadMedia(ctx context.Context, in *ReadMediaRequest, opts ...grpc.CallOption) (*ReadMediaResponse, error) {
+func (c *mediaServiceClient) AuthorizeMediaRead(ctx context.Context, in *AuthorizeMediaReadRequest, opts ...grpc.CallOption) (*AuthorizeMediaReadResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(ReadMediaResponse)
-	err := c.cc.Invoke(ctx, MediaService_ReadMedia_FullMethodName, in, out, cOpts...)
+	out := new(AuthorizeMediaReadResponse)
+	err := c.cc.Invoke(ctx, MediaService_AuthorizeMediaRead_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -101,12 +125,25 @@ func (c *mediaServiceClient) DeleteMedia(ctx context.Context, in *DeleteMediaReq
 // All implementations must embed UnimplementedMediaServiceServer
 // for forward compatibility.
 //
-// City media. Reads require authorization; optional CDN URLs are public.
+// City media, business side only. Tripmap decides who may attach, read and delete what; it holds no object
+// storage and never calls filesrv. The BFF orchestrates both: it reserves the file at filesrv, records the
+// reservation here, claims the file once uploaded and confirms it here, and releases the claim after a delete.
+// file_ref is filesrv's opaque reference; it never appears in MediaInfo.
 type MediaServiceServer interface {
-	PrepareUpload(context.Context, *PrepareUploadRequest) (*PrepareUploadResponse, error)
-	CompleteUpload(context.Context, *CompleteUploadRequest) (*CompleteUploadResponse, error)
+	// ReserveMedia records a pending attachment for an upload the BFF has reserved at filesrv. Exact replays of
+	// upload_id return the same row.
+	ReserveMedia(context.Context, *ReserveMediaRequest) (*ReserveMediaResponse, error)
+	// GetMediaForComplete returns the file of a pending attachment the caller may complete.
+	GetMediaForComplete(context.Context, *GetMediaForCompleteRequest) (*GetMediaForCompleteResponse, error)
+	// ConfirmMediaReady marks the attachment ready with the metadata filesrv produced. It is rejected when the
+	// attachment was deleted meanwhile; the BFF then releases its claim.
+	ConfirmMediaReady(context.Context, *ConfirmMediaReadyRequest) (*ConfirmMediaReadyResponse, error)
 	ListMedia(context.Context, *ListMediaRequest) (*ListMediaResponse, error)
-	ReadMedia(context.Context, *ReadMediaRequest) (*ReadMediaResponse, error)
+	// AuthorizeMediaRead re-checks ownership and the ready state and names the file to sign a short-lived
+	// address for.
+	AuthorizeMediaRead(context.Context, *AuthorizeMediaReadRequest) (*AuthorizeMediaReadResponse, error)
+	// DeleteMedia closes the attachment. releases are the file claims the BFF must release at filesrv; a replay
+	// returns them again.
 	DeleteMedia(context.Context, *DeleteMediaRequest) (*DeleteMediaResponse, error)
 	mustEmbedUnimplementedMediaServiceServer()
 }
@@ -118,17 +155,20 @@ type MediaServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedMediaServiceServer struct{}
 
-func (UnimplementedMediaServiceServer) PrepareUpload(context.Context, *PrepareUploadRequest) (*PrepareUploadResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method PrepareUpload not implemented")
+func (UnimplementedMediaServiceServer) ReserveMedia(context.Context, *ReserveMediaRequest) (*ReserveMediaResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ReserveMedia not implemented")
 }
-func (UnimplementedMediaServiceServer) CompleteUpload(context.Context, *CompleteUploadRequest) (*CompleteUploadResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method CompleteUpload not implemented")
+func (UnimplementedMediaServiceServer) GetMediaForComplete(context.Context, *GetMediaForCompleteRequest) (*GetMediaForCompleteResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetMediaForComplete not implemented")
+}
+func (UnimplementedMediaServiceServer) ConfirmMediaReady(context.Context, *ConfirmMediaReadyRequest) (*ConfirmMediaReadyResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ConfirmMediaReady not implemented")
 }
 func (UnimplementedMediaServiceServer) ListMedia(context.Context, *ListMediaRequest) (*ListMediaResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListMedia not implemented")
 }
-func (UnimplementedMediaServiceServer) ReadMedia(context.Context, *ReadMediaRequest) (*ReadMediaResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method ReadMedia not implemented")
+func (UnimplementedMediaServiceServer) AuthorizeMediaRead(context.Context, *AuthorizeMediaReadRequest) (*AuthorizeMediaReadResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method AuthorizeMediaRead not implemented")
 }
 func (UnimplementedMediaServiceServer) DeleteMedia(context.Context, *DeleteMediaRequest) (*DeleteMediaResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method DeleteMedia not implemented")
@@ -154,38 +194,56 @@ func RegisterMediaServiceServer(s grpc.ServiceRegistrar, srv MediaServiceServer)
 	s.RegisterService(&MediaService_ServiceDesc, srv)
 }
 
-func _MediaService_PrepareUpload_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(PrepareUploadRequest)
+func _MediaService_ReserveMedia_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReserveMediaRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(MediaServiceServer).PrepareUpload(ctx, in)
+		return srv.(MediaServiceServer).ReserveMedia(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: MediaService_PrepareUpload_FullMethodName,
+		FullMethod: MediaService_ReserveMedia_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(MediaServiceServer).PrepareUpload(ctx, req.(*PrepareUploadRequest))
+		return srv.(MediaServiceServer).ReserveMedia(ctx, req.(*ReserveMediaRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _MediaService_CompleteUpload_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(CompleteUploadRequest)
+func _MediaService_GetMediaForComplete_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetMediaForCompleteRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(MediaServiceServer).CompleteUpload(ctx, in)
+		return srv.(MediaServiceServer).GetMediaForComplete(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: MediaService_CompleteUpload_FullMethodName,
+		FullMethod: MediaService_GetMediaForComplete_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(MediaServiceServer).CompleteUpload(ctx, req.(*CompleteUploadRequest))
+		return srv.(MediaServiceServer).GetMediaForComplete(ctx, req.(*GetMediaForCompleteRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MediaService_ConfirmMediaReady_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ConfirmMediaReadyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MediaServiceServer).ConfirmMediaReady(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MediaService_ConfirmMediaReady_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MediaServiceServer).ConfirmMediaReady(ctx, req.(*ConfirmMediaReadyRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -208,20 +266,20 @@ func _MediaService_ListMedia_Handler(srv interface{}, ctx context.Context, dec f
 	return interceptor(ctx, in, info, handler)
 }
 
-func _MediaService_ReadMedia_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(ReadMediaRequest)
+func _MediaService_AuthorizeMediaRead_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AuthorizeMediaReadRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(MediaServiceServer).ReadMedia(ctx, in)
+		return srv.(MediaServiceServer).AuthorizeMediaRead(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: MediaService_ReadMedia_FullMethodName,
+		FullMethod: MediaService_AuthorizeMediaRead_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(MediaServiceServer).ReadMedia(ctx, req.(*ReadMediaRequest))
+		return srv.(MediaServiceServer).AuthorizeMediaRead(ctx, req.(*AuthorizeMediaReadRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -252,20 +310,24 @@ var MediaService_ServiceDesc = grpc.ServiceDesc{
 	HandlerType: (*MediaServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
-			MethodName: "PrepareUpload",
-			Handler:    _MediaService_PrepareUpload_Handler,
+			MethodName: "ReserveMedia",
+			Handler:    _MediaService_ReserveMedia_Handler,
 		},
 		{
-			MethodName: "CompleteUpload",
-			Handler:    _MediaService_CompleteUpload_Handler,
+			MethodName: "GetMediaForComplete",
+			Handler:    _MediaService_GetMediaForComplete_Handler,
+		},
+		{
+			MethodName: "ConfirmMediaReady",
+			Handler:    _MediaService_ConfirmMediaReady_Handler,
 		},
 		{
 			MethodName: "ListMedia",
 			Handler:    _MediaService_ListMedia_Handler,
 		},
 		{
-			MethodName: "ReadMedia",
-			Handler:    _MediaService_ReadMedia_Handler,
+			MethodName: "AuthorizeMediaRead",
+			Handler:    _MediaService_AuthorizeMediaRead_Handler,
 		},
 		{
 			MethodName: "DeleteMedia",

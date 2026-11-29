@@ -18,9 +18,7 @@ import (
 )
 
 // Releaser gives file claims back to filesrv durably (the BFF release outbox).
-type Releaser interface {
-	Release(ctx context.Context, releases ...bfffilesrv.Release) error
-}
+type Releaser = bfffilesrv.Releaser
 
 // HeavyProcedures are the media procedures that get the long request deadline: CompleteUpload makes filesrv read
 // and process the uploaded image.
@@ -66,17 +64,10 @@ func info(m *v1.MediaInfo) *bff.MediaInfo {
 	}
 }
 
-var errFilesUnavailable = connect.NewError(connect.CodeUnavailable, errors.New("file service unavailable"))
+var errFilesUnavailable = bfffilesrv.ErrUnavailable
 
-// definitive reports a business answer that will not change on retry: the caller's claim, if any, has to be given
-// back. Anything else (a timeout, an outage) leaves the state as it is for the client to retry.
-func definitive(err error) bool {
-	switch status.Code(err) {
-	case codes.NotFound, codes.InvalidArgument, codes.AlreadyExists, codes.ResourceExhausted, codes.FailedPrecondition, codes.PermissionDenied:
-		return true
-	}
-	return false
-}
+// definitive reports a business answer that will not change on retry: see bfffilesrv.Definitive.
+func definitive(err error) bool { return bfffilesrv.Definitive(err) }
 
 func (m *MediaHandler) PrepareUpload(c context.Context, r *connect.Request[bff.PrepareUploadRequest]) (*connect.Response[bff.PrepareUploadResponse], error) {
 	if m.files == nil {
@@ -231,4 +222,3 @@ func (a *MCPMedia) Read(ctx context.Context, mediaRef string) (*bff.ReadMediaRes
 	}
 	return out, nil
 }
-

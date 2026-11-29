@@ -144,15 +144,12 @@ func TestPlatformDoesNotDependOnBusinessTrees(t *testing.T) {
 }
 
 // The S3 client lives in internal/platform/blobstore and is held by the file
-// service and the storage bootstrap tool only (ADR 0003). While filesrv is not
-// yet extracted, the services that still own media storage are listed
-// explicitly; no other service entry point may reach the S3 client or the AWS
-// SDK, so the dependency cannot spread to new services.
+// service and the storage bootstrap tool only (ADR 0003). Every other service
+// entry point (tripmap, timeline, the BFF, ...) holds opaque file references and
+// must not reach the S3 client or the AWS SDK.
 var s3Holders = map[string]bool{
 	"cmd/filesrv":      true,
 	"cmd/storage-init": true,
-	"cmd/tripmap":      true, // until Phase 5 moves tripmap onto filesrv
-	"cmd/timeline":     true, // until Phase 4 moves timeline onto filesrv
 }
 
 func TestOnlyFileServiceAndStorageInitDependOnS3(t *testing.T) {

@@ -16,20 +16,24 @@ func MediaGRPC(s *MediaService) tripmapv1.MediaServiceServer {
 	return mediaGRPC{MediaService: s}
 }
 
-func (m mediaGRPC) PrepareUpload(ctx context.Context, req *tripmapv1.PrepareUploadRequest) (*tripmapv1.PrepareUploadResponse, error) {
-	return connectUnary(m.MediaService.PrepareUpload, nil, ctx, req)
+func (m mediaGRPC) ReserveMedia(ctx context.Context, req *tripmapv1.ReserveMediaRequest) (*tripmapv1.ReserveMediaResponse, error) {
+	return connectUnary(m.MediaService.ReserveMedia, nil, ctx, req)
 }
 
-func (m mediaGRPC) CompleteUpload(ctx context.Context, req *tripmapv1.CompleteUploadRequest) (*tripmapv1.CompleteUploadResponse, error) {
-	return connectUnary(m.MediaService.CompleteUpload, nil, ctx, req)
+func (m mediaGRPC) GetMediaForComplete(ctx context.Context, req *tripmapv1.GetMediaForCompleteRequest) (*tripmapv1.GetMediaForCompleteResponse, error) {
+	return connectUnary(m.MediaService.GetMediaForComplete, nil, ctx, req)
+}
+
+func (m mediaGRPC) ConfirmMediaReady(ctx context.Context, req *tripmapv1.ConfirmMediaReadyRequest) (*tripmapv1.ConfirmMediaReadyResponse, error) {
+	return connectUnary(m.MediaService.ConfirmMediaReady, nil, ctx, req)
 }
 
 func (m mediaGRPC) ListMedia(ctx context.Context, req *tripmapv1.ListMediaRequest) (*tripmapv1.ListMediaResponse, error) {
 	return connectUnary(m.MediaService.ListMedia, nil, ctx, req)
 }
 
-func (m mediaGRPC) ReadMedia(ctx context.Context, req *tripmapv1.ReadMediaRequest) (*tripmapv1.ReadMediaResponse, error) {
-	return connectUnary(m.MediaService.ReadMedia, nil, ctx, req)
+func (m mediaGRPC) AuthorizeMediaRead(ctx context.Context, req *tripmapv1.AuthorizeMediaReadRequest) (*tripmapv1.AuthorizeMediaReadResponse, error) {
+	return connectUnary(m.MediaService.AuthorizeMediaRead, nil, ctx, req)
 }
 
 func (m mediaGRPC) DeleteMedia(ctx context.Context, req *tripmapv1.DeleteMediaRequest) (*tripmapv1.DeleteMediaResponse, error) {

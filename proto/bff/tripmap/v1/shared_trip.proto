@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package bff.tripmap.v1;
 
+import "google/protobuf/timestamp.proto";
 import "bff/tripmap/v1/friends.proto";
 import "bff/tripmap/v1/media.proto";
 
@@ -106,10 +107,13 @@ message ReadSharedTripMediaRequest {
   bool thumbnail = 3;
 }
 
+// url is a short-lived signed address issued for this call (see expires_at); it is not a permanent public address
+// and must not be stored. The bytes are never returned inline.
 message ReadSharedTripMediaResponse {
-  bytes data = 1;
+  reserved 1;
+  reserved "data";
   string content_type = 2;
   string filename = 3;
-  // Public CDN URL when configured; data is empty. Otherwise data contains the file.
   string url = 4;
+  google.protobuf.Timestamp expires_at = 5;
 }
