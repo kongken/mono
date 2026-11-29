@@ -16,7 +16,7 @@
 
 可见性有三种：`private`（只保存设置，没有公开访问）、`link`（持有链接即可，`noindex`）、`public`（可被搜索引擎收录，但没有目录或发现入口）。默认字段只有省份地图和统计；城市名称在 `show_cities` 开关之后，日期、备注、照片必须同时开启城市名称。默认设置不需要额外确认，但发布本身始终是一次显式确认。
 
-**照片。** 只能逐张选择所有者自己的、已确认的 JPEG 照片，最多 12 张，所在城市必须是已打卡城市；不支持 PDF，也不会自动加入以后上传的照片。每次发布给照片生成随机句柄（`p` + 8 位），句柄到媒体 ID 的映射只存在服务端。每次读取照片都会重新检查媒体记录：照片删除或不再是 ready JPEG 后，分享路径立即 404，私有接口也不会绕过。
+**照片。** 只能逐张选择所有者自己的、已确认的 JPEG 照片，最多 12 张，所在城市必须是已打卡城市；不支持 PDF，也不会自动加入以后上传的照片。每次发布给照片生成随机句柄（`p` + 8 位），句柄到媒体 ID 的映射只存在服务端。每次读取照片都会重新检查媒体记录：照片删除或不再是 ready JPEG 后，分享路径立即 404，私有接口也不会绕过。通过检查的请求得到 `302` 到 filesrv 签发的 5 分钟签名地址（响应 `Cache-Control: no-store`、`Referrer-Policy: no-referrer`），字节不经过 BFF。
 
 ## 公开接口
 
@@ -31,7 +31,7 @@
 
 - 所有对外响应使用 `Cache-Control: no-store`，包括 PNG。令牌、可见性和 `user.disabled` 在**每个请求**里查询数据库，之后才可能读取 Redis 渲染缓存；撤销后链接立即失效。预览图缓存键为 `分享ID:版本`，只在查询成功之后读取。
 - Redis 故障时公开路由返回 503（关闭，而不是放行）。每个客户端地址每分钟有页面 / 图片 / 照片限额，另有失败查找（猜测令牌）的更低限额，超限返回 429。默认值：页面与数据 120、图片 30、照片 300、失败 30，可在 `share.*_rate_per_minute` 调整。
-- 页面 HTML 带严格同源 CSP（可用 `share.html_csp` 覆盖）、`Referrer-Policy: no-referrer`、`X-Frame-Options: DENY`；`X-Robots-Tag` 与 `<meta robots>` 随可见性（`link` 为 noindex，`public` 为 index）。
+- 页面 HTML 带严格同源 CSP（可用 `share.html_csp` 覆盖；配置了 `share.file_origin` 时 `img-src` 额外允许这一个 origin，照片重定向的目标才不被拦截）、`Referrer-Policy: no-referrer`、`X-Frame-Options: DENY`；`X-Robots-Tag` 与 `<meta robots>` 随可见性（`link` 为 noindex，`public` 为 index）。
 - 公开响应是显式白名单（`internal/tripmap/share.Content`）：只含省份代码、统计、城市代码、名称、颜色、旅行的日期与备注（按开关）和照片句柄与尺寸。不包含用户 ID、用户名、昵称、旅行 ID、媒体 ID、对象键、文件名或隐藏字段；不会直接序列化 Ent 或 proto 的私有模型。
 - 前端匿名分享页（`SharePage`）在挂载任何内容之前由路径决定（`apps/trip-map/src/main.tsx`）：`App` 模块虽随入口打包，但模块顶层不访问存储，分享路径下从不渲染，因此不挂载 `App`、不读写 localStorage、不读取会话，也不发送 `Authorization`；`/s/` 下的非法路径显示同一份“链接不存在或已撤销”，不会进入个人地图。
 
@@ -51,6 +51,7 @@
 share:
   public_base_url: https://trip.example.com   # 分享链接 = 它 + /s/<令牌>，不使用请求的 Host 头
   app_index_url: https://trip.example.com/    # 受信任配置：后端取它的 index.html 以注入 OG 标签
+  file_origin: https://files.example.com      # 照片 302 的目标 origin（对象存储或其前置域名），无路径；缺省则分享页不显示照片
   # html_csp: ""                              # 开发服务器需要放宽
 ```
 

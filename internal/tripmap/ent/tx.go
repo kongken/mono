@@ -20,8 +20,6 @@ type Tx struct {
 	Friendship *FriendshipClient
 	// Itinerary is the client for interacting with the Itinerary builders.
 	Itinerary *ItineraryClient
-	// MediaCleanup is the client for interacting with the MediaCleanup builders.
-	MediaCleanup *MediaCleanupClient
 	// MediaDeleteReceipt is the client for interacting with the MediaDeleteReceipt builders.
 	MediaDeleteReceipt *MediaDeleteReceiptClient
 	// MediaObject is the client for interacting with the MediaObject builders.
@@ -191,7 +189,6 @@ func (tx *Tx) init() {
 	tx.FootprintChange = NewFootprintChangeClient(tx.config)
 	tx.Friendship = NewFriendshipClient(tx.config)
 	tx.Itinerary = NewItineraryClient(tx.config)
-	tx.MediaCleanup = NewMediaCleanupClient(tx.config)
 	tx.MediaDeleteReceipt = NewMediaDeleteReceiptClient(tx.config)
 	tx.MediaObject = NewMediaObjectClient(tx.config)
 	tx.NotificationDelivery = NewNotificationDeliveryClient(tx.config)

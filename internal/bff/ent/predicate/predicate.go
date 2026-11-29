@@ -15,6 +15,9 @@ type AccountDeletion func(*sql.Selector)
 // BrowserContext is the predicate function for browsercontext builders.
 type BrowserContext func(*sql.Selector)
 
+// FileReleaseOutbox is the predicate function for filereleaseoutbox builders.
+type FileReleaseOutbox func(*sql.Selector)
+
 // OAuthBrowserState is the predicate function for oauthbrowserstate builders.
 type OAuthBrowserState func(*sql.Selector)
 

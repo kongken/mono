@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/kongken/mono/internal/platform/health"
+	filesrvv1 "github.com/kongken/mono/pkg/proto/filesrv/v1"
 	metrov1 "github.com/kongken/mono/pkg/proto/metro/v1"
 	tripmapv1 "github.com/kongken/mono/pkg/proto/tripmap/v1"
 	usersrvv1 "github.com/kongken/mono/pkg/proto/usersrv/v1"
@@ -34,6 +35,17 @@ func GRPCProbes(clients *Clients, serviceNames []string) []health.Probe {
 				}
 				if !res.GetReady() {
 					return errors.New("usersrv reports it is not ready")
+				}
+				return nil
+			}
+		case "filesrv":
+			check = func(ctx context.Context) error {
+				res, err := filesrvv1.NewSystemServiceClient(conn).GetStatus(ctx, &filesrvv1.GetStatusRequest{})
+				if err != nil {
+					return err
+				}
+				if !res.GetReady() {
+					return errors.New("filesrv reports it is not ready")
 				}
 				return nil
 			}

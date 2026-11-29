@@ -1,8 +1,10 @@
 import { test, expect } from "@playwright/test";
 import { fakeBackend, login } from "./fake-backend";
 
-for (const cdn of [false, true]) {
-  test(`${cdn ? "CDN" : "private"} media uploads, retries confirmation, downloads and deletes on desktop and mobile`, async ({
+// Files live in the private file service: a read answers with a short-lived signed address that the browser
+// fetches without site credentials or a referrer, and that is never stored.
+{
+  test("media uploads, retries confirmation, reads through signed addresses, downloads and deletes on desktop and mobile", async ({
     page,
   }) => {
     const backend = fakeBackend(page, { visits: [] });
@@ -13,23 +15,23 @@ for (const cdn of [false, true]) {
       putBearer: string | undefined;
     const pixel =
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jJ1sAAAAASUVORK5CYII=";
-    const cdnRequests: string[] = [];
-    let failThumbnail = cdn;
-    if (cdn) {
+    const fileRequests: string[] = [];
+    let failThumbnail = true;
+    {
       await page.context().addCookies([{
-        name: "cdn-session",
+        name: "files-session",
         value: "must-not-send",
-        domain: "cdn.example.com",
+        domain: "files.example.com",
         path: "/",
         secure: true,
       }]);
-      await page.route("https://cdn.example.com/**", async (route) => {
+      await page.route("https://files.example.com/**", async (route) => {
         const request = route.request();
         expect(request.headers().authorization).toBeUndefined();
         expect(request.headers().cookie).toBeUndefined();
         expect(request.headers().referer).toBeUndefined();
-        cdnRequests.push(request.url());
-        if (failThumbnail && request.url().endsWith("thumbnail")) {
+        fileRequests.push(request.url());
+        if (failThumbnail && request.url().includes("/thumbnail")) {
           failThumbnail = false;
           return route.fulfill({
             status: 503,
@@ -98,13 +100,11 @@ for (const cdn of [false, true]) {
         result = { media: files.get("one") };
       }
       if (method === "ReadMedia")
-        result = cdn
-          ? {
-              url: `https://cdn.example.com/tripmap/media/${body.thumbnail ? "thumbnail" : "file"}`,
-              contentType: "image/png",
-              filename: "西湖.jpg",
-            }
-          : { data: pixel, contentType: "image/png", filename: "西湖.jpg" };
+        result = {
+          url: `https://files.example.com/tripmap/media/${body.thumbnail ? "thumbnail" : "file"}?sig=1`,
+          contentType: "image/png",
+          filename: "西湖.jpg",
+        };
       if (method === "DeleteMedia") files.delete(body.id);
       await route.fulfill({ status: 200, json: result });
     });
@@ -133,10 +133,8 @@ for (const cdn of [false, true]) {
     expect(new Set(uploadIds).size).toBe(1);
     expect(files.size).toBe(1);
     expect(putBearer).toBeUndefined();
-    if (cdn) {
-      await expect(dialog.getByRole("button", { name: "重试缩略图" })).toBeVisible();
-      await dialog.getByRole("button", { name: "重试缩略图" }).click();
-    }
+    await expect(dialog.getByRole("button", { name: "重试缩略图" })).toBeVisible();
+    await dialog.getByRole("button", { name: "重试缩略图" }).click();
     await expect(dialog.getByRole("img", { name: "西湖.jpg" })).toBeVisible();
     expect(
       await page.evaluate(
@@ -146,7 +144,7 @@ for (const cdn of [false, true]) {
     const download = page.waitForEvent("download");
     await dialog.getByRole("button", { name: "下载 西湖.jpg" }).click();
     expect((await download).suggestedFilename()).toBe("西湖.jpg");
-    if (cdn) expect(cdnRequests).toContain("https://cdn.example.com/tripmap/media/file");
+    expect(fileRequests).toContain("https://files.example.com/tripmap/media/file?sig=1");
     await dialog.getByRole("button", { name: "删除 西湖.jpg" }).click();
     await dialog.getByRole("button", { name: "保留", exact: true }).click();
     expect(files.size).toBe(1);

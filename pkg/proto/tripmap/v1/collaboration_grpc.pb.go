@@ -19,21 +19,21 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	CollaborationService_GetCollaborationOverview_FullMethodName = "/tripmap.v1.CollaborationService/GetCollaborationOverview"
-	CollaborationService_UpdateFriendSettings_FullMethodName     = "/tripmap.v1.CollaborationService/UpdateFriendSettings"
-	CollaborationService_SendFriendRequest_FullMethodName        = "/tripmap.v1.CollaborationService/SendFriendRequest"
-	CollaborationService_RespondFriendRequest_FullMethodName     = "/tripmap.v1.CollaborationService/RespondFriendRequest"
-	CollaborationService_RemoveFriend_FullMethodName             = "/tripmap.v1.CollaborationService/RemoveFriend"
-	CollaborationService_GetFriendFootprints_FullMethodName      = "/tripmap.v1.CollaborationService/GetFriendFootprints"
-	CollaborationService_InviteToSharedTrip_FullMethodName       = "/tripmap.v1.CollaborationService/InviteToSharedTrip"
-	CollaborationService_RespondSharedTripInvite_FullMethodName  = "/tripmap.v1.CollaborationService/RespondSharedTripInvite"
-	CollaborationService_UpdateSharedTrip_FullMethodName         = "/tripmap.v1.CollaborationService/UpdateSharedTrip"
-	CollaborationService_SetSharedTripMemberRole_FullMethodName  = "/tripmap.v1.CollaborationService/SetSharedTripMemberRole"
-	CollaborationService_RemoveSharedTripMember_FullMethodName   = "/tripmap.v1.CollaborationService/RemoveSharedTripMember"
-	CollaborationService_LeaveSharedTrip_FullMethodName          = "/tripmap.v1.CollaborationService/LeaveSharedTrip"
-	CollaborationService_DeleteSharedTrip_FullMethodName         = "/tripmap.v1.CollaborationService/DeleteSharedTrip"
-	CollaborationService_ListSharedTripMedia_FullMethodName      = "/tripmap.v1.CollaborationService/ListSharedTripMedia"
-	CollaborationService_ReadSharedTripMedia_FullMethodName      = "/tripmap.v1.CollaborationService/ReadSharedTripMedia"
+	CollaborationService_GetCollaborationOverview_FullMethodName     = "/tripmap.v1.CollaborationService/GetCollaborationOverview"
+	CollaborationService_UpdateFriendSettings_FullMethodName         = "/tripmap.v1.CollaborationService/UpdateFriendSettings"
+	CollaborationService_SendFriendRequest_FullMethodName            = "/tripmap.v1.CollaborationService/SendFriendRequest"
+	CollaborationService_RespondFriendRequest_FullMethodName         = "/tripmap.v1.CollaborationService/RespondFriendRequest"
+	CollaborationService_RemoveFriend_FullMethodName                 = "/tripmap.v1.CollaborationService/RemoveFriend"
+	CollaborationService_GetFriendFootprints_FullMethodName          = "/tripmap.v1.CollaborationService/GetFriendFootprints"
+	CollaborationService_InviteToSharedTrip_FullMethodName           = "/tripmap.v1.CollaborationService/InviteToSharedTrip"
+	CollaborationService_RespondSharedTripInvite_FullMethodName      = "/tripmap.v1.CollaborationService/RespondSharedTripInvite"
+	CollaborationService_UpdateSharedTrip_FullMethodName             = "/tripmap.v1.CollaborationService/UpdateSharedTrip"
+	CollaborationService_SetSharedTripMemberRole_FullMethodName      = "/tripmap.v1.CollaborationService/SetSharedTripMemberRole"
+	CollaborationService_RemoveSharedTripMember_FullMethodName       = "/tripmap.v1.CollaborationService/RemoveSharedTripMember"
+	CollaborationService_LeaveSharedTrip_FullMethodName              = "/tripmap.v1.CollaborationService/LeaveSharedTrip"
+	CollaborationService_DeleteSharedTrip_FullMethodName             = "/tripmap.v1.CollaborationService/DeleteSharedTrip"
+	CollaborationService_ListSharedTripMedia_FullMethodName          = "/tripmap.v1.CollaborationService/ListSharedTripMedia"
+	CollaborationService_AuthorizeSharedTripMediaRead_FullMethodName = "/tripmap.v1.CollaborationService/AuthorizeSharedTripMediaRead"
 )
 
 // CollaborationServiceClient is the client API for CollaborationService service.
@@ -73,8 +73,9 @@ type CollaborationServiceClient interface {
 	DeleteSharedTrip(ctx context.Context, in *DeleteSharedTripRequest, opts ...grpc.CallOption) (*DeleteSharedTripResponse, error)
 	// ListSharedTripMedia lists ready media attached to the shared trip by active members.
 	ListSharedTripMedia(ctx context.Context, in *ListSharedTripMediaRequest, opts ...grpc.CallOption) (*ListSharedTripMediaResponse, error)
-	// ReadSharedTripMedia reads a ready media file or thumbnail attached to the shared trip.
-	ReadSharedTripMedia(ctx context.Context, in *ReadSharedTripMediaRequest, opts ...grpc.CallOption) (*ReadSharedTripMediaResponse, error)
+	// AuthorizeSharedTripMediaRead checks that the caller is an active member of the shared trip and the media is a
+	// ready file attached to it, and names the file the BFF may sign a short-lived address for.
+	AuthorizeSharedTripMediaRead(ctx context.Context, in *AuthorizeSharedTripMediaReadRequest, opts ...grpc.CallOption) (*AuthorizeSharedTripMediaReadResponse, error)
 }
 
 type collaborationServiceClient struct {
@@ -225,10 +226,10 @@ func (c *collaborationServiceClient) ListSharedTripMedia(ctx context.Context, in
 	return out, nil
 }
 
-func (c *collaborationServiceClient) ReadSharedTripMedia(ctx context.Context, in *ReadSharedTripMediaRequest, opts ...grpc.CallOption) (*ReadSharedTripMediaResponse, error) {
+func (c *collaborationServiceClient) AuthorizeSharedTripMediaRead(ctx context.Context, in *AuthorizeSharedTripMediaReadRequest, opts ...grpc.CallOption) (*AuthorizeSharedTripMediaReadResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(ReadSharedTripMediaResponse)
-	err := c.cc.Invoke(ctx, CollaborationService_ReadSharedTripMedia_FullMethodName, in, out, cOpts...)
+	out := new(AuthorizeSharedTripMediaReadResponse)
+	err := c.cc.Invoke(ctx, CollaborationService_AuthorizeSharedTripMediaRead_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -272,8 +273,9 @@ type CollaborationServiceServer interface {
 	DeleteSharedTrip(context.Context, *DeleteSharedTripRequest) (*DeleteSharedTripResponse, error)
 	// ListSharedTripMedia lists ready media attached to the shared trip by active members.
 	ListSharedTripMedia(context.Context, *ListSharedTripMediaRequest) (*ListSharedTripMediaResponse, error)
-	// ReadSharedTripMedia reads a ready media file or thumbnail attached to the shared trip.
-	ReadSharedTripMedia(context.Context, *ReadSharedTripMediaRequest) (*ReadSharedTripMediaResponse, error)
+	// AuthorizeSharedTripMediaRead checks that the caller is an active member of the shared trip and the media is a
+	// ready file attached to it, and names the file the BFF may sign a short-lived address for.
+	AuthorizeSharedTripMediaRead(context.Context, *AuthorizeSharedTripMediaReadRequest) (*AuthorizeSharedTripMediaReadResponse, error)
 	mustEmbedUnimplementedCollaborationServiceServer()
 }
 
@@ -326,8 +328,8 @@ func (UnimplementedCollaborationServiceServer) DeleteSharedTrip(context.Context,
 func (UnimplementedCollaborationServiceServer) ListSharedTripMedia(context.Context, *ListSharedTripMediaRequest) (*ListSharedTripMediaResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListSharedTripMedia not implemented")
 }
-func (UnimplementedCollaborationServiceServer) ReadSharedTripMedia(context.Context, *ReadSharedTripMediaRequest) (*ReadSharedTripMediaResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method ReadSharedTripMedia not implemented")
+func (UnimplementedCollaborationServiceServer) AuthorizeSharedTripMediaRead(context.Context, *AuthorizeSharedTripMediaReadRequest) (*AuthorizeSharedTripMediaReadResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method AuthorizeSharedTripMediaRead not implemented")
 }
 func (UnimplementedCollaborationServiceServer) mustEmbedUnimplementedCollaborationServiceServer() {}
 func (UnimplementedCollaborationServiceServer) testEmbeddedByValue()                              {}
@@ -602,20 +604,20 @@ func _CollaborationService_ListSharedTripMedia_Handler(srv interface{}, ctx cont
 	return interceptor(ctx, in, info, handler)
 }
 
-func _CollaborationService_ReadSharedTripMedia_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(ReadSharedTripMediaRequest)
+func _CollaborationService_AuthorizeSharedTripMediaRead_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AuthorizeSharedTripMediaReadRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(CollaborationServiceServer).ReadSharedTripMedia(ctx, in)
+		return srv.(CollaborationServiceServer).AuthorizeSharedTripMediaRead(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: CollaborationService_ReadSharedTripMedia_FullMethodName,
+		FullMethod: CollaborationService_AuthorizeSharedTripMediaRead_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(CollaborationServiceServer).ReadSharedTripMedia(ctx, req.(*ReadSharedTripMediaRequest))
+		return srv.(CollaborationServiceServer).AuthorizeSharedTripMediaRead(ctx, req.(*AuthorizeSharedTripMediaReadRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -684,8 +686,8 @@ var CollaborationService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _CollaborationService_ListSharedTripMedia_Handler,
 		},
 		{
-			MethodName: "ReadSharedTripMedia",
-			Handler:    _CollaborationService_ReadSharedTripMedia_Handler,
+			MethodName: "AuthorizeSharedTripMediaRead",
+			Handler:    _CollaborationService_AuthorizeSharedTripMediaRead_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

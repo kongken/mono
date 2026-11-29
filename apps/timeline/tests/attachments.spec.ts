@@ -105,7 +105,7 @@ test("an expired upload link is explained, and retrying signs a fresh one", asyn
   expect(fake.state.calls.filter((call) => call === "bff.timeline.v1.MediaService/PrepareUpload")).toHaveLength(2);
 });
 
-test("an image is read privately into a preview, and a deleted attachment leaves the record alone", async ({ page }) => {
+test("an image previews through a short-lived signed address, and a deleted attachment leaves the record alone", async ({ page }) => {
   const entry = entryJson({ id: "e1", title: "验车票据", date: today(), category: "交通" });
   const fake = await fakeBackend(page, {
     entries: [entry],
@@ -114,9 +114,10 @@ test("an image is read privately into a preview, and a deleted attachment leaves
   await page.goto("/");
 
   await page.getByRole("button", { name: "打开附件「invoice.png」" }).click();
-  // The bytes came through ReadMedia with the session, and live only as an object URL in the page.
+  // ReadMedia answers with a short-lived signed address; the browser reads the object store with it.
   const preview = page.locator("article figure img");
-  await expect(preview).toHaveAttribute("src", /^blob:/);
+  await expect(preview).toHaveAttribute("src", /\/object\/med_\d+\?signature=read$/);
+  await expect.poll(() => preview.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
   expect(fake.state.calls).toContain("bff.timeline.v1.MediaService/ReadMedia");
 
   await page.getByRole("button", { name: "删除附件「invoice.png」" }).click();

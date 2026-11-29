@@ -1,14 +1,12 @@
 package application_test
 
 import (
-	"bytes"
 	"context"
 	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
-	"github.com/kongken/mono/internal/tripmap/config"
 	tripmapv1 "github.com/kongken/mono/pkg/proto/tripmap/v1"
 )
 
@@ -16,24 +14,22 @@ func uploadTripPhoto(t *testing.T, e *env, token, regionCode, tripID, filename s
 	t.Helper()
 	ctx := context.Background()
 	data := photo(t)
-	res, err := e.media.PrepareUpload(ctx, bearer(token, &tripmapv1.PrepareUploadRequest{
+	fileRef := newFileRef()
+	res, err := e.media.ReserveMedia(ctx, bearer(token, &tripmapv1.ReserveMediaRequest{
 		RegionCode:  regionCode,
 		TripId:      tripID,
 		Filename:    filename,
 		ContentType: "image/png",
 		SizeBytes:   int64(len(data)),
 		UploadId:    uuid.NewString(),
+		FileRef:     fileRef,
 	}))
 	if err != nil {
 		t.Fatalf("uploadTripPhoto(%s, %s): %v", regionCode, tripID, err)
 	}
 	id := res.Msg.Media.Id
-	m := e.store.DB.MediaObject.GetX(ctx, id)
-	if err = e.store.Blobs.Put(ctx, m.UploadKey, bytes.NewReader(data), int64(len(data)), "image/png"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = e.media.CompleteUpload(ctx, bearer(token, &tripmapv1.CompleteUploadRequest{Id: id})); err != nil {
-		t.Fatalf("CompleteUpload(%s): %v", id, err)
+	if _, err = e.media.ConfirmMediaReady(ctx, bearer(token, confirmPhoto(id, fileRef))); err != nil {
+		t.Fatalf("ConfirmMediaReady(%s): %v", id, err)
 	}
 	return id
 }
@@ -395,7 +391,6 @@ func TestSharedTripInviteAcceptSyncAndLeavePreservesCityAndOtherRecords(t *testi
 func TestSharedTripMemberRolesRemoveAndOwnerDissolve(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
-	e.store.Blobs = &mediaMemory{files: map[string][]byte{}}
 	aID := e.register("role_a")
 	bID := e.register("role_b")
 	cID := e.register("role_c")
@@ -449,13 +444,14 @@ func TestSharedTripMemberRolesRemoveAndOwnerDissolve(t *testing.T) {
 	wantCode(t, err, connect.CodePermissionDenied)
 
 	data := photo(t)
-	_, err = e.media.PrepareUpload(ctx, bearer(bID, &tripmapv1.PrepareUploadRequest{
+	_, err = e.media.ReserveMedia(ctx, bearer(bID, &tripmapv1.ReserveMediaRequest{
 		RegionCode:  "330100",
 		TripId:      "t-role",
 		Filename:    "viewer.png",
 		ContentType: "image/png",
 		SizeBytes:   int64(len(data)),
 		UploadId:    uuid.NewString(),
+		FileRef:     newFileRef(),
 	}))
 	wantCode(t, err, connect.CodePermissionDenied)
 
@@ -499,7 +495,6 @@ func TestSharedTripMemberRolesRemoveAndOwnerDissolve(t *testing.T) {
 func TestSharedTripMediaOwnershipAndRevocation(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
-	e.store.Blobs = &mediaMemory{files: map[string][]byte{}}
 	aID := e.register("med_a")
 	bID := e.register("med_b")
 	cID := e.register("med_c")
@@ -534,25 +529,17 @@ func TestSharedTripMediaOwnershipAndRevocation(t *testing.T) {
 	if len(listRes.Msg.Media) != 2 {
 		t.Fatalf("expected 2 shared media items, got %d", len(listRes.Msg.Media))
 	}
-	readRes, err := e.collab.ReadSharedTripMedia(ctx, bearer(cID, &tripmapv1.ReadSharedTripMediaRequest{
+	fileA := e.store.DB.MediaObject.GetX(ctx, mA).FileRef
+	readRes, err := e.collab.AuthorizeSharedTripMediaRead(ctx, bearer(cID, &tripmapv1.AuthorizeSharedTripMediaReadRequest{
 		SharedTripId: stID, MediaId: mA, Thumbnail: true,
 	}))
-	if err != nil || len(readRes.Msg.Data) == 0 {
-		t.Fatalf("C read shared media mA: %v", err)
-	}
-
-	e.store.Storage = config.StorageConfig{CDNDomain: "https://cdn.example.com", KeyPrefix: "tripmap"}
-	cdnRead, err := e.collab.ReadSharedTripMedia(ctx, bearer(cID, &tripmapv1.ReadSharedTripMediaRequest{
-		SharedTripId: stID, MediaId: mA, Thumbnail: true,
-	}))
-	key := e.store.DB.MediaObject.GetX(ctx, mA).ThumbnailKey
-	if err != nil || cdnRead.Msg.Url != "https://cdn.example.com/tripmap/"+key || len(cdnRead.Msg.Data) != 0 {
-		t.Fatalf("shared CDN read: %+v %v", cdnRead, err)
+	if err != nil || readRes.Msg.FileRef != fileA || readRes.Msg.ContentType != "image/jpeg" {
+		t.Fatalf("C read shared media mA: %+v %v", readRes, err)
 	}
 
 	// B cannot delete A's media via MediaService.DeleteMedia (mA remains intact for A).
 	_, _ = e.media.DeleteMedia(ctx, bearer(bID, &tripmapv1.DeleteMediaRequest{Id: mA}))
-	if _, err = e.media.ReadMedia(ctx, bearer(aID, &tripmapv1.ReadMediaRequest{Id: mA})); err != nil {
+	if _, err = e.media.AuthorizeMediaRead(ctx, bearer(aID, &tripmapv1.AuthorizeMediaReadRequest{Id: mA})); err != nil {
 		t.Fatalf("B should not be able to delete A's media mA: %v", err)
 	}
 
@@ -561,7 +548,7 @@ func TestSharedTripMediaOwnershipAndRevocation(t *testing.T) {
 	if _, err = e.collab.LeaveSharedTrip(ctx, bearer(bID, &tripmapv1.LeaveSharedTripRequest{SharedTripId: stID})); err != nil {
 		t.Fatal(err)
 	}
-	_, err = e.collab.ReadSharedTripMedia(ctx, bearer(bID, &tripmapv1.ReadSharedTripMediaRequest{SharedTripId: stID, MediaId: mA}))
+	_, err = e.collab.AuthorizeSharedTripMediaRead(ctx, bearer(bID, &tripmapv1.AuthorizeSharedTripMediaReadRequest{SharedTripId: stID, MediaId: mA}))
 	wantCode(t, err, connect.CodePermissionDenied)
 
 	listRes, err = e.collab.ListSharedTripMedia(ctx, bearer(aID, &tripmapv1.ListSharedTripMediaRequest{SharedTripId: stID}))
@@ -571,7 +558,7 @@ func TestSharedTripMediaOwnershipAndRevocation(t *testing.T) {
 	if len(listRes.Msg.Media) != 1 || listRes.Msg.Media[0].Media.Id != mA {
 		t.Fatalf("expected only mA after B left, got %+v", listRes.Msg.Media)
 	}
-	_, err = e.collab.ReadSharedTripMedia(ctx, bearer(aID, &tripmapv1.ReadSharedTripMediaRequest{SharedTripId: stID, MediaId: mB}))
+	_, err = e.collab.AuthorizeSharedTripMediaRead(ctx, bearer(aID, &tripmapv1.AuthorizeSharedTripMediaReadRequest{SharedTripId: stID, MediaId: mB}))
 	wantCode(t, err, connect.CodeNotFound)
 
 	bPersonalMedia, err := e.media.ListMedia(ctx, bearer(bID, &tripmapv1.ListMediaRequest{RegionCode: "330100"}))

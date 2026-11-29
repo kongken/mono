@@ -1,4 +1,4 @@
-# Example production-style stack: trip-map-web (Nginx) + BFF + usersrv + tripmap + dependencies.
+# Example production-style stack: trip-map-web (Nginx) + BFF + usersrv + filesrv + tripmap + dependencies.
 # usersrv is the account service and is required: the BFF has no other way to sign anyone in.
 # metro (the second product) and metro-web are optional: delete both services, the
 # `metro` upstream and grpc service in config.bff.yaml, the metro entries of
@@ -9,6 +9,8 @@
 # use TLS (grpc.transport: tls, usersrv.pem/usersrv.key and the BFF's ca.pem), never plaintext
 # between hosts. TLS deployments need explicit TLS config and certificates (see docs/deployment.md).
 # usersrv, tripmap and metro HTTP/gRPC must NOT be published to the public internet.
+# filesrv (the internal file service) is required too: it is the only service that holds object storage, and
+# tripmap photos and timeline attachments cannot be stored without it; copy config.filesrv.example.yaml.
 # Every credential below (database, Redis, S3 passwords) is an example: replace it, and keep
 # the mail provider key, auth.hmac_key and mail.encryption keys in mounted Secrets.
 
@@ -57,17 +59,40 @@ services:
     restart: unless-stopped
     networks: [internal]
 
-  s3-init:
-    image: amazon/aws-cli:2.27.41
-    entrypoint: ["/bin/sh", "-ec"]
-    command: ["aws s3api create-bucket --bucket timeline --endpoint-url http://s3:9000 || test \"$$(aws s3api head-bucket --bucket timeline --endpoint-url http://s3:9000 2>&1)\" = \"\""]
-    environment:
-      AWS_ACCESS_KEY_ID: tripmap
-      AWS_SECRET_ACCESS_KEY: change-me-secret
-      AWS_DEFAULT_REGION: us-east-1
+  # filesrv is the only service with S3 credentials, and the only one that reads or writes the bucket;
+  # tripmap and timeline keep opaque file_ref values and have no storage settings at all. This one-off
+  # job creates the bucket, the browser direct-upload CORS rule and the staging-prefix expiry from
+  # filesrv's own configuration, and must finish before filesrv starts (the server never creates buckets).
+  # Pass the origins of the web apps that upload (trip-map, timeline) as the CORS allow-list.
+  filesrv-init:
+    image: ghcr.io/kongken/mono-filesrv:main
+    entrypoint: ["/storage-init"]
+    command: ["-config", "/config/config.yaml", "-media-cors-origins", "https://trip.example.com,https://timeline.example.com", "-media-staging-lifecycle"]
+    volumes:
+      - ./config.filesrv.yaml:/config/config.yaml:ro
     depends_on:
       s3: { condition: service_healthy }
     restart: "no"
+    networks: [internal]
+
+  # filesrv: its own database (`filesrv`), the S3 service above and nothing else. It trusts only the BFF's
+  # public key and must NOT be published to the internet. Production: auto_migrate false and apply
+  # migrations/filesrv/ first (docs/deployment.md).
+  filesrv:
+    image: ghcr.io/kongken/mono-filesrv:main
+    volumes:
+      - ./config.filesrv.yaml:/config/config.yaml:ro
+      - ./secrets/bff.pub:/secrets/bff.pub:ro
+    environment:
+      BUTTERFLY_CONFIG_TYPE: file
+      BUTTERFLY_CONFIG_FILE_PATH: /config/config.yaml
+      PORT: "18090"
+    expose: ["18090", "18091"]
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+      s3: { condition: service_healthy }
+      filesrv-init: { condition: service_completed_successfully }
     networks: [internal]
 
   # usersrv owns the accounts: its own database (`usersrv`), the shared Redis (own key prefix),
@@ -126,8 +151,6 @@ services:
     restart: unless-stopped
     depends_on:
       postgres: { condition: service_healthy }
-      s3: { condition: service_healthy }
-      s3-init: { condition: service_completed_successfully }
     networks: [internal]
 
   bff:
@@ -143,7 +166,7 @@ services:
       BUTTERFLY_CONFIG_FILE_PATH: /config/config.yaml
       PORT: "18081"
     expose: ["18081"]
-    depends_on: [usersrv, tripmap, metro, timeline, postgres, redis]
+    depends_on: [usersrv, filesrv, tripmap, metro, timeline, postgres, redis]
     networks: [internal]
 
   # metro needs its own database (see config.metro.example.yaml) in the same

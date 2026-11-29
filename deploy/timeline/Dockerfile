@@ -2,11 +2,10 @@ FROM golang:1.26 AS build
 WORKDIR /app
 COPY go.mod go.sum ./
 RUN go mod download
-# metro and the shared platform code only: the build fails if metro ever
+# timeline and the shared platform code only: the build fails if timeline ever
 # imports another service or the BFF.
 COPY cmd/timeline cmd/timeline
 COPY internal/timeline internal/timeline
-COPY internal/tripmap/blobstore internal/tripmap/blobstore
 COPY internal/platform internal/platform
 COPY pkg pkg
 COPY migrations/timeline migrations/timeline

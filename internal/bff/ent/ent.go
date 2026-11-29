@@ -15,6 +15,7 @@ import (
 	"github.com/kongken/mono/internal/bff/ent/accesstoken"
 	"github.com/kongken/mono/internal/bff/ent/accountdeletion"
 	"github.com/kongken/mono/internal/bff/ent/browsercontext"
+	"github.com/kongken/mono/internal/bff/ent/filereleaseoutbox"
 	"github.com/kongken/mono/internal/bff/ent/oauthbrowserstate"
 	"github.com/kongken/mono/internal/bff/ent/session"
 )
@@ -80,6 +81,7 @@ func checkColumn(t, c string) error {
 			accesstoken.Table:       accesstoken.ValidColumn,
 			accountdeletion.Table:   accountdeletion.ValidColumn,
 			browsercontext.Table:    browsercontext.ValidColumn,
+			filereleaseoutbox.Table: filereleaseoutbox.ValidColumn,
 			oauthbrowserstate.Table: oauthbrowserstate.ValidColumn,
 			session.Table:           session.ValidColumn,
 		})

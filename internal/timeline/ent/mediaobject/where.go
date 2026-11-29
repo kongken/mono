@@ -85,19 +85,9 @@ func EntryPublicRef(v string) predicate.MediaObject {
 	return predicate.MediaObject(sql.FieldEQ(FieldEntryPublicRef, v))
 }
 
-// ObjectKey applies equality check predicate on the "object_key" field. It's identical to ObjectKeyEQ.
-func ObjectKey(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldEQ(FieldObjectKey, v))
-}
-
-// ThumbnailKey applies equality check predicate on the "thumbnail_key" field. It's identical to ThumbnailKeyEQ.
-func ThumbnailKey(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldEQ(FieldThumbnailKey, v))
-}
-
-// UploadKey applies equality check predicate on the "upload_key" field. It's identical to UploadKeyEQ.
-func UploadKey(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldEQ(FieldUploadKey, v))
+// FileRef applies equality check predicate on the "file_ref" field. It's identical to FileRefEQ.
+func FileRef(v string) predicate.MediaObject {
+	return predicate.MediaObject(sql.FieldEQ(FieldFileRef, v))
 }
 
 // Revision applies equality check predicate on the "revision" field. It's identical to RevisionEQ.
@@ -410,199 +400,69 @@ func EntryPublicRefContainsFold(v string) predicate.MediaObject {
 	return predicate.MediaObject(sql.FieldContainsFold(FieldEntryPublicRef, v))
 }
 
-// ObjectKeyEQ applies the EQ predicate on the "object_key" field.
-func ObjectKeyEQ(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldEQ(FieldObjectKey, v))
+// FileRefEQ applies the EQ predicate on the "file_ref" field.
+func FileRefEQ(v string) predicate.MediaObject {
+	return predicate.MediaObject(sql.FieldEQ(FieldFileRef, v))
 }
 
-// ObjectKeyNEQ applies the NEQ predicate on the "object_key" field.
-func ObjectKeyNEQ(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldNEQ(FieldObjectKey, v))
+// FileRefNEQ applies the NEQ predicate on the "file_ref" field.
+func FileRefNEQ(v string) predicate.MediaObject {
+	return predicate.MediaObject(sql.FieldNEQ(FieldFileRef, v))
 }
 
-// ObjectKeyIn applies the In predicate on the "object_key" field.
-func ObjectKeyIn(vs ...string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldIn(FieldObjectKey, vs...))
+// FileRefIn applies the In predicate on the "file_ref" field.
+func FileRefIn(vs ...string) predicate.MediaObject {
+	return predicate.MediaObject(sql.FieldIn(FieldFileRef, vs...))
 }
 
-// ObjectKeyNotIn applies the NotIn predicate on the "object_key" field.
-func ObjectKeyNotIn(vs ...string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldNotIn(FieldObjectKey, vs...))
+// FileRefNotIn applies the NotIn predicate on the "file_ref" field.
+func FileRefNotIn(vs ...string) predicate.MediaObject {
+	return predicate.MediaObject(sql.FieldNotIn(FieldFileRef, vs...))
 }
 
-// ObjectKeyGT applies the GT predicate on the "object_key" field.
-func ObjectKeyGT(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldGT(FieldObjectKey, v))
+// FileRefGT applies the GT predicate on the "file_ref" field.
+func FileRefGT(v string) predicate.MediaObject {
+	return predicate.MediaObject(sql.FieldGT(FieldFileRef, v))
 }
 
-// ObjectKeyGTE applies the GTE predicate on the "object_key" field.
-func ObjectKeyGTE(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldGTE(FieldObjectKey, v))
+// FileRefGTE applies the GTE predicate on the "file_ref" field.
+func FileRefGTE(v string) predicate.MediaObject {
+	return predicate.MediaObject(sql.FieldGTE(FieldFileRef, v))
 }
 
-// ObjectKeyLT applies the LT predicate on the "object_key" field.
-func ObjectKeyLT(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldLT(FieldObjectKey, v))
+// FileRefLT applies the LT predicate on the "file_ref" field.
+func FileRefLT(v string) predicate.MediaObject {
+	return predicate.MediaObject(sql.FieldLT(FieldFileRef, v))
 }
 
-// ObjectKeyLTE applies the LTE predicate on the "object_key" field.
-func ObjectKeyLTE(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldLTE(FieldObjectKey, v))
+// FileRefLTE applies the LTE predicate on the "file_ref" field.
+func FileRefLTE(v string) predicate.MediaObject {
+	return predicate.MediaObject(sql.FieldLTE(FieldFileRef, v))
 }
 
-// ObjectKeyContains applies the Contains predicate on the "object_key" field.
-func ObjectKeyContains(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldContains(FieldObjectKey, v))
+// FileRefContains applies the Contains predicate on the "file_ref" field.
+func FileRefContains(v string) predicate.MediaObject {
+	return predicate.MediaObject(sql.FieldContains(FieldFileRef, v))
 }
 
-// ObjectKeyHasPrefix applies the HasPrefix predicate on the "object_key" field.
-func ObjectKeyHasPrefix(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldHasPrefix(FieldObjectKey, v))
+// FileRefHasPrefix applies the HasPrefix predicate on the "file_ref" field.
+func FileRefHasPrefix(v string) predicate.MediaObject {
+	return predicate.MediaObject(sql.FieldHasPrefix(FieldFileRef, v))
 }
 
-// ObjectKeyHasSuffix applies the HasSuffix predicate on the "object_key" field.
-func ObjectKeyHasSuffix(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldHasSuffix(FieldObjectKey, v))
+// FileRefHasSuffix applies the HasSuffix predicate on the "file_ref" field.
+func FileRefHasSuffix(v string) predicate.MediaObject {
+	return predicate.MediaObject(sql.FieldHasSuffix(FieldFileRef, v))
 }
 
-// ObjectKeyEqualFold applies the EqualFold predicate on the "object_key" field.
-func ObjectKeyEqualFold(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldEqualFold(FieldObjectKey, v))
+// FileRefEqualFold applies the EqualFold predicate on the "file_ref" field.
+func FileRefEqualFold(v string) predicate.MediaObject {
+	return predicate.MediaObject(sql.FieldEqualFold(FieldFileRef, v))
 }
 
-// ObjectKeyContainsFold applies the ContainsFold predicate on the "object_key" field.
-func ObjectKeyContainsFold(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldContainsFold(FieldObjectKey, v))
-}
-
-// ThumbnailKeyEQ applies the EQ predicate on the "thumbnail_key" field.
-func ThumbnailKeyEQ(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldEQ(FieldThumbnailKey, v))
-}
-
-// ThumbnailKeyNEQ applies the NEQ predicate on the "thumbnail_key" field.
-func ThumbnailKeyNEQ(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldNEQ(FieldThumbnailKey, v))
-}
-
-// ThumbnailKeyIn applies the In predicate on the "thumbnail_key" field.
-func ThumbnailKeyIn(vs ...string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldIn(FieldThumbnailKey, vs...))
-}
-
-// ThumbnailKeyNotIn applies the NotIn predicate on the "thumbnail_key" field.
-func ThumbnailKeyNotIn(vs ...string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldNotIn(FieldThumbnailKey, vs...))
-}
-
-// ThumbnailKeyGT applies the GT predicate on the "thumbnail_key" field.
-func ThumbnailKeyGT(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldGT(FieldThumbnailKey, v))
-}
-
-// ThumbnailKeyGTE applies the GTE predicate on the "thumbnail_key" field.
-func ThumbnailKeyGTE(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldGTE(FieldThumbnailKey, v))
-}
-
-// ThumbnailKeyLT applies the LT predicate on the "thumbnail_key" field.
-func ThumbnailKeyLT(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldLT(FieldThumbnailKey, v))
-}
-
-// ThumbnailKeyLTE applies the LTE predicate on the "thumbnail_key" field.
-func ThumbnailKeyLTE(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldLTE(FieldThumbnailKey, v))
-}
-
-// ThumbnailKeyContains applies the Contains predicate on the "thumbnail_key" field.
-func ThumbnailKeyContains(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldContains(FieldThumbnailKey, v))
-}
-
-// ThumbnailKeyHasPrefix applies the HasPrefix predicate on the "thumbnail_key" field.
-func ThumbnailKeyHasPrefix(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldHasPrefix(FieldThumbnailKey, v))
-}
-
-// ThumbnailKeyHasSuffix applies the HasSuffix predicate on the "thumbnail_key" field.
-func ThumbnailKeyHasSuffix(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldHasSuffix(FieldThumbnailKey, v))
-}
-
-// ThumbnailKeyEqualFold applies the EqualFold predicate on the "thumbnail_key" field.
-func ThumbnailKeyEqualFold(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldEqualFold(FieldThumbnailKey, v))
-}
-
-// ThumbnailKeyContainsFold applies the ContainsFold predicate on the "thumbnail_key" field.
-func ThumbnailKeyContainsFold(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldContainsFold(FieldThumbnailKey, v))
-}
-
-// UploadKeyEQ applies the EQ predicate on the "upload_key" field.
-func UploadKeyEQ(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldEQ(FieldUploadKey, v))
-}
-
-// UploadKeyNEQ applies the NEQ predicate on the "upload_key" field.
-func UploadKeyNEQ(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldNEQ(FieldUploadKey, v))
-}
-
-// UploadKeyIn applies the In predicate on the "upload_key" field.
-func UploadKeyIn(vs ...string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldIn(FieldUploadKey, vs...))
-}
-
-// UploadKeyNotIn applies the NotIn predicate on the "upload_key" field.
-func UploadKeyNotIn(vs ...string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldNotIn(FieldUploadKey, vs...))
-}
-
-// UploadKeyGT applies the GT predicate on the "upload_key" field.
-func UploadKeyGT(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldGT(FieldUploadKey, v))
-}
-
-// UploadKeyGTE applies the GTE predicate on the "upload_key" field.
-func UploadKeyGTE(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldGTE(FieldUploadKey, v))
-}
-
-// UploadKeyLT applies the LT predicate on the "upload_key" field.
-func UploadKeyLT(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldLT(FieldUploadKey, v))
-}
-
-// UploadKeyLTE applies the LTE predicate on the "upload_key" field.
-func UploadKeyLTE(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldLTE(FieldUploadKey, v))
-}
-
-// UploadKeyContains applies the Contains predicate on the "upload_key" field.
-func UploadKeyContains(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldContains(FieldUploadKey, v))
-}
-
-// UploadKeyHasPrefix applies the HasPrefix predicate on the "upload_key" field.
-func UploadKeyHasPrefix(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldHasPrefix(FieldUploadKey, v))
-}
-
-// UploadKeyHasSuffix applies the HasSuffix predicate on the "upload_key" field.
-func UploadKeyHasSuffix(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldHasSuffix(FieldUploadKey, v))
-}
-
-// UploadKeyEqualFold applies the EqualFold predicate on the "upload_key" field.
-func UploadKeyEqualFold(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldEqualFold(FieldUploadKey, v))
-}
-
-// UploadKeyContainsFold applies the ContainsFold predicate on the "upload_key" field.
-func UploadKeyContainsFold(v string) predicate.MediaObject {
-	return predicate.MediaObject(sql.FieldContainsFold(FieldUploadKey, v))
+// FileRefContainsFold applies the ContainsFold predicate on the "file_ref" field.
+func FileRefContainsFold(v string) predicate.MediaObject {
+	return predicate.MediaObject(sql.FieldContainsFold(FieldFileRef, v))
 }
 
 // StateEQ applies the EQ predicate on the "state" field.

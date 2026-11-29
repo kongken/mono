@@ -13,6 +13,9 @@ auto_migrate: true
 upstreams:
   # usersrv is the account service (sign-in, registration, password, roles). It is required.
   usersrv: http://127.0.0.1:18086
+  # filesrv is the internal file service (the only holder of S3). It is required: tripmap and
+  # timeline media go through it. Browsers upload to and read from S3 with the URLs it signs.
+  filesrv: http://127.0.0.1:18090
   tripmap: http://127.0.0.1:18082
   # metro (the second product) is optional: remove this line, grpc.services.metro and
   # auth.account_cleanup's metro entry to run the BFF without it.
@@ -27,6 +30,10 @@ grpc:
     # usersrv trusts this BFF's public key (internal_auth.trusted_keys in its config).
     usersrv:
       address: 127.0.0.1:18087
+      transport: h2c
+    # filesrv trusts this BFF's public key as well (internal_auth.trusted_keys in its config).
+    filesrv:
+      address: 127.0.0.1:18091
       transport: h2c
     tripmap:
       address: 127.0.0.1:18083
@@ -99,9 +106,10 @@ auth:
   # itself is read from usersrv on every request. Default 12h.
   admin_session_max_age: 12h
   # Products whose data account deletion removes; each needs its upstream.
-  # Default when unset: tripmap, plus metro and timeline when their upstreams are configured. A configured
-  # product upstream missing from this list makes the BFF refuse to start.
-  account_cleanup: [tripmap, metro, timeline]
+  # Default when unset: tripmap, plus metro and timeline when their upstreams are configured, then filesrv.
+  # A configured product upstream missing from this list makes the BFF refuse to start. filesrv must come
+  # last: it deletes the files after the products have dropped their references to them.
+  account_cleanup: [tripmap, metro, timeline, filesrv]
   csrf_token_ttl: 24h    # optional; default 24h when unset
   cookie_secure: false   # true in production (HTTPS); Vite dev proxy is same-origin HTTP
   cookie_domain: ""      # default host-only; opt-in shared domain requires cookie_secure: true

@@ -33,6 +33,7 @@ type MediaServiceClient interface {
 	PrepareUpload(ctx context.Context, in *PrepareUploadRequest, opts ...grpc.CallOption) (*PrepareUploadResponse, error)
 	CompleteUpload(ctx context.Context, in *CompleteUploadRequest, opts ...grpc.CallOption) (*CompleteUploadResponse, error)
 	ListMedia(ctx context.Context, in *ListMediaRequest, opts ...grpc.CallOption) (*ListMediaResponse, error)
+	// ReadMedia answers with a short-lived signed address, never the bytes: the browser reads the object store directly.
 	ReadMedia(ctx context.Context, in *ReadMediaRequest, opts ...grpc.CallOption) (*ReadMediaResponse, error)
 	DeleteMedia(ctx context.Context, in *DeleteMediaRequest, opts ...grpc.CallOption) (*DeleteMediaResponse, error)
 }
@@ -102,6 +103,7 @@ type MediaServiceServer interface {
 	PrepareUpload(context.Context, *PrepareUploadRequest) (*PrepareUploadResponse, error)
 	CompleteUpload(context.Context, *CompleteUploadRequest) (*CompleteUploadResponse, error)
 	ListMedia(context.Context, *ListMediaRequest) (*ListMediaResponse, error)
+	// ReadMedia answers with a short-lived signed address, never the bytes: the browser reads the object store directly.
 	ReadMedia(context.Context, *ReadMediaRequest) (*ReadMediaResponse, error)
 	DeleteMedia(context.Context, *DeleteMediaRequest) (*DeleteMediaResponse, error)
 	mustEmbedUnimplementedMediaServiceServer()

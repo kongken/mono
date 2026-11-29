@@ -26,6 +26,7 @@ import (
 var publishedMatrix = []matrixEntry{
 	{Image: "tripmap", Suffix: "-tripmap", Dockerfile: "deploy/tripmap/Dockerfile"},
 	{Image: "usersrv", Suffix: "-usersrv", Dockerfile: "deploy/usersrv/Dockerfile"},
+	{Image: "filesrv", Suffix: "-filesrv", Dockerfile: "deploy/filesrv/Dockerfile"},
 	{Image: "trip-map-web", Suffix: "-trip-map-web", Dockerfile: "deploy/trip-map-web/Dockerfile"},
 	{Image: "bff", Suffix: "-bff", Dockerfile: "deploy/bff/Dockerfile"},
 	{Image: "timeline", Suffix: "-timeline", Dockerfile: "deploy/timeline/Dockerfile"},

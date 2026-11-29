@@ -112,6 +112,34 @@ func TestVersionedMigrationsUpgradeExistingData(t *testing.T) {
 	exec(`INSERT INTO timeline_entries (id, user_id, public_ref, title, occurred_date, timezone, occurred_at, created_at, updated_at)
 		VALUES ('e1','u1','ent_0123456789abcdef0123456789','entry','2026-10-12','UTC',now(),now(),now())`)
 	for _, f := range files[1:] {
+		if filepath.Base(f) == "20261129050000_tripmap_file_refs.sql" {
+			// The legacy attachment survived every earlier migration with its data.
+			var tripID, region string
+			if err := scoped.QueryRowContext(ctx, `SELECT trip_id, region_code FROM media_objects WHERE id='m1'`).Scan(&tripID, &region); err != nil || tripID != "" || region != "330100" {
+				t.Fatalf("media before the file_refs migration: %q %q %v", tripID, region, err)
+			}
+			// The destructive step refuses to run over data it would orphan.
+			refuse := func(want string) {
+				t.Helper()
+				body, err := os.ReadFile(f)
+				if err != nil {
+					t.Fatal(err)
+				}
+				tx, err := scoped.BeginTx(ctx, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer func() { _ = tx.Rollback() }()
+				if _, err = tx.ExecContext(ctx, string(body)); err == nil || !strings.Contains(err.Error(), want) {
+					t.Fatalf("file_refs migration over legacy data: %v, want a refusal mentioning %q", err, want)
+				}
+			}
+			refuse("media_objects still holds rows")
+			exec(`DELETE FROM media_objects WHERE id='m1'`)
+			exec(`INSERT INTO media_cleanups (id, object_key, delete_after) VALUES ('c1','k2',now())`)
+			refuse("media_cleanups still has pending")
+			exec(`DELETE FROM media_cleanups`)
+		}
 		apply(f)
 		if filepath.Base(f) == "20261107900000_media_entry_links.sql" {
 			var entryRef string
@@ -135,9 +163,13 @@ func TestVersionedMigrationsUpgradeExistingData(t *testing.T) {
 	if err != nil || snap.SchemaVersion != 1 || snap.TripCount != 0 || string(snap.Payload) != "{}" {
 		t.Fatalf("snapshot after migration: %+v %v", snap, err)
 	}
-	media, err := client.MediaObject.Get(ctx, "m1")
-	if err != nil || media.TripID != "" || media.RegionCode != "330100" {
-		t.Fatalf("media after migration: %+v %v", media, err)
+	// Attachments now keep only filesrv's file_ref, and the cleanup queue is gone.
+	if n, err := client.MediaObject.Query().Count(ctx); err != nil || n != 0 {
+		t.Fatalf("media after migration: %d %v", n, err)
+	}
+	var queue bool
+	if err := scoped.QueryRowContext(ctx, `SELECT to_regclass('media_cleanups') IS NOT NULL`).Scan(&queue); err != nil || queue {
+		t.Fatalf("the cleanup queue survived: %v %v", queue, err)
 	}
 	if n, err := client.Trip.Query().Count(ctx); err != nil || n != 0 {
 		t.Fatalf("new table should start empty: %d %v", n, err)

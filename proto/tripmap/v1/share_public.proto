@@ -19,7 +19,10 @@ service SharePublicService {
   rpc GetSharePreviewImage(GetSharePreviewImageRequest) returns (GetSharePreviewImageResponse) {
     option (platform.v1.anonymous) = true;
   }
-  rpc GetSharePhoto(GetSharePhotoRequest) returns (GetSharePhotoResponse) {
+  // ResolveSharePhoto validates the token and the photo handle. A photo that may be shown answers with its
+  // file_ref (the BFF then redirects to a short-lived signed address); anything else answers with the HTTP
+  // response to send instead (not found, rate limited, unavailable).
+  rpc ResolveSharePhoto(ResolveSharePhotoRequest) returns (ResolveSharePhotoResponse) {
     option (platform.v1.anonymous) = true;
   }
 }
@@ -42,7 +45,7 @@ message GetSharePreviewImageRequest {
   string token = 1;
 }
 
-message GetSharePhotoRequest {
+message ResolveSharePhotoRequest {
   string token = 1;
   string handle = 2;
   // "thumb" or "full"; empty means thumb.
@@ -61,6 +64,10 @@ message GetSharePreviewImageResponse {
   SharePublicHTTPBody http = 1;
 }
 
-message GetSharePhotoResponse {
+message ResolveSharePhotoResponse {
+  // Set when the photo cannot be shown; file_ref is then empty.
   SharePublicHTTPBody http = 1;
+  string file_ref = 2;
+  // "thumb" or "full": which variant of the file to sign.
+  string size = 3;
 }

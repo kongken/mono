@@ -22,7 +22,7 @@ const (
 	SharePublicService_GetSharePage_FullMethodName         = "/tripmap.v1.SharePublicService/GetSharePage"
 	SharePublicService_GetShareData_FullMethodName         = "/tripmap.v1.SharePublicService/GetShareData"
 	SharePublicService_GetSharePreviewImage_FullMethodName = "/tripmap.v1.SharePublicService/GetSharePreviewImage"
-	SharePublicService_GetSharePhoto_FullMethodName        = "/tripmap.v1.SharePublicService/GetSharePhoto"
+	SharePublicService_ResolveSharePhoto_FullMethodName    = "/tripmap.v1.SharePublicService/ResolveSharePhoto"
 )
 
 // SharePublicServiceClient is the client API for SharePublicService service.
@@ -36,7 +36,10 @@ type SharePublicServiceClient interface {
 	GetSharePage(ctx context.Context, in *GetSharePageRequest, opts ...grpc.CallOption) (*GetSharePageResponse, error)
 	GetShareData(ctx context.Context, in *GetShareDataRequest, opts ...grpc.CallOption) (*GetShareDataResponse, error)
 	GetSharePreviewImage(ctx context.Context, in *GetSharePreviewImageRequest, opts ...grpc.CallOption) (*GetSharePreviewImageResponse, error)
-	GetSharePhoto(ctx context.Context, in *GetSharePhotoRequest, opts ...grpc.CallOption) (*GetSharePhotoResponse, error)
+	// ResolveSharePhoto validates the token and the photo handle. A photo that may be shown answers with its
+	// file_ref (the BFF then redirects to a short-lived signed address); anything else answers with the HTTP
+	// response to send instead (not found, rate limited, unavailable).
+	ResolveSharePhoto(ctx context.Context, in *ResolveSharePhotoRequest, opts ...grpc.CallOption) (*ResolveSharePhotoResponse, error)
 }
 
 type sharePublicServiceClient struct {
@@ -77,10 +80,10 @@ func (c *sharePublicServiceClient) GetSharePreviewImage(ctx context.Context, in 
 	return out, nil
 }
 
-func (c *sharePublicServiceClient) GetSharePhoto(ctx context.Context, in *GetSharePhotoRequest, opts ...grpc.CallOption) (*GetSharePhotoResponse, error) {
+func (c *sharePublicServiceClient) ResolveSharePhoto(ctx context.Context, in *ResolveSharePhotoRequest, opts ...grpc.CallOption) (*ResolveSharePhotoResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(GetSharePhotoResponse)
-	err := c.cc.Invoke(ctx, SharePublicService_GetSharePhoto_FullMethodName, in, out, cOpts...)
+	out := new(ResolveSharePhotoResponse)
+	err := c.cc.Invoke(ctx, SharePublicService_ResolveSharePhoto_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -98,7 +101,10 @@ type SharePublicServiceServer interface {
 	GetSharePage(context.Context, *GetSharePageRequest) (*GetSharePageResponse, error)
 	GetShareData(context.Context, *GetShareDataRequest) (*GetShareDataResponse, error)
 	GetSharePreviewImage(context.Context, *GetSharePreviewImageRequest) (*GetSharePreviewImageResponse, error)
-	GetSharePhoto(context.Context, *GetSharePhotoRequest) (*GetSharePhotoResponse, error)
+	// ResolveSharePhoto validates the token and the photo handle. A photo that may be shown answers with its
+	// file_ref (the BFF then redirects to a short-lived signed address); anything else answers with the HTTP
+	// response to send instead (not found, rate limited, unavailable).
+	ResolveSharePhoto(context.Context, *ResolveSharePhotoRequest) (*ResolveSharePhotoResponse, error)
 	mustEmbedUnimplementedSharePublicServiceServer()
 }
 
@@ -118,8 +124,8 @@ func (UnimplementedSharePublicServiceServer) GetShareData(context.Context, *GetS
 func (UnimplementedSharePublicServiceServer) GetSharePreviewImage(context.Context, *GetSharePreviewImageRequest) (*GetSharePreviewImageResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetSharePreviewImage not implemented")
 }
-func (UnimplementedSharePublicServiceServer) GetSharePhoto(context.Context, *GetSharePhotoRequest) (*GetSharePhotoResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method GetSharePhoto not implemented")
+func (UnimplementedSharePublicServiceServer) ResolveSharePhoto(context.Context, *ResolveSharePhotoRequest) (*ResolveSharePhotoResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ResolveSharePhoto not implemented")
 }
 func (UnimplementedSharePublicServiceServer) mustEmbedUnimplementedSharePublicServiceServer() {}
 func (UnimplementedSharePublicServiceServer) testEmbeddedByValue()                            {}
@@ -196,20 +202,20 @@ func _SharePublicService_GetSharePreviewImage_Handler(srv interface{}, ctx conte
 	return interceptor(ctx, in, info, handler)
 }
 
-func _SharePublicService_GetSharePhoto_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(GetSharePhotoRequest)
+func _SharePublicService_ResolveSharePhoto_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ResolveSharePhotoRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(SharePublicServiceServer).GetSharePhoto(ctx, in)
+		return srv.(SharePublicServiceServer).ResolveSharePhoto(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: SharePublicService_GetSharePhoto_FullMethodName,
+		FullMethod: SharePublicService_ResolveSharePhoto_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SharePublicServiceServer).GetSharePhoto(ctx, req.(*GetSharePhotoRequest))
+		return srv.(SharePublicServiceServer).ResolveSharePhoto(ctx, req.(*ResolveSharePhotoRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -234,8 +240,8 @@ var SharePublicService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _SharePublicService_GetSharePreviewImage_Handler,
 		},
 		{
-			MethodName: "GetSharePhoto",
-			Handler:    _SharePublicService_GetSharePhoto_Handler,
+			MethodName: "ResolveSharePhoto",
+			Handler:    _SharePublicService_ResolveSharePhoto_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

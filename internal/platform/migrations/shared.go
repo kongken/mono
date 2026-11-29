@@ -24,12 +24,15 @@ import (
 // partially present, out of order, or would destroy data is refused before the
 // first write. Everything runs in one transaction.
 type SharedPlan struct {
-	TimelineBaseline   string
-	TripmapBaseline    string
-	TripmapIncrements  []string
-	TimelineRefs       string
-	LinkStaging        string
-	TripmapMedia       string
+	TimelineBaseline  string
+	TripmapBaseline   string
+	TripmapIncrements []string
+	TimelineRefs      string
+	LinkStaging       string
+	TripmapMedia      string
+	// TripmapFileRefs moves Tripmap attachments to filesrv file references (ADR 0003). It comes after the
+	// media receipts increment, which still addresses the legacy object columns.
+	TripmapFileRefs    string
 	LinkImport         string
 	TimelineIncrements []string
 	// AcceptRetireLegacySessions allows the retire_tripmap_sessions increment
@@ -69,6 +72,7 @@ func (p SharedPlan) phases() []phase {
 		mk("media-entry-links", p.LinkStaging, chainTripmap),
 		phase{name: "media-entry-link-import", path: p.LinkImport, chain: chainTripmap},
 		mk("tripmap-media", p.TripmapMedia, chainTripmap),
+		mk("tripmap-file-refs", p.TripmapFileRefs, chainTripmap),
 	)
 	for _, path := range p.TimelineIncrements {
 		phases = append(phases, mk("timeline-"+strings.TrimSuffix(filepath.Base(path), ".sql"), path, chainTimeline))
@@ -155,17 +159,25 @@ func (pr probe) holds(ctx context.Context, q queryer) (bool, error) {
 func probesFor(base string) ([]probe, bool) {
 	switch {
 	case strings.HasSuffix(base, "_baseline.sql") && strings.HasPrefix(base, "20261107"):
-		return []probe{tbl("timeline_entries"), tbl("timeline_media_objects"), tbl("timeline_cleanup_objects")}, false
+		// The cleanup queue table of this baseline is dropped again by the file_refs increment.
+		return []probe{tbl("timeline_entries"), tbl("timeline_media_objects")}, false
 	case strings.HasSuffix(base, "_refs_mutations.sql"):
 		return []probe{col("timeline_entries", "public_ref"), col("timeline_media_objects", "public_ref"), tbl("timeline_mutations"), idx("timeline_entries_public_ref_key")}, false
 	case strings.HasSuffix(base, "_media_upload_mutations.sql"):
 		return []probe{col("timeline_media_objects", "mutation_id"), idx("timeline_media_objects_user_id_mutation_id_key")}, false
 	case strings.HasSuffix(base, "_amount_presence.sql"):
 		return []probe{col("timeline_entries", "amount_present")}, false
+	case strings.HasSuffix(base, "_timeline_file_refs.sql"):
+		// Attachments keep a file_ref (the cleanup queue goes in the same transaction, ADR 0003).
+		return []probe{col("timeline_media_objects", "file_ref")}, false
+	case strings.HasSuffix(base, "_tripmap_file_refs.sql"):
+		// Attachments keep a file_ref (the cleanup queue goes in the same transaction, ADR 0003).
+		return []probe{col("media_objects", "file_ref")}, false
 	case strings.HasSuffix(base, "_categories.sql"):
 		return []probe{tbl("timeline_categories"), col("timeline_categories", "public_ref"), col("timeline_categories", "user_id"), col("timeline_categories", "is_default"), col("timeline_categories", "is_other"), col("timeline_categories", "revision")}, false
 	case strings.HasSuffix(base, "_baseline.sql"):
-		return []probe{tbl("users"), tbl("city_visits"), tbl("footprint_changes"), tbl("media_objects"), tbl("province_marks"), tbl("snapshots"), tbl("sync_receipts"), tbl("media_cleanups")}, false
+		// The cleanup queue table of this baseline is dropped again by the file_refs increment.
+		return []probe{tbl("users"), tbl("city_visits"), tbl("footprint_changes"), tbl("media_objects"), tbl("province_marks"), tbl("snapshots"), tbl("sync_receipts")}, false
 	case strings.HasSuffix(base, "_f5_multiple_trips.sql"):
 		return []probe{col("media_objects", "trip_id"), tbl("city_trips"), col("users", "schema_version")}, false
 	case strings.HasSuffix(base, "_f6_shares.sql"):
@@ -614,6 +626,14 @@ func (p SharedPlan) verify(ctx context.Context, tx *sql.Tx, insp *inspection) er
 		if strings.HasSuffix(ph.path, "_retire_tripmap_sessions.sql") {
 			retired["auth_sessions"], retired["account_deletion_receipts"] = true, true
 		}
+		if strings.HasSuffix(ph.path, "_timeline_file_refs.sql") {
+			// The Timeline cleanup queue moved to filesrv; the migration drops it (its pending rows are refused first).
+			retired["timeline_cleanup_objects"] = true
+		}
+		if strings.HasSuffix(ph.path, "_tripmap_file_refs.sql") {
+			// Likewise for Tripmap's own queue.
+			retired["media_cleanups"] = true
+		}
 	}
 	for table, before := range insp.before {
 		if retired[table] {
@@ -688,7 +708,7 @@ func (p SharedPlan) checkTimelineSource(ctx context.Context, q queryer) error {
 }
 
 // timelineTables is the copy order: parents before children.
-var timelineTables = []string{"timeline_entries", "timeline_media_objects", "timeline_cleanup_objects", "timeline_mutations", "timeline_categories"}
+var timelineTables = []string{"timeline_entries", "timeline_media_objects", "timeline_mutations", "timeline_categories"}
 
 func tableColumns(ctx context.Context, q queryer, table string) ([]string, error) {
 	rows, err := q.QueryContext(ctx, `SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1 ORDER BY ordinal_position`, table)
@@ -817,6 +837,7 @@ func DiscoverPlan(root string) SharedPlan {
 		TimelineRefs:       filepath.Join(timelineDir, "20261107180000_refs_mutations.sql"),
 		LinkStaging:        filepath.Join(tripmapDir, "20261107900000_media_entry_links.sql"),
 		TripmapMedia:       filepath.Join(tripmapDir, "20261108000000_media_delete_receipts.sql"),
+		TripmapFileRefs:    filepath.Join(tripmapDir, "20261129050000_tripmap_file_refs.sql"),
 		TimelineIncrements: timelineIncrements,
 	}
 }

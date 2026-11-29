@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -16,7 +17,9 @@ import (
 	"github.com/kongken/mono/internal/bff/ent/schema"
 	bffsession "github.com/kongken/mono/internal/bff/ent/session"
 	"github.com/kongken/mono/internal/bff/session"
+	"github.com/kongken/mono/internal/platform/blobstore"
 	bffv1 "github.com/kongken/mono/pkg/proto/bff/v1"
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -55,8 +58,17 @@ type wfSnapshot struct {
 // workflow retryable; once it finishes only the original Cookie replays it, and the
 // same address registers a fresh, empty account.
 func TestChainAccountDeletionRetryReceiptAndIsolation(t *testing.T) {
-	blobs := &faultInjectingBlobs{fail: true}
-	h := NewChainHarness(t, blobs)
+	// filesrv, the last product, is unreachable until the test lets it through.
+	var filesDown atomic.Bool
+	filesDown.Store(true)
+	inject := func(ctx context.Context, req any, info *grpc.UnaryServerInfo, next grpc.UnaryHandler) (any, error) {
+		if filesDown.Load() && info.FullMethod == "/filesrv.v1.AccountCleanupService/DeleteAccountData" {
+			return nil, status.Error(codes.Unavailable, "injected")
+		}
+		return next(ctx, req)
+	}
+	blobs := blobstore.NewMemory()
+	h := NewChainHarness(t, blobs, ChainFilesrvUnary{inject})
 	ctx := context.Background()
 
 	a, b := h.FreshBrowser(), h.FreshBrowser()
@@ -69,7 +81,7 @@ func TestChainAccountDeletionRetryReceiptAndIsolation(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.TripmapDB.CityVisit.Create().SetUserID(aID).SetRegionCode("330100").SetRegionName("杭州市").SetProvinceCode("330000").SetColor("#4b937d").SaveX(ctx)
-	h.TripmapDB.MediaObject.Create().SetUserID(aID).SetPublicRef("med_00000000000000000000000000").SetEntryPublicRef("ent_00000000000000000000000000").SetRevision(1).SetObjectKey("owned/photo.jpg").SetContentType("image/jpeg").SetSizeBytes(10).ExecX(ctx)
+	photo := h.UploadPhoto(a, "330100", "", true)
 	h.TripmapDB.CityVisit.Create().SetUserID(bID).SetRegionCode("330200").SetRegionName("宁波市").SetProvinceCode("330000").SetColor("#4b937d").SaveX(ctx)
 	if _, err = a.GetFootprints(ctx); err != nil {
 		t.Fatal(err)
@@ -78,7 +90,7 @@ func TestChainAccountDeletionRetryReceiptAndIsolation(t *testing.T) {
 
 	req := &bffv1.DeleteAccountRequest{Confirmation: "DELETE", MutationId: "delete-a-1"}
 	if err = a.DeleteAccount(ctx, req, aID); connect.CodeOf(err) != connect.CodeUnavailable {
-		t.Fatalf("expected unavailable on S3 failure: %v", err)
+		t.Fatalf("expected unavailable while filesrv is down: %v", err)
 	}
 	// The account is closed: no session, no sign-in, no mail, no tripmap access.
 	if _, err = a.Me(ctx); connect.CodeOf(err) != connect.CodeUnauthenticated {
@@ -101,7 +113,7 @@ func TestChainAccountDeletionRetryReceiptAndIsolation(t *testing.T) {
 	// Progress is readable by the Cookie that started it, and nothing else.
 	d, err := a.GetAccountDeletion(ctx)
 	if err != nil || d.GetState() != bffv1.AccountDeletionState_ACCOUNT_DELETION_STATE_PENDING || d.GetMutationId() != "delete-a-1" ||
-		len(d.GetProducts()) != 1 || len(d.GetCompletedProducts()) != 0 {
+		len(d.GetProducts()) != 2 || len(d.GetCompletedProducts()) != 1 {
 		t.Fatalf("pending deletion: %v %v", d, err)
 	}
 	if wf := h.workflowOf(ctx, aID); wf.Stage != schema.DeletionStageCleanup || wf.Attempts != 1 || wf.LastError == "" {
@@ -118,13 +130,22 @@ func TestChainAccountDeletionRetryReceiptAndIsolation(t *testing.T) {
 		t.Fatalf("a second mutation id during a deletion: %v", err)
 	}
 
-	blobs.fail = false
+	if !h.AllPresent(photo.Live) {
+		t.Fatal("the photo went away although its cleanup failed")
+	}
+	filesDown.Store(false)
 	d, err = a.RetryAccountDeletion(ctx)
 	if err != nil || d.GetState() != bffv1.AccountDeletionState_ACCOUNT_DELETION_STATE_COMPLETED || d.GetReceiptExpiresAt() == nil {
 		t.Fatalf("retry: %v %v", d, err)
 	}
-	if len(blobs.keys) < 1 {
-		t.Fatalf("expected S3 deletes, got %v", blobs.keys)
+	if err = h.Filesrv.Files().Drain(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if h.AnyPresent(photo.Live) || h.FilesDB.File.Query().CountX(ctx) != 0 {
+		t.Fatalf("the photo's objects or file survived the deletion: %v", blobs.Keys())
+	}
+	if h.TripmapDB.MediaObject.Query().CountX(ctx) != 0 {
+		t.Fatal("the photo's row survived the deletion")
 	}
 	if a.SessionCookie() != aToken || a.RecoveryCookie() != "" {
 		t.Fatal("the deletion RPCs must leave the session Cookie alone and remove the finished generation's recovery Cookie")

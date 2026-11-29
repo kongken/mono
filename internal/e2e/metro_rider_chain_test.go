@@ -122,7 +122,7 @@ func TestChainAccountDeletionCleansMetroAndRetries(t *testing.T) {
 	if _, err = a.Me(ctx); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("a half-deleted account kept its session: %v", err)
 	}
-	if d, err := a.GetAccountDeletion(ctx); err != nil || len(d.GetProducts()) != 2 {
+	if d, err := a.GetAccountDeletion(ctx); err != nil || len(d.GetProducts()) != 3 {
 		t.Fatalf("the products of the deletion: %v %v", d, err)
 	}
 	failCleanup.Store(false)

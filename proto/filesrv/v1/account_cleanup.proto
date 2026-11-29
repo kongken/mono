@@ -1,0 +1,15 @@
+syntax = "proto3";
+
+package filesrv.v1;
+
+option go_package = "github.com/kongken/mono/pkg/proto/filesrv/v1;filesrvv1";
+
+// AccountCleanupService is called by the BFF account-deletion workflow.
+service AccountCleanupService {
+  // DeleteAccountData removes every file and claim of the account and queues all
+  // of its S3 objects for deletion. It is idempotent.
+  rpc DeleteAccountData(DeleteAccountDataRequest) returns (DeleteAccountDataResponse);
+}
+
+message DeleteAccountDataRequest { string user_id = 1; }
+message DeleteAccountDataResponse { int32 files_deleted = 1; }

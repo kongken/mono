@@ -2,8 +2,9 @@
 -- usersrv, with all application replicas and maintenance workers stopped.
 -- The operator confirmed all existing cloud data is disposable test data.
 -- Deletes ALL business profiles and FK-related footprints/media metadata/etc.
--- Does NOT delete S3 objects. Inventory/clean the project's test S3 objects
--- separately BEFORE deleting metadata if physical object removal is required.
+-- Does NOT touch filesrv (its own database): file rows, claims and S3 objects stay there.
+-- Clean them through filesrv (account deletion) or by hand BEFORE deleting metadata if
+-- physical object removal is required.
 -- Never run this against the BFF, usersrv or metro database. Never run after accepting
 -- real users. See docs/usersrv/retirement.md.
 BEGIN;
@@ -14,5 +15,5 @@ DO $$ BEGIN
   END IF;
 END $$;
 DELETE FROM users;
--- Keep all business tables, and keep media_cleanups for delayed staging cleanup.
+-- Keep all business tables.
 COMMIT;

@@ -44,7 +44,7 @@ Logto 已从本仓库的运行时中完全移除（见 [usersrv 规格](spec.md#
 | 步骤 | 脚本 | 目标与范围 |
 | --- | --- | --- |
 | 删除认证遗留列（必须在所有 tripmap 副本升级后） | `deploy/sql/tripmap/post_import_drop_legacy_auth_columns.sql` | 只作用于 tripmap 库的 `users` 表：去掉 `email`、`provider`、`external_id`、`password_hash`、`disabled`、`deletion_requested_at` 列及相关唯一索引；保留业务 `users` 表和全部业务结构。脚本先确认连的是 tripmap 业务库 |
-| **可选、破坏性**：清除测试数据 | `deploy/sql/tripmap/reset_test_profiles.sql` | 只作用于 tripmap 库：`DELETE FROM users`，经外键级联删除全部业务资料、足迹、媒体元数据等；**保留** `media_cleanups`，让延迟清理仍能处理暂存对象。**只能在确认全部云端数据都是可丢弃的测试数据、且尚未接纳真实用户时运行**；停止所有应用副本与维护 worker 后再执行；开放新登录后禁止再运行 |
+| **可选、破坏性**：清除测试数据 | `deploy/sql/tripmap/reset_test_profiles.sql` | 只作用于 tripmap 库：`DELETE FROM users`，经外键级联删除全部业务资料、足迹、媒体元数据等；不触及 filesrv 的库与对象（需要时按下文“S3 对象存储”单独处理）。**只能在确认全部云端数据都是可丢弃的测试数据、且尚未接纳真实用户时运行**；停止所有应用副本与维护 worker 后再执行；开放新登录后禁止再运行 |
 
 注意：用户在新系统里注册会得到全新的 UUID，旧业务数据的 `user_id` 与新账号没有任何对应关系；不清理时，这些行成为无主数据（不会被任何新账号读到，也不会被注销流程清理）。
 
@@ -54,14 +54,14 @@ metro 是新产品，不导入旧数据，没有 Logto 时代的用户数据，�
 
 ### S3 对象存储
 
-tripmap 的对象全部在 `<storage.key_prefix>/media/` 下（默认前缀 `tripmap`）：`media/files/<id>`、`media/thumbnails/<id>`、`media/staging/<uuid>`。metro 与 usersrv 不使用 S3。`reset_test_profiles.sql` **不会**删除任何对象；如果需要物理清除测试对象，请在**删除元数据之前**盘点，否则无法再知道哪些对象属于被丢弃的账号。
+对象由 filesrv 独占保存（见 [ADR 0003](../adr/0003-filesrv-internal-file-service.md)）：key 在 filesrv 配置的 `storage.key_prefix` 下，tripmap 不再有对象 key 列或清理队列表。metro 与 usersrv 不使用 S3。`reset_test_profiles.sql` **不会**删除任何对象，也不会改动 filesrv 的库；如果需要物理清除测试对象，请在**清理 filesrv 的库之前**盘点，否则无法再知道哪些对象属于被丢弃的账号。
 
 手动步骤（目标：一个明确的 bucket 与前缀；范围：只删测试数据）：
 
-1. 确认 bucket 与前缀：读取 `config.tripmap.yaml` 的 `store.s3.<s3_store>.bucket` 与 `storage.key_prefix`；确认这个 bucket 里没有真实用户数据。
-2. 在 tripmap 库导出清单（只读）：`SELECT object_key, thumbnail_key, upload_key FROM media_objects;` 和 `SELECT object_key FROM media_cleanups;`，保存为清单文件。清单中的键要加上 `key_prefix/` 才是 bucket 里的完整键。
-3. 用 S3 兼容客户端（例如 `aws s3 ls --endpoint-url <endpoint> s3://<bucket>/<prefix>/media/ --recursive`）列出实际对象，与清单对比，确认清单覆盖所有要删的对象，再逐项或按 `<prefix>/media/` 前缀删除。**只删除 `<prefix>/media/`，不要删除 bucket 本身或其他前缀**；`storage-init` 配置的 CORS、生命周期规则属于 bucket 配置，不要动。
-4. 删除后抽样 `HEAD` 确认；之后再运行 `reset_test_profiles.sql`（如果要清库）。
+1. 确认 bucket 与前缀：读取 `config.filesrv.yaml` 的 `store.s3.<s3_store>.bucket` 与 `storage.key_prefix`；确认这个 bucket 里没有真实用户数据。
+2. 在 filesrv 库导出清单（只读）：`SELECT id, namespace, owner_id, state FROM files;`，以及清理队列里尚未删除的对象 key；保存为清单文件。清单中的键要加上 `key_prefix` 才是 bucket 里的完整键。更简单的路径是通过正常的账号注销（`DeleteAccountData`）让 filesrv 自己删除。
+3. 用 S3 兼容客户端（例如 `aws s3 ls --endpoint-url <endpoint> s3://<bucket>/<prefix> --recursive`）列出实际对象，与清单对比，确认清单覆盖所有要删的对象，再逐项或按 `<prefix>` 前缀删除。**只删除 filesrv 的前缀，不要删除 bucket 本身或其他前缀**；`storage-init` 配置的 CORS、生命周期规则属于 bucket 配置，不要动。
+4. 删除后抽样 `HEAD` 确认；之后再运行 `reset_test_profiles.sql`（如果要清库）并清空 filesrv 的 `files` 相关表。
 
 ## 建议顺序
 

@@ -84,6 +84,18 @@ func (m *migrationDB) seedTripmap(t *testing.T, withMedia bool) {
 	}
 }
 
+// seedTimelineAttachments adds the attachment rows of a Timeline that still stored objects itself. The file_refs
+// migration refuses to run over them: no such upload ever reached production, and a row whose object lives under
+// its own key cannot be moved to filesrv by SQL.
+func (m *migrationDB) seedTimelineAttachments(t *testing.T) {
+	t.Helper()
+	m.exec(t, `INSERT INTO timeline_media_objects (id, user_id, entry_id, object_key, created_at, public_ref, entry_public_ref, state, filename)
+		VALUES ('m1','u1','e1','timeline/u1/m1','2026-11-01T09:00:00Z','med_0123456789abcdefghjkmnpqrs','ent_0123456789abcdefghjkmnpqrs','ready','a.jpg'),
+		       ('m2','u2','e2','timeline/u2/m2','2026-11-02T09:00:00Z','med_1123456789abcdefghjkmnpqrs','ent_1123456789abcdefghjkmnpqrs','ready','b.jpg')`)
+	m.exec(t, `INSERT INTO timeline_cleanup_objects (id, object_key, status, attempts, created_at, updated_at)
+		VALUES ('c1','timeline/u1/gone','pending',2,'2026-11-03T00:00:00Z','2026-11-03T00:00:00Z')`)
+}
+
 // seedTimeline writes rows through the standalone Timeline migrations, `through` of the five
 // files applied (2 = the state of the first Timeline release, 5 = current).
 func (m *migrationDB) seedTimeline(t *testing.T, through int) {
@@ -93,15 +105,16 @@ func (m *migrationDB) seedTimeline(t *testing.T, through int) {
 	m.exec(t, `INSERT INTO timeline_entries (id, user_id, public_ref, title, occurred_date, timezone, occurred_at, created_at, updated_at, amount_minor, currency)
 		VALUES ('e1','u1','ent_0123456789abcdefghjkmnpqrs','旧记录','2026-11-01','Asia/Shanghai','2026-11-01T09:00:00Z','2026-11-01T09:00:00Z','2026-11-01T09:00:00Z',1250,'CNY'),
 		       ('e2','u2','ent_1123456789abcdefghjkmnpqrs','别人的记录','2026-11-02','Asia/Shanghai','2026-11-02T09:00:00Z','2026-11-02T09:00:00Z','2026-11-02T09:00:00Z',0,'')`)
-	m.exec(t, `INSERT INTO timeline_media_objects (id, user_id, entry_id, object_key, created_at, public_ref, entry_public_ref, state, filename)
-		VALUES ('m1','u1','e1','timeline/u1/m1','2026-11-01T09:00:00Z','med_0123456789abcdefghjkmnpqrs','ent_0123456789abcdefghjkmnpqrs','ready','a.jpg'),
-		       ('m2','u2','e2','timeline/u2/m2','2026-11-02T09:00:00Z','med_1123456789abcdefghjkmnpqrs','ent_1123456789abcdefghjkmnpqrs','ready','b.jpg')`)
-	m.exec(t, `INSERT INTO timeline_cleanup_objects (id, object_key, status, attempts, created_at, updated_at)
-		VALUES ('c1','timeline/u1/gone','pending',2,'2026-11-03T00:00:00Z','2026-11-03T00:00:00Z')`)
 	m.exec(t, `INSERT INTO timeline_mutations (id, user_id, mutation_id, target_kind, operation, request_hash, entry_ref, result_revision, result_state, result_snapshot, snapshot_version, created_at, expires_at)
 		VALUES ('r1','u1','mut-1','entry','create',$1,'ent_0123456789abcdefghjkmnpqrs',1,'active','\x0a00',1,'2026-11-01T09:00:00Z','2026-12-01T09:00:00Z')`, strings.Repeat("a", 64))
 	if through > 2 {
 		m.applyFiles(t, files[2:through]...)
+	}
+	if through >= 6 {
+		// The current schema: attachments hold the file_ref filesrv issued.
+		m.exec(t, `INSERT INTO timeline_media_objects (id, user_id, entry_id, file_ref, created_at, public_ref, entry_public_ref, state, filename)
+			VALUES ('m1','u1','e1','fil_0123456789abcdef','2026-11-01T09:00:00Z','med_0123456789abcdefghjkmnpqrs','ent_0123456789abcdefghjkmnpqrs','ready','a.jpg'),
+			       ('m2','u2','e2','fil_1123456789abcdef','2026-11-02T09:00:00Z','med_1123456789abcdefghjkmnpqrs','ent_1123456789abcdefghjkmnpqrs','ready','b.jpg')`)
 	}
 	if through >= 5 {
 		m.exec(t, `INSERT INTO timeline_categories (id, public_ref, user_id, name, created_at, updated_at) VALUES ('k1','cat_0123456789abcdefghjkmnpqrs','u1','餐饮','2026-11-12T00:00:00Z','2026-11-12T00:00:00Z')`)
@@ -185,7 +198,7 @@ func mustRefuse(t *testing.T, err error, contains ...string) *migrations.Refused
 }
 
 // TestSharedInstallOnAnEmptyDatabaseAppliesEveryMigrationOnce is the clean-install path: all
-// sixteen recorded phases (the optional link import is absent) in dependency order, each recorded with the checksum of the file in the
+// seventeen recorded phases (the optional link import is absent) in dependency order, each recorded with the checksum of the file in the
 // directory, and a second run that changes nothing.
 func TestSharedInstallOnAnEmptyDatabaseAppliesEveryMigrationOnce(t *testing.T) {
 	m := newMigrationDB(t)
@@ -245,7 +258,9 @@ func mustGlob(t *testing.T, dir string) []string {
 
 // TestSharedUpgradeOfAnExistingTripmapDatabaseKeepsEveryRow runs the tool against a database that
 // Tripmap created and filled before Timeline existed. The baseline and the eight increments
-// must not run again; rows, owner relations and the media link survive.
+// must not run again and every row and owner relation survives. A Tripmap that still holds media rows cannot
+// be moved to filesrv by SQL, so the file_refs migration refuses (rolling everything back) until the operator has
+// confirmed there is no attachment data; the media link import is the step before it.
 func TestSharedUpgradeOfAnExistingTripmapDatabaseKeepsEveryRow(t *testing.T) {
 	m := newMigrationDB(t)
 	m.seedTripmap(t, true)
@@ -260,6 +275,8 @@ func TestSharedUpgradeOfAnExistingTripmapDatabaseKeepsEveryRow(t *testing.T) {
 		t.Fatal("a refused run changed the database")
 	}
 
+	// With the import the plan reaches file_refs, which refuses because the media row's object lives under its
+	// own key: the whole run, link import included, rolls back.
 	linkImport := filepath.Join(t.TempDir(), "link-import.sql")
 	if err := os.WriteFile(linkImport, []byte(`INSERT INTO timeline_entries (id, user_id, public_ref, title, occurred_date, timezone, occurred_at, created_at, updated_at)
 VALUES ('imp-m1','u1','`+importedEntryRef+`','Tripmap 照片','2026-10-12','UTC',now(),now(),now());
@@ -268,14 +285,23 @@ INSERT INTO media_entry_links (media_id, user_id, entry_ref) VALUES ('m1','u1','
 		t.Fatal(err)
 	}
 	plan.LinkImport = linkImport
+	if err = plan.Apply(m.ctx, m.DB); err == nil || !strings.Contains(err.Error(), "media_objects still holds rows") {
+		t.Fatalf("want the file_refs guard to fail the run, got %v", err)
+	}
+	if m.shape(t) != before {
+		t.Fatal("the refused file_refs migration left changes behind")
+	}
+
+	// No attachment data is the prerequisite: with the media row gone the upgrade needs no link import.
+	m.exec(t, `DELETE FROM media_objects`)
+	plan.LinkImport = ""
 	tripmapDigests := map[string]string{
-		"users":        m.digest(t, "users", "id, display_name, revision"),
-		"city_visits":  m.digest(t, "city_visits", "id, region_code, region_name, note, user_id"),
-		"snapshots":    m.digest(t, "snapshots", "id, revision, payload, user_id"),
-		"shares":       m.digest(t, "shares", "id, token, user_id"),
-		"friendships":  m.digest(t, "friendships", "id, user_low_id, user_high_id, status"),
-		"world":        m.digest(t, "world_documents", "id, revision, user_id"),
-		"media_object": m.digest(t, "media_objects", "id, object_key, user_id, size_bytes"),
+		"users":       m.digest(t, "users", "id, display_name, revision"),
+		"city_visits": m.digest(t, "city_visits", "id, region_code, region_name, note, user_id"),
+		"snapshots":   m.digest(t, "snapshots", "id, revision, payload, user_id"),
+		"shares":      m.digest(t, "shares", "id, token, user_id"),
+		"friendships": m.digest(t, "friendships", "id, user_low_id, user_high_id, status"),
+		"world":       m.digest(t, "world_documents", "id, revision, user_id"),
 	}
 	reports, err := plan.Check(m.ctx, m.DB)
 	if err != nil {
@@ -287,7 +313,7 @@ INSERT INTO media_entry_links (media_id, user_id, entry_ref) VALUES ('m1','u1','
 			if r.Action != migrations.ActionAdopt {
 				t.Errorf("%s would %s on an existing Tripmap database, want adopt (never replay)", r.Name, r.Action)
 			}
-		case strings.HasPrefix(r.Name, "timeline-"), r.Name == "media-entry-links", r.Name == "tripmap-media", r.Name == "media-entry-link-import":
+		case strings.HasPrefix(r.Name, "timeline-"), r.Name == "media-entry-links", r.Name == "tripmap-media", r.Name == "tripmap-file-refs":
 			if r.Action != migrations.ActionApply {
 				t.Errorf("%s would %s, want apply", r.Name, r.Action)
 			}
@@ -296,8 +322,8 @@ INSERT INTO media_entry_links (media_id, user_id, entry_ref) VALUES ('m1','u1','
 	if err = plan.Apply(m.ctx, m.DB); err != nil {
 		t.Fatal(err)
 	}
-	for table, cols := range map[string]string{"users": "id, display_name, revision", "city_visits": "id, region_code, region_name, note, user_id", "snapshots": "id, revision, payload, user_id", "shares": "id, token, user_id", "friendships": "id, user_low_id, user_high_id, status", "world_documents": "id, revision, user_id", "media_objects": "id, object_key, user_id, size_bytes"} {
-		key := map[string]string{"world_documents": "world", "media_objects": "media_object"}[table]
+	for table, cols := range map[string]string{"users": "id, display_name, revision", "city_visits": "id, region_code, region_name, note, user_id", "snapshots": "id, revision, payload, user_id", "shares": "id, token, user_id", "friendships": "id, user_low_id, user_high_id, status", "world_documents": "id, revision, user_id"} {
+		key := map[string]string{"world_documents": "world"}[table]
 		if key == "" {
 			key = table
 		}
@@ -305,20 +331,12 @@ INSERT INTO media_entry_links (media_id, user_id, entry_ref) VALUES ('m1','u1','
 			t.Errorf("%s changed during the upgrade: %s -> %s", table, tripmapDigests[key], got)
 		}
 	}
-	// Owner/ref relations: the media row carries the entry ref of the same account.
-	if got := m.queryString(t, `SELECT m.entry_public_ref || '|' || e.user_id || '|' || m.user_id FROM media_objects m JOIN timeline_entries e ON e.public_ref = m.entry_public_ref AND e.user_id = m.user_id WHERE m.id = 'm1'`); got != importedEntryRef+"|u1|u1" {
-		t.Fatalf("media/entry owner relation: %q", got)
-	}
-	if !strings.HasPrefix(m.queryString(t, `SELECT public_ref FROM media_objects WHERE id = 'm1'`), "med_") {
-		t.Fatal("existing media row did not get an opaque ref")
+	if m.queryInt(t, `SELECT count(*) FROM information_schema.columns WHERE table_name='media_objects' AND column_name='file_ref' AND table_schema=current_schema()`) != 1 {
+		t.Fatal("media_objects did not move to file_ref")
 	}
 	history := m.history(t)
-	if !strings.HasPrefix(history["tripmap-baseline"], "adopted|") || !strings.HasPrefix(history["tripmap-media"], "applied|") {
+	if !strings.HasPrefix(history["tripmap-baseline"], "adopted|") || !strings.HasPrefix(history["tripmap-media"], "applied|") || !strings.HasPrefix(history["tripmap-file-refs"], "applied|") {
 		t.Fatalf("history does not distinguish adopted from applied phases: %v", history)
-	}
-	// Cross-account isolation stays enforced by the owner foreign keys after the upgrade.
-	if _, err = m.ExecContext(m.ctx, `INSERT INTO media_entry_links (media_id, user_id, entry_ref) VALUES ('m1','u2',$1)`, importedEntryRef); err == nil {
-		t.Fatal("a media link can cross accounts after the upgrade")
 	}
 	// Repeat run: nothing pending, nothing changes.
 	after := m.shape(t)
@@ -327,6 +345,23 @@ INSERT INTO media_entry_links (media_id, user_id, entry_ref) VALUES ('m1','u1','
 	}
 	if m.shape(t) != after {
 		t.Fatal("repeat run changed the database")
+	}
+}
+
+// TestSharedUpgradeRefusesAttachmentRowsThatStillHoldTheirObjects: the file_refs migration cannot move an object that
+// lives under Timeline's own key to filesrv, so it must stop the whole upgrade, with nothing written, instead of
+// dropping the link between a row and its object.
+func TestSharedUpgradeRefusesAttachmentRowsThatStillHoldTheirObjects(t *testing.T) {
+	m := newMigrationDB(t)
+	m.seedTimeline(t, 5)
+	m.seedTimelineAttachments(t)
+	before := m.shape(t)
+	err := sharedPlan().Apply(m.ctx, m.DB)
+	if err == nil || !strings.Contains(err.Error(), "still holds rows") {
+		t.Fatalf("the upgrade ran over attachment rows: %v", err)
+	}
+	if m.shape(t) != before {
+		t.Fatal("a refused upgrade left changes behind")
 	}
 }
 
@@ -342,8 +377,6 @@ func TestSharedUpgradeAdoptsAStandaloneTimelineDatabase(t *testing.T) {
 			cols := "id, user_id, public_ref, title, occurred_date, amount_minor, currency"
 			want := map[string]string{
 				"entries":   m.digest(t, "timeline_entries", cols),
-				"media":     m.digest(t, "timeline_media_objects", "id, user_id, entry_id, public_ref, entry_public_ref, object_key"),
-				"cleanup":   m.digest(t, "timeline_cleanup_objects", "id, object_key, status, attempts"),
 				"mutations": m.digest(t, "timeline_mutations", "id, user_id, mutation_id, entry_ref, result_snapshot, request_hash"),
 			}
 			plan := sharedPlan()
@@ -363,8 +396,6 @@ func TestSharedUpgradeAdoptsAStandaloneTimelineDatabase(t *testing.T) {
 			}
 			got := map[string]string{
 				"entries":   m.digest(t, "timeline_entries", cols),
-				"media":     m.digest(t, "timeline_media_objects", "id, user_id, entry_id, public_ref, entry_public_ref, object_key"),
-				"cleanup":   m.digest(t, "timeline_cleanup_objects", "id, object_key, status, attempts"),
 				"mutations": m.digest(t, "timeline_mutations", "id, user_id, mutation_id, entry_ref, result_snapshot, request_hash"),
 			}
 			for k := range want {
@@ -397,7 +428,7 @@ func TestSharedUpgradeAdoptsAStandaloneTimelineDatabase(t *testing.T) {
 
 // TestSharedUpgradeFromTheEarlierSharedToolOnlyAddsTheNewTimelineMigrations is the database a
 // previous version of migrate-shared produced: a history table with the old shape and fourteen
-// phases. The new run adds the three Timeline migrations and keeps everything else.
+// phases. The new run adds the four Timeline migrations and keeps everything else.
 func TestSharedUpgradeFromTheEarlierSharedToolOnlyAddsTheNewTimelineMigrations(t *testing.T) {
 	m := newMigrationDB(t)
 	plan := sharedPlan()
@@ -420,13 +451,13 @@ func TestSharedUpgradeFromTheEarlierSharedToolOnlyAddsTheNewTimelineMigrations(t
 	for _, r := range reports {
 		if r.Action == migrations.ActionApply {
 			applied++
-			if !strings.HasPrefix(r.Name, "timeline-2026111") {
+			if !strings.HasPrefix(r.Name, "timeline-2026111") && !strings.HasPrefix(r.Name, "timeline-20261129") {
 				t.Errorf("unexpected pending phase %s", r.Name)
 			}
 		}
 	}
-	if applied != 3 {
-		t.Fatalf("pending phases = %d, want the three new Timeline migrations", applied)
+	if applied != 4 {
+		t.Fatalf("pending phases = %d, want the four new Timeline migrations", applied)
 	}
 	if err = plan.Apply(m.ctx, m.DB); err != nil {
 		t.Fatal(err)
@@ -434,7 +465,7 @@ func TestSharedUpgradeFromTheEarlierSharedToolOnlyAddsTheNewTimelineMigrations(t
 	if m.digest(t, "timeline_entries", "id, user_id, public_ref, title") != want || m.queryInt(t, `SELECT count(*) FROM users`) != 1 {
 		t.Fatal("existing rows changed")
 	}
-	if len(m.history(t)) != 16 { // the optional link import is not recorded when none was given
+	if len(m.history(t)) != 18 { // the optional link import is not recorded when none was given
 		t.Fatalf("history after the upgrade: %v", m.history(t))
 	}
 }
@@ -537,16 +568,14 @@ func TestSharedFailureInsideThePlanRollsEverythingBack(t *testing.T) {
 			}
 			plan.LinkImport = ""
 			if existing {
-				good := filepath.Join(t.TempDir(), "import.sql")
-				if err := os.WriteFile(good, []byte(`INSERT INTO timeline_entries (id, user_id, public_ref, title, occurred_date, timezone, occurred_at, created_at, updated_at) VALUES ('imp','u1','`+importedEntryRef+`','x','2026-10-12','UTC',now(),now(),now()); INSERT INTO media_entry_links (media_id, user_id, entry_ref) VALUES ('m1','u1','`+importedEntryRef+`');`), 0o600); err != nil {
-					t.Fatal(err)
-				}
-				plan.LinkImport = good
+				// The file_refs migration needs a Tripmap without media rows (no attachment data), so the corrected rerun
+				// drops the seeded one and needs no link import.
+				m.exec(t, `DELETE FROM media_objects`)
 			}
 			if err := plan.Apply(m.ctx, m.DB); err != nil {
 				t.Fatalf("the corrected rerun failed: %v", err)
 			}
-			if len(m.history(t)) != 17-map[bool]int{false: 1, true: 0}[existing] {
+			if len(m.history(t)) != 18 {
 				t.Fatalf("history after the corrected run: %v", m.history(t))
 			}
 		})
@@ -573,16 +602,15 @@ func TestSharedCheckNeverWrites(t *testing.T) {
 // the upgrade transaction, proved with counts and digests, and the source is left untouched.
 func TestSharedCrossDatabaseMoveKeepsTimelineDataAndOwnerRelations(t *testing.T) {
 	src := newMigrationDB(t)
-	src.seedTimeline(t, 5) // installs pgcrypto into the source schema, as the refs migration does
+	src.seedTimeline(t, 6) // installs pgcrypto into the source schema, as the refs migration does
 	dst := newMigrationDBAlso(t, src)
 	dst.seedTripmap(t, false)
 	plan := sharedPlan()
 	tables := map[string]string{
-		"timeline_entries":         "id, user_id, public_ref, title, occurred_date, occurred_time, timezone, category, location, amount_minor, currency, url, occurred_at, deleted_at, mutation_id, revision, created_at, updated_at, amount_present",
-		"timeline_media_objects":   "id, user_id, entry_id, object_key, thumbnail_key, upload_key, created_at, public_ref, entry_public_ref, state, revision, filename, content_type, size_bytes, width, height, upload_expires_at, updated_at, mutation_id",
-		"timeline_cleanup_objects": "id, object_key, status, attempts, created_at, updated_at",
-		"timeline_mutations":       "id, user_id, mutation_id, target_kind, operation, request_hash, entry_ref, media_ref, result_revision, result_state, result_snapshot, snapshot_version, created_at, expires_at",
-		"timeline_categories":      "id, public_ref, user_id, name, active, is_default, is_other, revision, created_at, updated_at",
+		"timeline_entries":       "id, user_id, public_ref, title, occurred_date, occurred_time, timezone, category, location, amount_minor, currency, url, occurred_at, deleted_at, mutation_id, revision, created_at, updated_at, amount_present",
+		"timeline_media_objects": "id, user_id, entry_id, file_ref, created_at, public_ref, entry_public_ref, state, revision, filename, content_type, size_bytes, width, height, upload_expires_at, updated_at, mutation_id",
+		"timeline_mutations":     "id, user_id, mutation_id, target_kind, operation, request_hash, entry_ref, media_ref, result_revision, result_state, result_snapshot, snapshot_version, created_at, expires_at",
+		"timeline_categories":    "id, public_ref, user_id, name, active, is_default, is_other, revision, created_at, updated_at",
 	}
 	want := map[string]string{}
 	var names []string

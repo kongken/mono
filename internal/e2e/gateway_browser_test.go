@@ -11,13 +11,14 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/kongken/mono/internal/bff/adminguard"
 	bffconfig "github.com/kongken/mono/internal/bff/config"
+	"github.com/kongken/mono/internal/bff/gateway"
 	"github.com/kongken/mono/internal/bff/navigation"
-	"sync/atomic"
 )
 
 // TestGatewayDomainSets is the T12 acceptance of the configurable deployment: the whole stack (OzID,
@@ -133,7 +134,7 @@ func runGatewaySet(t *testing.T, root string, bins gwBinaries, set gwSet, stateD
 				Origins: []string{g.tripO, g.metroO},
 				Until:   time.Now().Add(6 * time.Hour).UTC().Format(time.RFC3339),
 			}
-			if err := cfg.Validate([]string{"tripmap", "usersrv", "metro"}); err != nil {
+			if err := cfg.Validate(gateway.Names(gateway.Active(gateway.Services, cfg.Upstreams))); err != nil {
 				t.Fatalf("the scenario's own BFF configuration is not valid: %v", err)
 			}
 		},

@@ -11,7 +11,6 @@ import (
 	"time"
 
 	redisstore "butterfly.orx.me/core/store/redis"
-	s3store "butterfly.orx.me/core/store/s3"
 	"butterfly.orx.me/core/store/sqldb"
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
@@ -20,7 +19,6 @@ import (
 	"github.com/kongken/mono/internal/platform/grpcx"
 	"github.com/kongken/mono/internal/platform/health"
 	"github.com/kongken/mono/internal/tripmap/application"
-	"github.com/kongken/mono/internal/tripmap/blobstore"
 	"github.com/kongken/mono/internal/tripmap/config"
 	"github.com/kongken/mono/internal/tripmap/ent"
 	"github.com/kongken/mono/internal/tripmap/regions"
@@ -32,7 +30,6 @@ import (
 type Resources struct {
 	DB     *ent.Client
 	Redis  *redisclient.Client
-	Blobs  blobstore.Store
 	Health *health.Checker
 	// KeyPrefix namespaces Redis keys; empty means the default. Only tests set it.
 	KeyPrefix string
@@ -80,7 +77,7 @@ func (h *Handlers) Check(ctx context.Context) []health.Status {
 	if r := h.resources.Load(); r != nil {
 		return r.Health.Check(ctx)
 	}
-	return []health.Status{{Name: "postgres"}, {Name: "redis"}, {Name: "s3"}}
+	return []health.Status{{Name: "postgres"}, {Name: "redis"}}
 }
 
 // Bootstrap runs after Butterfly loads YAML and registers its named store clients.
@@ -107,16 +104,8 @@ func (h *Handlers) Bootstrap(ctx context.Context) error {
 	if cache == nil {
 		return fmt.Errorf("redis_store does not refer to a configured store.redis client")
 	}
-	s3Client, bucket := s3store.GetClient(h.cfg.Storage.S3Store), s3store.GetBucket(h.cfg.Storage.S3Store)
-	if s3Client == nil || bucket == "" {
-		return fmt.Errorf("storage.s3_store must refer to a configured S3 client with a bucket")
-	}
-	blobs := blobstore.NewS3(s3Client, bucket, h.cfg.Storage.KeyPrefix)
 	if err := cache.Ping(ctx).Err(); err != nil {
 		return fmt.Errorf("redis startup check: %w", err)
-	}
-	if err := blobs.Check(ctx); err != nil {
-		return fmt.Errorf("S3 bucket unavailable (create it before startup): %w", err)
 	}
 	client := ent.NewClient(ent.Driver(entsql.OpenDB(dialect.Postgres, db)))
 	if h.cfg.AutoMigrate {
@@ -128,7 +117,6 @@ func (h *Handlers) Bootstrap(ctx context.Context) error {
 	probes := health.New(
 		health.Probe{Name: "postgres", Check: db.PingContext},
 		health.Probe{Name: "redis", Check: func(ctx context.Context) error { return cache.Ping(ctx).Err() }},
-		health.Probe{Name: "s3", Check: blobs.Check},
 	)
 	index, err := regions.Default()
 	if err != nil {
@@ -145,17 +133,17 @@ func (h *Handlers) Bootstrap(ctx context.Context) error {
 				return
 			case <-ticker.C:
 				runSnapshotMaintenance(maintenance, client, cache)
-				runReportMaintenance(maintenance, &application.Store{DB: client, Redis: cache, Blobs: blobs}, index)
-				runNotificationMaintenance(maintenance, &application.Store{DB: client, Redis: cache, Blobs: blobs}, index, h.notifier)
+				runReportMaintenance(maintenance, &application.Store{DB: client, Redis: cache}, index)
+				runNotificationMaintenance(maintenance, &application.Store{DB: client, Redis: cache}, index, h.notifier)
 				mediaCtx, mediaCancel := context.WithTimeout(maintenance, 5*time.Minute)
-				if err := application.RunMediaMaintenance(mediaCtx, &application.Store{DB: client, Redis: cache, Blobs: blobs}, time.Now().UTC()); err != nil {
+				if err := application.RunMediaMaintenance(mediaCtx, &application.Store{DB: client, Redis: cache}, time.Now().UTC()); err != nil {
 					slog.Error("media maintenance", "error", err)
 				}
 				mediaCancel()
 			}
 		}
 	}()
-	h.resources.Store(&Resources{DB: client, Redis: cache, Blobs: blobs, Health: probes, stop: stop})
+	h.resources.Store(&Resources{DB: client, Redis: cache, Health: probes, stop: stop})
 	if err := h.StartGRPC(); err != nil {
 		_ = h.Shutdown()
 		return err
@@ -239,7 +227,7 @@ func (h *Handlers) Store() *application.Store {
 	if r == nil || r.DB == nil || r.Redis == nil {
 		return nil
 	}
-	return &application.Store{DB: r.DB, Redis: r.Redis, Blobs: r.Blobs, KeyPrefix: r.KeyPrefix, Storage: h.cfg.Storage}
+	return &application.Store{DB: r.DB, Redis: r.Redis, KeyPrefix: r.KeyPrefix}
 }
 func (h *Handlers) Routes(r *gin.Engine) {
 	_ = r.SetTrustedProxies(nil)

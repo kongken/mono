@@ -112,7 +112,7 @@ Go 探测证明的是**哪一层**拒绝：网关拒绝的请求不得出现在 
 
 ### 真实 S3（CI 已执行的必须模式）
 
-Backend 任务设置 `E2E_REQUIRE_REAL_S3=1` 并启动 S3 兼容服务（MinIO），再有单独步骤“Account deletion against real S3 (required, never skipped)”只运行 `TestChainAccountDeletionRemovesPhotosFromRealS3` 与 `TestChainCloseAccountRecoversFromAnObjectStoreOutage`：缺任何 `TRIPMAP_TEST_S3_*` 变量时两者直接失败，不跳过也不回退到内存；步骤检查两者都 `PASS`、日志里有 `object store: real S3`、没有 `SKIP`。T12 的 CI 运行里两者都以真实 S3 通过（已执行）。**不需要也没有**把全部网关场景再乘一遍 S3：网关场景用内存对象存储，不含注销；S3 的证据只来自上面两个用例。本机没有配置 S3 变量时前者跳过、后者用内存，这样的运行只证明逻辑，不算 S3 证据。
+Backend 任务设置 `E2E_REQUIRE_REAL_S3=1` 并启动 S3 兼容服务（MinIO），再有单独步骤“Account deletion against real S3 (required, never skipped)”只运行 `TestChainAccountDeletionRemovesPhotosFromRealS3` 与 `TestChainCloseAccountRecoversFromAnObjectStoreOutage`：缺任何 `FILESRV_TEST_S3_*` 变量时两者直接失败，不跳过也不回退到内存；步骤检查两者都 `PASS`、日志里有 `object store: real S3`、没有 `SKIP`。T12 的 CI 运行里两者都以真实 S3 通过（已执行）。**不需要也没有**把全部网关场景再乘一遍 S3：网关场景用内存对象存储，不含注销；S3 的证据只来自上面两个用例。本机没有配置 S3 变量时前者跳过、后者用内存，这样的运行只证明逻辑，不算 S3 证据。
 
 ### 仍需运维验证（自动化无法覆盖）
 

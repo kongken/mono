@@ -21,6 +21,7 @@ import (
 	"github.com/kongken/mono/internal/timeline/ent"
 	"github.com/kongken/mono/internal/timeline/ent/category"
 	"github.com/kongken/mono/internal/timeline/ent/entry"
+	"github.com/kongken/mono/internal/timeline/ent/mediaobject"
 	"github.com/kongken/mono/internal/timeline/ent/receipt"
 	timelinev1 "github.com/kongken/mono/pkg/proto/timeline/v1"
 	"google.golang.org/grpc/codes"
@@ -756,7 +757,7 @@ func (s *TimelineService) PurgeEntry(ctx context.Context, req *timelinev1.PurgeE
 		return nil, err
 	}
 	if old != nil {
-		return &timelinev1.PurgeEntryResponse{Receipt: receiptResponse(old, true)}, nil
+		return purgeResponse(old, true), nil
 	}
 	q := tx.Entry.Query().Where(entry.UserID(uid))
 	if req.EntryRef != "" {
@@ -775,6 +776,18 @@ func (s *TimelineService) PurgeEntry(ctx context.Context, req *timelinev1.PurgeE
 	if err != nil {
 		return nil, err
 	}
+	// Every attachment's claim has to be released at filesrv once the entry (and with it the rows) is gone.
+	attached, err := tx.MediaObject.Query().Where(mediaobject.UserID(uid), mediaobject.EntryID(row.ID)).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	releases := make([]*timelinev1.FileRelease, 0, len(attached))
+	for _, m := range attached {
+		releases = append(releases, &timelinev1.FileRelease{FileRef: m.FileRef, ConsumerRef: m.PublicRef})
+	}
+	if snap, err = packPurgeSnapshot(snap, releases); err != nil {
+		return nil, err
+	}
 	deleted, err := tx.Entry.Delete().Where(entry.ID(row.ID), entry.UserID(uid), entry.RevisionEQ(row.Revision)).Exec(ctx)
 	if err != nil {
 		return nil, err
@@ -790,7 +803,7 @@ func (s *TimelineService) PurgeEntry(ctx context.Context, req *timelinev1.PurgeE
 			if old, readErr := s.priorReceipt(ctx, uid, req.MutationId, "purge", hash); readErr != nil {
 				return nil, readErr
 			} else if old != nil {
-				return &timelinev1.PurgeEntryResponse{Receipt: receiptResponse(old, true)}, nil
+				return purgeResponse(old, true), nil
 			}
 		}
 		return nil, err
@@ -799,8 +812,41 @@ func (s *TimelineService) PurgeEntry(ctx context.Context, req *timelinev1.PurgeE
 		return nil, err
 	}
 	committed = true
-	return &timelinev1.PurgeEntryResponse{Receipt: receiptResponse(r, false)}, nil
+	return purgeResponse(r, false), nil
 }
 
 var _ = errors.New
 var _ = fmt.Sprintf
+
+// purgeSnapshot is what a purge receipt stores: the entry as it was, plus the file claims the purge left to
+// release. The claims are replayed with the receipt (so a BFF that crashed before releasing can retry) but
+// are never part of the receipt the client sees.
+type purgeSnapshot struct {
+	Entry    json.RawMessage `json:"entry"`
+	Releases []fileRelease   `json:"releases"`
+}
+type fileRelease struct {
+	FileRef     string `json:"file_ref"`
+	ConsumerRef string `json:"consumer_ref"`
+}
+
+func packPurgeSnapshot(entryJSON []byte, releases []*timelinev1.FileRelease) ([]byte, error) {
+	out := purgeSnapshot{Entry: entryJSON, Releases: make([]fileRelease, 0, len(releases))}
+	for _, r := range releases {
+		out.Releases = append(out.Releases, fileRelease{FileRef: r.FileRef, ConsumerRef: r.ConsumerRef})
+	}
+	return json.Marshal(out)
+}
+
+func purgeResponse(r *ent.Receipt, replayed bool) *timelinev1.PurgeEntryResponse {
+	out := &timelinev1.PurgeEntryResponse{Receipt: receiptResponse(r, replayed)}
+	var snap purgeSnapshot
+	if json.Unmarshal(r.ResultSnapshot, &snap) != nil || len(snap.Entry) == 0 {
+		return out // a receipt recorded before attachments moved to filesrv carries no claims
+	}
+	out.Receipt.ResultSnapshot = snap.Entry
+	for _, rel := range snap.Releases {
+		out.Releases = append(out.Releases, &timelinev1.FileRelease{FileRef: rel.FileRef, ConsumerRef: rel.ConsumerRef})
+	}
+	return out
+}

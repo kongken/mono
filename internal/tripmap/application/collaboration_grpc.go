@@ -129,8 +129,8 @@ func (c collaborationGRPC) ListSharedTripMedia(ctx context.Context, req *tripmap
 	return res.Msg, nil
 }
 
-func (c collaborationGRPC) ReadSharedTripMedia(ctx context.Context, req *tripmapv1.ReadSharedTripMediaRequest) (*tripmapv1.ReadSharedTripMediaResponse, error) {
-	res, err := c.CollaborationService.ReadSharedTripMedia(ctx, connect.NewRequest(req))
+func (c collaborationGRPC) AuthorizeSharedTripMediaRead(ctx context.Context, req *tripmapv1.AuthorizeSharedTripMediaReadRequest) (*tripmapv1.AuthorizeSharedTripMediaReadResponse, error) {
+	res, err := c.CollaborationService.AuthorizeSharedTripMediaRead(ctx, connect.NewRequest(req))
 	if err != nil {
 		return nil, grpcError(err)
 	}

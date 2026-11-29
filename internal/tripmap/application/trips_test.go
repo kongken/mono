@@ -585,12 +585,11 @@ func TestMediaTripLinksAreValidatedAndSurviveTripAndCityDeletion(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	a, b := e.register("mtrip_a"), e.register("mtrip_b")
-	e.store.Blobs = &mediaMemory{files: map[string][]byte{}}
 	data := photo(t)
-	prepare := func(token, region, trip string) (*tripmapv1.PrepareUploadResponse, error) {
+	prepare := func(token, region, trip string) (*tripmapv1.ReserveMediaResponse, error) {
 		r := preparePhoto(data)
 		r.RegionCode, r.TripId = region, trip
-		res, err := e.media.PrepareUpload(ctx, bearer(token, r))
+		res, err := e.media.ReserveMedia(ctx, bearer(token, r))
 		if err != nil {
 			return nil, err
 		}
@@ -624,11 +623,11 @@ func TestMediaTripLinksAreValidatedAndSurviveTripAndCityDeletion(t *testing.T) {
 	r := preparePhoto(data)
 	r.UploadId = uuid.NewString()
 	r.TripId = "t-hz"
-	if _, err = e.media.PrepareUpload(ctx, bearer(a, r)); err != nil {
+	if _, err = e.media.ReserveMedia(ctx, bearer(a, r)); err != nil {
 		t.Fatal(err)
 	}
 	r.TripId = ""
-	_, err = e.media.PrepareUpload(ctx, bearer(a, r))
+	_, err = e.media.ReserveMedia(ctx, bearer(a, r))
 	wantCode(t, err, connect.CodeAlreadyExists)
 
 	list := func(token string, region, trip string) int {
@@ -671,16 +670,15 @@ func TestMediaAcceptsTheLegacyTripOfAnUnupgradedAccount(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	a := e.register("mlegacy_a")
-	e.store.Blobs = &mediaMemory{files: map[string][]byte{}}
 	e.sync(a, "ml1", 0, putCity("330100", "杭州市"))
 	r := preparePhoto(photo(t))
 	r.TripId = "legacy-330100"
-	if _, err := e.media.PrepareUpload(ctx, bearer(a, r)); err != nil {
+	if _, err := e.media.ReserveMedia(ctx, bearer(a, r)); err != nil {
 		t.Fatalf("legacy trip link: %v", err)
 	}
 	r = preparePhoto(photo(t))
 	r.TripId = "legacy-330200"
-	_, err := e.media.PrepareUpload(ctx, bearer(a, r))
+	_, err := e.media.ReserveMedia(ctx, bearer(a, r))
 	wantCode(t, err, connect.CodeFailedPrecondition)
 }
 

@@ -157,12 +157,12 @@ func (MediaObject) Fields() []ent.Field {
 	return append([]ent.Field{
 		field.String("id").DefaultFunc(uuid.NewString).Immutable(), field.String("user_id").Immutable(),
 		field.String("public_ref").NotEmpty().Immutable(), field.String("entry_public_ref").NotEmpty(),
-		field.String("object_key").NotEmpty().Unique(), field.String("content_type").NotEmpty(), field.Int64("size_bytes").NonNegative(),
+		// file_ref is filesrv's opaque reference; Tripmap holds no object keys (ADR 0003).
+		field.String("file_ref").NotEmpty(), field.String("content_type").NotEmpty(), field.Int64("size_bytes").NonNegative(),
 		field.Int64("revision").Positive().Default(1),
 		field.Enum("status").Values("pending", "ready", "deleting").Default("pending"),
 		field.String("region_code").Default(""), field.String("filename").Default(""),
 		field.String("upload_id").Default(""), field.String("request_hash").Default(""),
-		field.String("upload_key").Default(""), field.String("thumbnail_key").Default(""),
 		field.Time("upload_expires_at").Optional().Nillable(),
 		field.Int("width").Default(0).NonNegative(), field.Int("height").Default(0).NonNegative(),
 		// Soft reference to city_trips.trip_id; empty for city-level files. No foreign
@@ -216,15 +216,6 @@ func (MediaDeleteReceipt) Fields() []ent.Field {
 func (MediaDeleteReceipt) Indexes() []ent.Index {
 	return []ent.Index{index.Fields("user_id", "mutation_id").Unique(), index.Fields("expires_at")}
 }
-
-// Upload cleanup outlives the owning account: a signed PUT can still finish
-// after account deletion. No personal information is retained here.
-type MediaCleanup struct{ ent.Schema }
-
-func (MediaCleanup) Fields() []ent.Field {
-	return []ent.Field{field.String("id").DefaultFunc(uuid.NewString).Immutable(), field.String("object_key").Unique(), field.Time("delete_after")}
-}
-func (MediaCleanup) Indexes() []ent.Index { return []ent.Index{index.Fields("delete_after")} }
 
 func validColor(v string) error {
 	switch v {

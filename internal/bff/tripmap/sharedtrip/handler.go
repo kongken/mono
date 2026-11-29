@@ -4,17 +4,25 @@ import (
 	"context"
 
 	"connectrpc.com/connect"
+	bfffilesrv "github.com/kongken/mono/internal/bff/filesrv"
 	"github.com/kongken/mono/internal/bff/upstream"
 	bfftripmapv1 "github.com/kongken/mono/pkg/proto/bff/tripmap/v1"
+	filesrvv1 "github.com/kongken/mono/pkg/proto/filesrv/v1"
 	tripmapv1 "github.com/kongken/mono/pkg/proto/tripmap/v1"
 )
 
 type Handler struct {
 	client tripmapv1.CollaborationServiceClient
+	files  filesrvv1.FileServiceClient
 }
 
-func New(client tripmapv1.CollaborationServiceClient) *Handler {
-	return &Handler{client: client}
+// New wires the handler. files signs the short-lived read addresses; without it a media read answers UNAVAILABLE.
+func New(client tripmapv1.CollaborationServiceClient, files *bfffilesrv.Client) *Handler {
+	h := &Handler{client: client}
+	if files != nil {
+		h.files = files.Files()
+	}
+	return h
 }
 
 func (h *Handler) tripmap(ctx context.Context, req connect.AnyRequest) context.Context {
@@ -102,17 +110,37 @@ func (h *Handler) ListSharedTripMedia(ctx context.Context, req *connect.Request[
 	return connect.NewResponse(&bfftripmapv1.ListSharedTripMediaResponse{Media: mapSharedTripMediaList(out.GetMedia())}), nil
 }
 
+// ReadSharedTripMedia lets Tripmap decide (an active member of the shared trip, a ready file attached to it) and
+// then signs a short-lived address at filesrv. The file belongs to the uploader, not to the caller, so the address is
+// issued through the authorized path: the business check above is what justifies it.
 func (h *Handler) ReadSharedTripMedia(ctx context.Context, req *connect.Request[bfftripmapv1.ReadSharedTripMediaRequest]) (*connect.Response[bfftripmapv1.ReadSharedTripMediaResponse], error) {
+	if h.files == nil {
+		return nil, bfffilesrv.ErrUnavailable
+	}
 	in := req.Msg
-	out, err := h.client.ReadSharedTripMedia(h.tripmap(ctx, req), &tripmapv1.ReadSharedTripMediaRequest{
+	ok, err := h.client.AuthorizeSharedTripMediaRead(h.tripmap(ctx, req), &tripmapv1.AuthorizeSharedTripMediaReadRequest{
 		SharedTripId: in.GetSharedTripId(), MediaId: in.GetMediaId(), Thumbnail: in.GetThumbnail(),
 	})
 	if err != nil {
 		return nil, upstream.ToConnect("tripmap", err)
 	}
-	res := connect.NewResponse(&bfftripmapv1.ReadSharedTripMediaResponse{
-		Data: out.GetData(), ContentType: out.GetContentType(), Filename: out.GetFilename(), Url: out.GetUrl(),
-	})
+	variant := filesrvv1.FileVariant_FILE_VARIANT_ORIGINAL
+	if in.GetThumbnail() {
+		variant = filesrvv1.FileVariant_FILE_VARIANT_THUMBNAIL
+	}
+	d, err := h.files.IssueAuthorizedDownload(ctx, &filesrvv1.IssueAuthorizedDownloadRequest{FileRef: ok.GetFileRef(), Variant: variant})
+	if err != nil {
+		return nil, upstream.ToConnect("filesrv", err)
+	}
+	contentType, filename := ok.GetContentType(), ok.GetFilename()
+	if contentType == "" {
+		contentType = d.GetContentType()
+	}
+	if filename == "" {
+		filename = d.GetFilename()
+	}
+	res := connect.NewResponse(&bfftripmapv1.ReadSharedTripMediaResponse{ContentType: contentType, Filename: filename, Url: d.GetUrl(), ExpiresAt: d.GetExpiresAt()})
+	// The address is a bearer capability: neither the response nor a proxy may keep it.
 	res.Header().Set("Cache-Control", "no-store")
 	return res, nil
 }

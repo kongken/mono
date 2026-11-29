@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/kongken/mono/internal/bff/accesstoken"
+	bfftimelinev1 "github.com/kongken/mono/pkg/proto/bff/timeline/v1"
 	timelinev1 "github.com/kongken/mono/pkg/proto/timeline/v1"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
@@ -16,7 +17,7 @@ type tool struct {
 	readOnly, destructive, requireRevision bool
 	newReq                                 func() proto.Message
 	call                                   func(context.Context, timelinev1.TimelineServiceClient, proto.Message) (proto.Message, error)
-	mediaCall                              func(context.Context, timelinev1.MediaServiceClient, proto.Message) (proto.Message, error)
+	mediaCall                              func(context.Context, Media, proto.Message) (proto.Message, error)
 }
 
 func (t *tool) schema() map[string]any                  { return inputSchema(t.newReq().ProtoReflect().Descriptor()) }
@@ -55,11 +56,11 @@ func tools() []*tool {
 		{"timeline_update_category", "Rename or enable/disable a category with expected_revision.", accesstoken.ScopeTimelineWrite, false, false, true, func() proto.Message { return &timelinev1.UpdateCategoryRequest{} }, func(c context.Context, s timelinev1.TimelineServiceClient, r proto.Message) (proto.Message, error) {
 			return s.UpdateCategory(c, r.(*timelinev1.UpdateCategoryRequest))
 		}, nil},
-		{"timeline_list_attachments", "List attachment metadata for one entry; trashed entries return no media.", accesstoken.ScopeTimelineRead, true, false, false, func() proto.Message { return &timelinev1.ListMediaRequest{} }, nil, func(c context.Context, s timelinev1.MediaServiceClient, r proto.Message) (proto.Message, error) {
+		{"timeline_list_attachments", "List attachment metadata for one entry; trashed entries return no media.", accesstoken.ScopeTimelineRead, true, false, false, func() proto.Message { return &timelinev1.ListMediaRequest{} }, nil, func(c context.Context, s Media, r proto.Message) (proto.Message, error) {
 			return s.ListMedia(c, r.(*timelinev1.ListMediaRequest))
 		}},
-		{"timeline_get_attachment_download", "Issue a short-lived private download address for one attachment after listing it. The address expires within minutes, is not a permanent public URL, and is refused once the entry is trashed.", accesstoken.ScopeTimelineRead, true, false, false, func() proto.Message { return &timelinev1.GetMediaDownloadUrlRequest{} }, nil, func(c context.Context, s timelinev1.MediaServiceClient, r proto.Message) (proto.Message, error) {
-			return s.GetMediaDownloadUrl(c, r.(*timelinev1.GetMediaDownloadUrlRequest))
+		{"timeline_get_attachment_download", "Issue a short-lived private download address for one attachment after listing it. The address expires within minutes, is not a permanent public URL, and is refused once the entry is trashed.", accesstoken.ScopeTimelineRead, true, false, false, func() proto.Message { return &bfftimelinev1.ReadMediaRequest{} }, nil, func(c context.Context, s Media, r proto.Message) (proto.Message, error) {
+			return s.Read(c, r.(*bfftimelinev1.ReadMediaRequest).MediaRef)
 		}},
 	}
 }

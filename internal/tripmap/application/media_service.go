@@ -1,12 +1,10 @@
 package application
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -14,7 +12,6 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
-	"github.com/kongken/mono/internal/tripmap/blobstore"
 	"github.com/kongken/mono/internal/tripmap/ent"
 	"github.com/kongken/mono/internal/tripmap/ent/cityvisit"
 	"github.com/kongken/mono/internal/tripmap/ent/mediaobject"
@@ -26,6 +23,18 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
+const mediaMaxBytes int64 = 10 * 1024 * 1024
+const mediaPerCity = 20
+
+// MediaConsumer is the name Tripmap claims files under at filesrv.
+const MediaConsumer = "tripmap"
+
+func mediaType(mime string) bool {
+	return mime == "image/jpeg" || mime == "image/png" || mime == "image/webp" || mime == "application/pdf"
+}
+
+// MediaService is Tripmap's business side of media: ownership, quotas, idempotency and receipts. It holds no
+// object storage and never calls filesrv; the BFF orchestrates both.
 type MediaService struct {
 	src     StoreSource
 	regions *regions.Index
@@ -37,6 +46,23 @@ func NewMediaService(src StoreSource, idx *regions.Index) *MediaService {
 
 var mediaRefPattern = regexp.MustCompile(`^med_[0-9a-f]{26}$`)
 var entryRefPattern = regexp.MustCompile(`^ent_[0-9a-f]{26}$`)
+var fileRefPattern = regexp.MustCompile(`^fil_[0-9a-f]{26}$`)
+
+func (s *MediaService) HasMediaClaim(ctx context.Context, req *connect.Request[tripmapv1.HasMediaClaimRequest]) (*connect.Response[tripmapv1.HasMediaClaimResponse], error) {
+	if !mediaRefPattern.MatchString(req.Msg.GetMediaRef()) || !fileRefPattern.MatchString(req.Msg.GetFileRef()) {
+		return nil, invalid("invalid file claim")
+	}
+	st, err := storeFrom(s.src)
+	if err != nil {
+		return nil, err
+	}
+	exists, err := st.DB.MediaObject.Query().Where(mediaobject.PublicRefEQ(req.Msg.GetMediaRef()),
+		mediaobject.FileRefEQ(req.Msg.GetFileRef()), mediaobject.StatusNEQ(mediaobject.StatusDeleting)).Exist(ctx)
+	if err != nil {
+		return nil, internalError(err)
+	}
+	return connect.NewResponse(&tripmapv1.HasMediaClaimResponse{Exists: exists}), nil
+}
 
 func mediaPublicRef(id string) string {
 	digest := sha256.Sum256([]byte(id))
@@ -105,9 +131,6 @@ func mediaStore(ctx context.Context, src StoreSource) (*Store, Caller, error) {
 	if err != nil {
 		return nil, p, err
 	}
-	if st.Blobs == nil {
-		return nil, p, connect.NewError(connect.CodeUnavailable, errors.New("media storage unavailable"))
-	}
 	return st, p, nil
 }
 
@@ -139,7 +162,7 @@ func mediaOwned(ctx context.Context, db *ent.Client, uid, id string) (*ent.Media
 	return m, nil
 }
 
-func (s *MediaService) PrepareUpload(ctx context.Context, req *connect.Request[tripmapv1.PrepareUploadRequest]) (*connect.Response[tripmapv1.PrepareUploadResponse], error) {
+func (s *MediaService) ReserveMedia(ctx context.Context, req *connect.Request[tripmapv1.ReserveMediaRequest]) (*connect.Response[tripmapv1.ReserveMediaResponse], error) {
 	r := req.Msg
 	if _, _, ok := s.regions.City(r.RegionCode); !ok {
 		return nil, invalid("unknown region code")
@@ -156,6 +179,9 @@ func (s *MediaService) PrepareUpload(ctx context.Context, req *connect.Request[t
 	if _, err := uuid.Parse(r.UploadId); err != nil {
 		return nil, invalid("upload_id must be a UUID")
 	}
+	if !strings.HasPrefix(r.FileRef, "fil_") || len(r.FileRef) <= len("fil_") {
+		return nil, invalid("file_ref is required")
+	}
 	st, p, err := mediaStore(ctx, s.src)
 	if err != nil {
 		return nil, err
@@ -170,10 +196,6 @@ func (s *MediaService) PrepareUpload(ctx context.Context, req *connect.Request[t
 	if !entryRefPattern.MatchString(entryRef) {
 		return nil, invalid("invalid entry_ref")
 	}
-	signer, ok := st.Blobs.(blobstore.UploadSigner)
-	if !ok {
-		return nil, connect.NewError(connect.CodeUnavailable, errors.New("upload signing unavailable"))
-	}
 	allowed, err := NewLimiter(st.Redis, st.prefix()).Allow(ctx, "media:"+p.UserID, 60, time.Hour)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("media rate limiter unavailable"))
@@ -181,7 +203,11 @@ func (s *MediaService) PrepareUpload(ctx context.Context, req *connect.Request[t
 	if !allowed {
 		return nil, connect.NewError(connect.CodeResourceExhausted, errors.New("media upload limit reached"))
 	}
-	payload, _ := proto.MarshalOptions{Deterministic: true}.Marshal(r)
+	// The replay comparison covers what the user asked for; the file reservation is filesrv's answer to it.
+	payload, _ := proto.MarshalOptions{Deterministic: true}.Marshal(&tripmapv1.ReserveMediaRequest{
+		RegionCode: r.RegionCode, Filename: r.Filename, ContentType: r.ContentType, SizeBytes: r.SizeBytes,
+		UploadId: r.UploadId, TripId: r.TripId, EntryRef: r.EntryRef,
+	})
 	digest := sha256.Sum256(payload)
 	hash := hex.EncodeToString(digest[:])
 	tx, err := mediaTx(ctx, st, p.UserID)
@@ -201,10 +227,13 @@ func (s *MediaService) PrepareUpload(ctx context.Context, req *connect.Request[t
 			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("upload was deleted"))
 		}
 		if m.Status == mediaobject.StatusReady {
-			return connect.NewResponse(&tripmapv1.PrepareUploadResponse{Media: mediaInfo(m)}), nil
+			return connect.NewResponse(&tripmapv1.ReserveMediaResponse{Media: mediaInfo(m)}), nil
 		}
 		if m.UploadExpiresAt == nil || !m.UploadExpiresAt.After(time.Now()) {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("upload expired; start a new upload"))
+		}
+		if m.FileRef != r.FileRef {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("upload reservation changed; start a new upload"))
 		}
 	} else {
 		if err := requireCurrentRegionIDs(ctx, tx.CityVisit.Query().Where(cityvisit.UserID(p.UserID)), s.regions); err != nil {
@@ -242,94 +271,79 @@ func (s *MediaService) PrepareUpload(ctx context.Context, req *connect.Request[t
 			return nil, connect.NewError(connect.CodeResourceExhausted, errors.New("maximum 20 files per city (including pending uploads)"))
 		}
 		id := uuid.NewString()
-		raw := "media/staging/" + uuid.NewString()
 		expires := time.Now().UTC().Add(10 * time.Minute)
-		m, err = tx.MediaObject.Create().SetID(id).SetPublicRef(mediaPublicRef(id)).SetEntryPublicRef(entryRef).SetRevision(1).SetUserID(p.UserID).SetRegionCode(r.RegionCode).SetTripID(r.TripId).SetFilename(r.Filename).SetUploadID(r.UploadId).SetRequestHash(hash).SetUploadKey(raw).SetObjectKey("media/files/" + id).SetThumbnailKey("media/thumbnails/" + id).SetContentType(r.ContentType).SetSizeBytes(r.SizeBytes).SetUploadExpiresAt(expires).Save(ctx)
+		if at := r.GetUploadExpiresAt(); at != nil && at.IsValid() && at.AsTime().After(time.Now()) {
+			expires = at.AsTime().UTC()
+		}
+		m, err = tx.MediaObject.Create().SetID(id).SetPublicRef(mediaPublicRef(id)).SetEntryPublicRef(entryRef).SetRevision(1).SetUserID(p.UserID).SetRegionCode(r.RegionCode).SetTripID(r.TripId).SetFilename(r.Filename).SetUploadID(r.UploadId).SetRequestHash(hash).SetFileRef(r.FileRef).SetContentType(r.ContentType).SetSizeBytes(r.SizeBytes).SetUploadExpiresAt(expires).Save(ctx)
 		if err != nil {
 			return nil, internalError(err)
 		}
-		// This queue survives account deletion and covers signed PUT replays.
-		if err = tx.MediaCleanup.Create().SetObjectKey(raw).SetDeleteAfter(time.Now().UTC().Add(24 * time.Hour)).Exec(ctx); err != nil {
-			return nil, internalError(err)
-		}
-	}
-	url, headers, err := signer.SignUpload(ctx, m.UploadKey, m.SizeBytes, m.ContentType, time.Until(*m.UploadExpiresAt))
-	if err != nil {
-		return nil, connect.NewError(connect.CodeUnavailable, errors.New("cannot sign upload"))
 	}
 	if err = tx.Commit(); err != nil {
 		return nil, internalError(err)
 	}
-	return connect.NewResponse(&tripmapv1.PrepareUploadResponse{Media: mediaInfo(m), UploadUrl: url, Headers: headers, ExpiresAt: timestamppb.New(*m.UploadExpiresAt)}), nil
+	return connect.NewResponse(&tripmapv1.ReserveMediaResponse{Media: mediaInfo(m)}), nil
 }
 
-func (s *MediaService) CompleteUpload(ctx context.Context, req *connect.Request[tripmapv1.CompleteUploadRequest]) (*connect.Response[tripmapv1.CompleteUploadResponse], error) {
+// GetMediaForComplete names the file of a pending attachment the caller may complete. A ready attachment is
+// returned too, so a retried completion converges.
+func (s *MediaService) GetMediaForComplete(ctx context.Context, req *connect.Request[tripmapv1.GetMediaForCompleteRequest]) (*connect.Response[tripmapv1.GetMediaForCompleteResponse], error) {
 	st, p, err := mediaStore(ctx, s.src)
 	if err != nil {
 		return nil, err
 	}
-	// Complete retries are cheap once ready. Reserve processing only for pending.
-	select {
-	case mediaProcessors <- struct{}{}:
-		defer func() { <-mediaProcessors }()
-	case <-ctx.Done():
-		return nil, ctx.Err()
+	m, err := mediaOwned(ctx, st.DB, p.UserID, req.Msg.Id)
+	if err != nil {
+		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
+	if m.Status == mediaobject.StatusDeleting || (m.Status == mediaobject.StatusPending && time.Since(m.CreatedAt) >= 24*time.Hour) {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("upload expired or deleted"))
+	}
+	return connect.NewResponse(&tripmapv1.GetMediaForCompleteResponse{Media: mediaInfo(m), FileRef: m.FileRef, ConsumerRef: m.PublicRef}), nil
+}
+
+// ConfirmMediaReady marks the attachment ready with the canonical metadata filesrv produced. It is idempotent
+// and refuses an attachment that was deleted in between; the BFF then gives the claim it made back.
+func (s *MediaService) ConfirmMediaReady(ctx context.Context, req *connect.Request[tripmapv1.ConfirmMediaReadyRequest]) (*connect.Response[tripmapv1.ConfirmMediaReadyResponse], error) {
+	st, p, err := mediaStore(ctx, s.src)
+	if err != nil {
+		return nil, err
+	}
+	in := req.Msg
+	if in.ContentType == "" || in.SizeBytes <= 0 || in.Width < 0 || in.Height < 0 {
+		return nil, invalid("invalid media metadata")
+	}
 	tx, err := mediaTx(ctx, st, p.UserID)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	m, err := mediaOwned(ctx, tx.Client(), p.UserID, req.Msg.Id)
+	m, err := mediaOwned(ctx, tx.Client(), p.UserID, in.Id)
 	if err != nil {
 		return nil, err
 	}
-	if m.Status == mediaobject.StatusReady {
-		return connect.NewResponse(&tripmapv1.CompleteUploadResponse{Media: mediaInfo(m)}), nil
+	if m.FileRef != in.FileRef {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("file does not belong to this upload"))
 	}
-	if m.Status != mediaobject.StatusPending || time.Since(m.CreatedAt) >= 24*time.Hour {
+	if m.Status == mediaobject.StatusReady {
+		return connect.NewResponse(&tripmapv1.ConfirmMediaReadyResponse{Media: mediaInfo(m)}), nil
+	}
+	if m.Status != mediaobject.StatusPending {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("upload expired or deleted"))
 	}
-	r, err := st.Blobs.Get(ctx, m.UploadKey)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("upload missing; upload the file before completing"))
+	u := tx.MediaObject.UpdateOne(m).SetStatus(mediaobject.StatusReady).AddRevision(1).SetContentType(in.ContentType).SetSizeBytes(in.SizeBytes).SetWidth(int(in.Width)).SetHeight(int(in.Height))
+	if in.Filename != "" {
+		u = u.SetFilename(in.Filename)
 	}
-	data, err := boundedMedia(r)
-	_ = r.Close()
-	if err != nil {
-		return nil, invalid("uploaded file unreadable or exceeds 10 MB")
-	}
-	if int64(len(data)) != m.SizeBytes {
-		return nil, invalid("uploaded size differs from reservation")
-	}
-	full, thumb, w, h, err := processMedia(data, m.ContentType)
-	if err != nil {
-		return nil, invalid(err.Error())
-	}
-	mime := m.ContentType
-	filename := m.Filename
-	if mime != "application/pdf" {
-		mime = "image/jpeg"
-		filename = strings.TrimSuffix(filename, filepath.Ext(filename)) + ".jpg"
-	}
-	if err = st.Blobs.Put(ctx, m.ObjectKey, bytes.NewReader(full), int64(len(full)), mime); err != nil {
-		return nil, connect.NewError(connect.CodeUnavailable, errors.New("media processing failed; retry"))
-	}
-	if len(thumb) > 0 {
-		if err = st.Blobs.Put(ctx, m.ThumbnailKey, bytes.NewReader(thumb), int64(len(thumb)), "image/jpeg"); err != nil {
-			return nil, connect.NewError(connect.CodeUnavailable, errors.New("thumbnail processing failed; retry"))
-		}
-	}
-	m, err = tx.MediaObject.UpdateOne(m).SetStatus(mediaobject.StatusReady).AddRevision(1).SetContentType(mime).SetFilename(filename).SetSizeBytes(int64(len(full))).SetWidth(w).SetHeight(h).Save(ctx)
+	m, err = u.Save(ctx)
 	if err != nil {
 		return nil, internalError(err)
 	}
 	if err = tx.Commit(); err != nil {
 		return nil, internalError(err)
 	}
-	return connect.NewResponse(&tripmapv1.CompleteUploadResponse{Media: mediaInfo(m)}), nil
+	return connect.NewResponse(&tripmapv1.ConfirmMediaReadyResponse{Media: mediaInfo(m)}), nil
 }
 
 func (s *MediaService) ListMedia(ctx context.Context, req *connect.Request[tripmapv1.ListMediaRequest]) (*connect.Response[tripmapv1.ListMediaResponse], error) {
@@ -361,7 +375,9 @@ func (s *MediaService) ListMedia(ctx context.Context, req *connect.Request[tripm
 	return connect.NewResponse(res), nil
 }
 
-func (s *MediaService) ReadMedia(ctx context.Context, req *connect.Request[tripmapv1.ReadMediaRequest]) (*connect.Response[tripmapv1.ReadMediaResponse], error) {
+// AuthorizeMediaRead re-checks ownership and readiness on every call and names the file (or its thumbnail) the
+// BFF may sign a short-lived address for.
+func (s *MediaService) AuthorizeMediaRead(ctx context.Context, req *connect.Request[tripmapv1.AuthorizeMediaReadRequest]) (*connect.Response[tripmapv1.AuthorizeMediaReadResponse], error) {
 	st, p, err := mediaStore(ctx, s.src)
 	if err != nil {
 		return nil, err
@@ -373,42 +389,51 @@ func (s *MediaService) ReadMedia(ctx context.Context, req *connect.Request[tripm
 	if m.Status != mediaobject.StatusReady {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("media not ready"))
 	}
-	key, mime := m.ObjectKey, m.ContentType
+	mime := m.ContentType
 	if req.Msg.Thumbnail {
 		if m.Width == 0 {
 			return nil, invalid("attachment has no thumbnail")
 		}
-		key, mime = m.ThumbnailKey, "image/jpeg"
+		mime = "image/jpeg"
 	}
-	if url := st.Storage.MediaURL(key); url != "" {
-		res := connect.NewResponse(&tripmapv1.ReadMediaResponse{Url: url, ContentType: mime, Filename: m.Filename})
-		res.Header().Set("Cache-Control", "no-store")
-		return res, nil
-	}
-
-	r, err := st.Blobs.Get(ctx, key)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeUnavailable, errors.New("media unavailable"))
-	}
-	defer r.Close()
-	data, err := boundedMedia(r)
-	if err != nil {
-		return nil, internalError(err)
-	}
-	res := connect.NewResponse(&tripmapv1.ReadMediaResponse{Data: data, ContentType: mime, Filename: m.Filename})
-	res.Header().Set("Cache-Control", "no-store")
-	return res, nil
+	return connect.NewResponse(&tripmapv1.AuthorizeMediaReadResponse{FileRef: m.FileRef, ContentType: mime, Filename: m.Filename}), nil
 }
 
-func mediaDeleteReceipt(r *ent.TimelineMutation, replayed bool) *tripmapv1.MediaMutationReceipt {
+// splitDeleteSnapshot separates the file a delete closed from the snapshot that leaves Tripmap: the file_ref is
+// internal, kept in the stored receipt only so a replay can return the release again.
+func splitDeleteSnapshot(raw []byte) (clean []byte, fileRef string) {
+	var snap tripmapv1.MediaMutationReceipt
+	if proto.Unmarshal(raw, &snap) != nil || snap.FileRef == "" {
+		return raw, ""
+	}
+	fileRef = snap.FileRef
+	snap.FileRef = ""
+	clean, err := proto.MarshalOptions{Deterministic: true}.Marshal(&snap)
+	if err != nil {
+		return raw, fileRef
+	}
+	return clean, fileRef
+}
+
+func mediaDeleteReceipt(r *ent.TimelineMutation, replayed bool) (*tripmapv1.MediaMutationReceipt, string) {
 	if r == nil {
-		return nil
+		return nil, ""
 	}
 	mediaRef := ""
 	if r.MediaRef != nil {
 		mediaRef = *r.MediaRef
 	}
-	return &tripmapv1.MediaMutationReceipt{MutationId: r.MutationID, MediaRef: mediaRef, EntryRef: r.EntryRef, ResultState: r.ResultState, ResultRevision: int64(r.ResultRevision), ResultSnapshot: r.ResultSnapshot, SnapshotVersion: int32(r.SnapshotVersion), Replayed: replayed, RecordedAt: timestamppb.New(r.CreatedAt)}
+	snapshot, fileRef := splitDeleteSnapshot(r.ResultSnapshot)
+	return &tripmapv1.MediaMutationReceipt{MutationId: r.MutationID, MediaRef: mediaRef, EntryRef: r.EntryRef, ResultState: r.ResultState, ResultRevision: int64(r.ResultRevision), ResultSnapshot: snapshot, SnapshotVersion: int32(r.SnapshotVersion), Replayed: replayed, RecordedAt: timestamppb.New(r.CreatedAt)}, fileRef
+}
+
+func deleteResponse(r *ent.TimelineMutation, replayed bool) *connect.Response[tripmapv1.DeleteMediaResponse] {
+	receipt, fileRef := mediaDeleteReceipt(r, replayed)
+	out := &tripmapv1.DeleteMediaResponse{Receipt: receipt}
+	if fileRef != "" {
+		out.Releases = []*tripmapv1.FileRelease{{FileRef: fileRef, ConsumerRef: receipt.GetMediaRef()}}
+	}
+	return connect.NewResponse(out)
 }
 
 func (s *MediaService) DeleteMedia(ctx context.Context, req *connect.Request[tripmapv1.DeleteMediaRequest]) (*connect.Response[tripmapv1.DeleteMediaResponse], error) {
@@ -440,7 +465,7 @@ func (s *MediaService) DeleteMedia(ctx context.Context, req *connect.Request[tri
 		if prior.RequestHash != hash {
 			return nil, connect.NewError(connect.CodeAlreadyExists, errors.New("mutation_id was already used for another request"))
 		}
-		return connect.NewResponse(&tripmapv1.DeleteMediaResponse{Receipt: mediaDeleteReceipt(prior, true)}), nil
+		return deleteResponse(prior, true), nil
 	}
 	if !ent.IsNotFound(err) {
 		return nil, internalError(err)
@@ -456,7 +481,7 @@ func (s *MediaService) DeleteMedia(ctx context.Context, req *connect.Request[tri
 			if req.Msg.ExpectedRevision != nil && int(*req.Msg.ExpectedRevision) != tombstone.ResultRevision {
 				return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("media revision conflict"))
 			}
-			return connect.NewResponse(&tripmapv1.DeleteMediaResponse{Receipt: mediaDeleteReceipt(tombstone, true)}), nil
+			return deleteResponse(tombstone, true), nil
 		} else if !ent.IsNotFound(findErr) {
 			return nil, internalError(findErr)
 		}
@@ -481,13 +506,16 @@ func (s *MediaService) DeleteMedia(ctx context.Context, req *connect.Request[tri
 	if req.Msg.ExpectedRevision != nil && *req.Msg.ExpectedRevision != m.Revision {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("media revision conflict"))
 	}
+	// The row goes in the same transaction as the receipt: from here on the receipt is the tombstone, and it
+	// carries the file the BFF has to release at filesrv. The revision the receipt reports is the one the row
+	// would have had after closing, as before.
 	if m.Status != mediaobject.StatusDeleting {
-		if err = tx.MediaObject.UpdateOne(m).SetStatus(mediaobject.StatusDeleting).AddRevision(1).Exec(ctx); err != nil {
-			return nil, internalError(err)
-		}
 		m.Revision++
 	}
-	snapshot, _ := proto.MarshalOptions{Deterministic: true}.Marshal(&tripmapv1.MediaMutationReceipt{MutationId: mutationID, MediaRef: m.PublicRef, EntryRef: m.EntryPublicRef, ResultState: "deleting", ResultRevision: int64(m.Revision), SnapshotVersion: 1})
+	if err = tx.MediaObject.DeleteOne(m).Exec(ctx); err != nil {
+		return nil, internalError(err)
+	}
+	snapshot, _ := proto.MarshalOptions{Deterministic: true}.Marshal(&tripmapv1.MediaMutationReceipt{MutationId: mutationID, MediaRef: m.PublicRef, EntryRef: m.EntryPublicRef, ResultState: "deleting", ResultRevision: int64(m.Revision), SnapshotVersion: 1, FileRef: m.FileRef})
 	r, err := tx.TimelineMutation.Create().SetUserID(p.UserID).SetMutationID(mutationID).SetTargetKind("media").SetOperation("media_delete").SetRequestHash(hash).SetEntryRef(m.EntryPublicRef).SetMediaRef(m.PublicRef).SetResultRevision(int(m.Revision)).SetResultState("deleting").SetResultSnapshot(snapshot).SetSnapshotVersion(1).SetExpiresAt(time.Now().UTC().Add(30 * 24 * time.Hour)).Save(ctx)
 	if err != nil {
 		return nil, internalError(err)
@@ -499,26 +527,11 @@ func (s *MediaService) DeleteMedia(ctx context.Context, req *connect.Request[tri
 				defer func() { _ = replayTx.Rollback() }()
 				first, queryErr := replayTx.TimelineMutation.Query().Where(timelinemutation.UserID(p.UserID), timelinemutation.MutationID(mutationID)).Only(ctx)
 				if queryErr == nil && first.RequestHash == hash {
-					return connect.NewResponse(&tripmapv1.DeleteMediaResponse{Receipt: mediaDeleteReceipt(first, true)}), nil
+					return deleteResponse(first, true), nil
 				}
 			}
 		}
 		return nil, internalError(err)
 	}
-	if err = DeleteMediaKeys(ctx, st, m); err != nil {
-		return nil, connect.NewError(connect.CodeUnavailable, errors.New("access revoked; object cleanup pending, retry deletion"))
-	}
-	return connect.NewResponse(&tripmapv1.DeleteMediaResponse{Receipt: mediaDeleteReceipt(r, false)}), nil
-}
-
-// DeleteMediaKeys removes every stored key for a media row.
-func DeleteMediaKeys(ctx context.Context, st *Store, m *ent.MediaObject) error {
-	for _, key := range []string{m.ObjectKey, m.ThumbnailKey, m.UploadKey} {
-		if key != "" {
-			if err := st.Blobs.Delete(ctx, key); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
+	return deleteResponse(r, false), nil
 }

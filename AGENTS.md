@@ -2,13 +2,13 @@
 
 本仓库（`kongken/mono`）是多产品 monorepo：每个产品有自己的前端应用 `apps/<产品>`、业务服务 `internal/<产品>`、浏览器契约 `proto/bff/<产品>/v1` 与产品文档 `docs/<产品>/`；账号、会话与公网入口（BFF）由各产品共用。当前有两个产品：「山海足迹」（目录名 `trip-map`，后端业务服务名 `tripmap`）和「地铁足迹」（`metro`，可选）；另有跨产品的用户中心 OzID（`apps/ozid`，没有自己的业务服务，只调用 BFF，见 [OzID 功能描述](docs/ozid/features.md)）和统一管理控制台（`apps/admin`，只调用 BFF，只在来源白名单内提供页面，见 [控制台功能描述](docs/admin/features.md)）。
 
-山海足迹是中国旅行地图 WebApp，前端使用 React、Vite、TypeScript 和 shadcn/ui；后端沿用 neo-box 的 Go、Butterfly、Gin、ConnectRPC、Ent，基础设施使用 PostgreSQL、Redis 和 S3。保持中文旅行手账风格，以省份探索和城市足迹记录为核心。
+山海足迹是中国旅行地图 WebApp，前端使用 React、Vite、TypeScript 和 shadcn/ui；后端沿用 neo-box 的 Go、Butterfly、Gin、ConnectRPC、Ent，基础设施使用 PostgreSQL、Redis 和 S3（S3 只由内部文件服务 filesrv 访问，业务服务只保存不透明的 `file_ref`）。保持中文旅行手账风格，以省份探索和城市足迹记录为核心。
 
 ## 按任务读取文档
 
 - 修改用户可见功能或交互前，阅读 [功能描述](docs/trip-map/features.md)，确认现有规则和验收场景。
 - 修改存储、备份、行政区域或地图绘制前，阅读 [数据与地图说明](docs/trip-map/data-and-maps.md)，确认兼容性和边界数据限制。
-- 修改后端启动、接口、数据库 schema、Redis 或 S3 前，阅读 [后端初始化说明](docs/backend.md)。
+- 修改后端启动、接口、数据库 schema、Redis 或 S3 前，阅读 [后端初始化说明](docs/backend.md)；涉及文件、照片或附件的存取、认领与清理前，阅读 [ADR 0003](docs/adr/0003-filesrv-internal-file-service.md)。
 - 查找文档入口和维护方式时，阅读 [文档索引](docs/README.md)。运行命令以 `package.json` 为准，启动说明见根目录 `README.md`。
 
 ## 实现约定

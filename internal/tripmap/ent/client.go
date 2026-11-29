@@ -19,7 +19,6 @@ import (
 	"github.com/kongken/mono/internal/tripmap/ent/footprintchange"
 	"github.com/kongken/mono/internal/tripmap/ent/friendship"
 	"github.com/kongken/mono/internal/tripmap/ent/itinerary"
-	"github.com/kongken/mono/internal/tripmap/ent/mediacleanup"
 	"github.com/kongken/mono/internal/tripmap/ent/mediadeletereceipt"
 	"github.com/kongken/mono/internal/tripmap/ent/mediaobject"
 	"github.com/kongken/mono/internal/tripmap/ent/notificationdelivery"
@@ -52,8 +51,6 @@ type Client struct {
 	Friendship *FriendshipClient
 	// Itinerary is the client for interacting with the Itinerary builders.
 	Itinerary *ItineraryClient
-	// MediaCleanup is the client for interacting with the MediaCleanup builders.
-	MediaCleanup *MediaCleanupClient
 	// MediaDeleteReceipt is the client for interacting with the MediaDeleteReceipt builders.
 	MediaDeleteReceipt *MediaDeleteReceiptClient
 	// MediaObject is the client for interacting with the MediaObject builders.
@@ -103,7 +100,6 @@ func (c *Client) init() {
 	c.FootprintChange = NewFootprintChangeClient(c.config)
 	c.Friendship = NewFriendshipClient(c.config)
 	c.Itinerary = NewItineraryClient(c.config)
-	c.MediaCleanup = NewMediaCleanupClient(c.config)
 	c.MediaDeleteReceipt = NewMediaDeleteReceiptClient(c.config)
 	c.MediaObject = NewMediaObjectClient(c.config)
 	c.NotificationDelivery = NewNotificationDeliveryClient(c.config)
@@ -217,7 +213,6 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		FootprintChange:      NewFootprintChangeClient(cfg),
 		Friendship:           NewFriendshipClient(cfg),
 		Itinerary:            NewItineraryClient(cfg),
-		MediaCleanup:         NewMediaCleanupClient(cfg),
 		MediaDeleteReceipt:   NewMediaDeleteReceiptClient(cfg),
 		MediaObject:          NewMediaObjectClient(cfg),
 		NotificationDelivery: NewNotificationDeliveryClient(cfg),
@@ -258,7 +253,6 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		FootprintChange:      NewFootprintChangeClient(cfg),
 		Friendship:           NewFriendshipClient(cfg),
 		Itinerary:            NewItineraryClient(cfg),
-		MediaCleanup:         NewMediaCleanupClient(cfg),
 		MediaDeleteReceipt:   NewMediaDeleteReceiptClient(cfg),
 		MediaObject:          NewMediaObjectClient(cfg),
 		NotificationDelivery: NewNotificationDeliveryClient(cfg),
@@ -305,12 +299,11 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.CityVisit, c.FootprintChange, c.Friendship, c.Itinerary, c.MediaCleanup,
-		c.MediaDeleteReceipt, c.MediaObject, c.NotificationDelivery,
-		c.NotificationProfile, c.NotificationSetting, c.ProvinceMark,
-		c.PushSubscription, c.Share, c.SharedTrip, c.Snapshot, c.SyncReceipt,
-		c.TimelineMutation, c.Trip, c.TripMember, c.User, c.WorldDocument,
-		c.WorldReceipt,
+		c.CityVisit, c.FootprintChange, c.Friendship, c.Itinerary, c.MediaDeleteReceipt,
+		c.MediaObject, c.NotificationDelivery, c.NotificationProfile,
+		c.NotificationSetting, c.ProvinceMark, c.PushSubscription, c.Share,
+		c.SharedTrip, c.Snapshot, c.SyncReceipt, c.TimelineMutation, c.Trip,
+		c.TripMember, c.User, c.WorldDocument, c.WorldReceipt,
 	} {
 		n.Use(hooks...)
 	}
@@ -320,12 +313,11 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.CityVisit, c.FootprintChange, c.Friendship, c.Itinerary, c.MediaCleanup,
-		c.MediaDeleteReceipt, c.MediaObject, c.NotificationDelivery,
-		c.NotificationProfile, c.NotificationSetting, c.ProvinceMark,
-		c.PushSubscription, c.Share, c.SharedTrip, c.Snapshot, c.SyncReceipt,
-		c.TimelineMutation, c.Trip, c.TripMember, c.User, c.WorldDocument,
-		c.WorldReceipt,
+		c.CityVisit, c.FootprintChange, c.Friendship, c.Itinerary, c.MediaDeleteReceipt,
+		c.MediaObject, c.NotificationDelivery, c.NotificationProfile,
+		c.NotificationSetting, c.ProvinceMark, c.PushSubscription, c.Share,
+		c.SharedTrip, c.Snapshot, c.SyncReceipt, c.TimelineMutation, c.Trip,
+		c.TripMember, c.User, c.WorldDocument, c.WorldReceipt,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -342,8 +334,6 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Friendship.mutate(ctx, m)
 	case *ItineraryMutation:
 		return c.Itinerary.mutate(ctx, m)
-	case *MediaCleanupMutation:
-		return c.MediaCleanup.mutate(ctx, m)
 	case *MediaDeleteReceiptMutation:
 		return c.MediaDeleteReceipt.mutate(ctx, m)
 	case *MediaObjectMutation:
@@ -1008,139 +998,6 @@ func (c *ItineraryClient) mutate(ctx context.Context, m *ItineraryMutation) (Val
 		return (&ItineraryDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Itinerary mutation op: %q", m.Op())
-	}
-}
-
-// MediaCleanupClient is a client for the MediaCleanup schema.
-type MediaCleanupClient struct {
-	config
-}
-
-// NewMediaCleanupClient returns a client for the MediaCleanup from the given config.
-func NewMediaCleanupClient(c config) *MediaCleanupClient {
-	return &MediaCleanupClient{config: c}
-}
-
-// Use adds a list of mutation hooks to the hooks stack.
-// A call to `Use(f, g, h)` equals to `mediacleanup.Hooks(f(g(h())))`.
-func (c *MediaCleanupClient) Use(hooks ...Hook) {
-	c.hooks.MediaCleanup = append(c.hooks.MediaCleanup, hooks...)
-}
-
-// Intercept adds a list of query interceptors to the interceptors stack.
-// A call to `Intercept(f, g, h)` equals to `mediacleanup.Intercept(f(g(h())))`.
-func (c *MediaCleanupClient) Intercept(interceptors ...Interceptor) {
-	c.inters.MediaCleanup = append(c.inters.MediaCleanup, interceptors...)
-}
-
-// Create returns a builder for creating a MediaCleanup entity.
-func (c *MediaCleanupClient) Create() *MediaCleanupCreate {
-	mutation := newMediaCleanupMutation(c.config, OpCreate)
-	return &MediaCleanupCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// CreateBulk returns a builder for creating a bulk of MediaCleanup entities.
-func (c *MediaCleanupClient) CreateBulk(builders ...*MediaCleanupCreate) *MediaCleanupCreateBulk {
-	return &MediaCleanupCreateBulk{config: c.config, builders: builders}
-}
-
-// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
-// a builder and applies setFunc on it.
-func (c *MediaCleanupClient) MapCreateBulk(slice any, setFunc func(*MediaCleanupCreate, int)) *MediaCleanupCreateBulk {
-	rv := reflect.ValueOf(slice)
-	if rv.Kind() != reflect.Slice {
-		return &MediaCleanupCreateBulk{err: fmt.Errorf("calling to MediaCleanupClient.MapCreateBulk with wrong type %T, need slice", slice)}
-	}
-	builders := make([]*MediaCleanupCreate, rv.Len())
-	for i := 0; i < rv.Len(); i++ {
-		builders[i] = c.Create()
-		setFunc(builders[i], i)
-	}
-	return &MediaCleanupCreateBulk{config: c.config, builders: builders}
-}
-
-// Update returns an update builder for MediaCleanup.
-func (c *MediaCleanupClient) Update() *MediaCleanupUpdate {
-	mutation := newMediaCleanupMutation(c.config, OpUpdate)
-	return &MediaCleanupUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOne returns an update builder for the given entity.
-func (c *MediaCleanupClient) UpdateOne(_m *MediaCleanup) *MediaCleanupUpdateOne {
-	mutation := newMediaCleanupMutation(c.config, OpUpdateOne, withMediaCleanup(_m))
-	return &MediaCleanupUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOneID returns an update builder for the given id.
-func (c *MediaCleanupClient) UpdateOneID(id string) *MediaCleanupUpdateOne {
-	mutation := newMediaCleanupMutation(c.config, OpUpdateOne, withMediaCleanupID(id))
-	return &MediaCleanupUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// Delete returns a delete builder for MediaCleanup.
-func (c *MediaCleanupClient) Delete() *MediaCleanupDelete {
-	mutation := newMediaCleanupMutation(c.config, OpDelete)
-	return &MediaCleanupDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// DeleteOne returns a builder for deleting the given entity.
-func (c *MediaCleanupClient) DeleteOne(_m *MediaCleanup) *MediaCleanupDeleteOne {
-	return c.DeleteOneID(_m.ID)
-}
-
-// DeleteOneID returns a builder for deleting the given entity by its id.
-func (c *MediaCleanupClient) DeleteOneID(id string) *MediaCleanupDeleteOne {
-	builder := c.Delete().Where(mediacleanup.ID(id))
-	builder.mutation.id = &id
-	builder.mutation.op = OpDeleteOne
-	return &MediaCleanupDeleteOne{builder}
-}
-
-// Query returns a query builder for MediaCleanup.
-func (c *MediaCleanupClient) Query() *MediaCleanupQuery {
-	return &MediaCleanupQuery{
-		config: c.config,
-		ctx:    &QueryContext{Type: TypeMediaCleanup},
-		inters: c.Interceptors(),
-	}
-}
-
-// Get returns a MediaCleanup entity by its id.
-func (c *MediaCleanupClient) Get(ctx context.Context, id string) (*MediaCleanup, error) {
-	return c.Query().Where(mediacleanup.ID(id)).Only(ctx)
-}
-
-// GetX is like Get, but panics if an error occurs.
-func (c *MediaCleanupClient) GetX(ctx context.Context, id string) *MediaCleanup {
-	obj, err := c.Get(ctx, id)
-	if err != nil {
-		panic(err)
-	}
-	return obj
-}
-
-// Hooks returns the client hooks.
-func (c *MediaCleanupClient) Hooks() []Hook {
-	return c.hooks.MediaCleanup
-}
-
-// Interceptors returns the client interceptors.
-func (c *MediaCleanupClient) Interceptors() []Interceptor {
-	return c.inters.MediaCleanup
-}
-
-func (c *MediaCleanupClient) mutate(ctx context.Context, m *MediaCleanupMutation) (Value, error) {
-	switch m.Op() {
-	case OpCreate:
-		return (&MediaCleanupCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdate:
-		return (&MediaCleanupUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdateOne:
-		return (&MediaCleanupUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpDelete, OpDeleteOne:
-		return (&MediaCleanupDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
-	default:
-		return nil, fmt.Errorf("ent: unknown MediaCleanup mutation op: %q", m.Op())
 	}
 }
 
@@ -3984,17 +3841,17 @@ func (c *WorldReceiptClient) mutate(ctx context.Context, m *WorldReceiptMutation
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		CityVisit, FootprintChange, Friendship, Itinerary, MediaCleanup,
-		MediaDeleteReceipt, MediaObject, NotificationDelivery, NotificationProfile,
-		NotificationSetting, ProvinceMark, PushSubscription, Share, SharedTrip,
-		Snapshot, SyncReceipt, TimelineMutation, Trip, TripMember, User, WorldDocument,
+		CityVisit, FootprintChange, Friendship, Itinerary, MediaDeleteReceipt,
+		MediaObject, NotificationDelivery, NotificationProfile, NotificationSetting,
+		ProvinceMark, PushSubscription, Share, SharedTrip, Snapshot, SyncReceipt,
+		TimelineMutation, Trip, TripMember, User, WorldDocument,
 		WorldReceipt []ent.Hook
 	}
 	inters struct {
-		CityVisit, FootprintChange, Friendship, Itinerary, MediaCleanup,
-		MediaDeleteReceipt, MediaObject, NotificationDelivery, NotificationProfile,
-		NotificationSetting, ProvinceMark, PushSubscription, Share, SharedTrip,
-		Snapshot, SyncReceipt, TimelineMutation, Trip, TripMember, User, WorldDocument,
+		CityVisit, FootprintChange, Friendship, Itinerary, MediaDeleteReceipt,
+		MediaObject, NotificationDelivery, NotificationProfile, NotificationSetting,
+		ProvinceMark, PushSubscription, Share, SharedTrip, Snapshot, SyncReceipt,
+		TimelineMutation, Trip, TripMember, User, WorldDocument,
 		WorldReceipt []ent.Interceptor
 	}
 )

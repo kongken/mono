@@ -8,6 +8,7 @@ import (
 	"github.com/kongken/mono/internal/bff/ent/accesstoken"
 	"github.com/kongken/mono/internal/bff/ent/accountdeletion"
 	"github.com/kongken/mono/internal/bff/ent/browsercontext"
+	"github.com/kongken/mono/internal/bff/ent/filereleaseoutbox"
 	"github.com/kongken/mono/internal/bff/ent/oauthbrowserstate"
 	"github.com/kongken/mono/internal/bff/ent/schema"
 	"github.com/kongken/mono/internal/bff/ent/session"
@@ -97,6 +98,40 @@ func init() {
 	browsercontextDescGeneration := browsercontextFields[1].Descriptor()
 	// browsercontext.DefaultGeneration holds the default value on creation for the generation field.
 	browsercontext.DefaultGeneration = browsercontextDescGeneration.Default.(int64)
+	filereleaseoutboxFields := schema.FileReleaseOutbox{}.Fields()
+	_ = filereleaseoutboxFields
+	// filereleaseoutboxDescFileRef is the schema descriptor for file_ref field.
+	filereleaseoutboxDescFileRef := filereleaseoutboxFields[1].Descriptor()
+	// filereleaseoutbox.FileRefValidator is a validator for the "file_ref" field. It is called by the builders before save.
+	filereleaseoutbox.FileRefValidator = filereleaseoutboxDescFileRef.Validators[0].(func(string) error)
+	// filereleaseoutboxDescConsumer is the schema descriptor for consumer field.
+	filereleaseoutboxDescConsumer := filereleaseoutboxFields[2].Descriptor()
+	// filereleaseoutbox.ConsumerValidator is a validator for the "consumer" field. It is called by the builders before save.
+	filereleaseoutbox.ConsumerValidator = filereleaseoutboxDescConsumer.Validators[0].(func(string) error)
+	// filereleaseoutboxDescConsumerRef is the schema descriptor for consumer_ref field.
+	filereleaseoutboxDescConsumerRef := filereleaseoutboxFields[3].Descriptor()
+	// filereleaseoutbox.ConsumerRefValidator is a validator for the "consumer_ref" field. It is called by the builders before save.
+	filereleaseoutbox.ConsumerRefValidator = filereleaseoutboxDescConsumerRef.Validators[0].(func(string) error)
+	// filereleaseoutboxDescAttempts is the schema descriptor for attempts field.
+	filereleaseoutboxDescAttempts := filereleaseoutboxFields[4].Descriptor()
+	// filereleaseoutbox.DefaultAttempts holds the default value on creation for the attempts field.
+	filereleaseoutbox.DefaultAttempts = filereleaseoutboxDescAttempts.Default.(int)
+	// filereleaseoutboxDescLastError is the schema descriptor for last_error field.
+	filereleaseoutboxDescLastError := filereleaseoutboxFields[5].Descriptor()
+	// filereleaseoutbox.DefaultLastError holds the default value on creation for the last_error field.
+	filereleaseoutbox.DefaultLastError = filereleaseoutboxDescLastError.Default.(string)
+	// filereleaseoutboxDescNextAttemptAt is the schema descriptor for next_attempt_at field.
+	filereleaseoutboxDescNextAttemptAt := filereleaseoutboxFields[7].Descriptor()
+	// filereleaseoutbox.DefaultNextAttemptAt holds the default value on creation for the next_attempt_at field.
+	filereleaseoutbox.DefaultNextAttemptAt = filereleaseoutboxDescNextAttemptAt.Default.(func() time.Time)
+	// filereleaseoutboxDescCreatedAt is the schema descriptor for created_at field.
+	filereleaseoutboxDescCreatedAt := filereleaseoutboxFields[8].Descriptor()
+	// filereleaseoutbox.DefaultCreatedAt holds the default value on creation for the created_at field.
+	filereleaseoutbox.DefaultCreatedAt = filereleaseoutboxDescCreatedAt.Default.(func() time.Time)
+	// filereleaseoutboxDescID is the schema descriptor for id field.
+	filereleaseoutboxDescID := filereleaseoutboxFields[0].Descriptor()
+	// filereleaseoutbox.DefaultID holds the default value on creation for the id field.
+	filereleaseoutbox.DefaultID = filereleaseoutboxDescID.Default.(func() string)
 	oauthbrowserstateFields := schema.OAuthBrowserState{}.Fields()
 	_ = oauthbrowserstateFields
 	// oauthbrowserstateDescProviderConfigVersion is the schema descriptor for provider_config_version field.

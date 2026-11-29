@@ -24,6 +24,7 @@ import (
 	bffauth "github.com/kongken/mono/internal/bff/auth"
 	"github.com/kongken/mono/internal/bff/config"
 	"github.com/kongken/mono/internal/bff/ent"
+	bfffilesrv "github.com/kongken/mono/internal/bff/filesrv"
 	"github.com/kongken/mono/internal/bff/gateway"
 	"github.com/kongken/mono/internal/bff/ingress"
 	bffmetro "github.com/kongken/mono/internal/bff/metro"
@@ -42,6 +43,7 @@ import (
 	"github.com/kongken/mono/internal/platform/httpx"
 	bfftimelinev1connect "github.com/kongken/mono/pkg/proto/bff/timeline/v1/bfftimelinev1connect"
 	"github.com/kongken/mono/pkg/proto/bff/v1/bffv1connect"
+	timelinev1 "github.com/kongken/mono/pkg/proto/timeline/v1"
 	tripmapv1 "github.com/kongken/mono/pkg/proto/tripmap/v1"
 	redisclient "github.com/redis/go-redis/v9"
 )
@@ -71,7 +73,13 @@ type Handlers struct {
 	usersClient atomic.Pointer[usersrv.Client]
 	adminGuard  atomic.Pointer[adminguard.Guard]
 	stopRunner  atomic.Pointer[context.CancelFunc]
+	files       atomic.Pointer[bfffilesrv.Client]
+	outbox      atomic.Pointer[bfffilesrv.Outbox]
+	stopOutbox  atomic.Pointer[context.CancelFunc]
 }
+
+// OutboxInterval is how often undelivered file releases are retried.
+const OutboxInterval = 30 * time.Second
 
 func New(cfg *config.Config) *Handlers {
 	return &Handlers{cfg: cfg, services: gateway.Services}
@@ -109,6 +117,8 @@ func (h *Handlers) Bootstrap() error {
 		h.upstreams.Store(clients)
 	}
 	if clients != nil {
+		// The filesrv client and the release outbox exist before the handlers that orchestrate files are built.
+		h.startFileOutbox(clients)
 		public, err := h.publicAPI(clients)
 		if err != nil {
 			return err
@@ -176,6 +186,9 @@ func (h *Handlers) bootstrapStores(ctx context.Context) error {
 func heavyProcedures() map[string]bool {
 	heavy := map[string]bool{bffv1connect.AuthServiceDeleteAccountProcedure: true, bffv1connect.AuthServiceRetryAccountDeletionProcedure: true}
 	for procedure := range bfftripmap.HeavyProcedures() {
+		heavy[procedure] = true
+	}
+	for procedure := range bfftimeline.HeavyProcedures() {
 		heavy[procedure] = true
 	}
 	for procedure := range bffmetro.HeavyProcedures() {
@@ -302,13 +315,15 @@ func (h *Handlers) publicAPI(clients *upstream.Clients) (http.Handler, error) {
 			}
 		}
 		if conn != nil {
-			bfftripmap.MountRPC(mux, conn, opts)
+			bfftripmap.MountRPC(mux, conn, h.files.Load(), h.releaser(), opts)
 		}
 		if metroConn := clients.Conn(bffmetro.Service); metroConn != nil {
 			bffmetro.MountRPC(mux, metroConn, opts)
 		}
 		if timelineConn := clients.Conn(bfftimeline.Service); timelineConn != nil {
-			route, handler := bfftimelinev1connect.NewTimelineServiceHandler(bfftimeline.NewHandler(timelineConn), opts...)
+			route, handler := bfftimelinev1connect.NewTimelineServiceHandler(bfftimeline.NewHandler(timelineConn, h.releaser()), opts...)
+			mux.Handle(route, ingress.ConnectOnly(handler))
+			route, handler = bfftimelinev1connect.NewMediaServiceHandler(bfftimeline.NewMediaHandler(timelineConn, h.files.Load(), h.releaser()), opts...)
 			mux.Handle(route, ingress.ConnectOnly(handler))
 		}
 	}
@@ -331,6 +346,8 @@ func (h *Handlers) cleaners(clients *upstream.Clients) []bffauth.UserDataCleaner
 			out = append(out, bffmetro.NewCleaner(conn))
 		case bfftimeline.Service:
 			out = append(out, bfftimeline.NewCleaner(conn))
+		case bfffilesrv.Service:
+			out = append(out, bfffilesrv.NewCleaner(conn))
 		}
 	}
 	return out
@@ -370,6 +387,47 @@ func (h *Handlers) startDeletionRunner() {
 	}()
 }
 
+// startFileOutbox builds the filesrv client and, when the BFF has its database, the release
+// outbox with its retry runner. Media orchestration (tripmap, timeline) uses both.
+func (h *Handlers) startFileOutbox(clients *upstream.Clients) {
+	conn := clients.Conn(bfffilesrv.Service)
+	if conn == nil {
+		return
+	}
+	client := bfffilesrv.New(conn)
+	h.files.Store(client)
+	r := h.resources.Load()
+	if r == nil || r.DB == nil {
+		return
+	}
+	outbox := bfffilesrv.NewOutbox(r.DB, client)
+	h.outbox.Store(outbox)
+	ctx, cancel := context.WithCancel(context.Background())
+	if old := h.stopOutbox.Swap(&cancel); old != nil {
+		(*old)()
+	}
+	go outbox.Run(ctx, OutboxInterval)
+	reconciler := bfffilesrv.ClaimReconciler{Files: client.Files(), Releases: outbox}
+	if conn := clients.Conn(bfftripmap.Service); conn != nil {
+		reconciler.Tripmap = tripmapv1.NewMediaServiceClient(conn)
+	}
+	if conn := clients.Conn(bfftimeline.Service); conn != nil {
+		reconciler.Timeline = timelinev1.NewMediaServiceClient(conn)
+	}
+	go reconciler.Run(ctx)
+}
+
+// releaser is the outbox as the interface the handlers take, or nil (not a typed nil) when the BFF has none.
+func (h *Handlers) releaser() bfftimeline.Releaser {
+	if o := h.outbox.Load(); o != nil {
+		return o
+	}
+	return nil
+}
+
+// FileOutbox exposes the release outbox for tests and operators.
+func (h *Handlers) FileOutbox() *bfffilesrv.Outbox { return h.outbox.Load() }
+
 func (h *Handlers) mountMCP(r *gin.Engine) {
 	clients, res := h.upstreams.Load(), h.resources.Load()
 	if clients == nil || res == nil {
@@ -402,7 +460,8 @@ func (h *Handlers) mountMCP(r *gin.Engine) {
 		r.Any(mcp.Path+"/", gin.WrapH(handler))
 	}
 	if timelineConn != nil {
-		handler := bfftimeline.NewMCP(timelineConn, accesstoken.New(res.DB), users, limiter, h.cfg.MCP.RateLimit(), perimeter)
+		media := bfftimeline.NewMediaHandler(timelineConn, h.files.Load(), h.releaser()).MCP()
+		handler := bfftimeline.NewMCP(timelineConn, media, accesstoken.New(res.DB), users, limiter, h.cfg.MCP.RateLimit(), perimeter)
 		r.Any(timelinemcp.Path, gin.WrapH(handler))
 		r.Any(timelinemcp.Path+"/", gin.WrapH(handler))
 	}
@@ -421,12 +480,15 @@ func (h *Handlers) mountPublicHTTP(r *gin.Engine) {
 	if res := h.resources.Load(); res != nil {
 		limiter = ratelimit.New(res.Redis, res.KeyPrefix)
 	}
-	bfftripmap.MountPublicHTTP(r, conn, limiter, h.cfg.ClientIPHeader)
+	bfftripmap.MountPublicHTTP(r, conn, h.files.Load(), limiter, h.cfg.ClientIPHeader)
 }
 
 func (h *Handlers) Shutdown() error {
 	var errs []error
 	if stop := h.stopRunner.Swap(nil); stop != nil {
+		(*stop)()
+	}
+	if stop := h.stopOutbox.Swap(nil); stop != nil {
 		(*stop)()
 	}
 	if c := h.upstreams.Swap(nil); c != nil {

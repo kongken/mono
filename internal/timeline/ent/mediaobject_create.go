@@ -48,37 +48,9 @@ func (_c *MediaObjectCreate) SetEntryPublicRef(v string) *MediaObjectCreate {
 	return _c
 }
 
-// SetObjectKey sets the "object_key" field.
-func (_c *MediaObjectCreate) SetObjectKey(v string) *MediaObjectCreate {
-	_c.mutation.SetObjectKey(v)
-	return _c
-}
-
-// SetThumbnailKey sets the "thumbnail_key" field.
-func (_c *MediaObjectCreate) SetThumbnailKey(v string) *MediaObjectCreate {
-	_c.mutation.SetThumbnailKey(v)
-	return _c
-}
-
-// SetNillableThumbnailKey sets the "thumbnail_key" field if the given value is not nil.
-func (_c *MediaObjectCreate) SetNillableThumbnailKey(v *string) *MediaObjectCreate {
-	if v != nil {
-		_c.SetThumbnailKey(*v)
-	}
-	return _c
-}
-
-// SetUploadKey sets the "upload_key" field.
-func (_c *MediaObjectCreate) SetUploadKey(v string) *MediaObjectCreate {
-	_c.mutation.SetUploadKey(v)
-	return _c
-}
-
-// SetNillableUploadKey sets the "upload_key" field if the given value is not nil.
-func (_c *MediaObjectCreate) SetNillableUploadKey(v *string) *MediaObjectCreate {
-	if v != nil {
-		_c.SetUploadKey(*v)
-	}
+// SetFileRef sets the "file_ref" field.
+func (_c *MediaObjectCreate) SetFileRef(v string) *MediaObjectCreate {
+	_c.mutation.SetFileRef(v)
 	return _c
 }
 
@@ -290,14 +262,6 @@ func (_c *MediaObjectCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *MediaObjectCreate) defaults() {
-	if _, ok := _c.mutation.ThumbnailKey(); !ok {
-		v := mediaobject.DefaultThumbnailKey
-		_c.mutation.SetThumbnailKey(v)
-	}
-	if _, ok := _c.mutation.UploadKey(); !ok {
-		v := mediaobject.DefaultUploadKey
-		_c.mutation.SetUploadKey(v)
-	}
 	if _, ok := _c.mutation.State(); !ok {
 		v := mediaobject.DefaultState
 		_c.mutation.SetState(v)
@@ -370,19 +334,13 @@ func (_c *MediaObjectCreate) check() error {
 			return &ValidationError{Name: "entry_public_ref", err: fmt.Errorf(`ent: validator failed for field "MediaObject.entry_public_ref": %w`, err)}
 		}
 	}
-	if _, ok := _c.mutation.ObjectKey(); !ok {
-		return &ValidationError{Name: "object_key", err: errors.New(`ent: missing required field "MediaObject.object_key"`)}
+	if _, ok := _c.mutation.FileRef(); !ok {
+		return &ValidationError{Name: "file_ref", err: errors.New(`ent: missing required field "MediaObject.file_ref"`)}
 	}
-	if v, ok := _c.mutation.ObjectKey(); ok {
-		if err := mediaobject.ObjectKeyValidator(v); err != nil {
-			return &ValidationError{Name: "object_key", err: fmt.Errorf(`ent: validator failed for field "MediaObject.object_key": %w`, err)}
+	if v, ok := _c.mutation.FileRef(); ok {
+		if err := mediaobject.FileRefValidator(v); err != nil {
+			return &ValidationError{Name: "file_ref", err: fmt.Errorf(`ent: validator failed for field "MediaObject.file_ref": %w`, err)}
 		}
-	}
-	if _, ok := _c.mutation.ThumbnailKey(); !ok {
-		return &ValidationError{Name: "thumbnail_key", err: errors.New(`ent: missing required field "MediaObject.thumbnail_key"`)}
-	}
-	if _, ok := _c.mutation.UploadKey(); !ok {
-		return &ValidationError{Name: "upload_key", err: errors.New(`ent: missing required field "MediaObject.upload_key"`)}
 	}
 	if _, ok := _c.mutation.State(); !ok {
 		return &ValidationError{Name: "state", err: errors.New(`ent: missing required field "MediaObject.state"`)}
@@ -469,17 +427,9 @@ func (_c *MediaObjectCreate) createSpec() (*MediaObject, *sqlgraph.CreateSpec) {
 		_spec.SetField(mediaobject.FieldEntryPublicRef, field.TypeString, value)
 		_node.EntryPublicRef = value
 	}
-	if value, ok := _c.mutation.ObjectKey(); ok {
-		_spec.SetField(mediaobject.FieldObjectKey, field.TypeString, value)
-		_node.ObjectKey = value
-	}
-	if value, ok := _c.mutation.ThumbnailKey(); ok {
-		_spec.SetField(mediaobject.FieldThumbnailKey, field.TypeString, value)
-		_node.ThumbnailKey = value
-	}
-	if value, ok := _c.mutation.UploadKey(); ok {
-		_spec.SetField(mediaobject.FieldUploadKey, field.TypeString, value)
-		_node.UploadKey = value
+	if value, ok := _c.mutation.FileRef(); ok {
+		_spec.SetField(mediaobject.FieldFileRef, field.TypeString, value)
+		_node.FileRef = value
 	}
 	if value, ok := _c.mutation.State(); ok {
 		_spec.SetField(mediaobject.FieldState, field.TypeEnum, value)
@@ -593,30 +543,6 @@ type (
 		*sql.UpdateSet
 	}
 )
-
-// SetThumbnailKey sets the "thumbnail_key" field.
-func (u *MediaObjectUpsert) SetThumbnailKey(v string) *MediaObjectUpsert {
-	u.Set(mediaobject.FieldThumbnailKey, v)
-	return u
-}
-
-// UpdateThumbnailKey sets the "thumbnail_key" field to the value that was provided on create.
-func (u *MediaObjectUpsert) UpdateThumbnailKey() *MediaObjectUpsert {
-	u.SetExcluded(mediaobject.FieldThumbnailKey)
-	return u
-}
-
-// SetUploadKey sets the "upload_key" field.
-func (u *MediaObjectUpsert) SetUploadKey(v string) *MediaObjectUpsert {
-	u.Set(mediaobject.FieldUploadKey, v)
-	return u
-}
-
-// UpdateUploadKey sets the "upload_key" field to the value that was provided on create.
-func (u *MediaObjectUpsert) UpdateUploadKey() *MediaObjectUpsert {
-	u.SetExcluded(mediaobject.FieldUploadKey)
-	return u
-}
 
 // SetState sets the "state" field.
 func (u *MediaObjectUpsert) SetState(v mediaobject.State) *MediaObjectUpsert {
@@ -809,8 +735,8 @@ func (u *MediaObjectUpsertOne) UpdateNewValues() *MediaObjectUpsertOne {
 		if _, exists := u.create.mutation.EntryPublicRef(); exists {
 			s.SetIgnore(mediaobject.FieldEntryPublicRef)
 		}
-		if _, exists := u.create.mutation.ObjectKey(); exists {
-			s.SetIgnore(mediaobject.FieldObjectKey)
+		if _, exists := u.create.mutation.FileRef(); exists {
+			s.SetIgnore(mediaobject.FieldFileRef)
 		}
 		if _, exists := u.create.mutation.CreatedAt(); exists {
 			s.SetIgnore(mediaobject.FieldCreatedAt)
@@ -844,34 +770,6 @@ func (u *MediaObjectUpsertOne) Update(set func(*MediaObjectUpsert)) *MediaObject
 		set(&MediaObjectUpsert{UpdateSet: update})
 	}))
 	return u
-}
-
-// SetThumbnailKey sets the "thumbnail_key" field.
-func (u *MediaObjectUpsertOne) SetThumbnailKey(v string) *MediaObjectUpsertOne {
-	return u.Update(func(s *MediaObjectUpsert) {
-		s.SetThumbnailKey(v)
-	})
-}
-
-// UpdateThumbnailKey sets the "thumbnail_key" field to the value that was provided on create.
-func (u *MediaObjectUpsertOne) UpdateThumbnailKey() *MediaObjectUpsertOne {
-	return u.Update(func(s *MediaObjectUpsert) {
-		s.UpdateThumbnailKey()
-	})
-}
-
-// SetUploadKey sets the "upload_key" field.
-func (u *MediaObjectUpsertOne) SetUploadKey(v string) *MediaObjectUpsertOne {
-	return u.Update(func(s *MediaObjectUpsert) {
-		s.SetUploadKey(v)
-	})
-}
-
-// UpdateUploadKey sets the "upload_key" field to the value that was provided on create.
-func (u *MediaObjectUpsertOne) UpdateUploadKey() *MediaObjectUpsertOne {
-	return u.Update(func(s *MediaObjectUpsert) {
-		s.UpdateUploadKey()
-	})
 }
 
 // SetState sets the "state" field.
@@ -1258,8 +1156,8 @@ func (u *MediaObjectUpsertBulk) UpdateNewValues() *MediaObjectUpsertBulk {
 			if _, exists := b.mutation.EntryPublicRef(); exists {
 				s.SetIgnore(mediaobject.FieldEntryPublicRef)
 			}
-			if _, exists := b.mutation.ObjectKey(); exists {
-				s.SetIgnore(mediaobject.FieldObjectKey)
+			if _, exists := b.mutation.FileRef(); exists {
+				s.SetIgnore(mediaobject.FieldFileRef)
 			}
 			if _, exists := b.mutation.CreatedAt(); exists {
 				s.SetIgnore(mediaobject.FieldCreatedAt)
@@ -1294,34 +1192,6 @@ func (u *MediaObjectUpsertBulk) Update(set func(*MediaObjectUpsert)) *MediaObjec
 		set(&MediaObjectUpsert{UpdateSet: update})
 	}))
 	return u
-}
-
-// SetThumbnailKey sets the "thumbnail_key" field.
-func (u *MediaObjectUpsertBulk) SetThumbnailKey(v string) *MediaObjectUpsertBulk {
-	return u.Update(func(s *MediaObjectUpsert) {
-		s.SetThumbnailKey(v)
-	})
-}
-
-// UpdateThumbnailKey sets the "thumbnail_key" field to the value that was provided on create.
-func (u *MediaObjectUpsertBulk) UpdateThumbnailKey() *MediaObjectUpsertBulk {
-	return u.Update(func(s *MediaObjectUpsert) {
-		s.UpdateThumbnailKey()
-	})
-}
-
-// SetUploadKey sets the "upload_key" field.
-func (u *MediaObjectUpsertBulk) SetUploadKey(v string) *MediaObjectUpsertBulk {
-	return u.Update(func(s *MediaObjectUpsert) {
-		s.SetUploadKey(v)
-	})
-}
-
-// UpdateUploadKey sets the "upload_key" field to the value that was provided on create.
-func (u *MediaObjectUpsertBulk) UpdateUploadKey() *MediaObjectUpsertBulk {
-	return u.Update(func(s *MediaObjectUpsert) {
-		s.UpdateUploadKey()
-	})
 }
 
 // SetState sets the "state" field.

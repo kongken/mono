@@ -16,7 +16,7 @@ import (
 // valid returns a configuration that passes Validate; tests mutate it.
 func valid() *AppConfig {
 	return &AppConfig{
-		DBStore: "main", RedisStore: "main", Storage: StorageConfig{S3Store: "main"},
+		DBStore: "main", RedisStore: "main",
 		GRPC:         grpcx.ServerConfig{Listen: ":18083", CertFile: "server.pem", KeyFile: "server.key"},
 		InternalAuth: servicetoken.VerifyConfig{Issuer: "bff", Audience: "tripmap", TrustedKeys: []servicetoken.TrustedKey{{KID: "k1", PublicKeyFile: "bff.pub"}}},
 	}
@@ -292,29 +292,19 @@ func TestMapboxTilesConfigReadsYAML(t *testing.T) {
 	}
 }
 
-func TestCDNConfig(t *testing.T) {
-	for _, domain := range []string{"", "https://cdn.example.com", "https://cdn.example.com/", "http://localhost:19000"} {
+func TestShareFileOrigin(t *testing.T) {
+	for _, origin := range []string{"", "https://files.example.com", "https://files.example.com/", "http://localhost:19000"} {
 		cfg := valid()
-		cfg.Storage.CDNDomain = domain
+		cfg.Share = ShareConfig{PublicBaseURL: "https://trip.example.com", FileOrigin: origin}
 		if err := cfg.Validate(); err != nil {
-			t.Fatalf("%q: %v", domain, err)
+			t.Fatalf("%q: %v", origin, err)
 		}
 	}
-	for _, domain := range []string{"cdn.example.com", "https://:443", "//cdn.example.com", "ftp://cdn.example.com", "https://u:p@cdn.example.com", "https://cdn.example.com/files", "https://cdn.example.com/?x=1", "https://cdn.example.com/#x"} {
+	for _, origin := range []string{"files.example.com", "https://files.example.com/bucket", "https://u:p@files.example.com", "https://files.example.com/?x=1", "ftp://files.example.com"} {
 		cfg := valid()
-		cfg.Storage.CDNDomain = domain
+		cfg.Share = ShareConfig{PublicBaseURL: "https://trip.example.com", FileOrigin: origin}
 		if cfg.Validate() == nil {
-			t.Errorf("accepted %q", domain)
-		}
-	}
-	for _, tc := range []struct{ domain, prefix, want string }{
-		{"", "tripmap", ""},
-		{"https://cdn.example.com/", "/tripmap/", "https://cdn.example.com/tripmap/media/files/a%20b%23%E6%97%85%E8%A1%8C"},
-		{"https://cdn.example.com", "", "https://cdn.example.com/media/files/a%20b%23%E6%97%85%E8%A1%8C"},
-	} {
-		cfg := StorageConfig{CDNDomain: tc.domain, KeyPrefix: tc.prefix}
-		if got := cfg.MediaURL("media/files/a b#旅行"); got != tc.want {
-			t.Errorf("URL = %q, want %q", got, tc.want)
+			t.Errorf("accepted %q", origin)
 		}
 	}
 }

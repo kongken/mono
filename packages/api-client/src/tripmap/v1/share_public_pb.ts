@@ -11,7 +11,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file tripmap/v1/share_public.proto.
  */
 export const file_tripmap_v1_share_public: GenFile = /*@__PURE__*/
-  fileDesc("Ch10cmlwbWFwL3YxL3NoYXJlX3B1YmxpYy5wcm90bxIKdHJpcG1hcC52MSKiAQoTU2hhcmVQdWJsaWNIVFRQQm9keRIOCgZzdGF0dXMYASABKAUSPQoHaGVhZGVycxgCIAMoCzIsLnRyaXBtYXAudjEuU2hhcmVQdWJsaWNIVFRQQm9keS5IZWFkZXJzRW50cnkSDAoEYm9keRgDIAEoDBouCgxIZWFkZXJzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASIkChNHZXRTaGFyZVBhZ2VSZXF1ZXN0Eg0KBXRva2VuGAEgASgJIiQKE0dldFNoYXJlRGF0YVJlcXVlc3QSDQoFdG9rZW4YASABKAkiLAobR2V0U2hhcmVQcmV2aWV3SW1hZ2VSZXF1ZXN0Eg0KBXRva2VuGAEgASgJIkMKFEdldFNoYXJlUGhvdG9SZXF1ZXN0Eg0KBXRva2VuGAEgASgJEg4KBmhhbmRsZRgCIAEoCRIMCgRzaXplGAMgASgJIkUKFEdldFNoYXJlUGFnZVJlc3BvbnNlEi0KBGh0dHAYASABKAsyHy50cmlwbWFwLnYxLlNoYXJlUHVibGljSFRUUEJvZHkiRQoUR2V0U2hhcmVEYXRhUmVzcG9uc2USLQoEaHR0cBgBIAEoCzIfLnRyaXBtYXAudjEuU2hhcmVQdWJsaWNIVFRQQm9keSJNChxHZXRTaGFyZVByZXZpZXdJbWFnZVJlc3BvbnNlEi0KBGh0dHAYASABKAsyHy50cmlwbWFwLnYxLlNoYXJlUHVibGljSFRUUEJvZHkiRgoVR2V0U2hhcmVQaG90b1Jlc3BvbnNlEi0KBGh0dHAYASABKAsyHy50cmlwbWFwLnYxLlNoYXJlUHVibGljSFRUUEJvZHkykwMKElNoYXJlUHVibGljU2VydmljZRJXCgxHZXRTaGFyZVBhZ2USHy50cmlwbWFwLnYxLkdldFNoYXJlUGFnZVJlcXVlc3QaIC50cmlwbWFwLnYxLkdldFNoYXJlUGFnZVJlc3BvbnNlIgSguxgBElcKDEdldFNoYXJlRGF0YRIfLnRyaXBtYXAudjEuR2V0U2hhcmVEYXRhUmVxdWVzdBogLnRyaXBtYXAudjEuR2V0U2hhcmVEYXRhUmVzcG9uc2UiBKC7GAESbwoUR2V0U2hhcmVQcmV2aWV3SW1hZ2USJy50cmlwbWFwLnYxLkdldFNoYXJlUHJldmlld0ltYWdlUmVxdWVzdBooLnRyaXBtYXAudjEuR2V0U2hhcmVQcmV2aWV3SW1hZ2VSZXNwb25zZSIEoLsYARJaCg1HZXRTaGFyZVBob3RvEiAudHJpcG1hcC52MS5HZXRTaGFyZVBob3RvUmVxdWVzdBohLnRyaXBtYXAudjEuR2V0U2hhcmVQaG90b1Jlc3BvbnNlIgSguxgBQjhaNmdpdGh1Yi5jb20va29uZ2tlbi9tb25vL3BrZy9wcm90by90cmlwbWFwL3YxO3RyaXBtYXB2MWIGcHJvdG8z", [file_platform_v1_options]);
+  fileDesc("Ch10cmlwbWFwL3YxL3NoYXJlX3B1YmxpYy5wcm90bxIKdHJpcG1hcC52MSKiAQoTU2hhcmVQdWJsaWNIVFRQQm9keRIOCgZzdGF0dXMYASABKAUSPQoHaGVhZGVycxgCIAMoCzIsLnRyaXBtYXAudjEuU2hhcmVQdWJsaWNIVFRQQm9keS5IZWFkZXJzRW50cnkSDAoEYm9keRgDIAEoDBouCgxIZWFkZXJzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASIkChNHZXRTaGFyZVBhZ2VSZXF1ZXN0Eg0KBXRva2VuGAEgASgJIiQKE0dldFNoYXJlRGF0YVJlcXVlc3QSDQoFdG9rZW4YASABKAkiLAobR2V0U2hhcmVQcmV2aWV3SW1hZ2VSZXF1ZXN0Eg0KBXRva2VuGAEgASgJIkcKGFJlc29sdmVTaGFyZVBob3RvUmVxdWVzdBINCgV0b2tlbhgBIAEoCRIOCgZoYW5kbGUYAiABKAkSDAoEc2l6ZRgDIAEoCSJFChRHZXRTaGFyZVBhZ2VSZXNwb25zZRItCgRodHRwGAEgASgLMh8udHJpcG1hcC52MS5TaGFyZVB1YmxpY0hUVFBCb2R5IkUKFEdldFNoYXJlRGF0YVJlc3BvbnNlEi0KBGh0dHAYASABKAsyHy50cmlwbWFwLnYxLlNoYXJlUHVibGljSFRUUEJvZHkiTQocR2V0U2hhcmVQcmV2aWV3SW1hZ2VSZXNwb25zZRItCgRodHRwGAEgASgLMh8udHJpcG1hcC52MS5TaGFyZVB1YmxpY0hUVFBCb2R5ImoKGVJlc29sdmVTaGFyZVBob3RvUmVzcG9uc2USLQoEaHR0cBgBIAEoCzIfLnRyaXBtYXAudjEuU2hhcmVQdWJsaWNIVFRQQm9keRIQCghmaWxlX3JlZhgCIAEoCRIMCgRzaXplGAMgASgJMp8DChJTaGFyZVB1YmxpY1NlcnZpY2USVwoMR2V0U2hhcmVQYWdlEh8udHJpcG1hcC52MS5HZXRTaGFyZVBhZ2VSZXF1ZXN0GiAudHJpcG1hcC52MS5HZXRTaGFyZVBhZ2VSZXNwb25zZSIEoLsYARJXCgxHZXRTaGFyZURhdGESHy50cmlwbWFwLnYxLkdldFNoYXJlRGF0YVJlcXVlc3QaIC50cmlwbWFwLnYxLkdldFNoYXJlRGF0YVJlc3BvbnNlIgSguxgBEm8KFEdldFNoYXJlUHJldmlld0ltYWdlEicudHJpcG1hcC52MS5HZXRTaGFyZVByZXZpZXdJbWFnZVJlcXVlc3QaKC50cmlwbWFwLnYxLkdldFNoYXJlUHJldmlld0ltYWdlUmVzcG9uc2UiBKC7GAESZgoRUmVzb2x2ZVNoYXJlUGhvdG8SJC50cmlwbWFwLnYxLlJlc29sdmVTaGFyZVBob3RvUmVxdWVzdBolLnRyaXBtYXAudjEuUmVzb2x2ZVNoYXJlUGhvdG9SZXNwb25zZSIEoLsYAUI4WjZnaXRodWIuY29tL2tvbmdrZW4vbW9uby9wa2cvcHJvdG8vdHJpcG1hcC92MTt0cmlwbWFwdjFiBnByb3RvMw", [file_platform_v1_options]);
 
 /**
  * @generated from message tripmap.v1.SharePublicHTTPBody
@@ -92,9 +92,9 @@ export const GetSharePreviewImageRequestSchema: GenMessage<GetSharePreviewImageR
   messageDesc(file_tripmap_v1_share_public, 3);
 
 /**
- * @generated from message tripmap.v1.GetSharePhotoRequest
+ * @generated from message tripmap.v1.ResolveSharePhotoRequest
  */
-export type GetSharePhotoRequest = Message<"tripmap.v1.GetSharePhotoRequest"> & {
+export type ResolveSharePhotoRequest = Message<"tripmap.v1.ResolveSharePhotoRequest"> & {
   /**
    * @generated from field: string token = 1;
    */
@@ -114,10 +114,10 @@ export type GetSharePhotoRequest = Message<"tripmap.v1.GetSharePhotoRequest"> & 
 };
 
 /**
- * Describes the message tripmap.v1.GetSharePhotoRequest.
- * Use `create(GetSharePhotoRequestSchema)` to create a new message.
+ * Describes the message tripmap.v1.ResolveSharePhotoRequest.
+ * Use `create(ResolveSharePhotoRequestSchema)` to create a new message.
  */
-export const GetSharePhotoRequestSchema: GenMessage<GetSharePhotoRequest> = /*@__PURE__*/
+export const ResolveSharePhotoRequestSchema: GenMessage<ResolveSharePhotoRequest> = /*@__PURE__*/
   messageDesc(file_tripmap_v1_share_public, 4);
 
 /**
@@ -172,20 +172,34 @@ export const GetSharePreviewImageResponseSchema: GenMessage<GetSharePreviewImage
   messageDesc(file_tripmap_v1_share_public, 7);
 
 /**
- * @generated from message tripmap.v1.GetSharePhotoResponse
+ * @generated from message tripmap.v1.ResolveSharePhotoResponse
  */
-export type GetSharePhotoResponse = Message<"tripmap.v1.GetSharePhotoResponse"> & {
+export type ResolveSharePhotoResponse = Message<"tripmap.v1.ResolveSharePhotoResponse"> & {
   /**
+   * Set when the photo cannot be shown; file_ref is then empty.
+   *
    * @generated from field: tripmap.v1.SharePublicHTTPBody http = 1;
    */
   http?: SharePublicHTTPBody;
+
+  /**
+   * @generated from field: string file_ref = 2;
+   */
+  fileRef: string;
+
+  /**
+   * "thumb" or "full": which variant of the file to sign.
+   *
+   * @generated from field: string size = 3;
+   */
+  size: string;
 };
 
 /**
- * Describes the message tripmap.v1.GetSharePhotoResponse.
- * Use `create(GetSharePhotoResponseSchema)` to create a new message.
+ * Describes the message tripmap.v1.ResolveSharePhotoResponse.
+ * Use `create(ResolveSharePhotoResponseSchema)` to create a new message.
  */
-export const GetSharePhotoResponseSchema: GenMessage<GetSharePhotoResponse> = /*@__PURE__*/
+export const ResolveSharePhotoResponseSchema: GenMessage<ResolveSharePhotoResponse> = /*@__PURE__*/
   messageDesc(file_tripmap_v1_share_public, 8);
 
 /**
@@ -221,12 +235,16 @@ export const SharePublicService: GenService<{
     output: typeof GetSharePreviewImageResponseSchema;
   },
   /**
-   * @generated from rpc tripmap.v1.SharePublicService.GetSharePhoto
+   * ResolveSharePhoto validates the token and the photo handle. A photo that may be shown answers with its
+   * file_ref (the BFF then redirects to a short-lived signed address); anything else answers with the HTTP
+   * response to send instead (not found, rate limited, unavailable).
+   *
+   * @generated from rpc tripmap.v1.SharePublicService.ResolveSharePhoto
    */
-  getSharePhoto: {
+  resolveSharePhoto: {
     methodKind: "unary";
-    input: typeof GetSharePhotoRequestSchema;
-    output: typeof GetSharePhotoResponseSchema;
+    input: typeof ResolveSharePhotoRequestSchema;
+    output: typeof ResolveSharePhotoResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_tripmap_v1_share_public, 0);

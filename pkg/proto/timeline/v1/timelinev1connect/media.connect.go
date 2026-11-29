@@ -33,32 +33,53 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// MediaServicePrepareUploadProcedure is the fully-qualified name of the MediaService's
-	// PrepareUpload RPC.
-	MediaServicePrepareUploadProcedure = "/timeline.v1.MediaService/PrepareUpload"
-	// MediaServiceCompleteUploadProcedure is the fully-qualified name of the MediaService's
-	// CompleteUpload RPC.
-	MediaServiceCompleteUploadProcedure = "/timeline.v1.MediaService/CompleteUpload"
+	// MediaServiceReserveMediaProcedure is the fully-qualified name of the MediaService's ReserveMedia
+	// RPC.
+	MediaServiceReserveMediaProcedure = "/timeline.v1.MediaService/ReserveMedia"
+	// MediaServiceGetMediaForCompleteProcedure is the fully-qualified name of the MediaService's
+	// GetMediaForComplete RPC.
+	MediaServiceGetMediaForCompleteProcedure = "/timeline.v1.MediaService/GetMediaForComplete"
+	// MediaServiceConfirmMediaReadyProcedure is the fully-qualified name of the MediaService's
+	// ConfirmMediaReady RPC.
+	MediaServiceConfirmMediaReadyProcedure = "/timeline.v1.MediaService/ConfirmMediaReady"
 	// MediaServiceListMediaProcedure is the fully-qualified name of the MediaService's ListMedia RPC.
 	MediaServiceListMediaProcedure = "/timeline.v1.MediaService/ListMedia"
-	// MediaServiceReadMediaProcedure is the fully-qualified name of the MediaService's ReadMedia RPC.
-	MediaServiceReadMediaProcedure = "/timeline.v1.MediaService/ReadMedia"
-	// MediaServiceGetMediaDownloadUrlProcedure is the fully-qualified name of the MediaService's
-	// GetMediaDownloadUrl RPC.
-	MediaServiceGetMediaDownloadUrlProcedure = "/timeline.v1.MediaService/GetMediaDownloadUrl"
+	// MediaServiceAuthorizeMediaReadProcedure is the fully-qualified name of the MediaService's
+	// AuthorizeMediaRead RPC.
+	MediaServiceAuthorizeMediaReadProcedure = "/timeline.v1.MediaService/AuthorizeMediaRead"
 	// MediaServiceDeleteMediaProcedure is the fully-qualified name of the MediaService's DeleteMedia
 	// RPC.
 	MediaServiceDeleteMediaProcedure = "/timeline.v1.MediaService/DeleteMedia"
+	// MediaServiceIsMediaReadyProcedure is the fully-qualified name of the MediaService's IsMediaReady
+	// RPC.
+	MediaServiceIsMediaReadyProcedure = "/timeline.v1.MediaService/IsMediaReady"
+	// MediaServiceHasMediaClaimProcedure is the fully-qualified name of the MediaService's
+	// HasMediaClaim RPC.
+	MediaServiceHasMediaClaimProcedure = "/timeline.v1.MediaService/HasMediaClaim"
 )
 
 // MediaServiceClient is a client for the timeline.v1.MediaService service.
 type MediaServiceClient interface {
-	PrepareUpload(context.Context, *connect.Request[v1.PrepareUploadRequest]) (*connect.Response[v1.PrepareUploadResponse], error)
-	CompleteUpload(context.Context, *connect.Request[v1.CompleteUploadRequest]) (*connect.Response[v1.CompleteUploadResponse], error)
+	// ReserveMedia records a pending attachment for an entry the caller owns. file_ref is what the BFF
+	// got from filesrv.PrepareUpload; unused reservations expire at filesrv.
+	ReserveMedia(context.Context, *connect.Request[v1.ReserveMediaRequest]) (*connect.Response[v1.ReserveMediaResponse], error)
+	// GetMediaForComplete returns what the BFF needs to confirm the upload at filesrv. A ready
+	// attachment is returned as it is, so confirming twice is harmless.
+	GetMediaForComplete(context.Context, *connect.Request[v1.GetMediaForCompleteRequest]) (*connect.Response[v1.GetMediaForCompleteResponse], error)
+	// ConfirmMediaReady marks the attachment ready with the metadata filesrv produced. It is called only
+	// after filesrv holds the claim, so a ready row never points at a file that can be reclaimed.
+	ConfirmMediaReady(context.Context, *connect.Request[v1.ConfirmMediaReadyRequest]) (*connect.Response[v1.ConfirmMediaReadyResponse], error)
 	ListMedia(context.Context, *connect.Request[v1.ListMediaRequest]) (*connect.Response[v1.ListMediaResponse], error)
-	ReadMedia(context.Context, *connect.Request[v1.ReadMediaRequest]) (*connect.Response[v1.ReadMediaResponse], error)
-	GetMediaDownloadUrl(context.Context, *connect.Request[v1.GetMediaDownloadUrlRequest]) (*connect.Response[v1.GetMediaDownloadUrlResponse], error)
+	// AuthorizeMediaRead checks ownership and state (ready, entry not trashed) and returns the file_ref
+	// the BFF may ask filesrv to sign. Anything else is NOT_FOUND.
+	AuthorizeMediaRead(context.Context, *connect.Request[v1.AuthorizeMediaReadRequest]) (*connect.Response[v1.AuthorizeMediaReadResponse], error)
+	// DeleteMedia closes the attachment, records the immutable receipt and returns the claims the BFF must
+	// release at filesrv. A replay returns the releases again.
 	DeleteMedia(context.Context, *connect.Request[v1.DeleteMediaRequest]) (*connect.Response[v1.DeleteMediaResponse], error)
+	// IsMediaReady lets the BFF settle an upload it could not finish; it reveals nothing but the state.
+	IsMediaReady(context.Context, *connect.Request[v1.IsMediaReadyRequest]) (*connect.Response[v1.IsMediaReadyResponse], error)
+	// HasMediaClaim includes pending attachments and attachments in the recoverable trash.
+	HasMediaClaim(context.Context, *connect.Request[v1.HasMediaClaimRequest]) (*connect.Response[v1.HasMediaClaimResponse], error)
 }
 
 // NewMediaServiceClient constructs a client for the timeline.v1.MediaService service. By default,
@@ -72,16 +93,22 @@ func NewMediaServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 	baseURL = strings.TrimRight(baseURL, "/")
 	mediaServiceMethods := v1.File_timeline_v1_media_proto.Services().ByName("MediaService").Methods()
 	return &mediaServiceClient{
-		prepareUpload: connect.NewClient[v1.PrepareUploadRequest, v1.PrepareUploadResponse](
+		reserveMedia: connect.NewClient[v1.ReserveMediaRequest, v1.ReserveMediaResponse](
 			httpClient,
-			baseURL+MediaServicePrepareUploadProcedure,
-			connect.WithSchema(mediaServiceMethods.ByName("PrepareUpload")),
+			baseURL+MediaServiceReserveMediaProcedure,
+			connect.WithSchema(mediaServiceMethods.ByName("ReserveMedia")),
 			connect.WithClientOptions(opts...),
 		),
-		completeUpload: connect.NewClient[v1.CompleteUploadRequest, v1.CompleteUploadResponse](
+		getMediaForComplete: connect.NewClient[v1.GetMediaForCompleteRequest, v1.GetMediaForCompleteResponse](
 			httpClient,
-			baseURL+MediaServiceCompleteUploadProcedure,
-			connect.WithSchema(mediaServiceMethods.ByName("CompleteUpload")),
+			baseURL+MediaServiceGetMediaForCompleteProcedure,
+			connect.WithSchema(mediaServiceMethods.ByName("GetMediaForComplete")),
+			connect.WithClientOptions(opts...),
+		),
+		confirmMediaReady: connect.NewClient[v1.ConfirmMediaReadyRequest, v1.ConfirmMediaReadyResponse](
+			httpClient,
+			baseURL+MediaServiceConfirmMediaReadyProcedure,
+			connect.WithSchema(mediaServiceMethods.ByName("ConfirmMediaReady")),
 			connect.WithClientOptions(opts...),
 		),
 		listMedia: connect.NewClient[v1.ListMediaRequest, v1.ListMediaResponse](
@@ -90,16 +117,10 @@ func NewMediaServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(mediaServiceMethods.ByName("ListMedia")),
 			connect.WithClientOptions(opts...),
 		),
-		readMedia: connect.NewClient[v1.ReadMediaRequest, v1.ReadMediaResponse](
+		authorizeMediaRead: connect.NewClient[v1.AuthorizeMediaReadRequest, v1.AuthorizeMediaReadResponse](
 			httpClient,
-			baseURL+MediaServiceReadMediaProcedure,
-			connect.WithSchema(mediaServiceMethods.ByName("ReadMedia")),
-			connect.WithClientOptions(opts...),
-		),
-		getMediaDownloadUrl: connect.NewClient[v1.GetMediaDownloadUrlRequest, v1.GetMediaDownloadUrlResponse](
-			httpClient,
-			baseURL+MediaServiceGetMediaDownloadUrlProcedure,
-			connect.WithSchema(mediaServiceMethods.ByName("GetMediaDownloadUrl")),
+			baseURL+MediaServiceAuthorizeMediaReadProcedure,
+			connect.WithSchema(mediaServiceMethods.ByName("AuthorizeMediaRead")),
 			connect.WithClientOptions(opts...),
 		),
 		deleteMedia: connect.NewClient[v1.DeleteMediaRequest, v1.DeleteMediaResponse](
@@ -108,27 +129,46 @@ func NewMediaServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(mediaServiceMethods.ByName("DeleteMedia")),
 			connect.WithClientOptions(opts...),
 		),
+		isMediaReady: connect.NewClient[v1.IsMediaReadyRequest, v1.IsMediaReadyResponse](
+			httpClient,
+			baseURL+MediaServiceIsMediaReadyProcedure,
+			connect.WithSchema(mediaServiceMethods.ByName("IsMediaReady")),
+			connect.WithClientOptions(opts...),
+		),
+		hasMediaClaim: connect.NewClient[v1.HasMediaClaimRequest, v1.HasMediaClaimResponse](
+			httpClient,
+			baseURL+MediaServiceHasMediaClaimProcedure,
+			connect.WithSchema(mediaServiceMethods.ByName("HasMediaClaim")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // mediaServiceClient implements MediaServiceClient.
 type mediaServiceClient struct {
-	prepareUpload       *connect.Client[v1.PrepareUploadRequest, v1.PrepareUploadResponse]
-	completeUpload      *connect.Client[v1.CompleteUploadRequest, v1.CompleteUploadResponse]
+	reserveMedia        *connect.Client[v1.ReserveMediaRequest, v1.ReserveMediaResponse]
+	getMediaForComplete *connect.Client[v1.GetMediaForCompleteRequest, v1.GetMediaForCompleteResponse]
+	confirmMediaReady   *connect.Client[v1.ConfirmMediaReadyRequest, v1.ConfirmMediaReadyResponse]
 	listMedia           *connect.Client[v1.ListMediaRequest, v1.ListMediaResponse]
-	readMedia           *connect.Client[v1.ReadMediaRequest, v1.ReadMediaResponse]
-	getMediaDownloadUrl *connect.Client[v1.GetMediaDownloadUrlRequest, v1.GetMediaDownloadUrlResponse]
+	authorizeMediaRead  *connect.Client[v1.AuthorizeMediaReadRequest, v1.AuthorizeMediaReadResponse]
 	deleteMedia         *connect.Client[v1.DeleteMediaRequest, v1.DeleteMediaResponse]
+	isMediaReady        *connect.Client[v1.IsMediaReadyRequest, v1.IsMediaReadyResponse]
+	hasMediaClaim       *connect.Client[v1.HasMediaClaimRequest, v1.HasMediaClaimResponse]
 }
 
-// PrepareUpload calls timeline.v1.MediaService.PrepareUpload.
-func (c *mediaServiceClient) PrepareUpload(ctx context.Context, req *connect.Request[v1.PrepareUploadRequest]) (*connect.Response[v1.PrepareUploadResponse], error) {
-	return c.prepareUpload.CallUnary(ctx, req)
+// ReserveMedia calls timeline.v1.MediaService.ReserveMedia.
+func (c *mediaServiceClient) ReserveMedia(ctx context.Context, req *connect.Request[v1.ReserveMediaRequest]) (*connect.Response[v1.ReserveMediaResponse], error) {
+	return c.reserveMedia.CallUnary(ctx, req)
 }
 
-// CompleteUpload calls timeline.v1.MediaService.CompleteUpload.
-func (c *mediaServiceClient) CompleteUpload(ctx context.Context, req *connect.Request[v1.CompleteUploadRequest]) (*connect.Response[v1.CompleteUploadResponse], error) {
-	return c.completeUpload.CallUnary(ctx, req)
+// GetMediaForComplete calls timeline.v1.MediaService.GetMediaForComplete.
+func (c *mediaServiceClient) GetMediaForComplete(ctx context.Context, req *connect.Request[v1.GetMediaForCompleteRequest]) (*connect.Response[v1.GetMediaForCompleteResponse], error) {
+	return c.getMediaForComplete.CallUnary(ctx, req)
+}
+
+// ConfirmMediaReady calls timeline.v1.MediaService.ConfirmMediaReady.
+func (c *mediaServiceClient) ConfirmMediaReady(ctx context.Context, req *connect.Request[v1.ConfirmMediaReadyRequest]) (*connect.Response[v1.ConfirmMediaReadyResponse], error) {
+	return c.confirmMediaReady.CallUnary(ctx, req)
 }
 
 // ListMedia calls timeline.v1.MediaService.ListMedia.
@@ -136,14 +176,9 @@ func (c *mediaServiceClient) ListMedia(ctx context.Context, req *connect.Request
 	return c.listMedia.CallUnary(ctx, req)
 }
 
-// ReadMedia calls timeline.v1.MediaService.ReadMedia.
-func (c *mediaServiceClient) ReadMedia(ctx context.Context, req *connect.Request[v1.ReadMediaRequest]) (*connect.Response[v1.ReadMediaResponse], error) {
-	return c.readMedia.CallUnary(ctx, req)
-}
-
-// GetMediaDownloadUrl calls timeline.v1.MediaService.GetMediaDownloadUrl.
-func (c *mediaServiceClient) GetMediaDownloadUrl(ctx context.Context, req *connect.Request[v1.GetMediaDownloadUrlRequest]) (*connect.Response[v1.GetMediaDownloadUrlResponse], error) {
-	return c.getMediaDownloadUrl.CallUnary(ctx, req)
+// AuthorizeMediaRead calls timeline.v1.MediaService.AuthorizeMediaRead.
+func (c *mediaServiceClient) AuthorizeMediaRead(ctx context.Context, req *connect.Request[v1.AuthorizeMediaReadRequest]) (*connect.Response[v1.AuthorizeMediaReadResponse], error) {
+	return c.authorizeMediaRead.CallUnary(ctx, req)
 }
 
 // DeleteMedia calls timeline.v1.MediaService.DeleteMedia.
@@ -151,14 +186,38 @@ func (c *mediaServiceClient) DeleteMedia(ctx context.Context, req *connect.Reque
 	return c.deleteMedia.CallUnary(ctx, req)
 }
 
+// IsMediaReady calls timeline.v1.MediaService.IsMediaReady.
+func (c *mediaServiceClient) IsMediaReady(ctx context.Context, req *connect.Request[v1.IsMediaReadyRequest]) (*connect.Response[v1.IsMediaReadyResponse], error) {
+	return c.isMediaReady.CallUnary(ctx, req)
+}
+
+// HasMediaClaim calls timeline.v1.MediaService.HasMediaClaim.
+func (c *mediaServiceClient) HasMediaClaim(ctx context.Context, req *connect.Request[v1.HasMediaClaimRequest]) (*connect.Response[v1.HasMediaClaimResponse], error) {
+	return c.hasMediaClaim.CallUnary(ctx, req)
+}
+
 // MediaServiceHandler is an implementation of the timeline.v1.MediaService service.
 type MediaServiceHandler interface {
-	PrepareUpload(context.Context, *connect.Request[v1.PrepareUploadRequest]) (*connect.Response[v1.PrepareUploadResponse], error)
-	CompleteUpload(context.Context, *connect.Request[v1.CompleteUploadRequest]) (*connect.Response[v1.CompleteUploadResponse], error)
+	// ReserveMedia records a pending attachment for an entry the caller owns. file_ref is what the BFF
+	// got from filesrv.PrepareUpload; unused reservations expire at filesrv.
+	ReserveMedia(context.Context, *connect.Request[v1.ReserveMediaRequest]) (*connect.Response[v1.ReserveMediaResponse], error)
+	// GetMediaForComplete returns what the BFF needs to confirm the upload at filesrv. A ready
+	// attachment is returned as it is, so confirming twice is harmless.
+	GetMediaForComplete(context.Context, *connect.Request[v1.GetMediaForCompleteRequest]) (*connect.Response[v1.GetMediaForCompleteResponse], error)
+	// ConfirmMediaReady marks the attachment ready with the metadata filesrv produced. It is called only
+	// after filesrv holds the claim, so a ready row never points at a file that can be reclaimed.
+	ConfirmMediaReady(context.Context, *connect.Request[v1.ConfirmMediaReadyRequest]) (*connect.Response[v1.ConfirmMediaReadyResponse], error)
 	ListMedia(context.Context, *connect.Request[v1.ListMediaRequest]) (*connect.Response[v1.ListMediaResponse], error)
-	ReadMedia(context.Context, *connect.Request[v1.ReadMediaRequest]) (*connect.Response[v1.ReadMediaResponse], error)
-	GetMediaDownloadUrl(context.Context, *connect.Request[v1.GetMediaDownloadUrlRequest]) (*connect.Response[v1.GetMediaDownloadUrlResponse], error)
+	// AuthorizeMediaRead checks ownership and state (ready, entry not trashed) and returns the file_ref
+	// the BFF may ask filesrv to sign. Anything else is NOT_FOUND.
+	AuthorizeMediaRead(context.Context, *connect.Request[v1.AuthorizeMediaReadRequest]) (*connect.Response[v1.AuthorizeMediaReadResponse], error)
+	// DeleteMedia closes the attachment, records the immutable receipt and returns the claims the BFF must
+	// release at filesrv. A replay returns the releases again.
 	DeleteMedia(context.Context, *connect.Request[v1.DeleteMediaRequest]) (*connect.Response[v1.DeleteMediaResponse], error)
+	// IsMediaReady lets the BFF settle an upload it could not finish; it reveals nothing but the state.
+	IsMediaReady(context.Context, *connect.Request[v1.IsMediaReadyRequest]) (*connect.Response[v1.IsMediaReadyResponse], error)
+	// HasMediaClaim includes pending attachments and attachments in the recoverable trash.
+	HasMediaClaim(context.Context, *connect.Request[v1.HasMediaClaimRequest]) (*connect.Response[v1.HasMediaClaimResponse], error)
 }
 
 // NewMediaServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -168,16 +227,22 @@ type MediaServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewMediaServiceHandler(svc MediaServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	mediaServiceMethods := v1.File_timeline_v1_media_proto.Services().ByName("MediaService").Methods()
-	mediaServicePrepareUploadHandler := connect.NewUnaryHandler(
-		MediaServicePrepareUploadProcedure,
-		svc.PrepareUpload,
-		connect.WithSchema(mediaServiceMethods.ByName("PrepareUpload")),
+	mediaServiceReserveMediaHandler := connect.NewUnaryHandler(
+		MediaServiceReserveMediaProcedure,
+		svc.ReserveMedia,
+		connect.WithSchema(mediaServiceMethods.ByName("ReserveMedia")),
 		connect.WithHandlerOptions(opts...),
 	)
-	mediaServiceCompleteUploadHandler := connect.NewUnaryHandler(
-		MediaServiceCompleteUploadProcedure,
-		svc.CompleteUpload,
-		connect.WithSchema(mediaServiceMethods.ByName("CompleteUpload")),
+	mediaServiceGetMediaForCompleteHandler := connect.NewUnaryHandler(
+		MediaServiceGetMediaForCompleteProcedure,
+		svc.GetMediaForComplete,
+		connect.WithSchema(mediaServiceMethods.ByName("GetMediaForComplete")),
+		connect.WithHandlerOptions(opts...),
+	)
+	mediaServiceConfirmMediaReadyHandler := connect.NewUnaryHandler(
+		MediaServiceConfirmMediaReadyProcedure,
+		svc.ConfirmMediaReady,
+		connect.WithSchema(mediaServiceMethods.ByName("ConfirmMediaReady")),
 		connect.WithHandlerOptions(opts...),
 	)
 	mediaServiceListMediaHandler := connect.NewUnaryHandler(
@@ -186,16 +251,10 @@ func NewMediaServiceHandler(svc MediaServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(mediaServiceMethods.ByName("ListMedia")),
 		connect.WithHandlerOptions(opts...),
 	)
-	mediaServiceReadMediaHandler := connect.NewUnaryHandler(
-		MediaServiceReadMediaProcedure,
-		svc.ReadMedia,
-		connect.WithSchema(mediaServiceMethods.ByName("ReadMedia")),
-		connect.WithHandlerOptions(opts...),
-	)
-	mediaServiceGetMediaDownloadUrlHandler := connect.NewUnaryHandler(
-		MediaServiceGetMediaDownloadUrlProcedure,
-		svc.GetMediaDownloadUrl,
-		connect.WithSchema(mediaServiceMethods.ByName("GetMediaDownloadUrl")),
+	mediaServiceAuthorizeMediaReadHandler := connect.NewUnaryHandler(
+		MediaServiceAuthorizeMediaReadProcedure,
+		svc.AuthorizeMediaRead,
+		connect.WithSchema(mediaServiceMethods.ByName("AuthorizeMediaRead")),
 		connect.WithHandlerOptions(opts...),
 	)
 	mediaServiceDeleteMediaHandler := connect.NewUnaryHandler(
@@ -204,20 +263,36 @@ func NewMediaServiceHandler(svc MediaServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(mediaServiceMethods.ByName("DeleteMedia")),
 		connect.WithHandlerOptions(opts...),
 	)
+	mediaServiceIsMediaReadyHandler := connect.NewUnaryHandler(
+		MediaServiceIsMediaReadyProcedure,
+		svc.IsMediaReady,
+		connect.WithSchema(mediaServiceMethods.ByName("IsMediaReady")),
+		connect.WithHandlerOptions(opts...),
+	)
+	mediaServiceHasMediaClaimHandler := connect.NewUnaryHandler(
+		MediaServiceHasMediaClaimProcedure,
+		svc.HasMediaClaim,
+		connect.WithSchema(mediaServiceMethods.ByName("HasMediaClaim")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/timeline.v1.MediaService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case MediaServicePrepareUploadProcedure:
-			mediaServicePrepareUploadHandler.ServeHTTP(w, r)
-		case MediaServiceCompleteUploadProcedure:
-			mediaServiceCompleteUploadHandler.ServeHTTP(w, r)
+		case MediaServiceReserveMediaProcedure:
+			mediaServiceReserveMediaHandler.ServeHTTP(w, r)
+		case MediaServiceGetMediaForCompleteProcedure:
+			mediaServiceGetMediaForCompleteHandler.ServeHTTP(w, r)
+		case MediaServiceConfirmMediaReadyProcedure:
+			mediaServiceConfirmMediaReadyHandler.ServeHTTP(w, r)
 		case MediaServiceListMediaProcedure:
 			mediaServiceListMediaHandler.ServeHTTP(w, r)
-		case MediaServiceReadMediaProcedure:
-			mediaServiceReadMediaHandler.ServeHTTP(w, r)
-		case MediaServiceGetMediaDownloadUrlProcedure:
-			mediaServiceGetMediaDownloadUrlHandler.ServeHTTP(w, r)
+		case MediaServiceAuthorizeMediaReadProcedure:
+			mediaServiceAuthorizeMediaReadHandler.ServeHTTP(w, r)
 		case MediaServiceDeleteMediaProcedure:
 			mediaServiceDeleteMediaHandler.ServeHTTP(w, r)
+		case MediaServiceIsMediaReadyProcedure:
+			mediaServiceIsMediaReadyHandler.ServeHTTP(w, r)
+		case MediaServiceHasMediaClaimProcedure:
+			mediaServiceHasMediaClaimHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -227,26 +302,34 @@ func NewMediaServiceHandler(svc MediaServiceHandler, opts ...connect.HandlerOpti
 // UnimplementedMediaServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedMediaServiceHandler struct{}
 
-func (UnimplementedMediaServiceHandler) PrepareUpload(context.Context, *connect.Request[v1.PrepareUploadRequest]) (*connect.Response[v1.PrepareUploadResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("timeline.v1.MediaService.PrepareUpload is not implemented"))
+func (UnimplementedMediaServiceHandler) ReserveMedia(context.Context, *connect.Request[v1.ReserveMediaRequest]) (*connect.Response[v1.ReserveMediaResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("timeline.v1.MediaService.ReserveMedia is not implemented"))
 }
 
-func (UnimplementedMediaServiceHandler) CompleteUpload(context.Context, *connect.Request[v1.CompleteUploadRequest]) (*connect.Response[v1.CompleteUploadResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("timeline.v1.MediaService.CompleteUpload is not implemented"))
+func (UnimplementedMediaServiceHandler) GetMediaForComplete(context.Context, *connect.Request[v1.GetMediaForCompleteRequest]) (*connect.Response[v1.GetMediaForCompleteResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("timeline.v1.MediaService.GetMediaForComplete is not implemented"))
+}
+
+func (UnimplementedMediaServiceHandler) ConfirmMediaReady(context.Context, *connect.Request[v1.ConfirmMediaReadyRequest]) (*connect.Response[v1.ConfirmMediaReadyResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("timeline.v1.MediaService.ConfirmMediaReady is not implemented"))
 }
 
 func (UnimplementedMediaServiceHandler) ListMedia(context.Context, *connect.Request[v1.ListMediaRequest]) (*connect.Response[v1.ListMediaResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("timeline.v1.MediaService.ListMedia is not implemented"))
 }
 
-func (UnimplementedMediaServiceHandler) ReadMedia(context.Context, *connect.Request[v1.ReadMediaRequest]) (*connect.Response[v1.ReadMediaResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("timeline.v1.MediaService.ReadMedia is not implemented"))
-}
-
-func (UnimplementedMediaServiceHandler) GetMediaDownloadUrl(context.Context, *connect.Request[v1.GetMediaDownloadUrlRequest]) (*connect.Response[v1.GetMediaDownloadUrlResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("timeline.v1.MediaService.GetMediaDownloadUrl is not implemented"))
+func (UnimplementedMediaServiceHandler) AuthorizeMediaRead(context.Context, *connect.Request[v1.AuthorizeMediaReadRequest]) (*connect.Response[v1.AuthorizeMediaReadResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("timeline.v1.MediaService.AuthorizeMediaRead is not implemented"))
 }
 
 func (UnimplementedMediaServiceHandler) DeleteMedia(context.Context, *connect.Request[v1.DeleteMediaRequest]) (*connect.Response[v1.DeleteMediaResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("timeline.v1.MediaService.DeleteMedia is not implemented"))
+}
+
+func (UnimplementedMediaServiceHandler) IsMediaReady(context.Context, *connect.Request[v1.IsMediaReadyRequest]) (*connect.Response[v1.IsMediaReadyResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("timeline.v1.MediaService.IsMediaReady is not implemented"))
+}
+
+func (UnimplementedMediaServiceHandler) HasMediaClaim(context.Context, *connect.Request[v1.HasMediaClaimRequest]) (*connect.Response[v1.HasMediaClaimResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("timeline.v1.MediaService.HasMediaClaim is not implemented"))
 }

@@ -13,16 +13,27 @@ timeline_config=$root/config.timeline.example.yaml
 grep -qx 'db_store: timeline' "$timeline_config"
 grep -qx '    timeline:' "$timeline_config"
 grep -qF 'public_key_file: dev-secrets/bff.pub' "$timeline_config"
-grep -qF 's3_store: timeline' "$timeline_config"
-grep -qF 'bucket: timeline' "$timeline_config"
+# Timeline holds no object storage: attachments are file_ref values and the bytes live in filesrv.
+if grep -qiE 's3|bucket|storage:' "$timeline_config"; then
+	printf '%s\n' "config.timeline.example.yaml: Timeline has no storage settings; only filesrv holds S3" >&2
+	exit 1
+fi
 
 stack=$root/deploy/compose.stack.example.yaml
 grep -qF 'image: ghcr.io/kongken/mono-timeline:main' "$stack"
 grep -qF 'image: ghcr.io/kongken/mono-timeline-web:main' "$stack"
 grep -qF 'test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9000/health/ready >/dev/null"]' "$stack"
-grep -qF 's3-init:' "$stack"
-grep -qF 's3-init: { condition: service_completed_successfully }' "$stack"
+# filesrv is the only service with the bucket: its one-off init job creates it before filesrv starts, and
+# neither Timeline nor Tripmap depends on S3 or carries a storage init of its own.
+grep -qF 'image: ghcr.io/kongken/mono-filesrv:main' "$stack"
+grep -qF 'filesrv-init:' "$stack"
+grep -qF 'filesrv-init: { condition: service_completed_successfully }' "$stack"
+grep -qF 'entrypoint: ["/storage-init"]' "$stack"
 grep -qF 's3: { condition: service_healthy }' "$stack"
+if grep -qF 's3-init' "$stack"; then
+	printf '%s\n' "compose.stack.example.yaml: the bucket belongs to filesrv-init, not an s3-init for a business service" >&2
+	exit 1
+fi
 grep -qF '      - s3-data:/data' "$stack"
 grep -qF '  s3-data:' "$stack"
 

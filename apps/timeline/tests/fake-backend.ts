@@ -36,7 +36,7 @@ export type MediaJson = {
   contentType: string;
   sizeBytes: string;
   status: string;
-  /** What the upload PUT carried, base64: ReadMedia answers with it, so a preview has bytes to show. */
+  /** What the upload PUT carried, base64: the signed read address serves it, so a preview has bytes to show. */
   body?: string;
 };
 
@@ -200,7 +200,8 @@ export async function fakeBackend(page: Page, opts: { signedIn?: boolean; entrie
       if (denied) return denied;
       const row = state.media.find((candidate) => candidate.mediaRef === body.mediaRef && candidate.status === "ready");
       if (!row || row.body === undefined) return failure(404, "not_found", "media not found");
-      return { body: { data: row.body, contentType: row.contentType, filename: row.filename } };
+      // A short-lived signed address on the object store, never the bytes themselves.
+      return { body: { url: `${state.origin}/object/${row.mediaRef}?signature=read`, contentType: row.contentType, filename: row.filename, expiresAt: new Date(Date.now() + 300_000).toISOString() } };
     },
     "bff.timeline.v1.MediaService/DeleteMedia": (body) => {
       const denied = unauth();
@@ -264,6 +265,18 @@ export async function fakeBackend(page: Page, opts: { signedIn?: boolean; entrie
   await page.route("**/api/**", (route) => answer(route));
   // The object store: a presigned PUT, on the same origin here. Nothing else is served from it.
   await page.route("**/upload/**", (route) => upload(route));
+  // ...and the presigned GET that ReadMedia hands out.
+  await page.route("**/object/**", (route) => objectRead(route));
+
+  async function objectRead(route: Route) {
+    const ref = new URL(route.request().url()).pathname.split("/").pop() ?? "";
+    const row = state.media.find((candidate) => candidate.mediaRef === ref && candidate.status === "ready");
+    if (row?.body === undefined) {
+      await route.fulfill({ status: 404, body: "not found" });
+      return;
+    }
+    await route.fulfill({ status: 200, contentType: row.contentType, body: Buffer.from(row.body, "base64") });
+  }
 
   async function upload(route: Route) {
     const request = route.request();

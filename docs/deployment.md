@@ -17,7 +17,9 @@
                                                                                               │     └─ 邮件厂商（出站 HTTPS / SMTP）
                                                                                               ├─ TLS gRPC ──► tripmap :18083（内网）
                                                                                               │     ├─ PostgreSQL（业务）
-                                                                                              │     ├─ Redis
+                                                                                              │     └─ Redis（照片只保存 file_ref）
+                                                                                              ├─ TLS gRPC ──► filesrv :18091（内网，唯一持有 S3）
+                                                                                              │     ├─ PostgreSQL（filesrv 独占库）
                                                                                               │     └─ S3
                                                                                               └─ TLS gRPC ──► metro :18085（可选）
 ```
@@ -29,7 +31,7 @@
 
 ## 配置来源
 
-BFF、tripmap、usersrv 镜像及 Compose 示例默认使用文件模式。使用 Consul KV 时，覆盖各服务的 `BUTTERFLY_CONFIG_TYPE=consul`，设置进程可访问的 `BUTTERFLY_CONFIG_CONSUL_ADDRESS`，并按需设置 `BUTTERFLY_NAMESPACE`（默认 `apps`）。例如前缀为 `kongken/prod` 时，分别在 `kongken/prod/bff`、`kongken/prod/tripmap` 保存完整 YAML 配置；无需 `.yaml` 后缀或按字段拆 key。
+BFF、tripmap、usersrv、filesrv 镜像及 Compose 示例默认使用文件模式。使用 Consul KV 时，覆盖各服务的 `BUTTERFLY_CONFIG_TYPE=consul`，设置进程可访问的 `BUTTERFLY_CONFIG_CONSUL_ADDRESS`，并按需设置 `BUTTERFLY_NAMESPACE`（默认 `apps`）。例如前缀为 `kongken/prod` 时，分别在 `kongken/prod/bff`、`kongken/prod/tripmap` 保存完整 YAML 配置；无需 `.yaml` 后缀或按字段拆 key。
 
 `BUTTERFLY_CONFIG_CONSUL_NAMESPACE` 是 Consul API Namespace，不控制 KV 路径前缀。Consul 模式忽略 `BUTTERFLY_CONFIG_FILE_PATH`，但证书和签名密钥文件仍需挂载；配置变化后重启对应服务。环境变量、示例与工具限制见 [Consul 配置与路径前缀](backend.md#consul-配置与路径前缀)。
 
@@ -99,9 +101,10 @@ Ed25519 私钥 / 公钥在 `tls` 与 `h2c` 两种内部传输下**都必需**：
 | 探针 | 位置 | 依赖 |
 | --- | --- | --- |
 | `GET /ping` | BFF、tripmap、usersrv、metro | 进程存活 |
-| `GET /readyz` | tripmap | `postgres`、`redis`、`s3`（各 2 秒超时） |
+| `GET /readyz` | tripmap | `postgres`、`redis`（各 2 秒超时；不再探测 S3） |
+| `GET /readyz` | filesrv | `postgres`、`s3`（bucket 可达） |
 | `GET /readyz` | usersrv | `postgres`、`redis`、`worker`（后台清理的本地状态；不探测邮件厂商） |
-| `GET /readyz` | BFF | 各 upstream HTTP `/readyz`（如 `tripmap`）、`bff_postgres`、`bff_redis`、各服务 **`{name}_grpc`**（按该上游的传输 tls / h2c，用签名凭证调用 `SystemService/GetStatus`） |
+| `GET /readyz` | BFF | 各 upstream HTTP `/readyz`（如 `tripmap`）、`bff_postgres`、`bff_redis`、各服务 **`{name}_grpc`**（含 `filesrv_grpc`；按该上游的传输 tls / h2c，用签名凭证调用 `SystemService/GetStatus`） |
 
 BFF 启动**不要求**下游已就绪（usersrv 未就绪时登录、注册与每个需要登录的请求失败）；编排系统应使用 BFF `/readyz` 作为对外就绪门。前端 `/healthz` 仅表示静态文件服务。
 
@@ -230,12 +233,24 @@ OzID（`apps/ozid`，镜像 `ozid-web`）是纯静态站点，没有同源 `/api
 
 运维仍须自行确认真实 DNS、证书、来源地址与 CDN 链路、邮件厂商；本阶段不自动部署，也不清理任何数据。
 
+## filesrv 的部署
+
+filesrv 是内部文件服务（[ADR 0003](adr/0003-filesrv-internal-file-service.md)）：**唯一**持有 S3 配置与凭据、唯一读写 bucket 的服务；tripmap 与 timeline 只保存不透明的 `file_ref`，没有 `storage`、`s3` 配置。它只信任 BFF 签发的 audience 为 `filesrv` 的 Ed25519 凭证，不调用任何其他服务，不得暴露到公网。镜像 `ghcr.io/kongken/mono-filesrv`（`deploy/filesrv/Dockerfile`，入口 `/filesrv`，一次性命令 `/storage-init`，容器内 HTTP 18090、gRPC 18091，配置挂载为 `/config/config.yaml`）。BFF 没有它无法存取任何照片或附件，因此是必需上游。
+
+1. **独立数据库。** 创建数据库 `filesrv`（Compose 示例的 `deploy/postgres/init-databases.sql` 在空数据目录首次启动时创建；已有数据目录须手动创建）。
+2. **配置。** 复制 `config.filesrv.example.yaml`：`store.db.filesrv`、`store.s3.files`（endpoint、bucket、凭据）、`storage.key_prefix`（可选，`storage-init` 的生命周期规则使用同一个前缀）、`internal_auth.trusted_keys`（只放 BFF 公钥）。各命名空间（`tripmap`、`timeline`）的大小上限、每小时预留数、上传窗口与下载链接时长有内置默认值，可用 `namespaces` 覆盖。生产使用 `grpc.transport: tls` 并关闭 `auto_migrate`。
+3. **迁移。** 先对 `filesrv` 库按顺序应用 `migrations/filesrv/`（`atlas.sum` 校验）；共享的 Timeline/Tripmap 库另按[共享迁移](backend.md#timeline-与-tripmap-共享迁移)执行，其中两个 `file_refs` 迁移在媒体表仍有行时会拒绝执行，**必须在没有附件数据（或已确认清空）时执行**。
+4. **bucket。** 服务从不创建 bucket。运行镜像里的 `/storage-init -config … -media-cors-origins <前端 origin 列表> -media-staging-lifecycle` 创建 bucket、允许前端跨域 PUT 和 GET，并配置 staging 前缀过期。已部署的桶需重新运行以更新 CORS。山海足迹分享页还需要在 tripmap 配置 `share.file_origin`（S3/对象域名的 origin），以便 CSP 放行照片。
+5. **BFF 配置。** `upstreams.filesrv`（HTTP `/readyz`）与 `grpc.services.filesrv`，`auth.account_cleanup` 末尾加 `filesrv`；注销时 filesrv 先在事务里删除该账号全部文件行并入清理队列，对象由它的后台任务稍后物理删除，所以 S3 临时不可用不会卡住注销。
+6. **上线顺序与回滚。** `filesrv` 库迁移 → `storage-init` → filesrv → 共享库迁移 → BFF（新配置）→ tripmap / timeline → 前端。BFF 的 `file_release_outbox` 迁移（`migrations/bff/`）随 BFF 先应用。没有双读或兼容层：旧版 tripmap/timeline 不认识 `file_ref`，不能与新迁移后的库同时运行；回滚只能整体回到旧版本与旧库备份。
+7. **验收。** BFF `/readyz` 中 `filesrv` 与 `filesrv_grpc` 就绪；走一遍山海足迹上传、读取、删除与 Timeline 附件上传、读取；注销账号后确认 filesrv 库里该用户的文件行已删除、清理队列在几分钟内排空。CI 的 `make test-integration` 在真实 S3 上覆盖 filesrv 与整链（`FILESRV_TEST_S3_*`）。
+
 ## Timeline 的部署
 
 Timeline 是独立的 gRPC 服务，但生产中与 Tripmap **共用同一个 PostgreSQL database**（拓扑与原因见 [Timeline 与 Tripmap 共享迁移](backend.md#timeline-与-tripmap-共享迁移)）；本地开发可以让 Timeline 自己建库。Compose 示例提供 `timeline`（`18088/18089`，仅内网）与 `timeline-web`（Nginx SPA）；边缘 Caddy 用 `timeline.example.com` 提供 SPA，`/mcp/timeline` 转发到 BFF。公开 API 地址固定为 `https://api.example.com`，OzID 地址为 `https://id.example.com`，这些是保留示例值，私有部署应整体替换。
 
 1. 数据库：Timeline 的 `db_store` 与 Tripmap 指向同一个库（`tripmap`）。复制 `config.timeline.example.yaml` 为 `config.timeline.yaml`，把 `store.db.timeline` 的 `db_name` 改成 Tripmap 的库名并把连接凭据替换为 Secret，生产关闭 `auto_migrate`。迁移不要按目录分别执行：停写并备份后，对该库运行 `go run ./cmd/migrate-shared -check …` 再正式执行（识别已有 Tripmap 数据与独立 Timeline 库，不会重放 baseline；已有独立 `timeline` 库的数据用 `-timeline-source-dsn` 并入，见[共享迁移](backend.md#timeline-与-tripmap-共享迁移)）。迁移始终是显式步骤，服务启动不会代替它。
-2. 将 BFF 配置的 `upstreams.timeline` 指向 `timeline:18088`，`grpc.services.timeline.address` 指向 `timeline:18089`，并保留 `auth.account_cleanup: [tripmap, metro, timeline]`。`cors_allowed_origins` 必须包含 `https://timeline.example.com`，`navigation.apps.timeline` 使用该 origin 与 `paths: ["/", "/trash"]`；`navigation.api_origin` 为 `https://api.example.com`。Timeline 配置中的 `internal_auth.trusted_keys[].public_key_file` 必须挂载 BFF 的公钥。
+2. 将 BFF 配置的 `upstreams.timeline` 指向 `timeline:18088`，`grpc.services.timeline.address` 指向 `timeline:18089`，并保留 `auth.account_cleanup: [tripmap, metro, timeline, filesrv]`。`cors_allowed_origins` 必须包含 `https://timeline.example.com`，`navigation.apps.timeline` 使用该 origin 与 `paths: ["/", "/trash"]`；`navigation.api_origin` 为 `https://api.example.com`。Timeline 配置中的 `internal_auth.trusted_keys[].public_key_file` 必须挂载 BFF 的公钥。
 3. 用 `deploy/timeline/Dockerfile` 构建服务镜像，用 `deploy/timeline-web/Dockerfile` 构建前端镜像：`docker build -f deploy/timeline-web/Dockerfile --build-arg VITE_API_BASE_URL=https://api.example.com/api --build-arg VITE_OZID_ORIGIN=https://id.example.com .` 两个变量都是必需的，缺失或地址格式错误会使构建失败。发布工作流的 `timeline` 与 `timeline-web` 条目使用相同的保留地址执行构建检查。前端也可以托管在 Cloudflare Pages：和其他前端一样，根目录留空、构建命令 `npm run build:timeline`、输出目录 `apps/timeline/dist`，两个变量同样必需且写在那个项目的变量里（按 Production/Preview 分套，见 [monorepo 的 Pages 设置](monorepo.md#timeline)）。
 4. 在 BFF 上线前设置生产 `auth.cookie_secure: true`，并确认页面、API、OzID 使用 HTTPS 且处于同一 schemeful site。Caddy 必须覆盖/追加 `X-Real-IP`、`X-Forwarded-For` 和 `X-Forwarded-Proto`；Bearer MCP 请求不写访问日志，`/mcp/timeline` 的请求体限制为 2 MiB。
 

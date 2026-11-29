@@ -46,17 +46,22 @@ import (
 	"github.com/kongken/mono/internal/bff/navigation"
 	"github.com/kongken/mono/internal/bff/session"
 	bfftestutil "github.com/kongken/mono/internal/bff/testutil"
+	filesrvapp "github.com/kongken/mono/internal/filesrv/app"
+	filesrvconfig "github.com/kongken/mono/internal/filesrv/config"
+	filesrvent "github.com/kongken/mono/internal/filesrv/ent"
+	filesrvfiles "github.com/kongken/mono/internal/filesrv/files"
+	filesrvtestutil "github.com/kongken/mono/internal/filesrv/testutil"
 	metroapp "github.com/kongken/mono/internal/metro/app"
 	metroconfig "github.com/kongken/mono/internal/metro/config"
 	metroent "github.com/kongken/mono/internal/metro/ent"
 	metrotestutil "github.com/kongken/mono/internal/metro/testutil"
+	"github.com/kongken/mono/internal/platform/blobstore"
 	"github.com/kongken/mono/internal/platform/grpcx"
 	"github.com/kongken/mono/internal/platform/health"
 	"github.com/kongken/mono/internal/platform/rpcauth"
 	"github.com/kongken/mono/internal/platform/servicetoken"
 	"github.com/kongken/mono/internal/platform/testkit"
 	tripmapapp "github.com/kongken/mono/internal/tripmap/app"
-	"github.com/kongken/mono/internal/tripmap/blobstore"
 	tripmapconfig "github.com/kongken/mono/internal/tripmap/config"
 	tripmapent "github.com/kongken/mono/internal/tripmap/ent"
 	"github.com/kongken/mono/internal/tripmap/regions"
@@ -100,6 +105,12 @@ type ChainHarness struct {
 	Accounts     *usersrvaccount.Service
 	Inbox        *Inbox
 	usersrvFault *usersrvFault
+
+	// Filesrv is the real file service; FileBlobs is its object store (in memory unless the test passed
+	// another filesrvfiles.Store) and FilesDB its database.
+	Filesrv   *filesrvapp.Handlers
+	FilesDB   *filesrvent.Client
+	FileBlobs filesrvfiles.Store
 
 	// Metro and MetroDB are set when the harness was built with ChainMetro.
 	Metro   *metroapp.Handlers
@@ -162,13 +173,16 @@ type ChainMetro struct{}
 // injecting faults.
 type ChainMetroUnary []grpc.UnaryServerInterceptor
 
+// ChainFilesrvUnary adds server interceptors to filesrv (after authentication), for injecting faults.
+type ChainFilesrvUnary []grpc.UnaryServerInterceptor
+
 // ChainTransport selects the internal gRPC transport of a harness ("tls" or
 // "h2c"). Without it the harness uses TRIPMAP_TEST_GRPC_TRANSPORT, then tls, so
 // the whole suite can be rerun over h2c.
 type ChainTransport string
 
 // NewChainHarness builds the full stack or skips when storage env is unset.
-// Optional extras: ChainUsersrvLimits, func(*tripmapconfig.AppConfig), blobstore.Store,
+// Optional extras: ChainUsersrvLimits, func(*tripmapconfig.AppConfig), filesrvfiles.Store (the file service's object store),
 // ChainHTTPOptions, ChainTransport, []grpc.UnaryServerInterceptor.
 func NewChainHarness(t *testing.T, extras ...any) *ChainHarness {
 	t.Helper()
@@ -178,8 +192,9 @@ func NewChainHarness(t *testing.T, extras ...any) *ChainHarness {
 	var tripUnary []grpc.UnaryServerInterceptor
 	withMetro := false
 	var metroUnary []grpc.UnaryServerInterceptor
+	var filesUnary []grpc.UnaryServerInterceptor
 	transport := os.Getenv("TRIPMAP_TEST_GRPC_TRANSPORT")
-	blob := blobstore.Store(noopBlobs{})
+	var fileStore filesrvfiles.Store = blobstore.NewMemory()
 	for _, e := range extras {
 		switch v := e.(type) {
 		case ChainHTTPOptions:
@@ -190,13 +205,15 @@ func NewChainHarness(t *testing.T, extras ...any) *ChainHarness {
 			withMetro = true
 		case ChainMetroUnary:
 			metroUnary = v
+		case ChainFilesrvUnary:
+			filesUnary = v
 		case ChainUsersrvLimits:
 			usersrvLimit = usersrvapplication.Limits(v)
 		case func(*tripmapconfig.AppConfig):
 			mutate = append(mutate, v)
-		case blobstore.Store:
+		case filesrvfiles.Store:
 			if v != nil {
-				blob = v
+				fileStore = v
 			}
 		case []grpc.UnaryServerInterceptor:
 			tripUnary = v
@@ -243,11 +260,10 @@ func NewChainHarness(t *testing.T, extras ...any) *ChainHarness {
 		h.Tripmap.SetGRPCTestUnaryInterceptors(tripUnary...)
 	}
 	h.Tripmap.SetResources(&tripmapapp.Resources{
-		DB: tripDB, Redis: tripRedis, Blobs: blob, KeyPrefix: tripPrefix,
+		DB: tripDB, Redis: tripRedis, KeyPrefix: tripPrefix,
 		Health: health.New(
 			health.Probe{Name: "postgres", Check: func(ctx context.Context) error { _, err := tripDB.User.Query().Exist(ctx); return err }},
 			health.Probe{Name: "redis", Check: func(ctx context.Context) error { return tripRedis.Ping(ctx).Err() }},
-			health.Probe{Name: "s3", Check: func(context.Context) error { return nil }},
 		),
 	})
 	if err := h.Tripmap.StartGRPC(); err != nil {
@@ -314,11 +330,48 @@ func NewChainHarness(t *testing.T, extras ...any) *ChainHarness {
 	usersrvSrv := httptest.NewServer(usersrvHTTP)
 	t.Cleanup(usersrvSrv.Close)
 
+	// filesrv: the real file service over its own PostgreSQL schema and an in-memory object store.
+	h.FileBlobs = fileStore
+	h.FilesDB = filesrvtestutil.DB(t)
+	filesGRPC := grpcx.ServerConfig{Transport: transport, Listen: "127.0.0.1:0"}
+	if transport == "tls" {
+		tls := ca.Issue(t, "filesrv.internal")
+		filesGRPC.CertFile, filesGRPC.KeyFile = tls.CertFile, tls.KeyFile
+	}
+	filesCfg := &filesrvconfig.AppConfig{
+		GRPC:         filesGRPC,
+		InternalAuth: servicetoken.VerifyConfig{Issuer: issuer, Audience: "filesrv", TrustedKeys: []servicetoken.TrustedKey{{KID: "k1", PublicKeyFile: keys.PublicFile}}},
+	}
+	filesSvcCfg, err := filesCfg.ServiceConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.Filesrv = filesrvapp.New(filesCfg)
+	if len(filesUnary) > 0 {
+		h.Filesrv.SetGRPCTestUnaryInterceptors(filesUnary...)
+	}
+	h.Filesrv.SetResources(&filesrvapp.Resources{
+		DB: h.FilesDB, Blobs: h.FileBlobs, Files: filesrvfiles.New(h.FilesDB, h.FileBlobs, filesSvcCfg),
+		Health: health.New(
+			health.Probe{Name: "postgres", Check: func(ctx context.Context) error { _, err := h.FilesDB.File.Query().Exist(ctx); return err }},
+			health.Probe{Name: "s3", Check: h.FileBlobs.Check},
+		),
+	})
+	if err = h.Filesrv.StartGRPC(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = h.Filesrv.Shutdown() })
+	filesHTTP := gin.New()
+	h.Filesrv.Routes(filesHTTP)
+	filesSrv := httptest.NewServer(filesHTTP)
+	t.Cleanup(filesSrv.Close)
+
 	bffCfg := &bffconfig.Config{
-		Upstreams:    map[string]string{"usersrv": usersrvSrv.URL, "tripmap": tripSrv.URL},
+		Upstreams:    map[string]string{"usersrv": usersrvSrv.URL, "filesrv": filesSrv.URL, "tripmap": tripSrv.URL},
 		InternalAuth: bffconfig.InternalAuth{Issuer: issuer, KID: "k1", PrivateKeyFile: keys.PrivateFile},
 		GRPC: bffconfig.GRPCConfig{CAFile: ca.CAFile, Services: map[string]bffconfig.GRPCService{
 			"usersrv": {Address: h.Usersrv.GRPCAddr(), ServerName: "usersrv.internal"},
+			"filesrv": {Address: h.Filesrv.GRPCAddr(), ServerName: "filesrv.internal"},
 			"tripmap": {Address: h.Tripmap.GRPCAddr(), ServerName: "tripmap.internal"},
 		}},
 		Auth: bffconfig.AuthConfig{CookieSecure: false},
@@ -326,6 +379,7 @@ func NewChainHarness(t *testing.T, extras ...any) *ChainHarness {
 	if transport == "h2c" {
 		bffCfg.GRPC = bffconfig.GRPCConfig{Services: map[string]bffconfig.GRPCService{
 			"usersrv": {Address: h.Usersrv.GRPCAddr(), Transport: "h2c"},
+			"filesrv": {Address: h.Filesrv.GRPCAddr(), Transport: "h2c"},
 			"tripmap": {Address: h.Tripmap.GRPCAddr(), Transport: "h2c"},
 		}}
 	}
@@ -348,7 +402,7 @@ func NewChainHarness(t *testing.T, extras ...any) *ChainHarness {
 			}}),
 		})
 		h.Metro.SetGRPCTestUnaryInterceptors(metroUnary...)
-		bffCfg.Auth.AccountCleanup = []string{"tripmap", "metro"}
+		bffCfg.Auth.AccountCleanup = []string{"tripmap", "metro", "filesrv"}
 		if err := h.Metro.StartGRPC(); err != nil {
 			t.Fatal(err)
 		}

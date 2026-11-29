@@ -2,6 +2,8 @@
 
 **状态：草案 v5（按 KON-105 四轮独立 Review 返修），基于 KON-99 已接受实现 `8c5a51592f2a34504828295e967b75d357e07761` 与 delivery branch head `c9cf283`；供后续评审和实现票使用。返修范围见 §1.4。**
 
+> **修订（[ADR 0003](0003-filesrv-internal-file-service.md)，已实施）：** 本文中由 Timeline 直接管理对象存储的部分已被 `filesrv` 取代：`timeline_media_objects` 不再有 `object_key`、`thumbnail_key`、`upload_key`，只保存不透明的 `file_ref`；预签名上传、内容校验与图片处理、签名读取地址和物理清理队列（原 `timeline_cleanup_objects`）都在 `filesrv`；Timeline 没有存储配置、AWS SDK 和自己的清理队列；BFF 编排 PrepareUpload/CompleteUpload/读取/删除，删除回执携带需要释放的 `file_ref`，由 BFF 的 `file_release_outbox` 投递。**下文凡是涉及对象 key、对象存储客户端、Timeline 清理队列和 Timeline 自己签发上传/下载地址的描述按此理解；领域引用（`entry_ref`/`media_ref`）、`revision`、`timeline_mutations` 同事务回执与 CHECK 约束、脱敏规则、MCP 边界保持不变。**
+
 本文是 Timeline 附件服务与 Timeline MCP BFF 的唯一边界草案。它补充现有文字记录闭环，不修改 KON-99 已接受的记录实现，也不在本票启动附件或 MCP 实现。
 
 ## 决策摘要

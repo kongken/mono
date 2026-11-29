@@ -53,6 +53,7 @@ type MediaServiceClient interface {
 	PrepareUpload(context.Context, *connect.Request[v1.PrepareUploadRequest]) (*connect.Response[v1.PrepareUploadResponse], error)
 	CompleteUpload(context.Context, *connect.Request[v1.CompleteUploadRequest]) (*connect.Response[v1.CompleteUploadResponse], error)
 	ListMedia(context.Context, *connect.Request[v1.ListMediaRequest]) (*connect.Response[v1.ListMediaResponse], error)
+	// ReadMedia answers with a short-lived signed address, never the bytes: the browser reads the object store directly.
 	ReadMedia(context.Context, *connect.Request[v1.ReadMediaRequest]) (*connect.Response[v1.ReadMediaResponse], error)
 	DeleteMedia(context.Context, *connect.Request[v1.DeleteMediaRequest]) (*connect.Response[v1.DeleteMediaResponse], error)
 }
@@ -140,6 +141,7 @@ type MediaServiceHandler interface {
 	PrepareUpload(context.Context, *connect.Request[v1.PrepareUploadRequest]) (*connect.Response[v1.PrepareUploadResponse], error)
 	CompleteUpload(context.Context, *connect.Request[v1.CompleteUploadRequest]) (*connect.Response[v1.CompleteUploadResponse], error)
 	ListMedia(context.Context, *connect.Request[v1.ListMediaRequest]) (*connect.Response[v1.ListMediaResponse], error)
+	// ReadMedia answers with a short-lived signed address, never the bytes: the browser reads the object store directly.
 	ReadMedia(context.Context, *connect.Request[v1.ReadMediaRequest]) (*connect.Response[v1.ReadMediaResponse], error)
 	DeleteMedia(context.Context, *connect.Request[v1.DeleteMediaRequest]) (*connect.Response[v1.DeleteMediaResponse], error)
 }

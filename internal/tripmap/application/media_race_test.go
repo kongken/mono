@@ -12,12 +12,11 @@ func TestDeleteMediaMutationReceiptReplayAndConflict(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	userID := e.register("media_mutation_race")
-	e.store.Blobs = &mediaMemory{files: map[string][]byte{}}
 	m := e.store.DB.MediaObject.Create().
 		SetID("media-race-1").SetPublicRef("med_0123456789abcdef0123456789").
 		SetEntryPublicRef("ent_0123456789abcdef0123456789").SetUserID(userID).
 		SetRegionCode("330100").SetFilename("race.png").SetContentType("image/png").
-		SetSizeBytes(1).SetRevision(1).SetObjectKey("race/object").SaveX(ctx)
+		SetSizeBytes(1).SetRevision(1).SetFileRef("fil_0123456789abcdef0123456789").SaveX(ctx)
 	first, err := e.media.DeleteMedia(ctx, bearer(userID, &tripmapv1.DeleteMediaRequest{
 		MediaRef: m.PublicRef, MutationId: "mutation-race-1",
 	}))

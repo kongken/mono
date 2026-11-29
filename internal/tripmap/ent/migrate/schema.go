@@ -165,25 +165,6 @@ var (
 			},
 		},
 	}
-	// MediaCleanupsColumns holds the columns for the "media_cleanups" table.
-	MediaCleanupsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeString},
-		{Name: "object_key", Type: field.TypeString, Unique: true},
-		{Name: "delete_after", Type: field.TypeTime},
-	}
-	// MediaCleanupsTable holds the schema information for the "media_cleanups" table.
-	MediaCleanupsTable = &schema.Table{
-		Name:       "media_cleanups",
-		Columns:    MediaCleanupsColumns,
-		PrimaryKey: []*schema.Column{MediaCleanupsColumns[0]},
-		Indexes: []*schema.Index{
-			{
-				Name:    "mediacleanup_delete_after",
-				Unique:  false,
-				Columns: []*schema.Column{MediaCleanupsColumns[2]},
-			},
-		},
-	}
 	// MediaDeleteReceiptsColumns holds the columns for the "media_delete_receipts" table.
 	MediaDeleteReceiptsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -218,7 +199,7 @@ var (
 		{Name: "id", Type: field.TypeString},
 		{Name: "public_ref", Type: field.TypeString},
 		{Name: "entry_public_ref", Type: field.TypeString},
-		{Name: "object_key", Type: field.TypeString, Unique: true},
+		{Name: "file_ref", Type: field.TypeString},
 		{Name: "content_type", Type: field.TypeString},
 		{Name: "size_bytes", Type: field.TypeInt64},
 		{Name: "revision", Type: field.TypeInt64, Default: 1},
@@ -227,8 +208,6 @@ var (
 		{Name: "filename", Type: field.TypeString, Default: ""},
 		{Name: "upload_id", Type: field.TypeString, Default: ""},
 		{Name: "request_hash", Type: field.TypeString, Default: ""},
-		{Name: "upload_key", Type: field.TypeString, Default: ""},
-		{Name: "thumbnail_key", Type: field.TypeString, Default: ""},
 		{Name: "upload_expires_at", Type: field.TypeTime, Nullable: true},
 		{Name: "width", Type: field.TypeInt, Default: 0},
 		{Name: "height", Type: field.TypeInt, Default: 0},
@@ -245,7 +224,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "media_objects_users_media_objects",
-				Columns:    []*schema.Column{MediaObjectsColumns[20]},
+				Columns:    []*schema.Column{MediaObjectsColumns[18]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -254,17 +233,17 @@ var (
 			{
 				Name:    "mediaobject_user_id_region_code",
 				Unique:  false,
-				Columns: []*schema.Column{MediaObjectsColumns[20], MediaObjectsColumns[8]},
+				Columns: []*schema.Column{MediaObjectsColumns[18], MediaObjectsColumns[8]},
 			},
 			{
 				Name:    "mediaobject_user_id_trip_id",
 				Unique:  false,
-				Columns: []*schema.Column{MediaObjectsColumns[20], MediaObjectsColumns[17]},
+				Columns: []*schema.Column{MediaObjectsColumns[18], MediaObjectsColumns[15]},
 			},
 			{
 				Name:    "mediaobject_user_id_upload_id",
 				Unique:  true,
-				Columns: []*schema.Column{MediaObjectsColumns[20], MediaObjectsColumns[10]},
+				Columns: []*schema.Column{MediaObjectsColumns[18], MediaObjectsColumns[10]},
 				Annotation: &entsql.IndexAnnotation{
 					Where: "upload_id <> ''",
 				},
@@ -800,7 +779,6 @@ var (
 		FootprintChangesTable,
 		FriendshipsTable,
 		ItinerariesTable,
-		MediaCleanupsTable,
 		MediaDeleteReceiptsTable,
 		MediaObjectsTable,
 		NotificationDeliveriesTable,

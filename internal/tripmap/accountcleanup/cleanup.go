@@ -1,5 +1,5 @@
 // Package accountcleanup removes one tripmap user's business data in phases.
-// Cross-user edges are cleared first, then object storage, then the users row
+// Cross-user edges are cleared first, then the users row
 // (Ent ON DELETE CASCADE handles the rest; the world document and its receipts are
 // also deleted explicitly in deleteUserRow). Update registry_test when User
 // edges in internal/tripmap/ent/schema change.
@@ -9,11 +9,9 @@ import (
 	"context"
 	"errors"
 
-	"github.com/kongken/mono/internal/tripmap/blobstore"
 	"github.com/kongken/mono/internal/tripmap/ent"
 	"github.com/kongken/mono/internal/tripmap/ent/friendship"
 	entitinerary "github.com/kongken/mono/internal/tripmap/ent/itinerary"
-	"github.com/kongken/mono/internal/tripmap/ent/mediaobject"
 	entshare "github.com/kongken/mono/internal/tripmap/ent/share"
 	"github.com/kongken/mono/internal/tripmap/ent/sharedtrip"
 	"github.com/kongken/mono/internal/tripmap/ent/tripmember"
@@ -22,16 +20,13 @@ import (
 	"github.com/kongken/mono/internal/tripmap/ent/worldreceipt"
 )
 
-// ErrObjectStorageUnavailable means blob cleanup cannot proceed yet.
-var ErrObjectStorageUnavailable = errors.New("object storage unavailable")
-
-// Store is the persistence and object storage needed for cleanup.
+// Store is the persistence needed for cleanup. Attachment files are not Tripmap's: filesrv removes them
+// through its own DeleteAccountData step.
 type Store struct {
-	DB    *ent.Client
-	Blobs blobstore.Store
+	DB *ent.Client
 }
 
-// Run deletes business data for userID. It is safe to retry after S3 or process
+// Run deletes business data for userID. It is safe to retry after process
 // failures. When the user row is already gone, Run returns nil.
 func Run(ctx context.Context, st *Store, userID string) error {
 	if userID == "" {
@@ -48,9 +43,6 @@ func Run(ctx context.Context, st *Store, userID string) error {
 		return nil
 	}
 	if err := cutPublicAccess(ctx, st.DB, userID); err != nil {
-		return err
-	}
-	if err := purgeObjectStorage(ctx, st, userID); err != nil {
 		return err
 	}
 	return deleteUserRow(ctx, st.DB, userID)
@@ -78,37 +70,6 @@ func cutPublicAccess(ctx context.Context, db *ent.Client, userID string) error {
 		return err
 	}
 	return tx.Commit()
-}
-
-func purgeObjectStorage(ctx context.Context, st *Store, userID string) error {
-	objects, err := st.DB.MediaObject.Query().Where(mediaobject.UserID(userID)).All(ctx)
-	if err != nil {
-		return err
-	}
-	if len(objects) == 0 {
-		return nil
-	}
-	if st.Blobs == nil {
-		return ErrObjectStorageUnavailable
-	}
-	for _, object := range objects {
-		if err := deleteMediaKeys(ctx, st.Blobs, object); err != nil {
-			return err
-		}
-	}
-	// MediaCleanup rows are independent of users and survive account deletion.
-	return nil
-}
-
-func deleteMediaKeys(ctx context.Context, blobs blobstore.Store, m *ent.MediaObject) error {
-	for _, key := range []string{m.ObjectKey, m.ThumbnailKey, m.UploadKey} {
-		if key != "" {
-			if err := blobs.Delete(ctx, key); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
 }
 
 func deleteUserRow(ctx context.Context, db *ent.Client, userID string) error {
