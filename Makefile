@@ -120,12 +120,14 @@ deps-down:
 vapid-keys:
 	go run ./cmd/vapid-keygen
 
+# Creates filesrv's bucket, the browser upload CORS rule and the staging expiry (reads config.filesrv.yaml).
+# Needs the S3 service of `make deps-up`; the other services have no storage to provision.
 storage-init:
 	go run ./cmd/storage-init
 
 # Only the isolated Compose development services, never a production DSN.
 .PHONY: test-integration test-integration-usersrv
-# internal/e2e runs the real BFF, usersrv, tripmap and metro together, so it also needs the
+# internal/e2e runs the real BFF, usersrv, filesrv, tripmap and metro together, so it also needs the
 # USERSRV_TEST_* settings (throwaway schemas and Redis key prefixes; without them every chain
 # test skips, which is not a pass).
 test-integration:
@@ -133,9 +135,9 @@ test-integration:
 	TRIPMAP_TEST_REDIS_ADDR=127.0.0.1:16379 TRIPMAP_TEST_REDIS_PASSWORD=tripmap-local \
 	USERSRV_TEST_POSTGRES_DSN='postgres://tripmap:tripmap-local@127.0.0.1:15432/tripmap?sslmode=disable' \
 	USERSRV_TEST_REDIS_ADDR=127.0.0.1:16379 USERSRV_TEST_REDIS_PASSWORD=tripmap-local \
-	TRIPMAP_TEST_S3_ENDPOINT=http://127.0.0.1:19000 TRIPMAP_TEST_S3_ACCESS_KEY=tripmap-local \
-	TRIPMAP_TEST_S3_SECRET_KEY=tripmap-local-secret TRIPMAP_TEST_S3_BUCKET=tripmap E2E_REQUIRE_REAL_S3=1 \
-	go test -v ./internal/tripmap/integration ./internal/tripmap/application ./internal/e2e
+	FILESRV_TEST_S3_ENDPOINT=http://127.0.0.1:19000 FILESRV_TEST_S3_ACCESS_KEY=tripmap-local \
+	FILESRV_TEST_S3_SECRET_KEY=tripmap-local-secret FILESRV_TEST_S3_BUCKET=tripmap E2E_REQUIRE_REAL_S3=1 \
+	go test -v ./internal/tripmap/integration ./internal/tripmap/application ./internal/filesrv/integration ./internal/e2e
 
 # usersrv tests against PostgreSQL and Redis: every test gets a throwaway schema and a unique
 # Redis key prefix, so the development data of the other services is never touched.

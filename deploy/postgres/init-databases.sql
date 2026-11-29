@@ -7,3 +7,5 @@
 CREATE DATABASE bff;
 CREATE DATABASE usersrv;
 CREATE DATABASE metro;
+-- filesrv, the only holder of object storage, has a database of its own (migrations/filesrv).
+CREATE DATABASE filesrv;
