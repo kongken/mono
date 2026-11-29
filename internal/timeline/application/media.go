@@ -3,102 +3,111 @@ package application
 import (
 	"context"
 	"errors"
+
 	"github.com/kongken/mono/internal/platform/rpcauth"
-	"github.com/kongken/mono/internal/timeline/ent"
-	"github.com/kongken/mono/internal/timeline/ent/mediaobject"
 	"github.com/kongken/mono/internal/timeline/media"
 	timelinev1 "github.com/kongken/mono/pkg/proto/timeline/v1"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
-	"io"
 )
 
+// MediaService is the business-only attachment contract: no object storage, no signing. The BFF
+// orchestrates it together with filesrv.
 type MediaService struct {
 	timelinev1.UnimplementedMediaServiceServer
 	store *media.Store
 }
 
 func NewMediaService(s *media.Store) *MediaService { return &MediaService{store: s} }
-func info(m *ent.MediaObject) *timelinev1.MediaInfo {
-	return &timelinev1.MediaInfo{MediaRef: m.PublicRef, EntryRef: m.EntryPublicRef, Filename: m.Filename, ContentType: m.ContentType, SizeBytes: m.SizeBytes, Status: m.State.String(), Revision: int64(m.Revision), CreatedAt: timestamppb.New(m.CreatedAt)}
-}
+
 func mediaInfo(m *media.Media) *timelinev1.MediaInfo {
 	return &timelinev1.MediaInfo{MediaRef: m.Ref, EntryRef: m.EntryRef, Filename: m.Filename, ContentType: m.ContentType, SizeBytes: m.SizeBytes, Status: m.Status, Revision: int64(m.Revision), CreatedAt: timestamppb.New(m.CreatedAt)}
 }
-func (s *MediaService) PrepareUpload(ctx context.Context, req *timelinev1.PrepareUploadRequest) (*timelinev1.PrepareUploadResponse, error) {
-	m, err := media.Prepare(ctx, s.store, rpcauth.CallFrom(ctx).UserID, media.Upload{EntryRef: req.EntryRef, Filename: req.Filename, ContentType: req.ContentType, SizeBytes: req.SizeBytes, MutationID: req.MutationId})
-	if err != nil {
-		return nil, status.Error(codes.InvalidArgument, err.Error())
+
+// mediaStatus keeps the failure boundary diagnosable without echoing internals: a missing, foreign or
+// unreadable attachment is NOT_FOUND, a malformed request INVALID_ARGUMENT, a reused mutation_id
+// ALREADY_EXISTS, a full entry RESOURCE_EXHAUSTED.
+func mediaStatus(err error) error {
+	switch {
+	case errors.Is(err, media.ErrNotFound):
+		return status.Error(codes.NotFound, err.Error())
+	case errors.Is(err, media.ErrInvalid):
+		return status.Error(codes.InvalidArgument, err.Error())
+	case errors.Is(err, media.ErrConflict):
+		return status.Error(codes.AlreadyExists, err.Error())
+	case errors.Is(err, media.ErrQuota):
+		return status.Error(codes.ResourceExhausted, err.Error())
+	default:
+		return status.Error(codes.Internal, "media request failed")
 	}
-	return &timelinev1.PrepareUploadResponse{Media: mediaInfo(m), UploadUrl: m.UploadURL, Headers: m.Headers, ExpiresAt: timestamppb.New(m.ExpiresAt)}, nil
 }
-func (s *MediaService) CompleteUpload(ctx context.Context, req *timelinev1.CompleteUploadRequest) (*timelinev1.CompleteUploadResponse, error) {
-	m, err := media.Complete(ctx, s.store, rpcauth.CallFrom(ctx).UserID, req.MediaRef, req.MutationId)
+
+func (s *MediaService) ReserveMedia(ctx context.Context, req *timelinev1.ReserveMediaRequest) (*timelinev1.ReserveMediaResponse, error) {
+	m, err := media.Reserve(ctx, s.store, rpcauth.CallFrom(ctx).UserID, media.Reservation{
+		EntryRef: req.EntryRef, Filename: req.Filename, ContentType: req.ContentType, SizeBytes: req.SizeBytes,
+		MutationID: req.MutationId, FileRef: req.FileRef, ExpiresAt: req.GetUploadExpiresAt().AsTime(),
+	})
 	if err != nil {
-		return nil, status.Error(codes.InvalidArgument, err.Error())
+		return nil, mediaStatus(err)
 	}
-	return &timelinev1.CompleteUploadResponse{Media: mediaInfo(m)}, nil
+	return &timelinev1.ReserveMediaResponse{Media: mediaInfo(m)}, nil
 }
+
+func (s *MediaService) GetMediaForComplete(ctx context.Context, req *timelinev1.GetMediaForCompleteRequest) (*timelinev1.GetMediaForCompleteResponse, error) {
+	m, fileRef, err := media.ForComplete(ctx, s.store, rpcauth.CallFrom(ctx).UserID, req.MediaRef, req.MutationId)
+	if err != nil {
+		return nil, mediaStatus(err)
+	}
+	return &timelinev1.GetMediaForCompleteResponse{Media: mediaInfo(m), FileRef: fileRef, ConsumerRef: m.Ref}, nil
+}
+
+func (s *MediaService) ConfirmMediaReady(ctx context.Context, req *timelinev1.ConfirmMediaReadyRequest) (*timelinev1.ConfirmMediaReadyResponse, error) {
+	m, err := media.Confirm(ctx, s.store, rpcauth.CallFrom(ctx).UserID, req.MediaRef, req.MutationId, media.Ready{
+		FileRef: req.FileRef, ContentType: req.ContentType, SizeBytes: req.SizeBytes, Width: int(req.Width), Height: int(req.Height),
+	})
+	if err != nil {
+		return nil, mediaStatus(err)
+	}
+	return &timelinev1.ConfirmMediaReadyResponse{Media: mediaInfo(m)}, nil
+}
+
 func (s *MediaService) ListMedia(ctx context.Context, req *timelinev1.ListMediaRequest) (*timelinev1.ListMediaResponse, error) {
 	rows, err := media.List(ctx, s.store, rpcauth.CallFrom(ctx).UserID, req.EntryRef)
 	if err != nil {
-		return nil, status.Error(codes.InvalidArgument, err.Error())
+		return nil, mediaStatus(err)
 	}
 	out := &timelinev1.ListMediaResponse{}
 	for _, m := range rows {
-		out.Media = append(out.Media, &timelinev1.MediaInfo{MediaRef: m.Ref, EntryRef: m.EntryRef, Filename: m.Filename, ContentType: m.ContentType, SizeBytes: m.SizeBytes, Status: m.Status, Revision: int64(m.Revision), CreatedAt: timestamppb.New(m.CreatedAt)})
+		out.Media = append(out.Media, mediaInfo(m))
 	}
 	return out, nil
 }
-func (s *MediaService) ReadMedia(ctx context.Context, req *timelinev1.ReadMediaRequest) (*timelinev1.ReadMediaResponse, error) {
-	m, r, err := media.Read(ctx, s.store, rpcauth.CallFrom(ctx).UserID, req.MediaRef)
+
+func (s *MediaService) AuthorizeMediaRead(ctx context.Context, req *timelinev1.AuthorizeMediaReadRequest) (*timelinev1.AuthorizeMediaReadResponse, error) {
+	r, err := media.AuthorizeRead(ctx, s.store, rpcauth.CallFrom(ctx).UserID, req.MediaRef)
 	if err != nil {
-		return nil, status.Error(codes.NotFound, err.Error())
+		return nil, mediaStatus(err)
 	}
-	defer r.Close()
-	b, err := io.ReadAll(io.LimitReader(r, m.SizeBytes+1))
-	if err != nil || int64(len(b)) != m.SizeBytes {
-		return nil, status.Error(codes.DataLoss, "media read failed")
-	}
-	return &timelinev1.ReadMediaResponse{Data: b, ContentType: m.ContentType, Filename: m.Filename}, nil
+	return &timelinev1.AuthorizeMediaReadResponse{FileRef: r.FileRef, Filename: r.Filename, ContentType: r.ContentType}, nil
 }
+
 func (s *MediaService) DeleteMedia(ctx context.Context, req *timelinev1.DeleteMediaRequest) (*timelinev1.DeleteMediaResponse, error) {
-	r, err := media.Delete(ctx, s.store, rpcauth.CallFrom(ctx).UserID, req.MediaRef, req.MutationId, int(req.ExpectedRevision))
+	d, err := media.Delete(ctx, s.store, rpcauth.CallFrom(ctx).UserID, req.MediaRef, req.MutationId, int(req.ExpectedRevision))
 	if err != nil {
-		return nil, status.Error(codes.InvalidArgument, err.Error())
+		return nil, mediaStatus(err)
 	}
-	return &timelinev1.DeleteMediaResponse{Receipt: receiptResponse(r, false)}, nil
+	out := &timelinev1.DeleteMediaResponse{Receipt: receiptResponse(d.Receipt, false)}
+	if d.FileRef != "" {
+		out.Releases = []*timelinev1.FileRelease{{FileRef: d.FileRef, ConsumerRef: req.MediaRef}}
+	}
+	return out, nil
 }
 
-// GetMediaDownloadUrl issues a short-lived private address for one attachment.
-// It performs the same ownership and trash checks as ReadMedia, so a deleted
-// record stops issuing addresses even if the object still exists.
-func (s *MediaService) GetMediaDownloadUrl(ctx context.Context, req *timelinev1.GetMediaDownloadUrlRequest) (*timelinev1.GetMediaDownloadUrlResponse, error) {
-	d, err := media.DownloadURL(ctx, s.store, rpcauth.CallFrom(ctx).UserID, req.MediaRef, 0)
+func (s *MediaService) IsMediaReady(ctx context.Context, req *timelinev1.IsMediaReadyRequest) (*timelinev1.IsMediaReadyResponse, error) {
+	ready, err := media.IsReady(ctx, s.store, req.MediaRef)
 	if err != nil {
-		return nil, downloadStatus(err)
+		return nil, mediaStatus(err)
 	}
-	return &timelinev1.GetMediaDownloadUrlResponse{Url: d.URL, ExpiresAt: timestamppb.New(d.ExpiresAt), ContentType: d.ContentType, Filename: d.Filename}, nil
+	return &timelinev1.IsMediaReadyResponse{Ready: ready}, nil
 }
-
-// downloadStatus keeps the download-address failure boundary diagnosable: a
-// missing or not-owned attachment is NotFound, a malformed request is
-// InvalidArgument, an object store without a download signer is a configuration
-// gap (FailedPrecondition), and anything else from the presigner or object store
-// is a retryable Unavailable rather than "the attachment does not exist".
-func downloadStatus(err error) error {
-	switch {
-	case errors.Is(err, media.ErrInvalid):
-		return status.Error(codes.InvalidArgument, err.Error())
-	case errors.Is(err, media.ErrNotFound):
-		return status.Error(codes.NotFound, err.Error())
-	case errors.Is(err, media.ErrSigningUnavailable):
-		return status.Error(codes.FailedPrecondition, err.Error())
-	default:
-		return status.Error(codes.Unavailable, err.Error())
-	}
-}
-
-var _ = info
-var _ = mediaobject.StateReady

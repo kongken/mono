@@ -16,7 +16,6 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/kongken/mono/internal/timeline/ent/category"
-	"github.com/kongken/mono/internal/timeline/ent/cleanupobject"
 	"github.com/kongken/mono/internal/timeline/ent/entry"
 	"github.com/kongken/mono/internal/timeline/ent/mediaobject"
 	"github.com/kongken/mono/internal/timeline/ent/receipt"
@@ -29,8 +28,6 @@ type Client struct {
 	Schema *migrate.Schema
 	// Category is the client for interacting with the Category builders.
 	Category *CategoryClient
-	// CleanupObject is the client for interacting with the CleanupObject builders.
-	CleanupObject *CleanupObjectClient
 	// Entry is the client for interacting with the Entry builders.
 	Entry *EntryClient
 	// MediaObject is the client for interacting with the MediaObject builders.
@@ -49,7 +46,6 @@ func NewClient(opts ...Option) *Client {
 func (c *Client) init() {
 	c.Schema = migrate.NewSchema(c.driver)
 	c.Category = NewCategoryClient(c.config)
-	c.CleanupObject = NewCleanupObjectClient(c.config)
 	c.Entry = NewEntryClient(c.config)
 	c.MediaObject = NewMediaObjectClient(c.config)
 	c.Receipt = NewReceiptClient(c.config)
@@ -143,13 +139,12 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 	cfg := c.config
 	cfg.driver = tx
 	return &Tx{
-		ctx:           ctx,
-		config:        cfg,
-		Category:      NewCategoryClient(cfg),
-		CleanupObject: NewCleanupObjectClient(cfg),
-		Entry:         NewEntryClient(cfg),
-		MediaObject:   NewMediaObjectClient(cfg),
-		Receipt:       NewReceiptClient(cfg),
+		ctx:         ctx,
+		config:      cfg,
+		Category:    NewCategoryClient(cfg),
+		Entry:       NewEntryClient(cfg),
+		MediaObject: NewMediaObjectClient(cfg),
+		Receipt:     NewReceiptClient(cfg),
 	}, nil
 }
 
@@ -167,13 +162,12 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 	cfg := c.config
 	cfg.driver = &txDriver{tx: tx, drv: c.driver}
 	return &Tx{
-		ctx:           ctx,
-		config:        cfg,
-		Category:      NewCategoryClient(cfg),
-		CleanupObject: NewCleanupObjectClient(cfg),
-		Entry:         NewEntryClient(cfg),
-		MediaObject:   NewMediaObjectClient(cfg),
-		Receipt:       NewReceiptClient(cfg),
+		ctx:         ctx,
+		config:      cfg,
+		Category:    NewCategoryClient(cfg),
+		Entry:       NewEntryClient(cfg),
+		MediaObject: NewMediaObjectClient(cfg),
+		Receipt:     NewReceiptClient(cfg),
 	}, nil
 }
 
@@ -203,7 +197,6 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	c.Category.Use(hooks...)
-	c.CleanupObject.Use(hooks...)
 	c.Entry.Use(hooks...)
 	c.MediaObject.Use(hooks...)
 	c.Receipt.Use(hooks...)
@@ -213,7 +206,6 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	c.Category.Intercept(interceptors...)
-	c.CleanupObject.Intercept(interceptors...)
 	c.Entry.Intercept(interceptors...)
 	c.MediaObject.Intercept(interceptors...)
 	c.Receipt.Intercept(interceptors...)
@@ -224,8 +216,6 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 	switch m := m.(type) {
 	case *CategoryMutation:
 		return c.Category.mutate(ctx, m)
-	case *CleanupObjectMutation:
-		return c.CleanupObject.mutate(ctx, m)
 	case *EntryMutation:
 		return c.Entry.mutate(ctx, m)
 	case *MediaObjectMutation:
@@ -367,139 +357,6 @@ func (c *CategoryClient) mutate(ctx context.Context, m *CategoryMutation) (Value
 		return (&CategoryDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown Category mutation op: %q", m.Op())
-	}
-}
-
-// CleanupObjectClient is a client for the CleanupObject schema.
-type CleanupObjectClient struct {
-	config
-}
-
-// NewCleanupObjectClient returns a client for the CleanupObject from the given config.
-func NewCleanupObjectClient(c config) *CleanupObjectClient {
-	return &CleanupObjectClient{config: c}
-}
-
-// Use adds a list of mutation hooks to the hooks stack.
-// A call to `Use(f, g, h)` equals to `cleanupobject.Hooks(f(g(h())))`.
-func (c *CleanupObjectClient) Use(hooks ...Hook) {
-	c.hooks.CleanupObject = append(c.hooks.CleanupObject, hooks...)
-}
-
-// Intercept adds a list of query interceptors to the interceptors stack.
-// A call to `Intercept(f, g, h)` equals to `cleanupobject.Intercept(f(g(h())))`.
-func (c *CleanupObjectClient) Intercept(interceptors ...Interceptor) {
-	c.inters.CleanupObject = append(c.inters.CleanupObject, interceptors...)
-}
-
-// Create returns a builder for creating a CleanupObject entity.
-func (c *CleanupObjectClient) Create() *CleanupObjectCreate {
-	mutation := newCleanupObjectMutation(c.config, OpCreate)
-	return &CleanupObjectCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// CreateBulk returns a builder for creating a bulk of CleanupObject entities.
-func (c *CleanupObjectClient) CreateBulk(builders ...*CleanupObjectCreate) *CleanupObjectCreateBulk {
-	return &CleanupObjectCreateBulk{config: c.config, builders: builders}
-}
-
-// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
-// a builder and applies setFunc on it.
-func (c *CleanupObjectClient) MapCreateBulk(slice any, setFunc func(*CleanupObjectCreate, int)) *CleanupObjectCreateBulk {
-	rv := reflect.ValueOf(slice)
-	if rv.Kind() != reflect.Slice {
-		return &CleanupObjectCreateBulk{err: fmt.Errorf("calling to CleanupObjectClient.MapCreateBulk with wrong type %T, need slice", slice)}
-	}
-	builders := make([]*CleanupObjectCreate, rv.Len())
-	for i := 0; i < rv.Len(); i++ {
-		builders[i] = c.Create()
-		setFunc(builders[i], i)
-	}
-	return &CleanupObjectCreateBulk{config: c.config, builders: builders}
-}
-
-// Update returns an update builder for CleanupObject.
-func (c *CleanupObjectClient) Update() *CleanupObjectUpdate {
-	mutation := newCleanupObjectMutation(c.config, OpUpdate)
-	return &CleanupObjectUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOne returns an update builder for the given entity.
-func (c *CleanupObjectClient) UpdateOne(_m *CleanupObject) *CleanupObjectUpdateOne {
-	mutation := newCleanupObjectMutation(c.config, OpUpdateOne, withCleanupObject(_m))
-	return &CleanupObjectUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// UpdateOneID returns an update builder for the given id.
-func (c *CleanupObjectClient) UpdateOneID(id string) *CleanupObjectUpdateOne {
-	mutation := newCleanupObjectMutation(c.config, OpUpdateOne, withCleanupObjectID(id))
-	return &CleanupObjectUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// Delete returns a delete builder for CleanupObject.
-func (c *CleanupObjectClient) Delete() *CleanupObjectDelete {
-	mutation := newCleanupObjectMutation(c.config, OpDelete)
-	return &CleanupObjectDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
-}
-
-// DeleteOne returns a builder for deleting the given entity.
-func (c *CleanupObjectClient) DeleteOne(_m *CleanupObject) *CleanupObjectDeleteOne {
-	return c.DeleteOneID(_m.ID)
-}
-
-// DeleteOneID returns a builder for deleting the given entity by its id.
-func (c *CleanupObjectClient) DeleteOneID(id string) *CleanupObjectDeleteOne {
-	builder := c.Delete().Where(cleanupobject.ID(id))
-	builder.mutation.id = &id
-	builder.mutation.op = OpDeleteOne
-	return &CleanupObjectDeleteOne{builder}
-}
-
-// Query returns a query builder for CleanupObject.
-func (c *CleanupObjectClient) Query() *CleanupObjectQuery {
-	return &CleanupObjectQuery{
-		config: c.config,
-		ctx:    &QueryContext{Type: TypeCleanupObject},
-		inters: c.Interceptors(),
-	}
-}
-
-// Get returns a CleanupObject entity by its id.
-func (c *CleanupObjectClient) Get(ctx context.Context, id string) (*CleanupObject, error) {
-	return c.Query().Where(cleanupobject.ID(id)).Only(ctx)
-}
-
-// GetX is like Get, but panics if an error occurs.
-func (c *CleanupObjectClient) GetX(ctx context.Context, id string) *CleanupObject {
-	obj, err := c.Get(ctx, id)
-	if err != nil {
-		panic(err)
-	}
-	return obj
-}
-
-// Hooks returns the client hooks.
-func (c *CleanupObjectClient) Hooks() []Hook {
-	return c.hooks.CleanupObject
-}
-
-// Interceptors returns the client interceptors.
-func (c *CleanupObjectClient) Interceptors() []Interceptor {
-	return c.inters.CleanupObject
-}
-
-func (c *CleanupObjectClient) mutate(ctx context.Context, m *CleanupObjectMutation) (Value, error) {
-	switch m.Op() {
-	case OpCreate:
-		return (&CleanupObjectCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdate:
-		return (&CleanupObjectUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpUpdateOne:
-		return (&CleanupObjectUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
-	case OpDelete, OpDeleteOne:
-		return (&CleanupObjectDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
-	default:
-		return nil, fmt.Errorf("ent: unknown CleanupObject mutation op: %q", m.Op())
 	}
 }
 
@@ -937,9 +794,9 @@ func (c *ReceiptClient) mutate(ctx context.Context, m *ReceiptMutation) (Value, 
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		Category, CleanupObject, Entry, MediaObject, Receipt []ent.Hook
+		Category, Entry, MediaObject, Receipt []ent.Hook
 	}
 	inters struct {
-		Category, CleanupObject, Entry, MediaObject, Receipt []ent.Interceptor
+		Category, Entry, MediaObject, Receipt []ent.Interceptor
 	}
 )

@@ -6,7 +6,8 @@ import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegen
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv1";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
-import type { MutationReceipt } from "./timeline_pb";
+import { file_platform_v1_options } from "../../platform/v1/options_pb";
+import type { FileRelease, MutationReceipt } from "./timeline_pb";
 import { file_timeline_v1_timeline } from "./timeline_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -14,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file timeline/v1/media.proto.
  */
 export const file_timeline_v1_media: GenFile = /*@__PURE__*/
-  fileDesc("Chd0aW1lbGluZS92MS9tZWRpYS5wcm90bxILdGltZWxpbmUudjEivwEKCU1lZGlhSW5mbxIRCgltZWRpYV9yZWYYASABKAkSEQoJZW50cnlfcmVmGAIgASgJEhAKCGZpbGVuYW1lGAMgASgJEhQKDGNvbnRlbnRfdHlwZRgEIAEoCRISCgpzaXplX2J5dGVzGAUgASgDEg4KBnN0YXR1cxgGIAEoCRIuCgpjcmVhdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghyZXZpc2lvbhgIIAEoAyJ6ChRQcmVwYXJlVXBsb2FkUmVxdWVzdBIRCgllbnRyeV9yZWYYASABKAkSEAoIZmlsZW5hbWUYAiABKAkSFAoMY29udGVudF90eXBlGAMgASgJEhIKCnNpemVfYnl0ZXMYBCABKAMSEwoLbXV0YXRpb25faWQYBSABKAki9AEKFVByZXBhcmVVcGxvYWRSZXNwb25zZRIlCgVtZWRpYRgBIAEoCzIWLnRpbWVsaW5lLnYxLk1lZGlhSW5mbxISCgp1cGxvYWRfdXJsGAIgASgJEkAKB2hlYWRlcnMYAyADKAsyLy50aW1lbGluZS52MS5QcmVwYXJlVXBsb2FkUmVzcG9uc2UuSGVhZGVyc0VudHJ5Ei4KCmV4cGlyZXNfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wGi4KDEhlYWRlcnNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIj8KFUNvbXBsZXRlVXBsb2FkUmVxdWVzdBIRCgltZWRpYV9yZWYYASABKAkSEwoLbXV0YXRpb25faWQYAiABKAkiPwoWQ29tcGxldGVVcGxvYWRSZXNwb25zZRIlCgVtZWRpYRgBIAEoCzIWLnRpbWVsaW5lLnYxLk1lZGlhSW5mbyIlChBMaXN0TWVkaWFSZXF1ZXN0EhEKCWVudHJ5X3JlZhgBIAEoCSI6ChFMaXN0TWVkaWFSZXNwb25zZRIlCgVtZWRpYRgBIAMoCzIWLnRpbWVsaW5lLnYxLk1lZGlhSW5mbyIlChBSZWFkTWVkaWFSZXF1ZXN0EhEKCW1lZGlhX3JlZhgBIAEoCSJJChFSZWFkTWVkaWFSZXNwb25zZRIMCgRkYXRhGAEgASgMEhQKDGNvbnRlbnRfdHlwZRgCIAEoCRIQCghmaWxlbmFtZRgDIAEoCSIvChpHZXRNZWRpYURvd25sb2FkVXJsUmVxdWVzdBIRCgltZWRpYV9yZWYYASABKAkiggEKG0dldE1lZGlhRG93bmxvYWRVcmxSZXNwb25zZRILCgN1cmwYASABKAkSLgoKZXhwaXJlc19hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoMY29udGVudF90eXBlGAMgASgJEhAKCGZpbGVuYW1lGAQgASgJIlcKEkRlbGV0ZU1lZGlhUmVxdWVzdBIRCgltZWRpYV9yZWYYASABKAkSEwoLbXV0YXRpb25faWQYAiABKAkSGQoRZXhwZWN0ZWRfcmV2aXNpb24YAyABKAMiRAoTRGVsZXRlTWVkaWFSZXNwb25zZRItCgdyZWNlaXB0GAEgASgLMhwudGltZWxpbmUudjEuTXV0YXRpb25SZWNlaXB0MpUECgxNZWRpYVNlcnZpY2USVgoNUHJlcGFyZVVwbG9hZBIhLnRpbWVsaW5lLnYxLlByZXBhcmVVcGxvYWRSZXF1ZXN0GiIudGltZWxpbmUudjEuUHJlcGFyZVVwbG9hZFJlc3BvbnNlElkKDkNvbXBsZXRlVXBsb2FkEiIudGltZWxpbmUudjEuQ29tcGxldGVVcGxvYWRSZXF1ZXN0GiMudGltZWxpbmUudjEuQ29tcGxldGVVcGxvYWRSZXNwb25zZRJKCglMaXN0TWVkaWESHS50aW1lbGluZS52MS5MaXN0TWVkaWFSZXF1ZXN0Gh4udGltZWxpbmUudjEuTGlzdE1lZGlhUmVzcG9uc2USSgoJUmVhZE1lZGlhEh0udGltZWxpbmUudjEuUmVhZE1lZGlhUmVxdWVzdBoeLnRpbWVsaW5lLnYxLlJlYWRNZWRpYVJlc3BvbnNlEmgKE0dldE1lZGlhRG93bmxvYWRVcmwSJy50aW1lbGluZS52MS5HZXRNZWRpYURvd25sb2FkVXJsUmVxdWVzdBooLnRpbWVsaW5lLnYxLkdldE1lZGlhRG93bmxvYWRVcmxSZXNwb25zZRJQCgtEZWxldGVNZWRpYRIfLnRpbWVsaW5lLnYxLkRlbGV0ZU1lZGlhUmVxdWVzdBogLnRpbWVsaW5lLnYxLkRlbGV0ZU1lZGlhUmVzcG9uc2VCOlo4Z2l0aHViLmNvbS9rb25na2VuL21vbm8vcGtnL3Byb3RvL3RpbWVsaW5lL3YxO3RpbWVsaW5ldjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_timeline_v1_timeline]);
+  fileDesc("Chd0aW1lbGluZS92MS9tZWRpYS5wcm90bxILdGltZWxpbmUudjEivwEKCU1lZGlhSW5mbxIRCgltZWRpYV9yZWYYASABKAkSEQoJZW50cnlfcmVmGAIgASgJEhAKCGZpbGVuYW1lGAMgASgJEhQKDGNvbnRlbnRfdHlwZRgEIAEoCRISCgpzaXplX2J5dGVzGAUgASgDEg4KBnN0YXR1cxgGIAEoCRIuCgpjcmVhdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghyZXZpc2lvbhgIIAEoAyLCAQoTUmVzZXJ2ZU1lZGlhUmVxdWVzdBIRCgllbnRyeV9yZWYYASABKAkSEAoIZmlsZW5hbWUYAiABKAkSFAoMY29udGVudF90eXBlGAMgASgJEhIKCnNpemVfYnl0ZXMYBCABKAMSEwoLbXV0YXRpb25faWQYBSABKAkSEAoIZmlsZV9yZWYYBiABKAkSNQoRdXBsb2FkX2V4cGlyZXNfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIj0KFFJlc2VydmVNZWRpYVJlc3BvbnNlEiUKBW1lZGlhGAEgASgLMhYudGltZWxpbmUudjEuTWVkaWFJbmZvIkQKGkdldE1lZGlhRm9yQ29tcGxldGVSZXF1ZXN0EhEKCW1lZGlhX3JlZhgBIAEoCRITCgttdXRhdGlvbl9pZBgCIAEoCSJsChtHZXRNZWRpYUZvckNvbXBsZXRlUmVzcG9uc2USJQoFbWVkaWEYASABKAsyFi50aW1lbGluZS52MS5NZWRpYUluZm8SEAoIZmlsZV9yZWYYAiABKAkSFAoMY29uc3VtZXJfcmVmGAMgASgJIp0BChhDb25maXJtTWVkaWFSZWFkeVJlcXVlc3QSEQoJbWVkaWFfcmVmGAEgASgJEhMKC211dGF0aW9uX2lkGAIgASgJEhAKCGZpbGVfcmVmGAMgASgJEhQKDGNvbnRlbnRfdHlwZRgEIAEoCRISCgpzaXplX2J5dGVzGAUgASgDEg0KBXdpZHRoGAYgASgFEg4KBmhlaWdodBgHIAEoBSJCChlDb25maXJtTWVkaWFSZWFkeVJlc3BvbnNlEiUKBW1lZGlhGAEgASgLMhYudGltZWxpbmUudjEuTWVkaWFJbmZvIiUKEExpc3RNZWRpYVJlcXVlc3QSEQoJZW50cnlfcmVmGAEgASgJIjoKEUxpc3RNZWRpYVJlc3BvbnNlEiUKBW1lZGlhGAEgAygLMhYudGltZWxpbmUudjEuTWVkaWFJbmZvIi4KGUF1dGhvcml6ZU1lZGlhUmVhZFJlcXVlc3QSEQoJbWVkaWFfcmVmGAEgASgJIlYKGkF1dGhvcml6ZU1lZGlhUmVhZFJlc3BvbnNlEhAKCGZpbGVfcmVmGAEgASgJEhAKCGZpbGVuYW1lGAIgASgJEhQKDGNvbnRlbnRfdHlwZRgDIAEoCSJXChJEZWxldGVNZWRpYVJlcXVlc3QSEQoJbWVkaWFfcmVmGAEgASgJEhMKC211dGF0aW9uX2lkGAIgASgJEhkKEWV4cGVjdGVkX3JldmlzaW9uGAMgASgDInAKE0RlbGV0ZU1lZGlhUmVzcG9uc2USLQoHcmVjZWlwdBgBIAEoCzIcLnRpbWVsaW5lLnYxLk11dGF0aW9uUmVjZWlwdBIqCghyZWxlYXNlcxgCIAMoCzIYLnRpbWVsaW5lLnYxLkZpbGVSZWxlYXNlIigKE0lzTWVkaWFSZWFkeVJlcXVlc3QSEQoJbWVkaWFfcmVmGAEgASgJIiUKFElzTWVkaWFSZWFkeVJlc3BvbnNlEg0KBXJlYWR5GAEgASgIMpEFCgxNZWRpYVNlcnZpY2USUwoMUmVzZXJ2ZU1lZGlhEiAudGltZWxpbmUudjEuUmVzZXJ2ZU1lZGlhUmVxdWVzdBohLnRpbWVsaW5lLnYxLlJlc2VydmVNZWRpYVJlc3BvbnNlEmgKE0dldE1lZGlhRm9yQ29tcGxldGUSJy50aW1lbGluZS52MS5HZXRNZWRpYUZvckNvbXBsZXRlUmVxdWVzdBooLnRpbWVsaW5lLnYxLkdldE1lZGlhRm9yQ29tcGxldGVSZXNwb25zZRJiChFDb25maXJtTWVkaWFSZWFkeRIlLnRpbWVsaW5lLnYxLkNvbmZpcm1NZWRpYVJlYWR5UmVxdWVzdBomLnRpbWVsaW5lLnYxLkNvbmZpcm1NZWRpYVJlYWR5UmVzcG9uc2USSgoJTGlzdE1lZGlhEh0udGltZWxpbmUudjEuTGlzdE1lZGlhUmVxdWVzdBoeLnRpbWVsaW5lLnYxLkxpc3RNZWRpYVJlc3BvbnNlEmUKEkF1dGhvcml6ZU1lZGlhUmVhZBImLnRpbWVsaW5lLnYxLkF1dGhvcml6ZU1lZGlhUmVhZFJlcXVlc3QaJy50aW1lbGluZS52MS5BdXRob3JpemVNZWRpYVJlYWRSZXNwb25zZRJQCgtEZWxldGVNZWRpYRIfLnRpbWVsaW5lLnYxLkRlbGV0ZU1lZGlhUmVxdWVzdBogLnRpbWVsaW5lLnYxLkRlbGV0ZU1lZGlhUmVzcG9uc2USWQoMSXNNZWRpYVJlYWR5EiAudGltZWxpbmUudjEuSXNNZWRpYVJlYWR5UmVxdWVzdBohLnRpbWVsaW5lLnYxLklzTWVkaWFSZWFkeVJlc3BvbnNlIgSguxgBQjpaOGdpdGh1Yi5jb20va29uZ2tlbi9tb25vL3BrZy9wcm90by90aW1lbGluZS92MTt0aW1lbGluZXYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_platform_v1_options, file_timeline_v1_timeline]);
 
 /**
  * @generated from message timeline.v1.MediaInfo
@@ -69,9 +70,9 @@ export const MediaInfoSchema: GenMessage<MediaInfo> = /*@__PURE__*/
   messageDesc(file_timeline_v1_media, 0);
 
 /**
- * @generated from message timeline.v1.PrepareUploadRequest
+ * @generated from message timeline.v1.ReserveMediaRequest
  */
-export type PrepareUploadRequest = Message<"timeline.v1.PrepareUploadRequest"> & {
+export type ReserveMediaRequest = Message<"timeline.v1.ReserveMediaRequest"> & {
   /**
    * @generated from field: string entry_ref = 1;
    */
@@ -96,51 +97,46 @@ export type PrepareUploadRequest = Message<"timeline.v1.PrepareUploadRequest"> &
    * @generated from field: string mutation_id = 5;
    */
   mutationId: string;
+
+  /**
+   * @generated from field: string file_ref = 6;
+   */
+  fileRef: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp upload_expires_at = 7;
+   */
+  uploadExpiresAt?: Timestamp;
 };
 
 /**
- * Describes the message timeline.v1.PrepareUploadRequest.
- * Use `create(PrepareUploadRequestSchema)` to create a new message.
+ * Describes the message timeline.v1.ReserveMediaRequest.
+ * Use `create(ReserveMediaRequestSchema)` to create a new message.
  */
-export const PrepareUploadRequestSchema: GenMessage<PrepareUploadRequest> = /*@__PURE__*/
+export const ReserveMediaRequestSchema: GenMessage<ReserveMediaRequest> = /*@__PURE__*/
   messageDesc(file_timeline_v1_media, 1);
 
 /**
- * @generated from message timeline.v1.PrepareUploadResponse
+ * @generated from message timeline.v1.ReserveMediaResponse
  */
-export type PrepareUploadResponse = Message<"timeline.v1.PrepareUploadResponse"> & {
+export type ReserveMediaResponse = Message<"timeline.v1.ReserveMediaResponse"> & {
   /**
    * @generated from field: timeline.v1.MediaInfo media = 1;
    */
   media?: MediaInfo;
-
-  /**
-   * @generated from field: string upload_url = 2;
-   */
-  uploadUrl: string;
-
-  /**
-   * @generated from field: map<string, string> headers = 3;
-   */
-  headers: { [key: string]: string };
-
-  /**
-   * @generated from field: google.protobuf.Timestamp expires_at = 4;
-   */
-  expiresAt?: Timestamp;
 };
 
 /**
- * Describes the message timeline.v1.PrepareUploadResponse.
- * Use `create(PrepareUploadResponseSchema)` to create a new message.
+ * Describes the message timeline.v1.ReserveMediaResponse.
+ * Use `create(ReserveMediaResponseSchema)` to create a new message.
  */
-export const PrepareUploadResponseSchema: GenMessage<PrepareUploadResponse> = /*@__PURE__*/
+export const ReserveMediaResponseSchema: GenMessage<ReserveMediaResponse> = /*@__PURE__*/
   messageDesc(file_timeline_v1_media, 2);
 
 /**
- * @generated from message timeline.v1.CompleteUploadRequest
+ * @generated from message timeline.v1.GetMediaForCompleteRequest
  */
-export type CompleteUploadRequest = Message<"timeline.v1.CompleteUploadRequest"> & {
+export type GetMediaForCompleteRequest = Message<"timeline.v1.GetMediaForCompleteRequest"> & {
   /**
    * @generated from field: string media_ref = 1;
    */
@@ -153,16 +149,94 @@ export type CompleteUploadRequest = Message<"timeline.v1.CompleteUploadRequest">
 };
 
 /**
- * Describes the message timeline.v1.CompleteUploadRequest.
- * Use `create(CompleteUploadRequestSchema)` to create a new message.
+ * Describes the message timeline.v1.GetMediaForCompleteRequest.
+ * Use `create(GetMediaForCompleteRequestSchema)` to create a new message.
  */
-export const CompleteUploadRequestSchema: GenMessage<CompleteUploadRequest> = /*@__PURE__*/
+export const GetMediaForCompleteRequestSchema: GenMessage<GetMediaForCompleteRequest> = /*@__PURE__*/
   messageDesc(file_timeline_v1_media, 3);
 
 /**
- * @generated from message timeline.v1.CompleteUploadResponse
+ * @generated from message timeline.v1.GetMediaForCompleteResponse
  */
-export type CompleteUploadResponse = Message<"timeline.v1.CompleteUploadResponse"> & {
+export type GetMediaForCompleteResponse = Message<"timeline.v1.GetMediaForCompleteResponse"> & {
+  /**
+   * @generated from field: timeline.v1.MediaInfo media = 1;
+   */
+  media?: MediaInfo;
+
+  /**
+   * @generated from field: string file_ref = 2;
+   */
+  fileRef: string;
+
+  /**
+   * consumer_ref is the claim reference to record at filesrv (the media_ref).
+   *
+   * @generated from field: string consumer_ref = 3;
+   */
+  consumerRef: string;
+};
+
+/**
+ * Describes the message timeline.v1.GetMediaForCompleteResponse.
+ * Use `create(GetMediaForCompleteResponseSchema)` to create a new message.
+ */
+export const GetMediaForCompleteResponseSchema: GenMessage<GetMediaForCompleteResponse> = /*@__PURE__*/
+  messageDesc(file_timeline_v1_media, 4);
+
+/**
+ * @generated from message timeline.v1.ConfirmMediaReadyRequest
+ */
+export type ConfirmMediaReadyRequest = Message<"timeline.v1.ConfirmMediaReadyRequest"> & {
+  /**
+   * @generated from field: string media_ref = 1;
+   */
+  mediaRef: string;
+
+  /**
+   * @generated from field: string mutation_id = 2;
+   */
+  mutationId: string;
+
+  /**
+   * @generated from field: string file_ref = 3;
+   */
+  fileRef: string;
+
+  /**
+   * The canonical file as filesrv processed it; it replaces what the client announced.
+   *
+   * @generated from field: string content_type = 4;
+   */
+  contentType: string;
+
+  /**
+   * @generated from field: int64 size_bytes = 5;
+   */
+  sizeBytes: bigint;
+
+  /**
+   * @generated from field: int32 width = 6;
+   */
+  width: number;
+
+  /**
+   * @generated from field: int32 height = 7;
+   */
+  height: number;
+};
+
+/**
+ * Describes the message timeline.v1.ConfirmMediaReadyRequest.
+ * Use `create(ConfirmMediaReadyRequestSchema)` to create a new message.
+ */
+export const ConfirmMediaReadyRequestSchema: GenMessage<ConfirmMediaReadyRequest> = /*@__PURE__*/
+  messageDesc(file_timeline_v1_media, 5);
+
+/**
+ * @generated from message timeline.v1.ConfirmMediaReadyResponse
+ */
+export type ConfirmMediaReadyResponse = Message<"timeline.v1.ConfirmMediaReadyResponse"> & {
   /**
    * @generated from field: timeline.v1.MediaInfo media = 1;
    */
@@ -170,11 +244,11 @@ export type CompleteUploadResponse = Message<"timeline.v1.CompleteUploadResponse
 };
 
 /**
- * Describes the message timeline.v1.CompleteUploadResponse.
- * Use `create(CompleteUploadResponseSchema)` to create a new message.
+ * Describes the message timeline.v1.ConfirmMediaReadyResponse.
+ * Use `create(ConfirmMediaReadyResponseSchema)` to create a new message.
  */
-export const CompleteUploadResponseSchema: GenMessage<CompleteUploadResponse> = /*@__PURE__*/
-  messageDesc(file_timeline_v1_media, 4);
+export const ConfirmMediaReadyResponseSchema: GenMessage<ConfirmMediaReadyResponse> = /*@__PURE__*/
+  messageDesc(file_timeline_v1_media, 6);
 
 /**
  * @generated from message timeline.v1.ListMediaRequest
@@ -191,7 +265,7 @@ export type ListMediaRequest = Message<"timeline.v1.ListMediaRequest"> & {
  * Use `create(ListMediaRequestSchema)` to create a new message.
  */
 export const ListMediaRequestSchema: GenMessage<ListMediaRequest> = /*@__PURE__*/
-  messageDesc(file_timeline_v1_media, 5);
+  messageDesc(file_timeline_v1_media, 7);
 
 /**
  * @generated from message timeline.v1.ListMediaResponse
@@ -208,60 +282,12 @@ export type ListMediaResponse = Message<"timeline.v1.ListMediaResponse"> & {
  * Use `create(ListMediaResponseSchema)` to create a new message.
  */
 export const ListMediaResponseSchema: GenMessage<ListMediaResponse> = /*@__PURE__*/
-  messageDesc(file_timeline_v1_media, 6);
-
-/**
- * @generated from message timeline.v1.ReadMediaRequest
- */
-export type ReadMediaRequest = Message<"timeline.v1.ReadMediaRequest"> & {
-  /**
-   * @generated from field: string media_ref = 1;
-   */
-  mediaRef: string;
-};
-
-/**
- * Describes the message timeline.v1.ReadMediaRequest.
- * Use `create(ReadMediaRequestSchema)` to create a new message.
- */
-export const ReadMediaRequestSchema: GenMessage<ReadMediaRequest> = /*@__PURE__*/
-  messageDesc(file_timeline_v1_media, 7);
-
-/**
- * @generated from message timeline.v1.ReadMediaResponse
- */
-export type ReadMediaResponse = Message<"timeline.v1.ReadMediaResponse"> & {
-  /**
-   * @generated from field: bytes data = 1;
-   */
-  data: Uint8Array;
-
-  /**
-   * @generated from field: string content_type = 2;
-   */
-  contentType: string;
-
-  /**
-   * @generated from field: string filename = 3;
-   */
-  filename: string;
-};
-
-/**
- * Describes the message timeline.v1.ReadMediaResponse.
- * Use `create(ReadMediaResponseSchema)` to create a new message.
- */
-export const ReadMediaResponseSchema: GenMessage<ReadMediaResponse> = /*@__PURE__*/
   messageDesc(file_timeline_v1_media, 8);
 
 /**
- * GetMediaDownloadUrl issues a short-lived, private download address for one
- * attachment the caller owns. It never exposes the object store key and never
- * replaces the per-call ownership check.
- *
- * @generated from message timeline.v1.GetMediaDownloadUrlRequest
+ * @generated from message timeline.v1.AuthorizeMediaReadRequest
  */
-export type GetMediaDownloadUrlRequest = Message<"timeline.v1.GetMediaDownloadUrlRequest"> & {
+export type AuthorizeMediaReadRequest = Message<"timeline.v1.AuthorizeMediaReadRequest"> & {
   /**
    * @generated from field: string media_ref = 1;
    */
@@ -269,42 +295,37 @@ export type GetMediaDownloadUrlRequest = Message<"timeline.v1.GetMediaDownloadUr
 };
 
 /**
- * Describes the message timeline.v1.GetMediaDownloadUrlRequest.
- * Use `create(GetMediaDownloadUrlRequestSchema)` to create a new message.
+ * Describes the message timeline.v1.AuthorizeMediaReadRequest.
+ * Use `create(AuthorizeMediaReadRequestSchema)` to create a new message.
  */
-export const GetMediaDownloadUrlRequestSchema: GenMessage<GetMediaDownloadUrlRequest> = /*@__PURE__*/
+export const AuthorizeMediaReadRequestSchema: GenMessage<AuthorizeMediaReadRequest> = /*@__PURE__*/
   messageDesc(file_timeline_v1_media, 9);
 
 /**
- * @generated from message timeline.v1.GetMediaDownloadUrlResponse
+ * @generated from message timeline.v1.AuthorizeMediaReadResponse
  */
-export type GetMediaDownloadUrlResponse = Message<"timeline.v1.GetMediaDownloadUrlResponse"> & {
+export type AuthorizeMediaReadResponse = Message<"timeline.v1.AuthorizeMediaReadResponse"> & {
   /**
-   * @generated from field: string url = 1;
+   * @generated from field: string file_ref = 1;
    */
-  url: string;
+  fileRef: string;
 
   /**
-   * @generated from field: google.protobuf.Timestamp expires_at = 2;
+   * @generated from field: string filename = 2;
    */
-  expiresAt?: Timestamp;
+  filename: string;
 
   /**
    * @generated from field: string content_type = 3;
    */
   contentType: string;
-
-  /**
-   * @generated from field: string filename = 4;
-   */
-  filename: string;
 };
 
 /**
- * Describes the message timeline.v1.GetMediaDownloadUrlResponse.
- * Use `create(GetMediaDownloadUrlResponseSchema)` to create a new message.
+ * Describes the message timeline.v1.AuthorizeMediaReadResponse.
+ * Use `create(AuthorizeMediaReadResponseSchema)` to create a new message.
  */
-export const GetMediaDownloadUrlResponseSchema: GenMessage<GetMediaDownloadUrlResponse> = /*@__PURE__*/
+export const AuthorizeMediaReadResponseSchema: GenMessage<AuthorizeMediaReadResponse> = /*@__PURE__*/
   messageDesc(file_timeline_v1_media, 10);
 
 /**
@@ -342,6 +363,11 @@ export type DeleteMediaResponse = Message<"timeline.v1.DeleteMediaResponse"> & {
    * @generated from field: timeline.v1.MutationReceipt receipt = 1;
    */
   receipt?: MutationReceipt;
+
+  /**
+   * @generated from field: repeated timeline.v1.FileRelease releases = 2;
+   */
+  releases: FileRelease[];
 };
 
 /**
@@ -352,24 +378,79 @@ export const DeleteMediaResponseSchema: GenMessage<DeleteMediaResponse> = /*@__P
   messageDesc(file_timeline_v1_media, 12);
 
 /**
+ * @generated from message timeline.v1.IsMediaReadyRequest
+ */
+export type IsMediaReadyRequest = Message<"timeline.v1.IsMediaReadyRequest"> & {
+  /**
+   * @generated from field: string media_ref = 1;
+   */
+  mediaRef: string;
+};
+
+/**
+ * Describes the message timeline.v1.IsMediaReadyRequest.
+ * Use `create(IsMediaReadyRequestSchema)` to create a new message.
+ */
+export const IsMediaReadyRequestSchema: GenMessage<IsMediaReadyRequest> = /*@__PURE__*/
+  messageDesc(file_timeline_v1_media, 13);
+
+/**
+ * @generated from message timeline.v1.IsMediaReadyResponse
+ */
+export type IsMediaReadyResponse = Message<"timeline.v1.IsMediaReadyResponse"> & {
+  /**
+   * @generated from field: bool ready = 1;
+   */
+  ready: boolean;
+};
+
+/**
+ * Describes the message timeline.v1.IsMediaReadyResponse.
+ * Use `create(IsMediaReadyResponseSchema)` to create a new message.
+ */
+export const IsMediaReadyResponseSchema: GenMessage<IsMediaReadyResponse> = /*@__PURE__*/
+  messageDesc(file_timeline_v1_media, 14);
+
+/**
+ * MediaService is Timeline's business side of attachments. It never touches object storage: file
+ * bytes, signing and processing belong to filesrv, and the BFF orchestrates both services. Timeline only
+ * keeps the opaque file_ref of each attachment next to the entry it belongs to.
+ *
  * @generated from service timeline.v1.MediaService
  */
 export const MediaService: GenService<{
   /**
-   * @generated from rpc timeline.v1.MediaService.PrepareUpload
+   * ReserveMedia records a pending attachment for an entry the caller owns. file_ref is what the BFF
+   * got from filesrv.PrepareUpload; the BFF aborts that reservation when this call is rejected.
+   *
+   * @generated from rpc timeline.v1.MediaService.ReserveMedia
    */
-  prepareUpload: {
+  reserveMedia: {
     methodKind: "unary";
-    input: typeof PrepareUploadRequestSchema;
-    output: typeof PrepareUploadResponseSchema;
+    input: typeof ReserveMediaRequestSchema;
+    output: typeof ReserveMediaResponseSchema;
   },
   /**
-   * @generated from rpc timeline.v1.MediaService.CompleteUpload
+   * GetMediaForComplete returns what the BFF needs to confirm the upload at filesrv. A ready
+   * attachment is returned as it is, so confirming twice is harmless.
+   *
+   * @generated from rpc timeline.v1.MediaService.GetMediaForComplete
    */
-  completeUpload: {
+  getMediaForComplete: {
     methodKind: "unary";
-    input: typeof CompleteUploadRequestSchema;
-    output: typeof CompleteUploadResponseSchema;
+    input: typeof GetMediaForCompleteRequestSchema;
+    output: typeof GetMediaForCompleteResponseSchema;
+  },
+  /**
+   * ConfirmMediaReady marks the attachment ready with the metadata filesrv produced. It is called only
+   * after filesrv holds the claim, so a ready row never points at a file that can be reclaimed.
+   *
+   * @generated from rpc timeline.v1.MediaService.ConfirmMediaReady
+   */
+  confirmMediaReady: {
+    methodKind: "unary";
+    input: typeof ConfirmMediaReadyRequestSchema;
+    output: typeof ConfirmMediaReadyResponseSchema;
   },
   /**
    * @generated from rpc timeline.v1.MediaService.ListMedia
@@ -380,28 +461,36 @@ export const MediaService: GenService<{
     output: typeof ListMediaResponseSchema;
   },
   /**
-   * @generated from rpc timeline.v1.MediaService.ReadMedia
+   * AuthorizeMediaRead checks ownership and state (ready, entry not trashed) and returns the file_ref
+   * the BFF may ask filesrv to sign. Anything else is NOT_FOUND.
+   *
+   * @generated from rpc timeline.v1.MediaService.AuthorizeMediaRead
    */
-  readMedia: {
+  authorizeMediaRead: {
     methodKind: "unary";
-    input: typeof ReadMediaRequestSchema;
-    output: typeof ReadMediaResponseSchema;
+    input: typeof AuthorizeMediaReadRequestSchema;
+    output: typeof AuthorizeMediaReadResponseSchema;
   },
   /**
-   * @generated from rpc timeline.v1.MediaService.GetMediaDownloadUrl
-   */
-  getMediaDownloadUrl: {
-    methodKind: "unary";
-    input: typeof GetMediaDownloadUrlRequestSchema;
-    output: typeof GetMediaDownloadUrlResponseSchema;
-  },
-  /**
+   * DeleteMedia closes the attachment, records the immutable receipt and returns the claims the BFF must
+   * release at filesrv. A replay returns the releases again.
+   *
    * @generated from rpc timeline.v1.MediaService.DeleteMedia
    */
   deleteMedia: {
     methodKind: "unary";
     input: typeof DeleteMediaRequestSchema;
     output: typeof DeleteMediaResponseSchema;
+  },
+  /**
+   * IsMediaReady lets the BFF settle an upload it could not finish; it reveals nothing but the state.
+   *
+   * @generated from rpc timeline.v1.MediaService.IsMediaReady
+   */
+  isMediaReady: {
+    methodKind: "unary";
+    input: typeof IsMediaReadyRequestSchema;
+    output: typeof IsMediaReadyResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_timeline_v1_media, 0);

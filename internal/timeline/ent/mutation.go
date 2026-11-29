@@ -12,7 +12,6 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/kongken/mono/internal/timeline/ent/category"
-	"github.com/kongken/mono/internal/timeline/ent/cleanupobject"
 	"github.com/kongken/mono/internal/timeline/ent/entry"
 	"github.com/kongken/mono/internal/timeline/ent/mediaobject"
 	"github.com/kongken/mono/internal/timeline/ent/predicate"
@@ -28,11 +27,10 @@ const (
 	OpUpdateOne = ent.OpUpdateOne
 
 	// Node types.
-	TypeCategory      = "Category"
-	TypeCleanupObject = "CleanupObject"
-	TypeEntry         = "Entry"
-	TypeMediaObject   = "MediaObject"
-	TypeReceipt       = "Receipt"
+	TypeCategory    = "Category"
+	TypeEntry       = "Entry"
+	TypeMediaObject = "MediaObject"
+	TypeReceipt     = "Receipt"
 )
 
 // CategoryMutation represents an operation that mutates the Category nodes in the graph.
@@ -833,590 +831,6 @@ func (m *CategoryMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *CategoryMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Category edge %s", name)
-}
-
-// CleanupObjectMutation represents an operation that mutates the CleanupObject nodes in the graph.
-type CleanupObjectMutation struct {
-	config
-	op            Op
-	typ           string
-	id            *string
-	object_key    *string
-	status        *cleanupobject.Status
-	attempts      *int
-	addattempts   *int
-	created_at    *time.Time
-	updated_at    *time.Time
-	clearedFields map[string]struct{}
-	done          bool
-	oldValue      func(context.Context) (*CleanupObject, error)
-	predicates    []predicate.CleanupObject
-}
-
-var _ ent.Mutation = (*CleanupObjectMutation)(nil)
-
-// cleanupobjectOption allows management of the mutation configuration using functional options.
-type cleanupobjectOption func(*CleanupObjectMutation)
-
-// newCleanupObjectMutation creates new mutation for the CleanupObject entity.
-func newCleanupObjectMutation(c config, op Op, opts ...cleanupobjectOption) *CleanupObjectMutation {
-	m := &CleanupObjectMutation{
-		config:        c,
-		op:            op,
-		typ:           TypeCleanupObject,
-		clearedFields: make(map[string]struct{}),
-	}
-	for _, opt := range opts {
-		opt(m)
-	}
-	return m
-}
-
-// withCleanupObjectID sets the ID field of the mutation.
-func withCleanupObjectID(id string) cleanupobjectOption {
-	return func(m *CleanupObjectMutation) {
-		var (
-			err   error
-			once  sync.Once
-			value *CleanupObject
-		)
-		m.oldValue = func(ctx context.Context) (*CleanupObject, error) {
-			once.Do(func() {
-				if m.done {
-					err = errors.New("querying old values post mutation is not allowed")
-				} else {
-					value, err = m.Client().CleanupObject.Get(ctx, id)
-				}
-			})
-			return value, err
-		}
-		m.id = &id
-	}
-}
-
-// withCleanupObject sets the old CleanupObject of the mutation.
-func withCleanupObject(node *CleanupObject) cleanupobjectOption {
-	return func(m *CleanupObjectMutation) {
-		m.oldValue = func(context.Context) (*CleanupObject, error) {
-			return node, nil
-		}
-		m.id = &node.ID
-	}
-}
-
-// Client returns a new `ent.Client` from the mutation. If the mutation was
-// executed in a transaction (ent.Tx), a transactional client is returned.
-func (m CleanupObjectMutation) Client() *Client {
-	client := &Client{config: m.config}
-	client.init()
-	return client
-}
-
-// Tx returns an `ent.Tx` for mutations that were executed in transactions;
-// it returns an error otherwise.
-func (m CleanupObjectMutation) Tx() (*Tx, error) {
-	if _, ok := m.driver.(*txDriver); !ok {
-		return nil, errors.New("ent: mutation is not running in a transaction")
-	}
-	tx := &Tx{config: m.config}
-	tx.init()
-	return tx, nil
-}
-
-// SetID sets the value of the id field. Note that this
-// operation is only accepted on creation of CleanupObject entities.
-func (m *CleanupObjectMutation) SetID(id string) {
-	m.id = &id
-}
-
-// ID returns the ID value in the mutation. Note that the ID is only available
-// if it was provided to the builder or after it was returned from the database.
-func (m *CleanupObjectMutation) ID() (id string, exists bool) {
-	if m.id == nil {
-		return
-	}
-	return *m.id, true
-}
-
-// IDs queries the database and returns the entity ids that match the mutation's predicate.
-// That means, if the mutation is applied within a transaction with an isolation level such
-// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
-// or updated by the mutation.
-func (m *CleanupObjectMutation) IDs(ctx context.Context) ([]string, error) {
-	switch {
-	case m.op.Is(OpUpdateOne | OpDeleteOne):
-		id, exists := m.ID()
-		if exists {
-			return []string{id}, nil
-		}
-		fallthrough
-	case m.op.Is(OpUpdate | OpDelete):
-		return m.Client().CleanupObject.Query().Where(m.predicates...).IDs(ctx)
-	default:
-		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
-	}
-}
-
-// SetObjectKey sets the "object_key" field.
-func (m *CleanupObjectMutation) SetObjectKey(s string) {
-	m.object_key = &s
-}
-
-// ObjectKey returns the value of the "object_key" field in the mutation.
-func (m *CleanupObjectMutation) ObjectKey() (r string, exists bool) {
-	v := m.object_key
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldObjectKey returns the old "object_key" field's value of the CleanupObject entity.
-// If the CleanupObject object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *CleanupObjectMutation) OldObjectKey(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldObjectKey is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldObjectKey requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldObjectKey: %w", err)
-	}
-	return oldValue.ObjectKey, nil
-}
-
-// ResetObjectKey resets all changes to the "object_key" field.
-func (m *CleanupObjectMutation) ResetObjectKey() {
-	m.object_key = nil
-}
-
-// SetStatus sets the "status" field.
-func (m *CleanupObjectMutation) SetStatus(c cleanupobject.Status) {
-	m.status = &c
-}
-
-// Status returns the value of the "status" field in the mutation.
-func (m *CleanupObjectMutation) Status() (r cleanupobject.Status, exists bool) {
-	v := m.status
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldStatus returns the old "status" field's value of the CleanupObject entity.
-// If the CleanupObject object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *CleanupObjectMutation) OldStatus(ctx context.Context) (v cleanupobject.Status, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldStatus requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldStatus: %w", err)
-	}
-	return oldValue.Status, nil
-}
-
-// ResetStatus resets all changes to the "status" field.
-func (m *CleanupObjectMutation) ResetStatus() {
-	m.status = nil
-}
-
-// SetAttempts sets the "attempts" field.
-func (m *CleanupObjectMutation) SetAttempts(i int) {
-	m.attempts = &i
-	m.addattempts = nil
-}
-
-// Attempts returns the value of the "attempts" field in the mutation.
-func (m *CleanupObjectMutation) Attempts() (r int, exists bool) {
-	v := m.attempts
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldAttempts returns the old "attempts" field's value of the CleanupObject entity.
-// If the CleanupObject object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *CleanupObjectMutation) OldAttempts(ctx context.Context) (v int, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldAttempts is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldAttempts requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldAttempts: %w", err)
-	}
-	return oldValue.Attempts, nil
-}
-
-// AddAttempts adds i to the "attempts" field.
-func (m *CleanupObjectMutation) AddAttempts(i int) {
-	if m.addattempts != nil {
-		*m.addattempts += i
-	} else {
-		m.addattempts = &i
-	}
-}
-
-// AddedAttempts returns the value that was added to the "attempts" field in this mutation.
-func (m *CleanupObjectMutation) AddedAttempts() (r int, exists bool) {
-	v := m.addattempts
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// ResetAttempts resets all changes to the "attempts" field.
-func (m *CleanupObjectMutation) ResetAttempts() {
-	m.attempts = nil
-	m.addattempts = nil
-}
-
-// SetCreatedAt sets the "created_at" field.
-func (m *CleanupObjectMutation) SetCreatedAt(t time.Time) {
-	m.created_at = &t
-}
-
-// CreatedAt returns the value of the "created_at" field in the mutation.
-func (m *CleanupObjectMutation) CreatedAt() (r time.Time, exists bool) {
-	v := m.created_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldCreatedAt returns the old "created_at" field's value of the CleanupObject entity.
-// If the CleanupObject object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *CleanupObjectMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
-	}
-	return oldValue.CreatedAt, nil
-}
-
-// ResetCreatedAt resets all changes to the "created_at" field.
-func (m *CleanupObjectMutation) ResetCreatedAt() {
-	m.created_at = nil
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (m *CleanupObjectMutation) SetUpdatedAt(t time.Time) {
-	m.updated_at = &t
-}
-
-// UpdatedAt returns the value of the "updated_at" field in the mutation.
-func (m *CleanupObjectMutation) UpdatedAt() (r time.Time, exists bool) {
-	v := m.updated_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldUpdatedAt returns the old "updated_at" field's value of the CleanupObject entity.
-// If the CleanupObject object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *CleanupObjectMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
-	}
-	return oldValue.UpdatedAt, nil
-}
-
-// ResetUpdatedAt resets all changes to the "updated_at" field.
-func (m *CleanupObjectMutation) ResetUpdatedAt() {
-	m.updated_at = nil
-}
-
-// Where appends a list predicates to the CleanupObjectMutation builder.
-func (m *CleanupObjectMutation) Where(ps ...predicate.CleanupObject) {
-	m.predicates = append(m.predicates, ps...)
-}
-
-// WhereP appends storage-level predicates to the CleanupObjectMutation builder. Using this method,
-// users can use type-assertion to append predicates that do not depend on any generated package.
-func (m *CleanupObjectMutation) WhereP(ps ...func(*sql.Selector)) {
-	p := make([]predicate.CleanupObject, len(ps))
-	for i := range ps {
-		p[i] = ps[i]
-	}
-	m.Where(p...)
-}
-
-// Op returns the operation name.
-func (m *CleanupObjectMutation) Op() Op {
-	return m.op
-}
-
-// SetOp allows setting the mutation operation.
-func (m *CleanupObjectMutation) SetOp(op Op) {
-	m.op = op
-}
-
-// Type returns the node type of this mutation (CleanupObject).
-func (m *CleanupObjectMutation) Type() string {
-	return m.typ
-}
-
-// Fields returns all fields that were changed during this mutation. Note that in
-// order to get all numeric fields that were incremented/decremented, call
-// AddedFields().
-func (m *CleanupObjectMutation) Fields() []string {
-	fields := make([]string, 0, 5)
-	if m.object_key != nil {
-		fields = append(fields, cleanupobject.FieldObjectKey)
-	}
-	if m.status != nil {
-		fields = append(fields, cleanupobject.FieldStatus)
-	}
-	if m.attempts != nil {
-		fields = append(fields, cleanupobject.FieldAttempts)
-	}
-	if m.created_at != nil {
-		fields = append(fields, cleanupobject.FieldCreatedAt)
-	}
-	if m.updated_at != nil {
-		fields = append(fields, cleanupobject.FieldUpdatedAt)
-	}
-	return fields
-}
-
-// Field returns the value of a field with the given name. The second boolean
-// return value indicates that this field was not set, or was not defined in the
-// schema.
-func (m *CleanupObjectMutation) Field(name string) (ent.Value, bool) {
-	switch name {
-	case cleanupobject.FieldObjectKey:
-		return m.ObjectKey()
-	case cleanupobject.FieldStatus:
-		return m.Status()
-	case cleanupobject.FieldAttempts:
-		return m.Attempts()
-	case cleanupobject.FieldCreatedAt:
-		return m.CreatedAt()
-	case cleanupobject.FieldUpdatedAt:
-		return m.UpdatedAt()
-	}
-	return nil, false
-}
-
-// OldField returns the old value of the field from the database. An error is
-// returned if the mutation operation is not UpdateOne, or the query to the
-// database failed.
-func (m *CleanupObjectMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
-	switch name {
-	case cleanupobject.FieldObjectKey:
-		return m.OldObjectKey(ctx)
-	case cleanupobject.FieldStatus:
-		return m.OldStatus(ctx)
-	case cleanupobject.FieldAttempts:
-		return m.OldAttempts(ctx)
-	case cleanupobject.FieldCreatedAt:
-		return m.OldCreatedAt(ctx)
-	case cleanupobject.FieldUpdatedAt:
-		return m.OldUpdatedAt(ctx)
-	}
-	return nil, fmt.Errorf("unknown CleanupObject field %s", name)
-}
-
-// SetField sets the value of a field with the given name. It returns an error if
-// the field is not defined in the schema, or if the type mismatched the field
-// type.
-func (m *CleanupObjectMutation) SetField(name string, value ent.Value) error {
-	switch name {
-	case cleanupobject.FieldObjectKey:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetObjectKey(v)
-		return nil
-	case cleanupobject.FieldStatus:
-		v, ok := value.(cleanupobject.Status)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetStatus(v)
-		return nil
-	case cleanupobject.FieldAttempts:
-		v, ok := value.(int)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetAttempts(v)
-		return nil
-	case cleanupobject.FieldCreatedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetCreatedAt(v)
-		return nil
-	case cleanupobject.FieldUpdatedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetUpdatedAt(v)
-		return nil
-	}
-	return fmt.Errorf("unknown CleanupObject field %s", name)
-}
-
-// AddedFields returns all numeric fields that were incremented/decremented during
-// this mutation.
-func (m *CleanupObjectMutation) AddedFields() []string {
-	var fields []string
-	if m.addattempts != nil {
-		fields = append(fields, cleanupobject.FieldAttempts)
-	}
-	return fields
-}
-
-// AddedField returns the numeric value that was incremented/decremented on a field
-// with the given name. The second boolean return value indicates that this field
-// was not set, or was not defined in the schema.
-func (m *CleanupObjectMutation) AddedField(name string) (ent.Value, bool) {
-	switch name {
-	case cleanupobject.FieldAttempts:
-		return m.AddedAttempts()
-	}
-	return nil, false
-}
-
-// AddField adds the value to the field with the given name. It returns an error if
-// the field is not defined in the schema, or if the type mismatched the field
-// type.
-func (m *CleanupObjectMutation) AddField(name string, value ent.Value) error {
-	switch name {
-	case cleanupobject.FieldAttempts:
-		v, ok := value.(int)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.AddAttempts(v)
-		return nil
-	}
-	return fmt.Errorf("unknown CleanupObject numeric field %s", name)
-}
-
-// ClearedFields returns all nullable fields that were cleared during this
-// mutation.
-func (m *CleanupObjectMutation) ClearedFields() []string {
-	return nil
-}
-
-// FieldCleared returns a boolean indicating if a field with the given name was
-// cleared in this mutation.
-func (m *CleanupObjectMutation) FieldCleared(name string) bool {
-	_, ok := m.clearedFields[name]
-	return ok
-}
-
-// ClearField clears the value of the field with the given name. It returns an
-// error if the field is not defined in the schema.
-func (m *CleanupObjectMutation) ClearField(name string) error {
-	return fmt.Errorf("unknown CleanupObject nullable field %s", name)
-}
-
-// ResetField resets all changes in the mutation for the field with the given name.
-// It returns an error if the field is not defined in the schema.
-func (m *CleanupObjectMutation) ResetField(name string) error {
-	switch name {
-	case cleanupobject.FieldObjectKey:
-		m.ResetObjectKey()
-		return nil
-	case cleanupobject.FieldStatus:
-		m.ResetStatus()
-		return nil
-	case cleanupobject.FieldAttempts:
-		m.ResetAttempts()
-		return nil
-	case cleanupobject.FieldCreatedAt:
-		m.ResetCreatedAt()
-		return nil
-	case cleanupobject.FieldUpdatedAt:
-		m.ResetUpdatedAt()
-		return nil
-	}
-	return fmt.Errorf("unknown CleanupObject field %s", name)
-}
-
-// AddedEdges returns all edge names that were set/added in this mutation.
-func (m *CleanupObjectMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
-	return edges
-}
-
-// AddedIDs returns all IDs (to other nodes) that were added for the given edge
-// name in this mutation.
-func (m *CleanupObjectMutation) AddedIDs(name string) []ent.Value {
-	return nil
-}
-
-// RemovedEdges returns all edge names that were removed in this mutation.
-func (m *CleanupObjectMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
-	return edges
-}
-
-// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
-// the given name in this mutation.
-func (m *CleanupObjectMutation) RemovedIDs(name string) []ent.Value {
-	return nil
-}
-
-// ClearedEdges returns all edge names that were cleared in this mutation.
-func (m *CleanupObjectMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
-	return edges
-}
-
-// EdgeCleared returns a boolean which indicates if the edge with the given name
-// was cleared in this mutation.
-func (m *CleanupObjectMutation) EdgeCleared(name string) bool {
-	return false
-}
-
-// ClearEdge clears the value of the edge with the given name. It returns an error
-// if that edge is not defined in the schema.
-func (m *CleanupObjectMutation) ClearEdge(name string) error {
-	return fmt.Errorf("unknown CleanupObject unique edge %s", name)
-}
-
-// ResetEdge resets all changes to the edge with the given name in this mutation.
-// It returns an error if the edge is not defined in the schema.
-func (m *CleanupObjectMutation) ResetEdge(name string) error {
-	return fmt.Errorf("unknown CleanupObject edge %s", name)
 }
 
 // EntryMutation represents an operation that mutates the Entry nodes in the graph.
@@ -3024,9 +2438,7 @@ type MediaObjectMutation struct {
 	public_ref        *string
 	user_id           *string
 	entry_public_ref  *string
-	object_key        *string
-	thumbnail_key     *string
-	upload_key        *string
+	file_ref          *string
 	state             *mediaobject.State
 	revision          *int
 	addrevision       *int
@@ -3298,112 +2710,40 @@ func (m *MediaObjectMutation) ResetEntryPublicRef() {
 	m.entry_public_ref = nil
 }
 
-// SetObjectKey sets the "object_key" field.
-func (m *MediaObjectMutation) SetObjectKey(s string) {
-	m.object_key = &s
+// SetFileRef sets the "file_ref" field.
+func (m *MediaObjectMutation) SetFileRef(s string) {
+	m.file_ref = &s
 }
 
-// ObjectKey returns the value of the "object_key" field in the mutation.
-func (m *MediaObjectMutation) ObjectKey() (r string, exists bool) {
-	v := m.object_key
+// FileRef returns the value of the "file_ref" field in the mutation.
+func (m *MediaObjectMutation) FileRef() (r string, exists bool) {
+	v := m.file_ref
 	if v == nil {
 		return
 	}
 	return *v, true
 }
 
-// OldObjectKey returns the old "object_key" field's value of the MediaObject entity.
+// OldFileRef returns the old "file_ref" field's value of the MediaObject entity.
 // If the MediaObject object wasn't provided to the builder, the object is fetched from the database.
 // An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *MediaObjectMutation) OldObjectKey(ctx context.Context) (v string, err error) {
+func (m *MediaObjectMutation) OldFileRef(ctx context.Context) (v string, err error) {
 	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldObjectKey is only allowed on UpdateOne operations")
+		return v, errors.New("OldFileRef is only allowed on UpdateOne operations")
 	}
 	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldObjectKey requires an ID field in the mutation")
+		return v, errors.New("OldFileRef requires an ID field in the mutation")
 	}
 	oldValue, err := m.oldValue(ctx)
 	if err != nil {
-		return v, fmt.Errorf("querying old value for OldObjectKey: %w", err)
+		return v, fmt.Errorf("querying old value for OldFileRef: %w", err)
 	}
-	return oldValue.ObjectKey, nil
+	return oldValue.FileRef, nil
 }
 
-// ResetObjectKey resets all changes to the "object_key" field.
-func (m *MediaObjectMutation) ResetObjectKey() {
-	m.object_key = nil
-}
-
-// SetThumbnailKey sets the "thumbnail_key" field.
-func (m *MediaObjectMutation) SetThumbnailKey(s string) {
-	m.thumbnail_key = &s
-}
-
-// ThumbnailKey returns the value of the "thumbnail_key" field in the mutation.
-func (m *MediaObjectMutation) ThumbnailKey() (r string, exists bool) {
-	v := m.thumbnail_key
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldThumbnailKey returns the old "thumbnail_key" field's value of the MediaObject entity.
-// If the MediaObject object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *MediaObjectMutation) OldThumbnailKey(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldThumbnailKey is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldThumbnailKey requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldThumbnailKey: %w", err)
-	}
-	return oldValue.ThumbnailKey, nil
-}
-
-// ResetThumbnailKey resets all changes to the "thumbnail_key" field.
-func (m *MediaObjectMutation) ResetThumbnailKey() {
-	m.thumbnail_key = nil
-}
-
-// SetUploadKey sets the "upload_key" field.
-func (m *MediaObjectMutation) SetUploadKey(s string) {
-	m.upload_key = &s
-}
-
-// UploadKey returns the value of the "upload_key" field in the mutation.
-func (m *MediaObjectMutation) UploadKey() (r string, exists bool) {
-	v := m.upload_key
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldUploadKey returns the old "upload_key" field's value of the MediaObject entity.
-// If the MediaObject object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *MediaObjectMutation) OldUploadKey(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldUploadKey is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldUploadKey requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldUploadKey: %w", err)
-	}
-	return oldValue.UploadKey, nil
-}
-
-// ResetUploadKey resets all changes to the "upload_key" field.
-func (m *MediaObjectMutation) ResetUploadKey() {
-	m.upload_key = nil
+// ResetFileRef resets all changes to the "file_ref" field.
+func (m *MediaObjectMutation) ResetFileRef() {
+	m.file_ref = nil
 }
 
 // SetState sets the "state" field.
@@ -3984,7 +3324,7 @@ func (m *MediaObjectMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *MediaObjectMutation) Fields() []string {
-	fields := make([]string, 0, 18)
+	fields := make([]string, 0, 16)
 	if m.public_ref != nil {
 		fields = append(fields, mediaobject.FieldPublicRef)
 	}
@@ -3997,14 +3337,8 @@ func (m *MediaObjectMutation) Fields() []string {
 	if m.entry_public_ref != nil {
 		fields = append(fields, mediaobject.FieldEntryPublicRef)
 	}
-	if m.object_key != nil {
-		fields = append(fields, mediaobject.FieldObjectKey)
-	}
-	if m.thumbnail_key != nil {
-		fields = append(fields, mediaobject.FieldThumbnailKey)
-	}
-	if m.upload_key != nil {
-		fields = append(fields, mediaobject.FieldUploadKey)
+	if m.file_ref != nil {
+		fields = append(fields, mediaobject.FieldFileRef)
 	}
 	if m.state != nil {
 		fields = append(fields, mediaobject.FieldState)
@@ -4055,12 +3389,8 @@ func (m *MediaObjectMutation) Field(name string) (ent.Value, bool) {
 		return m.EntryID()
 	case mediaobject.FieldEntryPublicRef:
 		return m.EntryPublicRef()
-	case mediaobject.FieldObjectKey:
-		return m.ObjectKey()
-	case mediaobject.FieldThumbnailKey:
-		return m.ThumbnailKey()
-	case mediaobject.FieldUploadKey:
-		return m.UploadKey()
+	case mediaobject.FieldFileRef:
+		return m.FileRef()
 	case mediaobject.FieldState:
 		return m.State()
 	case mediaobject.FieldRevision:
@@ -4100,12 +3430,8 @@ func (m *MediaObjectMutation) OldField(ctx context.Context, name string) (ent.Va
 		return m.OldEntryID(ctx)
 	case mediaobject.FieldEntryPublicRef:
 		return m.OldEntryPublicRef(ctx)
-	case mediaobject.FieldObjectKey:
-		return m.OldObjectKey(ctx)
-	case mediaobject.FieldThumbnailKey:
-		return m.OldThumbnailKey(ctx)
-	case mediaobject.FieldUploadKey:
-		return m.OldUploadKey(ctx)
+	case mediaobject.FieldFileRef:
+		return m.OldFileRef(ctx)
 	case mediaobject.FieldState:
 		return m.OldState(ctx)
 	case mediaobject.FieldRevision:
@@ -4165,26 +3491,12 @@ func (m *MediaObjectMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetEntryPublicRef(v)
 		return nil
-	case mediaobject.FieldObjectKey:
+	case mediaobject.FieldFileRef:
 		v, ok := value.(string)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
-		m.SetObjectKey(v)
-		return nil
-	case mediaobject.FieldThumbnailKey:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetThumbnailKey(v)
-		return nil
-	case mediaobject.FieldUploadKey:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetUploadKey(v)
+		m.SetFileRef(v)
 		return nil
 	case mediaobject.FieldState:
 		v, ok := value.(mediaobject.State)
@@ -4396,14 +3708,8 @@ func (m *MediaObjectMutation) ResetField(name string) error {
 	case mediaobject.FieldEntryPublicRef:
 		m.ResetEntryPublicRef()
 		return nil
-	case mediaobject.FieldObjectKey:
-		m.ResetObjectKey()
-		return nil
-	case mediaobject.FieldThumbnailKey:
-		m.ResetThumbnailKey()
-		return nil
-	case mediaobject.FieldUploadKey:
-		m.ResetUploadKey()
+	case mediaobject.FieldFileRef:
+		m.ResetFileRef()
 		return nil
 	case mediaobject.FieldState:
 		m.ResetState()

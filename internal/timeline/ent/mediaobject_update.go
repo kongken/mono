@@ -28,34 +28,6 @@ func (_u *MediaObjectUpdate) Where(ps ...predicate.MediaObject) *MediaObjectUpda
 	return _u
 }
 
-// SetThumbnailKey sets the "thumbnail_key" field.
-func (_u *MediaObjectUpdate) SetThumbnailKey(v string) *MediaObjectUpdate {
-	_u.mutation.SetThumbnailKey(v)
-	return _u
-}
-
-// SetNillableThumbnailKey sets the "thumbnail_key" field if the given value is not nil.
-func (_u *MediaObjectUpdate) SetNillableThumbnailKey(v *string) *MediaObjectUpdate {
-	if v != nil {
-		_u.SetThumbnailKey(*v)
-	}
-	return _u
-}
-
-// SetUploadKey sets the "upload_key" field.
-func (_u *MediaObjectUpdate) SetUploadKey(v string) *MediaObjectUpdate {
-	_u.mutation.SetUploadKey(v)
-	return _u
-}
-
-// SetNillableUploadKey sets the "upload_key" field if the given value is not nil.
-func (_u *MediaObjectUpdate) SetNillableUploadKey(v *string) *MediaObjectUpdate {
-	if v != nil {
-		_u.SetUploadKey(*v)
-	}
-	return _u
-}
-
 // SetState sets the "state" field.
 func (_u *MediaObjectUpdate) SetState(v mediaobject.State) *MediaObjectUpdate {
 	_u.mutation.SetState(v)
@@ -305,12 +277,6 @@ func (_u *MediaObjectUpdate) sqlSave(ctx context.Context) (_node int, err error)
 			}
 		}
 	}
-	if value, ok := _u.mutation.ThumbnailKey(); ok {
-		_spec.SetField(mediaobject.FieldThumbnailKey, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.UploadKey(); ok {
-		_spec.SetField(mediaobject.FieldUploadKey, field.TypeString, value)
-	}
 	if value, ok := _u.mutation.State(); ok {
 		_spec.SetField(mediaobject.FieldState, field.TypeEnum, value)
 	}
@@ -380,34 +346,6 @@ type MediaObjectUpdateOne struct {
 	fields   []string
 	hooks    []Hook
 	mutation *MediaObjectMutation
-}
-
-// SetThumbnailKey sets the "thumbnail_key" field.
-func (_u *MediaObjectUpdateOne) SetThumbnailKey(v string) *MediaObjectUpdateOne {
-	_u.mutation.SetThumbnailKey(v)
-	return _u
-}
-
-// SetNillableThumbnailKey sets the "thumbnail_key" field if the given value is not nil.
-func (_u *MediaObjectUpdateOne) SetNillableThumbnailKey(v *string) *MediaObjectUpdateOne {
-	if v != nil {
-		_u.SetThumbnailKey(*v)
-	}
-	return _u
-}
-
-// SetUploadKey sets the "upload_key" field.
-func (_u *MediaObjectUpdateOne) SetUploadKey(v string) *MediaObjectUpdateOne {
-	_u.mutation.SetUploadKey(v)
-	return _u
-}
-
-// SetNillableUploadKey sets the "upload_key" field if the given value is not nil.
-func (_u *MediaObjectUpdateOne) SetNillableUploadKey(v *string) *MediaObjectUpdateOne {
-	if v != nil {
-		_u.SetUploadKey(*v)
-	}
-	return _u
 }
 
 // SetState sets the "state" field.
@@ -688,12 +626,6 @@ func (_u *MediaObjectUpdateOne) sqlSave(ctx context.Context) (_node *MediaObject
 				ps[i](selector)
 			}
 		}
-	}
-	if value, ok := _u.mutation.ThumbnailKey(); ok {
-		_spec.SetField(mediaobject.FieldThumbnailKey, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.UploadKey(); ok {
-		_spec.SetField(mediaobject.FieldUploadKey, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.State(); ok {
 		_spec.SetField(mediaobject.FieldState, field.TypeEnum, value)

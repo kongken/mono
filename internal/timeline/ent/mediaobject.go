@@ -26,12 +26,8 @@ type MediaObject struct {
 	EntryID string `json:"entry_id,omitempty"`
 	// EntryPublicRef holds the value of the "entry_public_ref" field.
 	EntryPublicRef string `json:"entry_public_ref,omitempty"`
-	// ObjectKey holds the value of the "object_key" field.
-	ObjectKey string `json:"object_key,omitempty"`
-	// ThumbnailKey holds the value of the "thumbnail_key" field.
-	ThumbnailKey string `json:"thumbnail_key,omitempty"`
-	// UploadKey holds the value of the "upload_key" field.
-	UploadKey string `json:"upload_key,omitempty"`
+	// FileRef holds the value of the "file_ref" field.
+	FileRef string `json:"file_ref,omitempty"`
 	// State holds the value of the "state" field.
 	State mediaobject.State `json:"state,omitempty"`
 	// Revision holds the value of the "revision" field.
@@ -87,7 +83,7 @@ func (*MediaObject) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case mediaobject.FieldRevision, mediaobject.FieldSizeBytes, mediaobject.FieldWidth, mediaobject.FieldHeight:
 			values[i] = new(sql.NullInt64)
-		case mediaobject.FieldID, mediaobject.FieldPublicRef, mediaobject.FieldUserID, mediaobject.FieldEntryID, mediaobject.FieldEntryPublicRef, mediaobject.FieldObjectKey, mediaobject.FieldThumbnailKey, mediaobject.FieldUploadKey, mediaobject.FieldState, mediaobject.FieldMutationID, mediaobject.FieldFilename, mediaobject.FieldContentType:
+		case mediaobject.FieldID, mediaobject.FieldPublicRef, mediaobject.FieldUserID, mediaobject.FieldEntryID, mediaobject.FieldEntryPublicRef, mediaobject.FieldFileRef, mediaobject.FieldState, mediaobject.FieldMutationID, mediaobject.FieldFilename, mediaobject.FieldContentType:
 			values[i] = new(sql.NullString)
 		case mediaobject.FieldUploadExpiresAt, mediaobject.FieldCreatedAt, mediaobject.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -136,23 +132,11 @@ func (_m *MediaObject) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.EntryPublicRef = value.String
 			}
-		case mediaobject.FieldObjectKey:
+		case mediaobject.FieldFileRef:
 			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field object_key", values[i])
+				return fmt.Errorf("unexpected type %T for field file_ref", values[i])
 			} else if value.Valid {
-				_m.ObjectKey = value.String
-			}
-		case mediaobject.FieldThumbnailKey:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field thumbnail_key", values[i])
-			} else if value.Valid {
-				_m.ThumbnailKey = value.String
-			}
-		case mediaobject.FieldUploadKey:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field upload_key", values[i])
-			} else if value.Valid {
-				_m.UploadKey = value.String
+				_m.FileRef = value.String
 			}
 		case mediaobject.FieldState:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -276,14 +260,8 @@ func (_m *MediaObject) String() string {
 	builder.WriteString("entry_public_ref=")
 	builder.WriteString(_m.EntryPublicRef)
 	builder.WriteString(", ")
-	builder.WriteString("object_key=")
-	builder.WriteString(_m.ObjectKey)
-	builder.WriteString(", ")
-	builder.WriteString("thumbnail_key=")
-	builder.WriteString(_m.ThumbnailKey)
-	builder.WriteString(", ")
-	builder.WriteString("upload_key=")
-	builder.WriteString(_m.UploadKey)
+	builder.WriteString("file_ref=")
+	builder.WriteString(_m.FileRef)
 	builder.WriteString(", ")
 	builder.WriteString("state=")
 	builder.WriteString(fmt.Sprintf("%v", _m.State))

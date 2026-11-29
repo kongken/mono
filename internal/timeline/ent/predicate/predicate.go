@@ -9,9 +9,6 @@ import (
 // Category is the predicate function for category builders.
 type Category func(*sql.Selector)
 
-// CleanupObject is the predicate function for cleanupobject builders.
-type CleanupObject func(*sql.Selector)
-
 // Entry is the predicate function for entry builders.
 type Entry func(*sql.Selector)
 

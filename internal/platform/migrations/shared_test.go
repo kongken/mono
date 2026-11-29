@@ -14,17 +14,17 @@ func TestDiscoverPlanCoversFullTripmapLifecycle(t *testing.T) {
 	if len(plan.TripmapIncrements) != 8 {
 		t.Fatalf("Tripmap increments = %d, want all pre-receipt increments", len(plan.TripmapIncrements))
 	}
-	if len(plan.TimelineIncrements) != 3 {
-		t.Fatalf("Timeline increments = %d, want the three post-refs migrations", len(plan.TimelineIncrements))
+	if len(plan.TimelineIncrements) != 4 {
+		t.Fatalf("Timeline increments = %d, want the four post-refs migrations", len(plan.TimelineIncrements))
 	}
 	phases := plan.phases()
-	if len(phases) != 17 {
-		t.Fatalf("phase count = %d, want 17", len(phases))
+	if len(phases) != 18 {
+		t.Fatalf("phase count = %d, want 18", len(phases))
 	}
 	want := map[int]string{
 		0: "timeline-baseline", 1: "tripmap-baseline", 2: "timeline-refs", 3: "tripmap-increment-00", 10: "tripmap-increment-07",
 		11: "media-entry-links", 12: "media-entry-link-import", 13: "tripmap-media",
-		14: "timeline-20261112000000_media_upload_mutations", 15: "timeline-20261112010000_amount_presence", 16: "timeline-20261112011000_categories",
+		14: "timeline-20261112000000_media_upload_mutations", 15: "timeline-20261112010000_amount_presence", 16: "timeline-20261112011000_categories", 17: "timeline-20261129040000_timeline_file_refs",
 	}
 	for i, name := range want {
 		if phases[i].name != name {
@@ -102,6 +102,7 @@ func TestSharedPlanOrderFollowsDependencies(t *testing.T) {
 		{"tripmap-media", "timeline-20261112000000_media_upload_mutations"},
 		{"timeline-20261112000000_media_upload_mutations", "timeline-20261112010000_amount_presence"},
 		{"timeline-20261112010000_amount_presence", "timeline-20261112011000_categories"},
+		{"timeline-20261112011000_categories", "timeline-20261129040000_timeline_file_refs"},
 	}
 	for _, pair := range order {
 		if position[pair[0]] >= position[pair[1]] {

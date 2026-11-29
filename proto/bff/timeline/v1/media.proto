@@ -7,6 +7,7 @@ service MediaService {
  rpc PrepareUpload(PrepareUploadRequest) returns (PrepareUploadResponse);
  rpc CompleteUpload(CompleteUploadRequest) returns (CompleteUploadResponse);
  rpc ListMedia(ListMediaRequest) returns (ListMediaResponse);
+ // ReadMedia answers with a short-lived signed address, never the bytes: the browser reads the object store directly.
  rpc ReadMedia(ReadMediaRequest) returns (ReadMediaResponse);
  rpc DeleteMedia(DeleteMediaRequest) returns (DeleteMediaResponse);
 }
@@ -18,6 +19,7 @@ message CompleteUploadResponse { MediaInfo media=1; }
 message ListMediaRequest { string entry_ref=1; }
 message ListMediaResponse { repeated MediaInfo media=1; }
 message ReadMediaRequest { string media_ref=1; }
-message ReadMediaResponse { bytes data=1; string content_type=2; string filename=3; }
+// url is valid for a few minutes (expires_at); it is not a permanent public address and must not be stored.
+message ReadMediaResponse { reserved 1; reserved "data"; string content_type=2; string filename=3; string url=4; google.protobuf.Timestamp expires_at=5; }
 message DeleteMediaRequest { string media_ref=1; string mutation_id=2; int64 expected_revision=3; }
 message DeleteMediaResponse { bff.timeline.v1.MutationReceipt receipt=1; }

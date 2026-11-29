@@ -15,7 +15,10 @@ message RestoreEntryRequest { string id = 1; int64 expected_revision = 2; string
 message PurgeEntryRequest { string id = 1; int64 expected_revision = 2; string mutation_id = 3; string entry_ref = 4; }
 message EntryResponse { Entry entry = 1; MutationReceipt receipt = 2; }
 message DeleteEntryResponse { Entry entry = 1; MutationReceipt receipt = 2; }
-message PurgeEntryResponse { MutationReceipt receipt = 1; }
+// releases are the attachment claims the BFF must release at filesrv; a replayed purge returns them again.
+message PurgeEntryResponse { MutationReceipt receipt = 1; repeated FileRelease releases = 2; }
+// FileRelease is one attachment claim to release at filesrv (see media.proto).
+message FileRelease { string file_ref = 1; string consumer_ref = 2; }
 message Category { string category_ref = 1; string name = 2; bool active = 3; bool is_default = 4; bool is_other = 5; int64 revision = 6; google.protobuf.Timestamp created_at = 7; google.protobuf.Timestamp updated_at = 8; }
 message ListCategoriesRequest {}
 message ListCategoriesResponse { repeated Category categories = 1; }

@@ -2,28 +2,76 @@ syntax = "proto3";
 package timeline.v1;
 option go_package = "github.com/kongken/mono/pkg/proto/timeline/v1;timelinev1";
 import "google/protobuf/timestamp.proto";
+import "platform/v1/options.proto";
 import "timeline/v1/timeline.proto";
+
+// MediaService is Timeline's business side of attachments. It never touches object storage: file
+// bytes, signing and processing belong to filesrv, and the BFF orchestrates both services. Timeline only
+// keeps the opaque file_ref of each attachment next to the entry it belongs to.
 service MediaService {
-  rpc PrepareUpload(PrepareUploadRequest) returns (PrepareUploadResponse);
-  rpc CompleteUpload(CompleteUploadRequest) returns (CompleteUploadResponse);
+  // ReserveMedia records a pending attachment for an entry the caller owns. file_ref is what the BFF
+  // got from filesrv.PrepareUpload; the BFF aborts that reservation when this call is rejected.
+  rpc ReserveMedia(ReserveMediaRequest) returns (ReserveMediaResponse);
+  // GetMediaForComplete returns what the BFF needs to confirm the upload at filesrv. A ready
+  // attachment is returned as it is, so confirming twice is harmless.
+  rpc GetMediaForComplete(GetMediaForCompleteRequest) returns (GetMediaForCompleteResponse);
+  // ConfirmMediaReady marks the attachment ready with the metadata filesrv produced. It is called only
+  // after filesrv holds the claim, so a ready row never points at a file that can be reclaimed.
+  rpc ConfirmMediaReady(ConfirmMediaReadyRequest) returns (ConfirmMediaReadyResponse);
   rpc ListMedia(ListMediaRequest) returns (ListMediaResponse);
-  rpc ReadMedia(ReadMediaRequest) returns (ReadMediaResponse);
-  rpc GetMediaDownloadUrl(GetMediaDownloadUrlRequest) returns (GetMediaDownloadUrlResponse);
+  // AuthorizeMediaRead checks ownership and state (ready, entry not trashed) and returns the file_ref
+  // the BFF may ask filesrv to sign. Anything else is NOT_FOUND.
+  rpc AuthorizeMediaRead(AuthorizeMediaReadRequest) returns (AuthorizeMediaReadResponse);
+  // DeleteMedia closes the attachment, records the immutable receipt and returns the claims the BFF must
+  // release at filesrv. A replay returns the releases again.
   rpc DeleteMedia(DeleteMediaRequest) returns (DeleteMediaResponse);
+  // IsMediaReady lets the BFF settle an upload it could not finish; it reveals nothing but the state.
+  rpc IsMediaReady(IsMediaReadyRequest) returns (IsMediaReadyResponse) {
+    option (platform.v1.anonymous) = true;
+  }
 }
+
 message MediaInfo { string media_ref = 1; string entry_ref = 2; string filename = 3; string content_type = 4; int64 size_bytes = 5; string status = 6; google.protobuf.Timestamp created_at = 7; int64 revision = 8; }
-message PrepareUploadRequest { string entry_ref = 1; string filename = 2; string content_type = 3; int64 size_bytes = 4; string mutation_id = 5; }
-message PrepareUploadResponse { MediaInfo media = 1; string upload_url = 2; map<string,string> headers = 3; google.protobuf.Timestamp expires_at = 4; }
-message CompleteUploadRequest { string media_ref = 1; string mutation_id = 2; }
-message CompleteUploadResponse { MediaInfo media = 1; }
+
+message ReserveMediaRequest {
+  string entry_ref = 1;
+  string filename = 2;
+  string content_type = 3;
+  int64 size_bytes = 4;
+  string mutation_id = 5;
+  string file_ref = 6;
+  google.protobuf.Timestamp upload_expires_at = 7;
+}
+message ReserveMediaResponse { MediaInfo media = 1; }
+
+message GetMediaForCompleteRequest { string media_ref = 1; string mutation_id = 2; }
+message GetMediaForCompleteResponse {
+  MediaInfo media = 1;
+  string file_ref = 2;
+  // consumer_ref is the claim reference to record at filesrv (the media_ref).
+  string consumer_ref = 3;
+}
+
+message ConfirmMediaReadyRequest {
+  string media_ref = 1;
+  string mutation_id = 2;
+  string file_ref = 3;
+  // The canonical file as filesrv processed it; it replaces what the client announced.
+  string content_type = 4;
+  int64 size_bytes = 5;
+  int32 width = 6;
+  int32 height = 7;
+}
+message ConfirmMediaReadyResponse { MediaInfo media = 1; }
+
 message ListMediaRequest { string entry_ref = 1; }
 message ListMediaResponse { repeated MediaInfo media = 1; }
-message ReadMediaRequest { string media_ref = 1; }
-message ReadMediaResponse { bytes data = 1; string content_type = 2; string filename = 3; }
-// GetMediaDownloadUrl issues a short-lived, private download address for one
-// attachment the caller owns. It never exposes the object store key and never
-// replaces the per-call ownership check.
-message GetMediaDownloadUrlRequest { string media_ref = 1; }
-message GetMediaDownloadUrlResponse { string url = 1; google.protobuf.Timestamp expires_at = 2; string content_type = 3; string filename = 4; }
+
+message AuthorizeMediaReadRequest { string media_ref = 1; }
+message AuthorizeMediaReadResponse { string file_ref = 1; string filename = 2; string content_type = 3; }
+
 message DeleteMediaRequest { string media_ref = 1; string mutation_id = 2; int64 expected_revision = 3; }
-message DeleteMediaResponse { timeline.v1.MutationReceipt receipt = 1; }
+message DeleteMediaResponse { timeline.v1.MutationReceipt receipt = 1; repeated FileRelease releases = 2; }
+
+message IsMediaReadyRequest { string media_ref = 1; }
+message IsMediaReadyResponse { bool ready = 1; }

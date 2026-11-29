@@ -155,13 +155,17 @@ func (pr probe) holds(ctx context.Context, q queryer) (bool, error) {
 func probesFor(base string) ([]probe, bool) {
 	switch {
 	case strings.HasSuffix(base, "_baseline.sql") && strings.HasPrefix(base, "20261107"):
-		return []probe{tbl("timeline_entries"), tbl("timeline_media_objects"), tbl("timeline_cleanup_objects")}, false
+		// The cleanup queue table of this baseline is dropped again by the file_refs increment.
+		return []probe{tbl("timeline_entries"), tbl("timeline_media_objects")}, false
 	case strings.HasSuffix(base, "_refs_mutations.sql"):
 		return []probe{col("timeline_entries", "public_ref"), col("timeline_media_objects", "public_ref"), tbl("timeline_mutations"), idx("timeline_entries_public_ref_key")}, false
 	case strings.HasSuffix(base, "_media_upload_mutations.sql"):
 		return []probe{col("timeline_media_objects", "mutation_id"), idx("timeline_media_objects_user_id_mutation_id_key")}, false
 	case strings.HasSuffix(base, "_amount_presence.sql"):
 		return []probe{col("timeline_entries", "amount_present")}, false
+	case strings.HasSuffix(base, "_timeline_file_refs.sql"):
+		// Attachments keep a file_ref (the cleanup queue goes in the same transaction, ADR 0003).
+		return []probe{col("timeline_media_objects", "file_ref")}, false
 	case strings.HasSuffix(base, "_categories.sql"):
 		return []probe{tbl("timeline_categories"), col("timeline_categories", "public_ref"), col("timeline_categories", "user_id"), col("timeline_categories", "is_default"), col("timeline_categories", "is_other"), col("timeline_categories", "revision")}, false
 	case strings.HasSuffix(base, "_baseline.sql"):
@@ -614,6 +618,10 @@ func (p SharedPlan) verify(ctx context.Context, tx *sql.Tx, insp *inspection) er
 		if strings.HasSuffix(ph.path, "_retire_tripmap_sessions.sql") {
 			retired["auth_sessions"], retired["account_deletion_receipts"] = true, true
 		}
+		if strings.HasSuffix(ph.path, "_timeline_file_refs.sql") {
+			// The Timeline cleanup queue moved to filesrv; the migration drops it (its pending rows are refused first).
+			retired["timeline_cleanup_objects"] = true
+		}
 	}
 	for table, before := range insp.before {
 		if retired[table] {
@@ -688,7 +696,7 @@ func (p SharedPlan) checkTimelineSource(ctx context.Context, q queryer) error {
 }
 
 // timelineTables is the copy order: parents before children.
-var timelineTables = []string{"timeline_entries", "timeline_media_objects", "timeline_cleanup_objects", "timeline_mutations", "timeline_categories"}
+var timelineTables = []string{"timeline_entries", "timeline_media_objects", "timeline_mutations", "timeline_categories"}
 
 func tableColumns(ctx context.Context, q queryer, table string) ([]string, error) {
 	rows, err := q.QueryContext(ctx, `SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1 ORDER BY ordinal_position`, table)

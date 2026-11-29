@@ -23,12 +23,8 @@ const (
 	FieldEntryID = "entry_id"
 	// FieldEntryPublicRef holds the string denoting the entry_public_ref field in the database.
 	FieldEntryPublicRef = "entry_public_ref"
-	// FieldObjectKey holds the string denoting the object_key field in the database.
-	FieldObjectKey = "object_key"
-	// FieldThumbnailKey holds the string denoting the thumbnail_key field in the database.
-	FieldThumbnailKey = "thumbnail_key"
-	// FieldUploadKey holds the string denoting the upload_key field in the database.
-	FieldUploadKey = "upload_key"
+	// FieldFileRef holds the string denoting the file_ref field in the database.
+	FieldFileRef = "file_ref"
 	// FieldState holds the string denoting the state field in the database.
 	FieldState = "state"
 	// FieldRevision holds the string denoting the revision field in the database.
@@ -71,9 +67,7 @@ var Columns = []string{
 	FieldUserID,
 	FieldEntryID,
 	FieldEntryPublicRef,
-	FieldObjectKey,
-	FieldThumbnailKey,
-	FieldUploadKey,
+	FieldFileRef,
 	FieldState,
 	FieldRevision,
 	FieldMutationID,
@@ -106,12 +100,8 @@ var (
 	EntryIDValidator func(string) error
 	// EntryPublicRefValidator is a validator for the "entry_public_ref" field. It is called by the builders before save.
 	EntryPublicRefValidator func(string) error
-	// ObjectKeyValidator is a validator for the "object_key" field. It is called by the builders before save.
-	ObjectKeyValidator func(string) error
-	// DefaultThumbnailKey holds the default value on creation for the "thumbnail_key" field.
-	DefaultThumbnailKey string
-	// DefaultUploadKey holds the default value on creation for the "upload_key" field.
-	DefaultUploadKey string
+	// FileRefValidator is a validator for the "file_ref" field. It is called by the builders before save.
+	FileRefValidator func(string) error
 	// DefaultRevision holds the default value on creation for the "revision" field.
 	DefaultRevision int
 	// RevisionValidator is a validator for the "revision" field. It is called by the builders before save.
@@ -189,19 +179,9 @@ func ByEntryPublicRef(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldEntryPublicRef, opts...).ToFunc()
 }
 
-// ByObjectKey orders the results by the object_key field.
-func ByObjectKey(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldObjectKey, opts...).ToFunc()
-}
-
-// ByThumbnailKey orders the results by the thumbnail_key field.
-func ByThumbnailKey(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldThumbnailKey, opts...).ToFunc()
-}
-
-// ByUploadKey orders the results by the upload_key field.
-func ByUploadKey(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldUploadKey, opts...).ToFunc()
+// ByFileRef orders the results by the file_ref field.
+func ByFileRef(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldFileRef, opts...).ToFunc()
 }
 
 // ByState orders the results by the state field.

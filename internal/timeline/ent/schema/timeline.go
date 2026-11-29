@@ -57,7 +57,9 @@ func (MediaObject) Annotations() []schema.Annotation {
 }
 func (MediaObject) Fields() []ent.Field {
 	return []ent.Field{
-		field.String("id").DefaultFunc(uuid.NewString).Immutable(), field.String("public_ref").NotEmpty().Immutable(), field.String("user_id").NotEmpty().Immutable(), field.String("entry_id").NotEmpty().Immutable(), field.String("entry_public_ref").NotEmpty().Immutable(), field.String("object_key").NotEmpty().Immutable(), field.String("thumbnail_key").Default(""), field.String("upload_key").Default(""),
+		field.String("id").DefaultFunc(uuid.NewString).Immutable(), field.String("public_ref").NotEmpty().Immutable(), field.String("user_id").NotEmpty().Immutable(), field.String("entry_id").NotEmpty().Immutable(), field.String("entry_public_ref").NotEmpty().Immutable(),
+		// file_ref is the opaque reference to the file at filesrv, the only place that knows where the bytes are.
+		field.String("file_ref").NotEmpty().Immutable(),
 		field.Enum("state").Values("pending", "ready", "deleting").Default("pending"), field.Int("revision").Default(1).Positive(), field.String("mutation_id").Default(""), field.String("filename").Default(""), field.String("content_type").Default(""), field.Int64("size_bytes").Default(0), field.Int("width").Optional().Nillable(), field.Int("height").Optional().Nillable(), field.Time("upload_expires_at").Optional().Nillable(), field.Time("created_at").Default(now).Immutable(), field.Time("updated_at").Default(now).UpdateDefault(now),
 	}
 }
@@ -80,13 +82,4 @@ func (Receipt) Fields() []ent.Field {
 }
 func (Receipt) Indexes() []ent.Index {
 	return []ent.Index{index.Fields("user_id", "mutation_id").Unique()}
-}
-
-type CleanupObject struct{ ent.Schema }
-
-func (CleanupObject) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "timeline_cleanup_objects"}}
-}
-func (CleanupObject) Fields() []ent.Field {
-	return []ent.Field{field.String("id").DefaultFunc(uuid.NewString).Immutable(), field.String("object_key").Unique().NotEmpty().Immutable(), field.Enum("status").Values("pending", "done").Default("pending"), field.Int("attempts").Default(0), field.Time("created_at").Default(now).Immutable(), field.Time("updated_at").Default(now).UpdateDefault(now)}
 }

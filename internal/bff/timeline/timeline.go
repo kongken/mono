@@ -3,6 +3,7 @@ package timeline
 import (
 	"connectrpc.com/connect"
 	"context"
+	"errors"
 	"github.com/kongken/mono/internal/bff/timeline/mcp"
 	"github.com/kongken/mono/internal/bff/upstream"
 	bffv1 "github.com/kongken/mono/pkg/proto/bff/timeline/v1"
@@ -11,17 +12,22 @@ import (
 	"net/http"
 )
 
-type Handler struct{ client v1.TimelineServiceClient }
+type Handler struct {
+	client   v1.TimelineServiceClient
+	releases Releaser
+}
 
 // NewMCP mounts the Timeline Streamable HTTP endpoint with the same internal
 // Timeline service used by the browser API. Authentication, account state and
 // source perimeter remain owned by the BFF MCP wrapper.
-func NewMCP(conn *grpc.ClientConn, tokens mcp.Authenticator, accounts mcp.Accounts, limiter mcp.Limiter, ratePerMinute int, perimeter mcp.Perimeter) http.Handler {
-	return mcp.New(mcp.Config{Admin: v1.NewTimelineServiceClient(conn), Media: v1.NewMediaServiceClient(conn), Tokens: tokens, Accounts: accounts, Limiter: limiter, RatePerMinute: ratePerMinute, Perimeter: perimeter})
+func NewMCP(conn *grpc.ClientConn, media *MCPMedia, tokens mcp.Authenticator, accounts mcp.Accounts, limiter mcp.Limiter, ratePerMinute int, perimeter mcp.Perimeter) http.Handler {
+	return mcp.New(mcp.Config{Admin: v1.NewTimelineServiceClient(conn), Media: media, Tokens: tokens, Accounts: accounts, Limiter: limiter, RatePerMinute: ratePerMinute, Perimeter: perimeter})
 }
 
-func NewHandler(conn grpc.ClientConnInterface) *Handler {
-	return &Handler{client: v1.NewTimelineServiceClient(conn)}
+// NewHandler wires the entry API. releases gives the file claims of a purged entry back to filesrv; without it a
+// purge that has attachments answers UNAVAILABLE after the entry is gone, and the retry completes it.
+func NewHandler(conn grpc.ClientConnInterface, releases Releaser) *Handler {
+	return &Handler{client: v1.NewTimelineServiceClient(conn), releases: releases}
 }
 func in(e *bffv1.Entry) *v1.Entry {
 	if e == nil {
@@ -115,6 +121,16 @@ func (h *Handler) PurgeEntry(ctx context.Context, r *connect.Request[bffv1.Purge
 	x, err := h.client.PurgeEntry(ctx, &v1.PurgeEntryRequest{Id: r.Msg.Id, EntryRef: r.Msg.EntryRef, ExpectedRevision: r.Msg.ExpectedRevision, MutationId: r.Msg.MutationId})
 	if err != nil {
 		return nil, upstream.ToConnect("timeline", err)
+	}
+	// The entry and its attachment rows are gone; the files follow through the outbox. A replayed purge returns the
+	// same releases, so a crash between the two steps is repaired by the client's retry.
+	if len(x.Releases) > 0 {
+		if h.releases == nil {
+			return nil, connect.NewError(connect.CodeUnavailable, errors.New("file service unavailable; retry"))
+		}
+		if err = h.releases.Release(ctx, mediaReleases(x.Releases)...); err != nil {
+			return nil, connect.NewError(connect.CodeUnavailable, errors.New("could not record the file release; retry"))
+		}
 	}
 	return connect.NewResponse(&bffv1.PurgeEntryResponse{Receipt: receipt(x.Receipt)}), nil
 }

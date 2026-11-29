@@ -14,8 +14,6 @@ type Tx struct {
 	config
 	// Category is the client for interacting with the Category builders.
 	Category *CategoryClient
-	// CleanupObject is the client for interacting with the CleanupObject builders.
-	CleanupObject *CleanupObjectClient
 	// Entry is the client for interacting with the Entry builders.
 	Entry *EntryClient
 	// MediaObject is the client for interacting with the MediaObject builders.
@@ -154,7 +152,6 @@ func (tx *Tx) Client() *Client {
 
 func (tx *Tx) init() {
 	tx.Category = NewCategoryClient(tx.config)
-	tx.CleanupObject = NewCleanupObjectClient(tx.config)
 	tx.Entry = NewEntryClient(tx.config)
 	tx.MediaObject = NewMediaObjectClient(tx.config)
 	tx.Receipt = NewReceiptClient(tx.config)

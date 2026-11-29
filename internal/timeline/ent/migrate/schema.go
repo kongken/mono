@@ -40,21 +40,6 @@ var (
 			},
 		},
 	}
-	// TimelineCleanupObjectsColumns holds the columns for the "timeline_cleanup_objects" table.
-	TimelineCleanupObjectsColumns = []*schema.Column{
-		{Name: "id", Type: field.TypeString},
-		{Name: "object_key", Type: field.TypeString, Unique: true},
-		{Name: "status", Type: field.TypeEnum, Enums: []string{"pending", "done"}, Default: "pending"},
-		{Name: "attempts", Type: field.TypeInt, Default: 0},
-		{Name: "created_at", Type: field.TypeTime},
-		{Name: "updated_at", Type: field.TypeTime},
-	}
-	// TimelineCleanupObjectsTable holds the schema information for the "timeline_cleanup_objects" table.
-	TimelineCleanupObjectsTable = &schema.Table{
-		Name:       "timeline_cleanup_objects",
-		Columns:    TimelineCleanupObjectsColumns,
-		PrimaryKey: []*schema.Column{TimelineCleanupObjectsColumns[0]},
-	}
 	// TimelineEntriesColumns holds the columns for the "timeline_entries" table.
 	TimelineEntriesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -104,9 +89,7 @@ var (
 		{Name: "public_ref", Type: field.TypeString},
 		{Name: "user_id", Type: field.TypeString},
 		{Name: "entry_public_ref", Type: field.TypeString},
-		{Name: "object_key", Type: field.TypeString},
-		{Name: "thumbnail_key", Type: field.TypeString, Default: ""},
-		{Name: "upload_key", Type: field.TypeString, Default: ""},
+		{Name: "file_ref", Type: field.TypeString},
 		{Name: "state", Type: field.TypeEnum, Enums: []string{"pending", "ready", "deleting"}, Default: "pending"},
 		{Name: "revision", Type: field.TypeInt, Default: 1},
 		{Name: "mutation_id", Type: field.TypeString, Default: ""},
@@ -128,7 +111,7 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "timeline_media_objects_timeline_entries_media",
-				Columns:    []*schema.Column{TimelineMediaObjectsColumns[18]},
+				Columns:    []*schema.Column{TimelineMediaObjectsColumns[16]},
 				RefColumns: []*schema.Column{TimelineEntriesColumns[0]},
 				OnDelete:   schema.Cascade,
 			},
@@ -142,7 +125,7 @@ var (
 			{
 				Name:    "mediaobject_entry_id",
 				Unique:  false,
-				Columns: []*schema.Column{TimelineMediaObjectsColumns[18]},
+				Columns: []*schema.Column{TimelineMediaObjectsColumns[16]},
 			},
 			{
 				Name:    "mediaobject_public_ref",
@@ -183,7 +166,6 @@ var (
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
 		TimelineCategoriesTable,
-		TimelineCleanupObjectsTable,
 		TimelineEntriesTable,
 		TimelineMediaObjectsTable,
 		TimelineMutationsTable,
@@ -193,9 +175,6 @@ var (
 func init() {
 	TimelineCategoriesTable.Annotation = &entsql.Annotation{
 		Table: "timeline_categories",
-	}
-	TimelineCleanupObjectsTable.Annotation = &entsql.Annotation{
-		Table: "timeline_cleanup_objects",
 	}
 	TimelineEntriesTable.Annotation = &entsql.Annotation{
 		Table: "timeline_entries",

@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -11,9 +12,9 @@ import (
 
 	"github.com/kongken/mono/internal/bff/accesstoken"
 	"github.com/kongken/mono/internal/bff/usersrv"
+	bfftimelinev1 "github.com/kongken/mono/pkg/proto/bff/timeline/v1"
 	timelinev1 "github.com/kongken/mono/pkg/proto/timeline/v1"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
-	"google.golang.org/grpc"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -57,10 +58,17 @@ type protocolTimelineClient struct {
 	timelinev1.TimelineServiceClient
 }
 
-type protocolMediaClient struct{ timelinev1.MediaServiceClient }
+type protocolMediaClient struct{}
 
-func (protocolMediaClient) GetMediaDownloadUrl(context.Context, *timelinev1.GetMediaDownloadUrlRequest, ...grpc.CallOption) (*timelinev1.GetMediaDownloadUrlResponse, error) {
-	return &timelinev1.GetMediaDownloadUrlResponse{
+func (protocolMediaClient) ListMedia(context.Context, *timelinev1.ListMediaRequest) (*timelinev1.ListMediaResponse, error) {
+	return &timelinev1.ListMediaResponse{}, nil
+}
+
+func (protocolMediaClient) Read(_ context.Context, mediaRef string) (*bfftimelinev1.ReadMediaResponse, error) {
+	if mediaRef != "med_1" {
+		return nil, errors.New("unexpected media ref " + mediaRef)
+	}
+	return &bfftimelinev1.ReadMediaResponse{
 		Url:         "https://objects.example.com/bkt/med_1?X-Amz-Signature=abc",
 		ExpiresAt:   timestamppb.New(time.Now().UTC().Add(5 * time.Minute)),
 		ContentType: "image/jpeg",

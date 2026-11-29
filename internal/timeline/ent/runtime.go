@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/kongken/mono/internal/timeline/ent/category"
-	"github.com/kongken/mono/internal/timeline/ent/cleanupobject"
 	"github.com/kongken/mono/internal/timeline/ent/entry"
 	"github.com/kongken/mono/internal/timeline/ent/mediaobject"
 	"github.com/kongken/mono/internal/timeline/ent/receipt"
@@ -63,30 +62,6 @@ func init() {
 	categoryDescID := categoryFields[0].Descriptor()
 	// category.DefaultID holds the default value on creation for the id field.
 	category.DefaultID = categoryDescID.Default.(func() string)
-	cleanupobjectFields := schema.CleanupObject{}.Fields()
-	_ = cleanupobjectFields
-	// cleanupobjectDescObjectKey is the schema descriptor for object_key field.
-	cleanupobjectDescObjectKey := cleanupobjectFields[1].Descriptor()
-	// cleanupobject.ObjectKeyValidator is a validator for the "object_key" field. It is called by the builders before save.
-	cleanupobject.ObjectKeyValidator = cleanupobjectDescObjectKey.Validators[0].(func(string) error)
-	// cleanupobjectDescAttempts is the schema descriptor for attempts field.
-	cleanupobjectDescAttempts := cleanupobjectFields[3].Descriptor()
-	// cleanupobject.DefaultAttempts holds the default value on creation for the attempts field.
-	cleanupobject.DefaultAttempts = cleanupobjectDescAttempts.Default.(int)
-	// cleanupobjectDescCreatedAt is the schema descriptor for created_at field.
-	cleanupobjectDescCreatedAt := cleanupobjectFields[4].Descriptor()
-	// cleanupobject.DefaultCreatedAt holds the default value on creation for the created_at field.
-	cleanupobject.DefaultCreatedAt = cleanupobjectDescCreatedAt.Default.(func() time.Time)
-	// cleanupobjectDescUpdatedAt is the schema descriptor for updated_at field.
-	cleanupobjectDescUpdatedAt := cleanupobjectFields[5].Descriptor()
-	// cleanupobject.DefaultUpdatedAt holds the default value on creation for the updated_at field.
-	cleanupobject.DefaultUpdatedAt = cleanupobjectDescUpdatedAt.Default.(func() time.Time)
-	// cleanupobject.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
-	cleanupobject.UpdateDefaultUpdatedAt = cleanupobjectDescUpdatedAt.UpdateDefault.(func() time.Time)
-	// cleanupobjectDescID is the schema descriptor for id field.
-	cleanupobjectDescID := cleanupobjectFields[0].Descriptor()
-	// cleanupobject.DefaultID holds the default value on creation for the id field.
-	cleanupobject.DefaultID = cleanupobjectDescID.Default.(func() string)
 	entryFields := schema.Entry{}.Fields()
 	_ = entryFields
 	// entryDescPublicRef is the schema descriptor for public_ref field.
@@ -191,46 +166,38 @@ func init() {
 	mediaobjectDescEntryPublicRef := mediaobjectFields[4].Descriptor()
 	// mediaobject.EntryPublicRefValidator is a validator for the "entry_public_ref" field. It is called by the builders before save.
 	mediaobject.EntryPublicRefValidator = mediaobjectDescEntryPublicRef.Validators[0].(func(string) error)
-	// mediaobjectDescObjectKey is the schema descriptor for object_key field.
-	mediaobjectDescObjectKey := mediaobjectFields[5].Descriptor()
-	// mediaobject.ObjectKeyValidator is a validator for the "object_key" field. It is called by the builders before save.
-	mediaobject.ObjectKeyValidator = mediaobjectDescObjectKey.Validators[0].(func(string) error)
-	// mediaobjectDescThumbnailKey is the schema descriptor for thumbnail_key field.
-	mediaobjectDescThumbnailKey := mediaobjectFields[6].Descriptor()
-	// mediaobject.DefaultThumbnailKey holds the default value on creation for the thumbnail_key field.
-	mediaobject.DefaultThumbnailKey = mediaobjectDescThumbnailKey.Default.(string)
-	// mediaobjectDescUploadKey is the schema descriptor for upload_key field.
-	mediaobjectDescUploadKey := mediaobjectFields[7].Descriptor()
-	// mediaobject.DefaultUploadKey holds the default value on creation for the upload_key field.
-	mediaobject.DefaultUploadKey = mediaobjectDescUploadKey.Default.(string)
+	// mediaobjectDescFileRef is the schema descriptor for file_ref field.
+	mediaobjectDescFileRef := mediaobjectFields[5].Descriptor()
+	// mediaobject.FileRefValidator is a validator for the "file_ref" field. It is called by the builders before save.
+	mediaobject.FileRefValidator = mediaobjectDescFileRef.Validators[0].(func(string) error)
 	// mediaobjectDescRevision is the schema descriptor for revision field.
-	mediaobjectDescRevision := mediaobjectFields[9].Descriptor()
+	mediaobjectDescRevision := mediaobjectFields[7].Descriptor()
 	// mediaobject.DefaultRevision holds the default value on creation for the revision field.
 	mediaobject.DefaultRevision = mediaobjectDescRevision.Default.(int)
 	// mediaobject.RevisionValidator is a validator for the "revision" field. It is called by the builders before save.
 	mediaobject.RevisionValidator = mediaobjectDescRevision.Validators[0].(func(int) error)
 	// mediaobjectDescMutationID is the schema descriptor for mutation_id field.
-	mediaobjectDescMutationID := mediaobjectFields[10].Descriptor()
+	mediaobjectDescMutationID := mediaobjectFields[8].Descriptor()
 	// mediaobject.DefaultMutationID holds the default value on creation for the mutation_id field.
 	mediaobject.DefaultMutationID = mediaobjectDescMutationID.Default.(string)
 	// mediaobjectDescFilename is the schema descriptor for filename field.
-	mediaobjectDescFilename := mediaobjectFields[11].Descriptor()
+	mediaobjectDescFilename := mediaobjectFields[9].Descriptor()
 	// mediaobject.DefaultFilename holds the default value on creation for the filename field.
 	mediaobject.DefaultFilename = mediaobjectDescFilename.Default.(string)
 	// mediaobjectDescContentType is the schema descriptor for content_type field.
-	mediaobjectDescContentType := mediaobjectFields[12].Descriptor()
+	mediaobjectDescContentType := mediaobjectFields[10].Descriptor()
 	// mediaobject.DefaultContentType holds the default value on creation for the content_type field.
 	mediaobject.DefaultContentType = mediaobjectDescContentType.Default.(string)
 	// mediaobjectDescSizeBytes is the schema descriptor for size_bytes field.
-	mediaobjectDescSizeBytes := mediaobjectFields[13].Descriptor()
+	mediaobjectDescSizeBytes := mediaobjectFields[11].Descriptor()
 	// mediaobject.DefaultSizeBytes holds the default value on creation for the size_bytes field.
 	mediaobject.DefaultSizeBytes = mediaobjectDescSizeBytes.Default.(int64)
 	// mediaobjectDescCreatedAt is the schema descriptor for created_at field.
-	mediaobjectDescCreatedAt := mediaobjectFields[17].Descriptor()
+	mediaobjectDescCreatedAt := mediaobjectFields[15].Descriptor()
 	// mediaobject.DefaultCreatedAt holds the default value on creation for the created_at field.
 	mediaobject.DefaultCreatedAt = mediaobjectDescCreatedAt.Default.(func() time.Time)
 	// mediaobjectDescUpdatedAt is the schema descriptor for updated_at field.
-	mediaobjectDescUpdatedAt := mediaobjectFields[18].Descriptor()
+	mediaobjectDescUpdatedAt := mediaobjectFields[16].Descriptor()
 	// mediaobject.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	mediaobject.DefaultUpdatedAt = mediaobjectDescUpdatedAt.Default.(func() time.Time)
 	// mediaobject.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.

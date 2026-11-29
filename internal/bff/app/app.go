@@ -116,13 +116,14 @@ func (h *Handlers) Bootstrap() error {
 		h.upstreams.Store(clients)
 	}
 	if clients != nil {
+		// The filesrv client and the release outbox exist before the handlers that orchestrate files are built.
+		h.startFileOutbox(clients)
 		public, err := h.publicAPI(clients)
 		if err != nil {
 			return err
 		}
 		h.public.Store(&public)
 		h.startDeletionRunner()
-		h.startFileOutbox(clients)
 	}
 	probes := gw.Probes()
 	if r := h.resources.Load(); r != nil && r.DB != nil {
@@ -184,6 +185,9 @@ func (h *Handlers) bootstrapStores(ctx context.Context) error {
 func heavyProcedures() map[string]bool {
 	heavy := map[string]bool{bffv1connect.AuthServiceDeleteAccountProcedure: true, bffv1connect.AuthServiceRetryAccountDeletionProcedure: true}
 	for procedure := range bfftripmap.HeavyProcedures() {
+		heavy[procedure] = true
+	}
+	for procedure := range bfftimeline.HeavyProcedures() {
 		heavy[procedure] = true
 	}
 	for procedure := range bffmetro.HeavyProcedures() {
@@ -316,7 +320,9 @@ func (h *Handlers) publicAPI(clients *upstream.Clients) (http.Handler, error) {
 			bffmetro.MountRPC(mux, metroConn, opts)
 		}
 		if timelineConn := clients.Conn(bfftimeline.Service); timelineConn != nil {
-			route, handler := bfftimelinev1connect.NewTimelineServiceHandler(bfftimeline.NewHandler(timelineConn), opts...)
+			route, handler := bfftimelinev1connect.NewTimelineServiceHandler(bfftimeline.NewHandler(timelineConn, h.releaser()), opts...)
+			mux.Handle(route, ingress.ConnectOnly(handler))
+			route, handler = bfftimelinev1connect.NewMediaServiceHandler(bfftimeline.NewMediaHandler(timelineConn, h.files.Load(), h.releaser()), opts...)
 			mux.Handle(route, ingress.ConnectOnly(handler))
 		}
 	}
@@ -402,6 +408,14 @@ func (h *Handlers) startFileOutbox(clients *upstream.Clients) {
 	go outbox.Run(ctx, OutboxInterval)
 }
 
+// releaser is the outbox as the interface the handlers take, or nil (not a typed nil) when the BFF has none.
+func (h *Handlers) releaser() bfftimeline.Releaser {
+	if o := h.outbox.Load(); o != nil {
+		return o
+	}
+	return nil
+}
+
 // FileOutbox exposes the release outbox for tests and operators.
 func (h *Handlers) FileOutbox() *bfffilesrv.Outbox { return h.outbox.Load() }
 
@@ -437,7 +451,8 @@ func (h *Handlers) mountMCP(r *gin.Engine) {
 		r.Any(mcp.Path+"/", gin.WrapH(handler))
 	}
 	if timelineConn != nil {
-		handler := bfftimeline.NewMCP(timelineConn, accesstoken.New(res.DB), users, limiter, h.cfg.MCP.RateLimit(), perimeter)
+		media := bfftimeline.NewMediaHandler(timelineConn, h.files.Load(), h.releaser()).MCP()
+		handler := bfftimeline.NewMCP(timelineConn, media, accesstoken.New(res.DB), users, limiter, h.cfg.MCP.RateLimit(), perimeter)
 		r.Any(timelinemcp.Path, gin.WrapH(handler))
 		r.Any(timelinemcp.Path+"/", gin.WrapH(handler))
 	}

@@ -24,6 +24,7 @@ import (
 	"github.com/kongken/mono/internal/bff/accesstoken"
 	"github.com/kongken/mono/internal/bff/usersrv"
 	"github.com/kongken/mono/internal/platform/rpcauth"
+	bfftimelinev1 "github.com/kongken/mono/pkg/proto/bff/timeline/v1"
 	timelinev1 "github.com/kongken/mono/pkg/proto/timeline/v1"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -77,10 +78,17 @@ type Perimeter interface {
 	Allowed(h http.Header, remoteAddr string) (netip.Addr, bool)
 }
 
+// Media is the attachment side of the tools. The BFF implements it with the same Timeline authorization and the
+// same filesrv short-lived address as the browser API; Timeline itself holds no files.
+type Media interface {
+	ListMedia(ctx context.Context, req *timelinev1.ListMediaRequest) (*timelinev1.ListMediaResponse, error)
+	Read(ctx context.Context, mediaRef string) (*bfftimelinev1.ReadMediaResponse, error)
+}
+
 // Config wires a Server.
 type Config struct {
 	Admin    timelinev1.TimelineServiceClient
-	Media    timelinev1.MediaServiceClient
+	Media    Media
 	Tokens   Authenticator
 	Accounts Accounts
 	Limiter  Limiter

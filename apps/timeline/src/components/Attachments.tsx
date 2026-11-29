@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ArrowSquareOut, FilePdf, ImageSquare, Paperclip, X } from "@phosphor-icons/react";
 import type { MediaInfo } from "@kongken/api-client/bff/timeline/v1/media_pb";
 import { MEDIA_REVISION, fileSize, isImage } from "@/lib/attachments.ts";
@@ -16,40 +16,32 @@ type AttachmentsProps = {
 };
 
 /**
- * A record's attachments. Bytes are read through the BFF with the session Cookie — the object store stays private —
- * so opening one makes an object URL that lives only as long as the preview, and a PDF is handed to the browser as a
- * download rather than embedded. Deleting is a server write with a mutation ID, like every other write on this page.
+ * A record's attachments. The files live in the private file service: opening one asks the BFF for a short-lived
+ * signed address (re-authorized on every call, never stored) and the browser reads the object store with it. An
+ * image previews in place; a PDF opens in a new tab. Deleting is a server write with a mutation ID, like every
+ * other write on this page.
  */
 export function Attachments({ items, readOnly = false, onDeleted, onError }: AttachmentsProps) {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-
-  // A preview's object URL is memory the page owns: release it when the preview changes or the card goes away.
-  useEffect(() => {
-    return () => {
-      if (preview !== null) URL.revokeObjectURL(preview.url);
-    };
-  }, [preview]);
 
   const open = async (item: MediaInfo) => {
     setBusy(item.mediaRef);
     try {
       const answer = await mediaRPC.readMedia({ mediaRef: item.mediaRef });
       const contentType = answer.contentType === "" ? item.contentType : answer.contentType;
-      const url = URL.createObjectURL(new Blob([new Uint8Array(answer.data)], { type: contentType }));
+      const name = answer.filename === "" ? item.filename : answer.filename;
       if (isImage(contentType)) {
-        setPreview((current) => {
-          if (current !== null) URL.revokeObjectURL(current.url);
-          return { url, name: answer.filename === "" ? item.filename : answer.filename, contentType };
-        });
+        setPreview({ url: answer.url, name, contentType });
       } else {
         const link = document.createElement("a");
-        link.href = url;
-        link.download = answer.filename === "" ? item.filename : answer.filename;
+        link.href = answer.url;
+        link.download = name;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
         document.body.append(link);
         link.click();
         link.remove();
-        URL.revokeObjectURL(url);
       }
     } catch (error) {
       onError(describeError(error, "读取附件失败"));
@@ -114,7 +106,7 @@ export function Attachments({ items, readOnly = false, onDeleted, onError }: Att
       </ul>
       {preview !== null && (
         <figure className="overflow-hidden rounded-field bg-canvas p-1.5">
-          <img src={preview.url} alt={preview.name} className="max-h-64 w-auto rounded-tag" />
+          <img src={preview.url} alt={preview.name} referrerPolicy="no-referrer" className="max-h-64 w-auto rounded-tag" />
           <figcaption className="mt-1 flex items-center justify-between px-1 text-[11px] text-soft">
             <span className="truncate">{preview.name}</span>
             <button type="button" onClick={() => setPreview(null)} className="rounded px-1 text-leaf hover:bg-subtle">

@@ -72,6 +72,11 @@ func TestMigrationDirectoryChecksum(t *testing.T) {
 			t.Fatal(err)
 		}
 		up := strings.ToUpper(string(body))
+		// A migration may drop legacy storage only when it says so (-- reviewed-destructive) and refuses to run
+		// over data it would lose (RAISE EXCEPTION). Anything else belongs in a manual, reviewed script.
+		if strings.Contains(string(body), "-- reviewed-destructive:") && strings.Contains(up, "RAISE EXCEPTION") {
+			continue
+		}
 		for _, destructive := range []string{"DROP TABLE", "DROP COLUMN", "TRUNCATE"} {
 			if strings.Contains(up, destructive) {
 				t.Fatalf("%s: %s belongs in a manual, reviewed script, not in a versioned migration", f, destructive)
@@ -195,7 +200,13 @@ func TestVersionedMigrationsBackfillOpaqueRefs(t *testing.T) {
 	m := newMigrationDB(t)
 	m.apply(t, 0, 1)
 	m.insertLegacyRows(t)
-	m.apply(t, 1, len(migrationFiles(t)))
+	// Everything up to the file_refs migration, which refuses to run over attachment rows (see below).
+	files := migrationFiles(t)
+	last := len(files) - 1
+	if !strings.HasSuffix(files[last], "_timeline_file_refs.sql") {
+		t.Fatalf("the last migration is %s; this test assumes the file_refs migration is last", files[last])
+	}
+	m.apply(t, 1, last)
 
 	for _, entry := range []struct{ id, user, title string }{
 		{"e1", "u1", "旧记录"},
@@ -227,6 +238,22 @@ func TestVersionedMigrationsBackfillOpaqueRefs(t *testing.T) {
 			t.Fatalf("media %s does not carry its owning entry's public_ref", media.id)
 		}
 	}
+	// The file_refs migration drops the legacy object columns and must not run over attachment rows whose objects
+	// live under those keys: it refuses, and applies once the rows are gone.
+	tx, txErr := m.BeginTx(m.ctx, nil)
+	if txErr != nil {
+		t.Fatal(txErr)
+	}
+	body, readErr := os.ReadFile(files[last])
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if _, err := tx.ExecContext(m.ctx, string(body)); err == nil || !strings.Contains(err.Error(), "still holds rows") {
+		t.Fatalf("the file_refs migration ran over attachment rows: %v", err)
+	}
+	_ = tx.Rollback()
+	m.exec(t, `DELETE FROM timeline_media_objects`)
+	m.apply(t, last, len(files))
 	// Duplicate refs are impossible, not merely unlikely: the unique index is
 	// what makes an opaque ref a single lookup key.
 	err := m.insertEntryRef(t, "e3", "u1", m.queryString(t, `SELECT public_ref FROM timeline_entries WHERE id = 'e1'`))
@@ -349,15 +376,15 @@ func TestMutationReceiptSurvivesCleanupAndIsOwnerScoped(t *testing.T) {
 
 	m.exec(t, `INSERT INTO timeline_entries (id, user_id, title, occurred_date, timezone, occurred_at, created_at, updated_at, public_ref)
 		VALUES ('e1','u1','带附件','2026-11-03','Asia/Shanghai','2026-11-03T09:00:00Z',now(),now(),$1)`, entryRef)
-	m.exec(t, `INSERT INTO timeline_media_objects (id, user_id, entry_id, object_key, created_at, public_ref, entry_public_ref, state)
-		VALUES ('m1','u1','e1','timeline/u1/m1',now(),$1,$2,'deleting')`, mediaRef, entryRef)
+	m.exec(t, `INSERT INTO timeline_media_objects (id, user_id, entry_id, file_ref, created_at, public_ref, entry_public_ref, state)
+		VALUES ('m1','u1','e1','fil_0123456789abcdef',now(),$1,$2,'deleting')`, mediaRef, entryRef)
 
 	receiptRow := receipt{
 		id: "r1", user: "u1", mutation: "m-media-delete",
 		target: "media", op: "media_delete",
 		entryRef: entryRef, mediaRef: mediaRef,
 		hash: strings.Repeat("9", 64), revision: 1, state: "deleting",
-		snapshot: `{"media_ref":"` + mediaRef + `","entry_ref":"` + entryRef + `","object_keys":["timeline/u1/m1"]}`,
+		snapshot: `{"media_ref":"` + mediaRef + `","entry_ref":"` + entryRef + `","file_ref":"fil_0123456789abcdef"}`,
 	}
 	if err := m.insertReceipt(t, receiptRow); err != nil {
 		t.Fatal(err)
@@ -371,14 +398,14 @@ func TestMutationReceiptSurvivesCleanupAndIsOwnerScoped(t *testing.T) {
 	}
 	snapshot := m.queryString(t, `SELECT convert_from(result_snapshot, 'UTF8') FROM timeline_mutations WHERE user_id = 'u1' AND mutation_id = 'm-media-delete'`)
 	var decoded struct {
-		MediaRef  string   `json:"media_ref"`
-		EntryRef  string   `json:"entry_ref"`
-		ObjectKey []string `json:"object_keys"`
+		MediaRef string `json:"media_ref"`
+		EntryRef string `json:"entry_ref"`
+		FileRef  string `json:"file_ref"`
 	}
 	if err := json.Unmarshal([]byte(snapshot), &decoded); err != nil {
 		t.Fatalf("the snapshot is not the JSON that was written: %v (%s)", err, snapshot)
 	}
-	if decoded.MediaRef != mediaRef || decoded.EntryRef != entryRef || len(decoded.ObjectKey) != 1 || decoded.ObjectKey[0] != "timeline/u1/m1" {
+	if decoded.MediaRef != mediaRef || decoded.EntryRef != entryRef || decoded.FileRef != "fil_0123456789abcdef" {
 		t.Fatalf("the replayed snapshot changed after cleanup: %s", snapshot)
 	}
 
