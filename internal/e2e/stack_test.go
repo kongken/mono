@@ -31,6 +31,7 @@ import (
 	tripmapconfig "github.com/kongken/mono/internal/tripmap/config"
 	"github.com/kongken/mono/internal/tripmap/testutil"
 	bfftripmapv1connect "github.com/kongken/mono/pkg/proto/bff/tripmap/v1/bfftripmapv1connect"
+	filesrvv1 "github.com/kongken/mono/pkg/proto/filesrv/v1"
 	usersrvv1 "github.com/kongken/mono/pkg/proto/usersrv/v1"
 	"google.golang.org/grpc"
 )
@@ -131,8 +132,9 @@ func newStack(t *testing.T, mutate ...func(*options, *stack)) *stack {
 		signing, kid = *opts.signing, opts.signingKID
 	}
 	usersrvAddr, usersrvHTTP := startUsersrvStub(t)
+	filesrvAddr, filesrvHTTP := startFilesrvStub(t)
 	bffCfg := &bffconfig.Config{
-		Upstreams: map[string]string{"usersrv": usersrvHTTP, "tripmap": tripmapHTTP.URL},
+		Upstreams: map[string]string{"usersrv": usersrvHTTP, "filesrv": filesrvHTTP, "tripmap": tripmapHTTP.URL},
 		// A BFF that serves accounts does not start without the user center's registered origin; these tests are
 		// about the internal transport, so any registered pair will do.
 		Navigation:         navigation.Config{APIOrigin: "https://api.example.com", Apps: map[string]navigation.App{navigation.AppOzID: {Origin: "https://id.example.com"}}},
@@ -140,6 +142,7 @@ func newStack(t *testing.T, mutate ...func(*options, *stack)) *stack {
 		InternalAuth:       bffconfig.InternalAuth{Issuer: issuer, KID: kid, PrivateKeyFile: signing.PrivateFile},
 		GRPC: bffconfig.GRPCConfig{CAFile: s.ca.CAFile, Services: map[string]bffconfig.GRPCService{
 			"usersrv": {Address: usersrvAddr, Transport: "h2c"},
+			"filesrv": {Address: filesrvAddr, Transport: "h2c"},
 			"tripmap": {Address: s.tripmap.GRPCAddr(), ServerName: "tripmap.internal"},
 		}},
 	}
@@ -147,6 +150,7 @@ func newStack(t *testing.T, mutate ...func(*options, *stack)) *stack {
 		// No CA and no server name: an all-h2c BFF has no TLS material at all.
 		bffCfg.GRPC = bffconfig.GRPCConfig{Services: map[string]bffconfig.GRPCService{
 			"usersrv": {Address: usersrvAddr, Transport: "h2c"},
+			"filesrv": {Address: filesrvAddr, Transport: "h2c"},
 			"tripmap": {Address: s.tripmap.GRPCAddr(), Transport: "h2c"},
 		}}
 	}
@@ -194,6 +198,29 @@ type stubSystem struct {
 
 func (stubSystem) GetStatus(context.Context, *usersrvv1.GetStatusRequest) (*usersrvv1.GetStatusResponse, error) {
 	return &usersrvv1.GetStatusResponse{Ready: true}, nil
+}
+
+type stubFileSystem struct {
+	filesrvv1.UnimplementedSystemServiceServer
+}
+
+func (stubFileSystem) GetStatus(context.Context, *filesrvv1.GetStatusRequest) (*filesrvv1.GetStatusResponse, error) {
+	return &filesrvv1.GetStatusResponse{Ready: true}, nil
+}
+
+// startFilesrvStub answers filesrv's readiness probe, for the same reason as the usersrv stub.
+func startFilesrvStub(t *testing.T) (grpcAddr, httpURL string) {
+	t.Helper()
+	srv, err := grpcx.Start(grpcx.ServerConfig{Transport: "h2c", Listen: "127.0.0.1:0"}, func(r grpc.ServiceRegistrar) {
+		filesrvv1.RegisterSystemServiceServer(r, stubFileSystem{})
+	}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { srv.Shutdown(time.Second) })
+	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
+	t.Cleanup(web.Close)
+	return srv.Addr(), web.URL
 }
 
 func startUsersrvStub(t *testing.T) (grpcAddr, httpURL string) {

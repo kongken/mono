@@ -24,6 +24,7 @@ import (
 	bffauth "github.com/kongken/mono/internal/bff/auth"
 	"github.com/kongken/mono/internal/bff/config"
 	"github.com/kongken/mono/internal/bff/ent"
+	bfffilesrv "github.com/kongken/mono/internal/bff/filesrv"
 	"github.com/kongken/mono/internal/bff/gateway"
 	"github.com/kongken/mono/internal/bff/ingress"
 	bffmetro "github.com/kongken/mono/internal/bff/metro"
@@ -71,7 +72,13 @@ type Handlers struct {
 	usersClient atomic.Pointer[usersrv.Client]
 	adminGuard  atomic.Pointer[adminguard.Guard]
 	stopRunner  atomic.Pointer[context.CancelFunc]
+	files       atomic.Pointer[bfffilesrv.Client]
+	outbox      atomic.Pointer[bfffilesrv.Outbox]
+	stopOutbox  atomic.Pointer[context.CancelFunc]
 }
+
+// OutboxInterval is how often undelivered file releases are retried.
+const OutboxInterval = 30 * time.Second
 
 func New(cfg *config.Config) *Handlers {
 	return &Handlers{cfg: cfg, services: gateway.Services}
@@ -115,6 +122,7 @@ func (h *Handlers) Bootstrap() error {
 		}
 		h.public.Store(&public)
 		h.startDeletionRunner()
+		h.startFileOutbox(clients)
 	}
 	probes := gw.Probes()
 	if r := h.resources.Load(); r != nil && r.DB != nil {
@@ -331,6 +339,8 @@ func (h *Handlers) cleaners(clients *upstream.Clients) []bffauth.UserDataCleaner
 			out = append(out, bffmetro.NewCleaner(conn))
 		case bfftimeline.Service:
 			out = append(out, bfftimeline.NewCleaner(conn))
+		case bfffilesrv.Service:
+			out = append(out, bfffilesrv.NewCleaner(conn))
 		}
 	}
 	return out
@@ -369,6 +379,31 @@ func (h *Handlers) startDeletionRunner() {
 		}
 	}()
 }
+
+// startFileOutbox builds the filesrv client and, when the BFF has its database, the release
+// outbox with its retry runner. Media orchestration (tripmap, timeline) uses both.
+func (h *Handlers) startFileOutbox(clients *upstream.Clients) {
+	conn := clients.Conn(bfffilesrv.Service)
+	if conn == nil {
+		return
+	}
+	client := bfffilesrv.New(conn)
+	h.files.Store(client)
+	r := h.resources.Load()
+	if r == nil || r.DB == nil {
+		return
+	}
+	outbox := bfffilesrv.NewOutbox(r.DB, client)
+	h.outbox.Store(outbox)
+	ctx, cancel := context.WithCancel(context.Background())
+	if old := h.stopOutbox.Swap(&cancel); old != nil {
+		(*old)()
+	}
+	go outbox.Run(ctx, OutboxInterval)
+}
+
+// FileOutbox exposes the release outbox for tests and operators.
+func (h *Handlers) FileOutbox() *bfffilesrv.Outbox { return h.outbox.Load() }
 
 func (h *Handlers) mountMCP(r *gin.Engine) {
 	clients, res := h.upstreams.Load(), h.resources.Load()
@@ -427,6 +462,9 @@ func (h *Handlers) mountPublicHTTP(r *gin.Engine) {
 func (h *Handlers) Shutdown() error {
 	var errs []error
 	if stop := h.stopRunner.Swap(nil); stop != nil {
+		(*stop)()
+	}
+	if stop := h.stopOutbox.Swap(nil); stop != nil {
 		(*stop)()
 	}
 	if c := h.upstreams.Swap(nil); c != nil {

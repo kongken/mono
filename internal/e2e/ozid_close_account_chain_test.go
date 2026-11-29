@@ -127,7 +127,7 @@ func TestChainCloseAccountRestartAndConfigChangeNeverSkipAProduct(t *testing.T) 
 	if s.hasObject(aKey) || s.hasObject(thumbOf(aKey)) {
 		t.Fatal("the media of the first product survived its cleanup")
 	}
-	if wf := s.workflowOf(ctx, aID); wf.Stage != schema.DeletionStageCleanup || !slices.Equal(wf.Products, []string{"tripmap", "metro"}) || !slices.Equal(wf.Completed, []string{"tripmap"}) {
+	if wf := s.workflowOf(ctx, aID); wf.Stage != schema.DeletionStageCleanup || !slices.Equal(wf.Products, []string{"tripmap", "metro", "filesrv"}) || !slices.Equal(wf.Completed, []string{"tripmap", "filesrv"}) {
 		t.Fatalf("workflow after the failing product: %+v", wf)
 	}
 	aToken := a.RecoveryCookie()
@@ -135,7 +135,7 @@ func TestChainCloseAccountRestartAndConfigChangeNeverSkipAProduct(t *testing.T) 
 	// The process restarts with metro gone from the configuration (not deployed any more).
 	s.dueNow(ctx)
 	reduced := s.RestartBFF(func(c *bffconfig.Config) {
-		c.Auth.AccountCleanup = []string{"tripmap"}
+		c.Auth.AccountCleanup = []string{"tripmap", "filesrv"}
 		delete(c.Upstreams, "metro")
 		delete(c.GRPC.Services, "metro")
 	})
@@ -143,7 +143,7 @@ func TestChainCloseAccountRestartAndConfigChangeNeverSkipAProduct(t *testing.T) 
 		t.Fatal(err)
 	}
 	wf := s.workflowOf(ctx, aID)
-	if wf.Stage != schema.DeletionStageCleanup || !slices.Equal(wf.Completed, []string{"tripmap"}) || wf.LastError == "" {
+	if wf.Stage != schema.DeletionStageCleanup || !slices.Equal(wf.Completed, []string{"tripmap", "filesrv"}) || wf.LastError == "" {
 		t.Fatalf("a missing cleaner must hold the deletion, not skip the product: %+v", wf)
 	}
 	if n := s.MetroDB.RiderLine.Query().CountX(ctx); n != 2 {
@@ -153,7 +153,7 @@ func TestChainCloseAccountRestartAndConfigChangeNeverSkipAProduct(t *testing.T) 
 	if _, err := a.Me(ctx); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("a held deletion reopened the account: %v", err)
 	}
-	if d, err := a.GetAccountDeletion(ctx); err != nil || d.GetState() != bffv1.AccountDeletionState_ACCOUNT_DELETION_STATE_PENDING || len(d.GetProducts()) != 2 || len(d.GetCompletedProducts()) != 1 {
+	if d, err := a.GetAccountDeletion(ctx); err != nil || d.GetState() != bffv1.AccountDeletionState_ACCOUNT_DELETION_STATE_PENDING || len(d.GetProducts()) != 3 || len(d.GetCompletedProducts()) != 2 {
 		t.Fatalf("pending deletion read: %v %v", d, err)
 	}
 	if a.RecoveryCookie() != aToken || aToken == "" {
@@ -167,7 +167,7 @@ func TestChainCloseAccountRestartAndConfigChangeNeverSkipAProduct(t *testing.T) 
 	if n, err := full.RunDeletionsOnce(ctx); err != nil || n != 1 {
 		t.Fatalf("restart runner: %d %v", n, err)
 	}
-	if wf = s.workflowOf(ctx, aID); wf.Stage != schema.DeletionStageDone || !slices.Equal(wf.Completed, []string{"tripmap", "metro"}) {
+	if wf = s.workflowOf(ctx, aID); wf.Stage != schema.DeletionStageDone || !slices.Equal(wf.Completed, []string{"tripmap", "filesrv", "metro"}) {
 		t.Fatalf("workflow after the restart: %+v", wf)
 	}
 	if d, err := a.GetAccountDeletion(ctx); err != nil || d.GetState() != bffv1.AccountDeletionState_ACCOUNT_DELETION_STATE_COMPLETED {

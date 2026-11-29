@@ -101,7 +101,7 @@ func TestChainAccountDeletionRetryReceiptAndIsolation(t *testing.T) {
 	// Progress is readable by the Cookie that started it, and nothing else.
 	d, err := a.GetAccountDeletion(ctx)
 	if err != nil || d.GetState() != bffv1.AccountDeletionState_ACCOUNT_DELETION_STATE_PENDING || d.GetMutationId() != "delete-a-1" ||
-		len(d.GetProducts()) != 1 || len(d.GetCompletedProducts()) != 0 {
+		len(d.GetProducts()) != 2 || len(d.GetCompletedProducts()) != 1 {
 		t.Fatalf("pending deletion: %v %v", d, err)
 	}
 	if wf := h.workflowOf(ctx, aID); wf.Stage != schema.DeletionStageCleanup || wf.Attempts != 1 || wf.LastError == "" {

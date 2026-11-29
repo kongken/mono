@@ -97,6 +97,36 @@ var (
 			},
 		},
 	}
+	// BffFileReleaseOutboxColumns holds the columns for the "bff_file_release_outbox" table.
+	BffFileReleaseOutboxColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "file_ref", Type: field.TypeString},
+		{Name: "consumer", Type: field.TypeString},
+		{Name: "consumer_ref", Type: field.TypeString},
+		{Name: "attempts", Type: field.TypeInt, Default: 0},
+		{Name: "last_error", Type: field.TypeString, Default: ""},
+		{Name: "lease_until", Type: field.TypeTime, Nullable: true},
+		{Name: "next_attempt_at", Type: field.TypeTime},
+		{Name: "created_at", Type: field.TypeTime},
+	}
+	// BffFileReleaseOutboxTable holds the schema information for the "bff_file_release_outbox" table.
+	BffFileReleaseOutboxTable = &schema.Table{
+		Name:       "bff_file_release_outbox",
+		Columns:    BffFileReleaseOutboxColumns,
+		PrimaryKey: []*schema.Column{BffFileReleaseOutboxColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "filereleaseoutbox_file_ref_consumer_consumer_ref",
+				Unique:  true,
+				Columns: []*schema.Column{BffFileReleaseOutboxColumns[1], BffFileReleaseOutboxColumns[2], BffFileReleaseOutboxColumns[3]},
+			},
+			{
+				Name:    "filereleaseoutbox_next_attempt_at",
+				Unique:  false,
+				Columns: []*schema.Column{BffFileReleaseOutboxColumns[7]},
+			},
+		},
+	}
 	// OauthBrowserStatesColumns holds the columns for the "oauth_browser_states" table.
 	OauthBrowserStatesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -177,6 +207,7 @@ var (
 		BffAccessTokensTable,
 		BffAccountDeletionsTable,
 		AuthBrowserContextsTable,
+		BffFileReleaseOutboxTable,
 		OauthBrowserStatesTable,
 		AuthBrowserSessionsTable,
 	}
@@ -191,6 +222,9 @@ func init() {
 	}
 	AuthBrowserContextsTable.Annotation = &entsql.Annotation{
 		Table: "auth_browser_contexts",
+	}
+	BffFileReleaseOutboxTable.Annotation = &entsql.Annotation{
+		Table: "bff_file_release_outbox",
 	}
 	OauthBrowserStatesTable.Annotation = &entsql.Annotation{
 		Table: "oauth_browser_states",

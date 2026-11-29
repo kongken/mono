@@ -439,3 +439,27 @@ func TestLegacyMailTransitionYAML(t *testing.T) {
 		t.Fatalf("until = %v, %v (%q)", at, err, c.Auth.LegacyMailTransition.Until)
 	}
 }
+
+func TestFileServiceIsCleanedLast(t *testing.T) {
+	services := []string{"tripmap", "metro", "filesrv"}
+	base := func() Config {
+		return Config{Upstreams: map[string]string{"tripmap": "http://t:1", "metro": "http://m:1", "filesrv": "http://f:1"}}
+	}
+	deployed := base()
+	if got := deployed.CleanupProducts(); strings.Join(got, ",") != "tripmap,metro,filesrv" {
+		t.Fatalf("default cleanup order: %v", got)
+	}
+	if err := deployed.Validate(services); err != nil {
+		t.Fatal(err)
+	}
+	early := base()
+	early.Auth.AccountCleanup = []string{"filesrv", "tripmap", "metro"}
+	if err := early.Validate(services); err == nil || !strings.Contains(err.Error(), "filesrv last") {
+		t.Fatalf("filesrv listed before the products was accepted: %v", err)
+	}
+	left := base()
+	left.Auth.AccountCleanup = []string{"tripmap", "metro"}
+	if err := left.Validate(services); err == nil || !strings.Contains(err.Error(), "filesrv") {
+		t.Fatalf("a deployed filesrv left out of the cleanup was accepted: %v", err)
+	}
+}

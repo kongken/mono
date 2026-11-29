@@ -46,6 +46,11 @@ import (
 	"github.com/kongken/mono/internal/bff/navigation"
 	"github.com/kongken/mono/internal/bff/session"
 	bfftestutil "github.com/kongken/mono/internal/bff/testutil"
+	filesrvapp "github.com/kongken/mono/internal/filesrv/app"
+	filesrvconfig "github.com/kongken/mono/internal/filesrv/config"
+	filesrvent "github.com/kongken/mono/internal/filesrv/ent"
+	filesrvfiles "github.com/kongken/mono/internal/filesrv/files"
+	filesrvtestutil "github.com/kongken/mono/internal/filesrv/testutil"
 	metroapp "github.com/kongken/mono/internal/metro/app"
 	metroconfig "github.com/kongken/mono/internal/metro/config"
 	metroent "github.com/kongken/mono/internal/metro/ent"
@@ -100,6 +105,11 @@ type ChainHarness struct {
 	Accounts     *usersrvaccount.Service
 	Inbox        *Inbox
 	usersrvFault *usersrvFault
+
+	// Filesrv is the real file service; FileBlobs is its in-memory object store and FilesDB its database.
+	Filesrv   *filesrvapp.Handlers
+	FilesDB   *filesrvent.Client
+	FileBlobs *blobstore.Memory
 
 	// Metro and MetroDB are set when the harness was built with ChainMetro.
 	Metro   *metroapp.Handlers
@@ -314,11 +324,45 @@ func NewChainHarness(t *testing.T, extras ...any) *ChainHarness {
 	usersrvSrv := httptest.NewServer(usersrvHTTP)
 	t.Cleanup(usersrvSrv.Close)
 
+	// filesrv: the real file service over its own PostgreSQL schema and an in-memory object store.
+	h.FileBlobs = blobstore.NewMemory()
+	h.FilesDB = filesrvtestutil.DB(t)
+	filesGRPC := grpcx.ServerConfig{Transport: transport, Listen: "127.0.0.1:0"}
+	if transport == "tls" {
+		tls := ca.Issue(t, "filesrv.internal")
+		filesGRPC.CertFile, filesGRPC.KeyFile = tls.CertFile, tls.KeyFile
+	}
+	filesCfg := &filesrvconfig.AppConfig{
+		GRPC:         filesGRPC,
+		InternalAuth: servicetoken.VerifyConfig{Issuer: issuer, Audience: "filesrv", TrustedKeys: []servicetoken.TrustedKey{{KID: "k1", PublicKeyFile: keys.PublicFile}}},
+	}
+	filesSvcCfg, err := filesCfg.ServiceConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.Filesrv = filesrvapp.New(filesCfg)
+	h.Filesrv.SetResources(&filesrvapp.Resources{
+		DB: h.FilesDB, Blobs: h.FileBlobs, Files: filesrvfiles.New(h.FilesDB, h.FileBlobs, filesSvcCfg),
+		Health: health.New(
+			health.Probe{Name: "postgres", Check: func(ctx context.Context) error { _, err := h.FilesDB.File.Query().Exist(ctx); return err }},
+			health.Probe{Name: "s3", Check: h.FileBlobs.Check},
+		),
+	})
+	if err = h.Filesrv.StartGRPC(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = h.Filesrv.Shutdown() })
+	filesHTTP := gin.New()
+	h.Filesrv.Routes(filesHTTP)
+	filesSrv := httptest.NewServer(filesHTTP)
+	t.Cleanup(filesSrv.Close)
+
 	bffCfg := &bffconfig.Config{
-		Upstreams:    map[string]string{"usersrv": usersrvSrv.URL, "tripmap": tripSrv.URL},
+		Upstreams:    map[string]string{"usersrv": usersrvSrv.URL, "filesrv": filesSrv.URL, "tripmap": tripSrv.URL},
 		InternalAuth: bffconfig.InternalAuth{Issuer: issuer, KID: "k1", PrivateKeyFile: keys.PrivateFile},
 		GRPC: bffconfig.GRPCConfig{CAFile: ca.CAFile, Services: map[string]bffconfig.GRPCService{
 			"usersrv": {Address: h.Usersrv.GRPCAddr(), ServerName: "usersrv.internal"},
+			"filesrv": {Address: h.Filesrv.GRPCAddr(), ServerName: "filesrv.internal"},
 			"tripmap": {Address: h.Tripmap.GRPCAddr(), ServerName: "tripmap.internal"},
 		}},
 		Auth: bffconfig.AuthConfig{CookieSecure: false},
@@ -326,6 +370,7 @@ func NewChainHarness(t *testing.T, extras ...any) *ChainHarness {
 	if transport == "h2c" {
 		bffCfg.GRPC = bffconfig.GRPCConfig{Services: map[string]bffconfig.GRPCService{
 			"usersrv": {Address: h.Usersrv.GRPCAddr(), Transport: "h2c"},
+			"filesrv": {Address: h.Filesrv.GRPCAddr(), Transport: "h2c"},
 			"tripmap": {Address: h.Tripmap.GRPCAddr(), Transport: "h2c"},
 		}}
 	}
@@ -348,7 +393,7 @@ func NewChainHarness(t *testing.T, extras ...any) *ChainHarness {
 			}}),
 		})
 		h.Metro.SetGRPCTestUnaryInterceptors(metroUnary...)
-		bffCfg.Auth.AccountCleanup = []string{"tripmap", "metro"}
+		bffCfg.Auth.AccountCleanup = []string{"tripmap", "metro", "filesrv"}
 		if err := h.Metro.StartGRPC(); err != nil {
 			t.Fatal(err)
 		}

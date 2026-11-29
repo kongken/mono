@@ -47,6 +47,13 @@ var Services = []Service{{
 	Name: "usersrv",
 	GRPC: true,
 }, {
+	// filesrv is the internal file service: the only holder of object storage. Browsers upload to
+	// and read from S3 with the URLs it signs; the BFF orchestrates every file operation across it
+	// and the business service. It has no browser routes and is required: tripmap and timeline
+	// media cannot work without it.
+	Name: "filesrv",
+	GRPC: true,
+}, {
 	Name: "tripmap",
 	GRPC: true,
 	Routes: []Route{

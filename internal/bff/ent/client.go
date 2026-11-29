@@ -17,6 +17,7 @@ import (
 	"github.com/kongken/mono/internal/bff/ent/accesstoken"
 	"github.com/kongken/mono/internal/bff/ent/accountdeletion"
 	"github.com/kongken/mono/internal/bff/ent/browsercontext"
+	"github.com/kongken/mono/internal/bff/ent/filereleaseoutbox"
 	"github.com/kongken/mono/internal/bff/ent/oauthbrowserstate"
 	"github.com/kongken/mono/internal/bff/ent/session"
 
@@ -34,6 +35,8 @@ type Client struct {
 	AccountDeletion *AccountDeletionClient
 	// BrowserContext is the client for interacting with the BrowserContext builders.
 	BrowserContext *BrowserContextClient
+	// FileReleaseOutbox is the client for interacting with the FileReleaseOutbox builders.
+	FileReleaseOutbox *FileReleaseOutboxClient
 	// OAuthBrowserState is the client for interacting with the OAuthBrowserState builders.
 	OAuthBrowserState *OAuthBrowserStateClient
 	// Session is the client for interacting with the Session builders.
@@ -52,6 +55,7 @@ func (c *Client) init() {
 	c.AccessToken = NewAccessTokenClient(c.config)
 	c.AccountDeletion = NewAccountDeletionClient(c.config)
 	c.BrowserContext = NewBrowserContextClient(c.config)
+	c.FileReleaseOutbox = NewFileReleaseOutboxClient(c.config)
 	c.OAuthBrowserState = NewOAuthBrowserStateClient(c.config)
 	c.Session = NewSessionClient(c.config)
 }
@@ -149,6 +153,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		AccessToken:       NewAccessTokenClient(cfg),
 		AccountDeletion:   NewAccountDeletionClient(cfg),
 		BrowserContext:    NewBrowserContextClient(cfg),
+		FileReleaseOutbox: NewFileReleaseOutboxClient(cfg),
 		OAuthBrowserState: NewOAuthBrowserStateClient(cfg),
 		Session:           NewSessionClient(cfg),
 	}, nil
@@ -173,6 +178,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		AccessToken:       NewAccessTokenClient(cfg),
 		AccountDeletion:   NewAccountDeletionClient(cfg),
 		BrowserContext:    NewBrowserContextClient(cfg),
+		FileReleaseOutbox: NewFileReleaseOutboxClient(cfg),
 		OAuthBrowserState: NewOAuthBrowserStateClient(cfg),
 		Session:           NewSessionClient(cfg),
 	}, nil
@@ -203,21 +209,23 @@ func (c *Client) Close() error {
 // Use adds the mutation hooks to all the entity clients.
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
-	c.AccessToken.Use(hooks...)
-	c.AccountDeletion.Use(hooks...)
-	c.BrowserContext.Use(hooks...)
-	c.OAuthBrowserState.Use(hooks...)
-	c.Session.Use(hooks...)
+	for _, n := range []interface{ Use(...Hook) }{
+		c.AccessToken, c.AccountDeletion, c.BrowserContext, c.FileReleaseOutbox,
+		c.OAuthBrowserState, c.Session,
+	} {
+		n.Use(hooks...)
+	}
 }
 
 // Intercept adds the query interceptors to all the entity clients.
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
-	c.AccessToken.Intercept(interceptors...)
-	c.AccountDeletion.Intercept(interceptors...)
-	c.BrowserContext.Intercept(interceptors...)
-	c.OAuthBrowserState.Intercept(interceptors...)
-	c.Session.Intercept(interceptors...)
+	for _, n := range []interface{ Intercept(...Interceptor) }{
+		c.AccessToken, c.AccountDeletion, c.BrowserContext, c.FileReleaseOutbox,
+		c.OAuthBrowserState, c.Session,
+	} {
+		n.Intercept(interceptors...)
+	}
 }
 
 // Mutate implements the ent.Mutator interface.
@@ -229,6 +237,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.AccountDeletion.mutate(ctx, m)
 	case *BrowserContextMutation:
 		return c.BrowserContext.mutate(ctx, m)
+	case *FileReleaseOutboxMutation:
+		return c.FileReleaseOutbox.mutate(ctx, m)
 	case *OAuthBrowserStateMutation:
 		return c.OAuthBrowserState.mutate(ctx, m)
 	case *SessionMutation:
@@ -637,6 +647,139 @@ func (c *BrowserContextClient) mutate(ctx context.Context, m *BrowserContextMuta
 	}
 }
 
+// FileReleaseOutboxClient is a client for the FileReleaseOutbox schema.
+type FileReleaseOutboxClient struct {
+	config
+}
+
+// NewFileReleaseOutboxClient returns a client for the FileReleaseOutbox from the given config.
+func NewFileReleaseOutboxClient(c config) *FileReleaseOutboxClient {
+	return &FileReleaseOutboxClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `filereleaseoutbox.Hooks(f(g(h())))`.
+func (c *FileReleaseOutboxClient) Use(hooks ...Hook) {
+	c.hooks.FileReleaseOutbox = append(c.hooks.FileReleaseOutbox, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `filereleaseoutbox.Intercept(f(g(h())))`.
+func (c *FileReleaseOutboxClient) Intercept(interceptors ...Interceptor) {
+	c.inters.FileReleaseOutbox = append(c.inters.FileReleaseOutbox, interceptors...)
+}
+
+// Create returns a builder for creating a FileReleaseOutbox entity.
+func (c *FileReleaseOutboxClient) Create() *FileReleaseOutboxCreate {
+	mutation := newFileReleaseOutboxMutation(c.config, OpCreate)
+	return &FileReleaseOutboxCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of FileReleaseOutbox entities.
+func (c *FileReleaseOutboxClient) CreateBulk(builders ...*FileReleaseOutboxCreate) *FileReleaseOutboxCreateBulk {
+	return &FileReleaseOutboxCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *FileReleaseOutboxClient) MapCreateBulk(slice any, setFunc func(*FileReleaseOutboxCreate, int)) *FileReleaseOutboxCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &FileReleaseOutboxCreateBulk{err: fmt.Errorf("calling to FileReleaseOutboxClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*FileReleaseOutboxCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &FileReleaseOutboxCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for FileReleaseOutbox.
+func (c *FileReleaseOutboxClient) Update() *FileReleaseOutboxUpdate {
+	mutation := newFileReleaseOutboxMutation(c.config, OpUpdate)
+	return &FileReleaseOutboxUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *FileReleaseOutboxClient) UpdateOne(_m *FileReleaseOutbox) *FileReleaseOutboxUpdateOne {
+	mutation := newFileReleaseOutboxMutation(c.config, OpUpdateOne, withFileReleaseOutbox(_m))
+	return &FileReleaseOutboxUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *FileReleaseOutboxClient) UpdateOneID(id string) *FileReleaseOutboxUpdateOne {
+	mutation := newFileReleaseOutboxMutation(c.config, OpUpdateOne, withFileReleaseOutboxID(id))
+	return &FileReleaseOutboxUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for FileReleaseOutbox.
+func (c *FileReleaseOutboxClient) Delete() *FileReleaseOutboxDelete {
+	mutation := newFileReleaseOutboxMutation(c.config, OpDelete)
+	return &FileReleaseOutboxDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *FileReleaseOutboxClient) DeleteOne(_m *FileReleaseOutbox) *FileReleaseOutboxDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *FileReleaseOutboxClient) DeleteOneID(id string) *FileReleaseOutboxDeleteOne {
+	builder := c.Delete().Where(filereleaseoutbox.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &FileReleaseOutboxDeleteOne{builder}
+}
+
+// Query returns a query builder for FileReleaseOutbox.
+func (c *FileReleaseOutboxClient) Query() *FileReleaseOutboxQuery {
+	return &FileReleaseOutboxQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeFileReleaseOutbox},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a FileReleaseOutbox entity by its id.
+func (c *FileReleaseOutboxClient) Get(ctx context.Context, id string) (*FileReleaseOutbox, error) {
+	return c.Query().Where(filereleaseoutbox.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *FileReleaseOutboxClient) GetX(ctx context.Context, id string) *FileReleaseOutbox {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *FileReleaseOutboxClient) Hooks() []Hook {
+	return c.hooks.FileReleaseOutbox
+}
+
+// Interceptors returns the client interceptors.
+func (c *FileReleaseOutboxClient) Interceptors() []Interceptor {
+	return c.inters.FileReleaseOutbox
+}
+
+func (c *FileReleaseOutboxClient) mutate(ctx context.Context, m *FileReleaseOutboxMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&FileReleaseOutboxCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&FileReleaseOutboxUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&FileReleaseOutboxUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&FileReleaseOutboxDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown FileReleaseOutbox mutation op: %q", m.Op())
+	}
+}
+
 // OAuthBrowserStateClient is a client for the OAuthBrowserState schema.
 type OAuthBrowserStateClient struct {
 	config
@@ -906,12 +1049,12 @@ func (c *SessionClient) mutate(ctx context.Context, m *SessionMutation) (Value, 
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		AccessToken, AccountDeletion, BrowserContext, OAuthBrowserState,
-		Session []ent.Hook
+		AccessToken, AccountDeletion, BrowserContext, FileReleaseOutbox,
+		OAuthBrowserState, Session []ent.Hook
 	}
 	inters struct {
-		AccessToken, AccountDeletion, BrowserContext, OAuthBrowserState,
-		Session []ent.Interceptor
+		AccessToken, AccountDeletion, BrowserContext, FileReleaseOutbox,
+		OAuthBrowserState, Session []ent.Interceptor
 	}
 )
 

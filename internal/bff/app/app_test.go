@@ -88,10 +88,28 @@ func withInternalTransport(t *testing.T, cfg *config.Config) {
 	withAccountRegistry(cfg)
 }
 
+// withFileService adds the file service the route table requires. These tests are not about files: its
+// address is a closed port and no test calls it.
+// Configurations without the account service model a custom route table and are left alone.
+func withFileService(cfg *config.Config) {
+	if _, ok := cfg.Upstreams["usersrv"]; !ok {
+		return
+	}
+	if cfg.Upstreams["filesrv"] == "" {
+		cfg.Upstreams["filesrv"] = "http://127.0.0.1:1"
+	}
+	if cfg.GRPC.Services != nil {
+		if _, ok := cfg.GRPC.Services["filesrv"]; !ok {
+			cfg.GRPC.Services["filesrv"] = config.GRPCService{Address: "127.0.0.1:1"}
+		}
+	}
+}
+
 // withAccountRegistry gives a configuration that serves the account procedures (a usersrv upstream) the
 // registry it must have to start: the user center's origin. The tests below are about routing, tiles and
 // status, not about who may call the account.
 func withAccountRegistry(cfg *config.Config) {
+	withFileService(cfg)
 	if _, ok := cfg.Upstreams[config.AccountService]; !ok || cfg.Navigation.Enabled() {
 		return
 	}
@@ -251,14 +269,14 @@ func TestExampleConfigCoversTheRouteTable(t *testing.T) {
 
 func TestOptionalServicesNeedAnUpstream(t *testing.T) {
 	names := func(s []gateway.Service) []string { return gateway.Names(s) }
-	without := names(gateway.Active(gateway.Services, map[string]string{"usersrv": "http://u", "tripmap": "http://t"}))
-	with := names(gateway.Active(gateway.Services, map[string]string{"usersrv": "http://u", "tripmap": "http://t", "metro": "http://m"}))
-	if len(without) != 2 || without[0] != "usersrv" || without[1] != "tripmap" || len(with) != 3 {
+	without := names(gateway.Active(gateway.Services, map[string]string{"usersrv": "http://u", "filesrv": "http://f", "tripmap": "http://t"}))
+	with := names(gateway.Active(gateway.Services, map[string]string{"usersrv": "http://u", "filesrv": "http://f", "tripmap": "http://t", "metro": "http://m"}))
+	if len(without) != 3 || without[0] != "usersrv" || without[1] != "filesrv" || without[2] != "tripmap" || len(with) != 4 {
 		t.Fatalf("active services without metro %v, with metro %v", without, with)
 	}
 	// A required service stays in the list even when its upstream is missing, so
 	// validation can report it.
-	if got := names(gateway.Active(gateway.Services, nil)); len(got) != 2 || got[0] != "usersrv" || got[1] != "tripmap" {
+	if got := names(gateway.Active(gateway.Services, nil)); len(got) != 3 || got[0] != "usersrv" || got[1] != "filesrv" || got[2] != "tripmap" {
 		t.Fatalf("no upstreams at all: %v", got)
 	}
 }

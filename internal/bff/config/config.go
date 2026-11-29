@@ -188,7 +188,10 @@ func (a *AuthConfig) AdminSessionLimit() time.Duration {
 
 // UserDataProducts are the services that keep data of an account. Closing an account must
 // remove all of it, so a deployed one can never be left out of the cleanup list.
-var UserDataProducts = []string{"tripmap", "metro", "timeline"}
+//
+// filesrv holds the uploaded files of the products; it is cleaned last, after the products have
+// dropped their references (CleanupProducts, Validate).
+var UserDataProducts = []string{"tripmap", "metro", "timeline", "filesrv"}
 
 // CleanupProducts returns the products whose data an account deletion removes: the
 // configured auth.account_cleanup, or by default tripmap plus every other user-data
@@ -352,6 +355,10 @@ func (c *Config) Validate(services []string) error {
 		if slices.Contains(c.Auth.AccountCleanup[:i], name) {
 			return fmt.Errorf("auth.account_cleanup lists %q twice", name)
 		}
+	}
+	// The files are removed after every product has dropped its references to them.
+	if i := slices.Index(c.Auth.AccountCleanup, "filesrv"); i >= 0 && i != len(c.Auth.AccountCleanup)-1 {
+		return fmt.Errorf("auth.account_cleanup must list filesrv last: it removes the files the other products referenced")
 	}
 	// A deployed product's data must not survive an account deletion because the list left it out.
 	cleanup := c.CleanupProducts()
