@@ -181,3 +181,15 @@ func (s *FileService) BatchReleaseClaims(ctx context.Context, req *filesrvv1.Bat
 	}
 	return &filesrvv1.BatchReleaseClaimsResponse{FilesDeleted: int32(n)}, nil
 }
+
+func (s *FileService) ListClaims(ctx context.Context, req *filesrvv1.ListClaimsRequest) (*filesrvv1.ListClaimsResponse, error) {
+	claims, next, err := s.svc.ListClaims(ctx, req.GetCursor())
+	if err != nil {
+		return nil, statusOf(err)
+	}
+	out := &filesrvv1.ListClaimsResponse{NextCursor: next}
+	for _, c := range claims {
+		out.Claims = append(out.Claims, &filesrvv1.ClaimRef{FileRef: c.FileRef, Consumer: c.Consumer, ConsumerRef: c.ConsumerRef})
+	}
+	return out, nil
+}

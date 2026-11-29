@@ -136,7 +136,7 @@ tripmap 的内部方法（`tripmap.v1.MediaService`）：
 | `DeleteMedia` | 同一事务里删除媒体行并写入不可变幂等回执，响应携带需要释放的 `file_ref`（重放返回同样的释放列表）；BFF 把它们写入 `file_release_outbox` 并立即投递 |
 | `ResolveSharePhoto`（`SharePublicService`） | 校验分享令牌、限流和照片句柄，返回 `file_ref`，或要直接发给访客的未命中/限流响应 |
 
-BFF 的编排顺序见 [ADR 0003](adr/0003-filesrv-internal-file-service.md#编排山海足迹timeline-同构)：预签名先 `filesrv.PrepareUpload`（幂等键为 `upload_id`）再 `ReserveMedia`，业务明确拒绝时 `AbortUpload`；确认先 `GetMediaForComplete`，再 `filesrv.CompleteUpload`（转码、规范 key 与认领在 filesrv 同一事务），最后 `ConfirmMediaReady`，业务因并发删除拒绝确认时经 outbox 释放认领；读取先 `Authorize*` 再 `filesrv.IssueDownloadURL`（本人）或 `IssueAuthorizedDownload`（共同旅行、公开分享页），响应带 `url`、`expires_at` 并且 `Cache-Control: no-store`，不再返回字节；公开分享页照片返回 `302`（`no-store`、`Referrer-Policy: no-referrer`）。
+BFF 的编排顺序见 [ADR 0003](adr/0003-filesrv-internal-file-service.md#编排山海足迹timeline-同构)。预签名先 `filesrv.PrepareUpload`（幂等键为 `upload_id`）再 `ReserveMedia`。业务拒绝时不交付签名地址，未使用的预留到期回收。确认先 `GetMediaForComplete`，已就绪直接返回，否则调用 `filesrv.CompleteUpload`（锁定文件行后处理并写入规范 key，就绪与认领同事务提交），最后 `ConfirmMediaReady`。业务因并发删除拒绝确认时经 outbox 释放认领。读取先 `Authorize*` 再 `filesrv.IssueDownloadURL`（本人）或 `IssueAuthorizedDownload`（共同旅行、公开分享页），BFF 的签名地址响应与对象 GET 响应均带 `Cache-Control: no-store`。公开分享页照片返回 `302`（`no-store`、`Referrer-Policy: no-referrer`）。
 
 默认 JPEG/PNG/WebP/PDF，10 MiB，签发 60 次/用户/小时（Timeline 命名空间 120 次）；图片最多 24 MP、最长边 8000 px，缩略图最长边 480 px。照片由 filesrv 重新编码为 JPEG 且不复制 EXIF/GPS（文件名随之改为 `.jpg`，响应里的类型与文件名是规范化后的值）；PDF 只校验头尾、供下载，不做内容解析或杀毒。服务端并发图像处理最多两个，并在像素解码前检查尺寸；确认最多 60 秒。`trip_id` 是软引用（无外键）：删除旅行、取消城市、快照恢复都不改写或删除媒体；媒体接口不受 F5 请求头门控。尚未支持 HEIC、媒体离线队列。
 
@@ -146,7 +146,7 @@ BFF 的编排顺序见 [ADR 0003](adr/0003-filesrv-internal-file-service.md#编�
 
 文件由 filesrv 的认领决定生死：最后一条认领被释放时文件进入 `deleting`，其全部对象 key 进入 filesrv 的清理队列（无用户标识，失败退避重试，由 filesrv 每分钟的维护循环处理）。tripmap 的删除不会因 filesrv 暂时不可用而失败：业务回执落库后，释放进入 BFF 的 `file_release_outbox`，后台每 30 秒重试（租约 2 分钟、指数退避 5 秒到 1 小时）直到成功。账号注销时 BFF 对 tripmap 与 filesrv 各调用一次清理（`auth.account_cleanup`）：tripmap 只删业务行，filesrv 的 `DeleteAccountData` 在一个事务里删除该用户的全部文件行并把对象 key 入队，所以存储不可用不会让注销停在“删除中”，对象最终由队列删除。
 
-已接受的窗口：BFF 在 `filesrv.CompleteUpload` 成功后、`ConfirmMediaReady` 前崩溃，且 pending 行随后被 24 小时维护清理时，这条认领无人释放，文件保留；需要进程恰好在两个调用之间崩溃并且用户不再重试。
+BFF 周期性分页对账。删除或永久删除已提交却未入队时，或确认中断后业务侧已回收 pending 行时，BFF 查到附件已不存在就补投释放任务；可恢复附件与暂时无法核验的认领仍保留。
 
 ### 直传部署配置
 
@@ -160,7 +160,7 @@ go run ./cmd/storage-init -config config.filesrv.yaml \
   -media-staging-lifecycle
 ```
 
-正式环境换成实际前端来源（山海足迹与 Timeline 的站点），不允许 `*`；CORS 允许 PUT 与签名所需的请求头。生命周期仅对配置前缀下的 `staging/` 设置 2 天过期，用于清理极长在途或重放上传。初始化权限另需读写 bucket CORS / Lifecycle；运行服务只需已有对象读写删除权限。兼容供应方须支持这两类规则；不支持时由供应方配置等效临时目录清理任务。
+正式环境换成实际前端来源（山海足迹与 Timeline 的站点），不允许 `*`；CORS 允许 PUT、GET 与签名所需的请求头。生命周期仅对配置前缀下的 `staging/` 设置 2 天过期，用于清理极长在途或重放上传。初始化权限另需读写 bucket CORS / Lifecycle；运行服务只需已有对象读写删除权限。兼容供应方须支持这两类规则；不支持时由供应方配置等效临时目录清理任务。
 
 公开分享页的 `Content-Security-Policy` 默认 `img-src 'self' data: blob:`，照片重定向到签名地址后会被它拦截：在 `config.tripmap.yaml` 设置 `share.file_origin`（存储或其前面的 CDN 的 origin，`scheme://host[:port]`，不含路径、凭据和查询串）即可只放行这个 origin；自定义 `share.html_csp` 时由部署者自行写入。
 
@@ -174,7 +174,7 @@ filesrv 是唯一持有 S3 配置、凭据、S3 客户端、图片处理和物�
 | --- | --- |
 | `db_store` | 指向 `store.db` 里 filesrv 自己的 PostgreSQL 数据库（`filesrv`，表由 `migrations/filesrv/` 版本化） |
 | `storage.s3_store`、`storage.key_prefix` | 指向 `store.s3` 的命名客户端；对象 key 前缀（`storage-init` 的生命周期规则使用同一个前缀） |
-| `namespaces.<名>` | 覆盖内置策略（`tripmap`、`timeline`）的 `max_bytes`、`issue_limit_per_hour`、`upload_ttl`、`download_ttl`；0 或缺省保持默认（10 MiB、60 次/小时（timeline 120）、10 分钟上传窗口、5 分钟下载链接） |
+| `namespaces.<名>` | 覆盖内置策略（`tripmap`、`timeline`）的 `allowed_mime`、`max_bytes`、`max_side`、`max_pixels`、`reencode`、`thumbnail`、`thumbnail_side`、`issue_limit_per_hour`、`upload_ttl`、`download_ttl`。缺省或数字 0 保留默认。`reencode: false` 保留原图字节与元数据，`thumbnail: false` 关闭缩略图。 |
 | `processing.max_concurrent`、`processing.complete_timeout` | 并发图像处理上限（默认 2）与单次确认超时（默认 60 秒） |
 | `grpc`、`internal_auth` | 与其他内部服务相同 |
 | `auto_migrate` | 本地用 Ent 建表；生产设为 `false` 并先应用 `migrations/filesrv/` |

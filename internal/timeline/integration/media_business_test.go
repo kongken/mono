@@ -120,6 +120,15 @@ func TestAttachmentLifecycleIsOwnerScopedAndStopsAfterTrash(t *testing.T) {
 	if list, err := media.List(f.ctx, f.store, f.user, e.PublicRef); err != nil || len(list) != 0 {
 		t.Fatalf("a trashed entry still lists media: %v %v", list, err)
 	}
+	if exists, err := media.HasClaim(f.ctx, f.store, m.Ref, file); err != nil || !exists {
+		t.Fatalf("recoverable attachment lost its claim: %v %v", exists, err)
+	}
+	if _, err := f.db.Entry.UpdateOneID(e.ID).ClearDeletedAt().Save(f.ctx); err != nil {
+		t.Fatal(err)
+	}
+	if restored, err := media.AuthorizeRead(f.ctx, f.store, f.user, m.Ref); err != nil || restored.FileRef != file {
+		t.Fatalf("restored attachment: %+v %v", restored, err)
+	}
 }
 
 func TestReserveIsIdempotentAndRejectsMutationReuse(t *testing.T) {

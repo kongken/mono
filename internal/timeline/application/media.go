@@ -111,3 +111,11 @@ func (s *MediaService) IsMediaReady(ctx context.Context, req *timelinev1.IsMedia
 	}
 	return &timelinev1.IsMediaReadyResponse{Ready: ready}, nil
 }
+
+func (s *MediaService) HasMediaClaim(ctx context.Context, req *timelinev1.HasMediaClaimRequest) (*timelinev1.HasMediaClaimResponse, error) {
+	exists, err := media.HasClaim(ctx, s.store, req.GetMediaRef(), req.GetFileRef())
+	if err != nil {
+		return nil, mediaStatus(err)
+	}
+	return &timelinev1.HasMediaClaimResponse{Exists: exists}, nil
+}

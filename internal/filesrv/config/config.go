@@ -20,12 +20,7 @@ type StorageConfig struct {
 
 // NamespaceConfig overrides the built-in policy of one namespace. Zero values
 // keep the default.
-type NamespaceConfig struct {
-	MaxBytes          int64         `yaml:"max_bytes"`
-	IssueLimitPerHour int           `yaml:"issue_limit_per_hour"`
-	UploadTTL         time.Duration `yaml:"upload_ttl"`
-	DownloadTTL       time.Duration `yaml:"download_ttl"`
-}
+type NamespaceConfig = files.Override
 
 // ProcessingConfig bounds image work.
 type ProcessingConfig struct {
@@ -77,11 +72,7 @@ func (c *AppConfig) Validate() error {
 
 // Policies resolves the namespace policies: built-in defaults plus overrides.
 func (c *AppConfig) Policies() (files.Policies, error) {
-	overrides := make(map[string]files.Override, len(c.Namespaces))
-	for name, n := range c.Namespaces {
-		overrides[name] = files.Override{MaxBytes: n.MaxBytes, IssueLimitPerHour: n.IssueLimitPerHour, UploadTTL: n.UploadTTL, DownloadTTL: n.DownloadTTL}
-	}
-	return files.DefaultPolicies().WithOverrides(overrides)
+	return files.DefaultPolicies().WithOverrides(c.Namespaces)
 }
 
 // ServiceConfig is what the file service needs from the configuration.

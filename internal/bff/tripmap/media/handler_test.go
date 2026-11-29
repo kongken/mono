@@ -144,15 +144,15 @@ func TestPrepareUploadReservesAtBothServicesAndCarriesTheSignedHeaders(t *testin
 	}
 }
 
-func TestPrepareUploadAbortsTheStagedFileWhenTripmapRefuses(t *testing.T) {
+func TestPrepareUploadPreservesTheOriginalReservationOnConflict(t *testing.T) {
 	f := newFixture()
-	f.tm.reserveErr = status.Error(codes.ResourceExhausted, "maximum 20 files per city")
+	f.tm.reserveErr = status.Error(codes.AlreadyExists, "different region for this upload ID")
 	_, err := f.h.PrepareUpload(context.Background(), connect.NewRequest(&bff.PrepareUploadRequest{RegionCode: "US", Filename: "photo.jpg", ContentType: "image/jpeg", SizeBytes: 12, UploadId: "up_1"}))
-	if connect.CodeOf(err) != connect.CodeResourceExhausted {
+	if connect.CodeOf(err) != connect.CodeAlreadyExists {
 		t.Fatalf("err = %v", err)
 	}
-	if len(f.fs.aborted) != 1 || f.fs.aborted[0] != "fil_1" {
-		t.Fatalf("aborted = %v, want the reserved file", f.fs.aborted)
+	if len(f.fs.aborted) != 0 {
+		t.Fatalf("conflicting replay aborted the original reservation: %v", f.fs.aborted)
 	}
 	// A transient failure keeps the reservation: the client retries with the same upload id.
 	f = newFixture()

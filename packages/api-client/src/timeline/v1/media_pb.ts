@@ -15,7 +15,46 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file timeline/v1/media.proto.
  */
 export const file_timeline_v1_media: GenFile = /*@__PURE__*/
-  fileDesc("Chd0aW1lbGluZS92MS9tZWRpYS5wcm90bxILdGltZWxpbmUudjEivwEKCU1lZGlhSW5mbxIRCgltZWRpYV9yZWYYASABKAkSEQoJZW50cnlfcmVmGAIgASgJEhAKCGZpbGVuYW1lGAMgASgJEhQKDGNvbnRlbnRfdHlwZRgEIAEoCRISCgpzaXplX2J5dGVzGAUgASgDEg4KBnN0YXR1cxgGIAEoCRIuCgpjcmVhdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghyZXZpc2lvbhgIIAEoAyLCAQoTUmVzZXJ2ZU1lZGlhUmVxdWVzdBIRCgllbnRyeV9yZWYYASABKAkSEAoIZmlsZW5hbWUYAiABKAkSFAoMY29udGVudF90eXBlGAMgASgJEhIKCnNpemVfYnl0ZXMYBCABKAMSEwoLbXV0YXRpb25faWQYBSABKAkSEAoIZmlsZV9yZWYYBiABKAkSNQoRdXBsb2FkX2V4cGlyZXNfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIj0KFFJlc2VydmVNZWRpYVJlc3BvbnNlEiUKBW1lZGlhGAEgASgLMhYudGltZWxpbmUudjEuTWVkaWFJbmZvIkQKGkdldE1lZGlhRm9yQ29tcGxldGVSZXF1ZXN0EhEKCW1lZGlhX3JlZhgBIAEoCRITCgttdXRhdGlvbl9pZBgCIAEoCSJsChtHZXRNZWRpYUZvckNvbXBsZXRlUmVzcG9uc2USJQoFbWVkaWEYASABKAsyFi50aW1lbGluZS52MS5NZWRpYUluZm8SEAoIZmlsZV9yZWYYAiABKAkSFAoMY29uc3VtZXJfcmVmGAMgASgJIp0BChhDb25maXJtTWVkaWFSZWFkeVJlcXVlc3QSEQoJbWVkaWFfcmVmGAEgASgJEhMKC211dGF0aW9uX2lkGAIgASgJEhAKCGZpbGVfcmVmGAMgASgJEhQKDGNvbnRlbnRfdHlwZRgEIAEoCRISCgpzaXplX2J5dGVzGAUgASgDEg0KBXdpZHRoGAYgASgFEg4KBmhlaWdodBgHIAEoBSJCChlDb25maXJtTWVkaWFSZWFkeVJlc3BvbnNlEiUKBW1lZGlhGAEgASgLMhYudGltZWxpbmUudjEuTWVkaWFJbmZvIiUKEExpc3RNZWRpYVJlcXVlc3QSEQoJZW50cnlfcmVmGAEgASgJIjoKEUxpc3RNZWRpYVJlc3BvbnNlEiUKBW1lZGlhGAEgAygLMhYudGltZWxpbmUudjEuTWVkaWFJbmZvIi4KGUF1dGhvcml6ZU1lZGlhUmVhZFJlcXVlc3QSEQoJbWVkaWFfcmVmGAEgASgJIlYKGkF1dGhvcml6ZU1lZGlhUmVhZFJlc3BvbnNlEhAKCGZpbGVfcmVmGAEgASgJEhAKCGZpbGVuYW1lGAIgASgJEhQKDGNvbnRlbnRfdHlwZRgDIAEoCSJXChJEZWxldGVNZWRpYVJlcXVlc3QSEQoJbWVkaWFfcmVmGAEgASgJEhMKC211dGF0aW9uX2lkGAIgASgJEhkKEWV4cGVjdGVkX3JldmlzaW9uGAMgASgDInAKE0RlbGV0ZU1lZGlhUmVzcG9uc2USLQoHcmVjZWlwdBgBIAEoCzIcLnRpbWVsaW5lLnYxLk11dGF0aW9uUmVjZWlwdBIqCghyZWxlYXNlcxgCIAMoCzIYLnRpbWVsaW5lLnYxLkZpbGVSZWxlYXNlIigKE0lzTWVkaWFSZWFkeVJlcXVlc3QSEQoJbWVkaWFfcmVmGAEgASgJIiUKFElzTWVkaWFSZWFkeVJlc3BvbnNlEg0KBXJlYWR5GAEgASgIMpEFCgxNZWRpYVNlcnZpY2USUwoMUmVzZXJ2ZU1lZGlhEiAudGltZWxpbmUudjEuUmVzZXJ2ZU1lZGlhUmVxdWVzdBohLnRpbWVsaW5lLnYxLlJlc2VydmVNZWRpYVJlc3BvbnNlEmgKE0dldE1lZGlhRm9yQ29tcGxldGUSJy50aW1lbGluZS52MS5HZXRNZWRpYUZvckNvbXBsZXRlUmVxdWVzdBooLnRpbWVsaW5lLnYxLkdldE1lZGlhRm9yQ29tcGxldGVSZXNwb25zZRJiChFDb25maXJtTWVkaWFSZWFkeRIlLnRpbWVsaW5lLnYxLkNvbmZpcm1NZWRpYVJlYWR5UmVxdWVzdBomLnRpbWVsaW5lLnYxLkNvbmZpcm1NZWRpYVJlYWR5UmVzcG9uc2USSgoJTGlzdE1lZGlhEh0udGltZWxpbmUudjEuTGlzdE1lZGlhUmVxdWVzdBoeLnRpbWVsaW5lLnYxLkxpc3RNZWRpYVJlc3BvbnNlEmUKEkF1dGhvcml6ZU1lZGlhUmVhZBImLnRpbWVsaW5lLnYxLkF1dGhvcml6ZU1lZGlhUmVhZFJlcXVlc3QaJy50aW1lbGluZS52MS5BdXRob3JpemVNZWRpYVJlYWRSZXNwb25zZRJQCgtEZWxldGVNZWRpYRIfLnRpbWVsaW5lLnYxLkRlbGV0ZU1lZGlhUmVxdWVzdBogLnRpbWVsaW5lLnYxLkRlbGV0ZU1lZGlhUmVzcG9uc2USWQoMSXNNZWRpYVJlYWR5EiAudGltZWxpbmUudjEuSXNNZWRpYVJlYWR5UmVxdWVzdBohLnRpbWVsaW5lLnYxLklzTWVkaWFSZWFkeVJlc3BvbnNlIgSguxgBQjpaOGdpdGh1Yi5jb20va29uZ2tlbi9tb25vL3BrZy9wcm90by90aW1lbGluZS92MTt0aW1lbGluZXYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_platform_v1_options, file_timeline_v1_timeline]);
+  fileDesc("Chd0aW1lbGluZS92MS9tZWRpYS5wcm90bxILdGltZWxpbmUudjEiOwoUSGFzTWVkaWFDbGFpbVJlcXVlc3QSEQoJbWVkaWFfcmVmGAEgASgJEhAKCGZpbGVfcmVmGAIgASgJIicKFUhhc01lZGlhQ2xhaW1SZXNwb25zZRIOCgZleGlzdHMYASABKAgivwEKCU1lZGlhSW5mbxIRCgltZWRpYV9yZWYYASABKAkSEQoJZW50cnlfcmVmGAIgASgJEhAKCGZpbGVuYW1lGAMgASgJEhQKDGNvbnRlbnRfdHlwZRgEIAEoCRISCgpzaXplX2J5dGVzGAUgASgDEg4KBnN0YXR1cxgGIAEoCRIuCgpjcmVhdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghyZXZpc2lvbhgIIAEoAyLCAQoTUmVzZXJ2ZU1lZGlhUmVxdWVzdBIRCgllbnRyeV9yZWYYASABKAkSEAoIZmlsZW5hbWUYAiABKAkSFAoMY29udGVudF90eXBlGAMgASgJEhIKCnNpemVfYnl0ZXMYBCABKAMSEwoLbXV0YXRpb25faWQYBSABKAkSEAoIZmlsZV9yZWYYBiABKAkSNQoRdXBsb2FkX2V4cGlyZXNfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIj0KFFJlc2VydmVNZWRpYVJlc3BvbnNlEiUKBW1lZGlhGAEgASgLMhYudGltZWxpbmUudjEuTWVkaWFJbmZvIkQKGkdldE1lZGlhRm9yQ29tcGxldGVSZXF1ZXN0EhEKCW1lZGlhX3JlZhgBIAEoCRITCgttdXRhdGlvbl9pZBgCIAEoCSJsChtHZXRNZWRpYUZvckNvbXBsZXRlUmVzcG9uc2USJQoFbWVkaWEYASABKAsyFi50aW1lbGluZS52MS5NZWRpYUluZm8SEAoIZmlsZV9yZWYYAiABKAkSFAoMY29uc3VtZXJfcmVmGAMgASgJIp0BChhDb25maXJtTWVkaWFSZWFkeVJlcXVlc3QSEQoJbWVkaWFfcmVmGAEgASgJEhMKC211dGF0aW9uX2lkGAIgASgJEhAKCGZpbGVfcmVmGAMgASgJEhQKDGNvbnRlbnRfdHlwZRgEIAEoCRISCgpzaXplX2J5dGVzGAUgASgDEg0KBXdpZHRoGAYgASgFEg4KBmhlaWdodBgHIAEoBSJCChlDb25maXJtTWVkaWFSZWFkeVJlc3BvbnNlEiUKBW1lZGlhGAEgASgLMhYudGltZWxpbmUudjEuTWVkaWFJbmZvIiUKEExpc3RNZWRpYVJlcXVlc3QSEQoJZW50cnlfcmVmGAEgASgJIjoKEUxpc3RNZWRpYVJlc3BvbnNlEiUKBW1lZGlhGAEgAygLMhYudGltZWxpbmUudjEuTWVkaWFJbmZvIi4KGUF1dGhvcml6ZU1lZGlhUmVhZFJlcXVlc3QSEQoJbWVkaWFfcmVmGAEgASgJIlYKGkF1dGhvcml6ZU1lZGlhUmVhZFJlc3BvbnNlEhAKCGZpbGVfcmVmGAEgASgJEhAKCGZpbGVuYW1lGAIgASgJEhQKDGNvbnRlbnRfdHlwZRgDIAEoCSJXChJEZWxldGVNZWRpYVJlcXVlc3QSEQoJbWVkaWFfcmVmGAEgASgJEhMKC211dGF0aW9uX2lkGAIgASgJEhkKEWV4cGVjdGVkX3JldmlzaW9uGAMgASgDInAKE0RlbGV0ZU1lZGlhUmVzcG9uc2USLQoHcmVjZWlwdBgBIAEoCzIcLnRpbWVsaW5lLnYxLk11dGF0aW9uUmVjZWlwdBIqCghyZWxlYXNlcxgCIAMoCzIYLnRpbWVsaW5lLnYxLkZpbGVSZWxlYXNlIigKE0lzTWVkaWFSZWFkeVJlcXVlc3QSEQoJbWVkaWFfcmVmGAEgASgJIiUKFElzTWVkaWFSZWFkeVJlc3BvbnNlEg0KBXJlYWR5GAEgASgIMu8FCgxNZWRpYVNlcnZpY2USUwoMUmVzZXJ2ZU1lZGlhEiAudGltZWxpbmUudjEuUmVzZXJ2ZU1lZGlhUmVxdWVzdBohLnRpbWVsaW5lLnYxLlJlc2VydmVNZWRpYVJlc3BvbnNlEmgKE0dldE1lZGlhRm9yQ29tcGxldGUSJy50aW1lbGluZS52MS5HZXRNZWRpYUZvckNvbXBsZXRlUmVxdWVzdBooLnRpbWVsaW5lLnYxLkdldE1lZGlhRm9yQ29tcGxldGVSZXNwb25zZRJiChFDb25maXJtTWVkaWFSZWFkeRIlLnRpbWVsaW5lLnYxLkNvbmZpcm1NZWRpYVJlYWR5UmVxdWVzdBomLnRpbWVsaW5lLnYxLkNvbmZpcm1NZWRpYVJlYWR5UmVzcG9uc2USSgoJTGlzdE1lZGlhEh0udGltZWxpbmUudjEuTGlzdE1lZGlhUmVxdWVzdBoeLnRpbWVsaW5lLnYxLkxpc3RNZWRpYVJlc3BvbnNlEmUKEkF1dGhvcml6ZU1lZGlhUmVhZBImLnRpbWVsaW5lLnYxLkF1dGhvcml6ZU1lZGlhUmVhZFJlcXVlc3QaJy50aW1lbGluZS52MS5BdXRob3JpemVNZWRpYVJlYWRSZXNwb25zZRJQCgtEZWxldGVNZWRpYRIfLnRpbWVsaW5lLnYxLkRlbGV0ZU1lZGlhUmVxdWVzdBogLnRpbWVsaW5lLnYxLkRlbGV0ZU1lZGlhUmVzcG9uc2USWQoMSXNNZWRpYVJlYWR5EiAudGltZWxpbmUudjEuSXNNZWRpYVJlYWR5UmVxdWVzdBohLnRpbWVsaW5lLnYxLklzTWVkaWFSZWFkeVJlc3BvbnNlIgSguxgBElwKDUhhc01lZGlhQ2xhaW0SIS50aW1lbGluZS52MS5IYXNNZWRpYUNsYWltUmVxdWVzdBoiLnRpbWVsaW5lLnYxLkhhc01lZGlhQ2xhaW1SZXNwb25zZSIEoLsYAUI6WjhnaXRodWIuY29tL2tvbmdrZW4vbW9uby9wa2cvcHJvdG8vdGltZWxpbmUvdjE7dGltZWxpbmV2MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_platform_v1_options, file_timeline_v1_timeline]);
+
+/**
+ * @generated from message timeline.v1.HasMediaClaimRequest
+ */
+export type HasMediaClaimRequest = Message<"timeline.v1.HasMediaClaimRequest"> & {
+  /**
+   * @generated from field: string media_ref = 1;
+   */
+  mediaRef: string;
+
+  /**
+   * @generated from field: string file_ref = 2;
+   */
+  fileRef: string;
+};
+
+/**
+ * Describes the message timeline.v1.HasMediaClaimRequest.
+ * Use `create(HasMediaClaimRequestSchema)` to create a new message.
+ */
+export const HasMediaClaimRequestSchema: GenMessage<HasMediaClaimRequest> = /*@__PURE__*/
+  messageDesc(file_timeline_v1_media, 0);
+
+/**
+ * @generated from message timeline.v1.HasMediaClaimResponse
+ */
+export type HasMediaClaimResponse = Message<"timeline.v1.HasMediaClaimResponse"> & {
+  /**
+   * @generated from field: bool exists = 1;
+   */
+  exists: boolean;
+};
+
+/**
+ * Describes the message timeline.v1.HasMediaClaimResponse.
+ * Use `create(HasMediaClaimResponseSchema)` to create a new message.
+ */
+export const HasMediaClaimResponseSchema: GenMessage<HasMediaClaimResponse> = /*@__PURE__*/
+  messageDesc(file_timeline_v1_media, 1);
 
 /**
  * @generated from message timeline.v1.MediaInfo
@@ -67,7 +106,7 @@ export type MediaInfo = Message<"timeline.v1.MediaInfo"> & {
  * Use `create(MediaInfoSchema)` to create a new message.
  */
 export const MediaInfoSchema: GenMessage<MediaInfo> = /*@__PURE__*/
-  messageDesc(file_timeline_v1_media, 0);
+  messageDesc(file_timeline_v1_media, 2);
 
 /**
  * @generated from message timeline.v1.ReserveMediaRequest
@@ -114,7 +153,7 @@ export type ReserveMediaRequest = Message<"timeline.v1.ReserveMediaRequest"> & {
  * Use `create(ReserveMediaRequestSchema)` to create a new message.
  */
 export const ReserveMediaRequestSchema: GenMessage<ReserveMediaRequest> = /*@__PURE__*/
-  messageDesc(file_timeline_v1_media, 1);
+  messageDesc(file_timeline_v1_media, 3);
 
 /**
  * @generated from message timeline.v1.ReserveMediaResponse
@@ -131,7 +170,7 @@ export type ReserveMediaResponse = Message<"timeline.v1.ReserveMediaResponse"> &
  * Use `create(ReserveMediaResponseSchema)` to create a new message.
  */
 export const ReserveMediaResponseSchema: GenMessage<ReserveMediaResponse> = /*@__PURE__*/
-  messageDesc(file_timeline_v1_media, 2);
+  messageDesc(file_timeline_v1_media, 4);
 
 /**
  * @generated from message timeline.v1.GetMediaForCompleteRequest
@@ -153,7 +192,7 @@ export type GetMediaForCompleteRequest = Message<"timeline.v1.GetMediaForComplet
  * Use `create(GetMediaForCompleteRequestSchema)` to create a new message.
  */
 export const GetMediaForCompleteRequestSchema: GenMessage<GetMediaForCompleteRequest> = /*@__PURE__*/
-  messageDesc(file_timeline_v1_media, 3);
+  messageDesc(file_timeline_v1_media, 5);
 
 /**
  * @generated from message timeline.v1.GetMediaForCompleteResponse
@@ -182,7 +221,7 @@ export type GetMediaForCompleteResponse = Message<"timeline.v1.GetMediaForComple
  * Use `create(GetMediaForCompleteResponseSchema)` to create a new message.
  */
 export const GetMediaForCompleteResponseSchema: GenMessage<GetMediaForCompleteResponse> = /*@__PURE__*/
-  messageDesc(file_timeline_v1_media, 4);
+  messageDesc(file_timeline_v1_media, 6);
 
 /**
  * @generated from message timeline.v1.ConfirmMediaReadyRequest
@@ -231,7 +270,7 @@ export type ConfirmMediaReadyRequest = Message<"timeline.v1.ConfirmMediaReadyReq
  * Use `create(ConfirmMediaReadyRequestSchema)` to create a new message.
  */
 export const ConfirmMediaReadyRequestSchema: GenMessage<ConfirmMediaReadyRequest> = /*@__PURE__*/
-  messageDesc(file_timeline_v1_media, 5);
+  messageDesc(file_timeline_v1_media, 7);
 
 /**
  * @generated from message timeline.v1.ConfirmMediaReadyResponse
@@ -248,7 +287,7 @@ export type ConfirmMediaReadyResponse = Message<"timeline.v1.ConfirmMediaReadyRe
  * Use `create(ConfirmMediaReadyResponseSchema)` to create a new message.
  */
 export const ConfirmMediaReadyResponseSchema: GenMessage<ConfirmMediaReadyResponse> = /*@__PURE__*/
-  messageDesc(file_timeline_v1_media, 6);
+  messageDesc(file_timeline_v1_media, 8);
 
 /**
  * @generated from message timeline.v1.ListMediaRequest
@@ -265,7 +304,7 @@ export type ListMediaRequest = Message<"timeline.v1.ListMediaRequest"> & {
  * Use `create(ListMediaRequestSchema)` to create a new message.
  */
 export const ListMediaRequestSchema: GenMessage<ListMediaRequest> = /*@__PURE__*/
-  messageDesc(file_timeline_v1_media, 7);
+  messageDesc(file_timeline_v1_media, 9);
 
 /**
  * @generated from message timeline.v1.ListMediaResponse
@@ -282,7 +321,7 @@ export type ListMediaResponse = Message<"timeline.v1.ListMediaResponse"> & {
  * Use `create(ListMediaResponseSchema)` to create a new message.
  */
 export const ListMediaResponseSchema: GenMessage<ListMediaResponse> = /*@__PURE__*/
-  messageDesc(file_timeline_v1_media, 8);
+  messageDesc(file_timeline_v1_media, 10);
 
 /**
  * @generated from message timeline.v1.AuthorizeMediaReadRequest
@@ -299,7 +338,7 @@ export type AuthorizeMediaReadRequest = Message<"timeline.v1.AuthorizeMediaReadR
  * Use `create(AuthorizeMediaReadRequestSchema)` to create a new message.
  */
 export const AuthorizeMediaReadRequestSchema: GenMessage<AuthorizeMediaReadRequest> = /*@__PURE__*/
-  messageDesc(file_timeline_v1_media, 9);
+  messageDesc(file_timeline_v1_media, 11);
 
 /**
  * @generated from message timeline.v1.AuthorizeMediaReadResponse
@@ -326,7 +365,7 @@ export type AuthorizeMediaReadResponse = Message<"timeline.v1.AuthorizeMediaRead
  * Use `create(AuthorizeMediaReadResponseSchema)` to create a new message.
  */
 export const AuthorizeMediaReadResponseSchema: GenMessage<AuthorizeMediaReadResponse> = /*@__PURE__*/
-  messageDesc(file_timeline_v1_media, 10);
+  messageDesc(file_timeline_v1_media, 12);
 
 /**
  * @generated from message timeline.v1.DeleteMediaRequest
@@ -353,7 +392,7 @@ export type DeleteMediaRequest = Message<"timeline.v1.DeleteMediaRequest"> & {
  * Use `create(DeleteMediaRequestSchema)` to create a new message.
  */
 export const DeleteMediaRequestSchema: GenMessage<DeleteMediaRequest> = /*@__PURE__*/
-  messageDesc(file_timeline_v1_media, 11);
+  messageDesc(file_timeline_v1_media, 13);
 
 /**
  * @generated from message timeline.v1.DeleteMediaResponse
@@ -375,7 +414,7 @@ export type DeleteMediaResponse = Message<"timeline.v1.DeleteMediaResponse"> & {
  * Use `create(DeleteMediaResponseSchema)` to create a new message.
  */
 export const DeleteMediaResponseSchema: GenMessage<DeleteMediaResponse> = /*@__PURE__*/
-  messageDesc(file_timeline_v1_media, 12);
+  messageDesc(file_timeline_v1_media, 14);
 
 /**
  * @generated from message timeline.v1.IsMediaReadyRequest
@@ -392,7 +431,7 @@ export type IsMediaReadyRequest = Message<"timeline.v1.IsMediaReadyRequest"> & {
  * Use `create(IsMediaReadyRequestSchema)` to create a new message.
  */
 export const IsMediaReadyRequestSchema: GenMessage<IsMediaReadyRequest> = /*@__PURE__*/
-  messageDesc(file_timeline_v1_media, 13);
+  messageDesc(file_timeline_v1_media, 15);
 
 /**
  * @generated from message timeline.v1.IsMediaReadyResponse
@@ -409,7 +448,7 @@ export type IsMediaReadyResponse = Message<"timeline.v1.IsMediaReadyResponse"> &
  * Use `create(IsMediaReadyResponseSchema)` to create a new message.
  */
 export const IsMediaReadyResponseSchema: GenMessage<IsMediaReadyResponse> = /*@__PURE__*/
-  messageDesc(file_timeline_v1_media, 14);
+  messageDesc(file_timeline_v1_media, 16);
 
 /**
  * MediaService is Timeline's business side of attachments. It never touches object storage: file
@@ -421,7 +460,7 @@ export const IsMediaReadyResponseSchema: GenMessage<IsMediaReadyResponse> = /*@_
 export const MediaService: GenService<{
   /**
    * ReserveMedia records a pending attachment for an entry the caller owns. file_ref is what the BFF
-   * got from filesrv.PrepareUpload; the BFF aborts that reservation when this call is rejected.
+   * got from filesrv.PrepareUpload; unused reservations expire at filesrv.
    *
    * @generated from rpc timeline.v1.MediaService.ReserveMedia
    */
@@ -491,6 +530,16 @@ export const MediaService: GenService<{
     methodKind: "unary";
     input: typeof IsMediaReadyRequestSchema;
     output: typeof IsMediaReadyResponseSchema;
+  },
+  /**
+   * HasMediaClaim includes pending attachments and attachments in the recoverable trash.
+   *
+   * @generated from rpc timeline.v1.MediaService.HasMediaClaim
+   */
+  hasMediaClaim: {
+    methodKind: "unary";
+    input: typeof HasMediaClaimRequestSchema;
+    output: typeof HasMediaClaimResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_timeline_v1_media, 0);

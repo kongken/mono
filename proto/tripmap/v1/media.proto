@@ -1,6 +1,7 @@
 syntax = "proto3";
 package tripmap.v1;
 import "google/protobuf/timestamp.proto";
+import "platform/v1/options.proto";
 option go_package = "github.com/kongken/mono/pkg/proto/tripmap/v1;tripmapv1";
 
 // City media, business side only. Tripmap decides who may attach, read and delete what; it holds no object
@@ -23,7 +24,13 @@ service MediaService {
   // DeleteMedia closes the attachment. releases are the file claims the BFF must release at filesrv; a replay
   // returns them again.
   rpc DeleteMedia(DeleteMediaRequest) returns (DeleteMediaResponse);
+  // HasMediaClaim reports whether the exact file reference still belongs to a non-deleting attachment.
+  rpc HasMediaClaim(HasMediaClaimRequest) returns (HasMediaClaimResponse) {
+    option (platform.v1.anonymous) = true;
+  }
 }
+message HasMediaClaimRequest { string media_ref = 1; string file_ref = 2; }
+message HasMediaClaimResponse { bool exists = 1; }
 message MediaInfo {
   // Deprecated internal database identifier. Use media_ref for new clients.
   string id = 1;

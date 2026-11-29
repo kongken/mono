@@ -360,19 +360,38 @@ func (s *Service) CompleteUpload(ctx context.Context, owner, ref, consumer, cons
 	}
 	ctx, cancel := context.WithTimeout(ctx, s.cfg.CompleteTimeout)
 	defer cancel()
-	f, err := s.DB.File.Query().Where(file.FileRef(ref), file.OwnerID(owner)).Only(ctx)
+	tx, err := s.DB.Tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	f, err := tx.File.Query().Where(file.FileRef(ref), file.OwnerID(owner)).ForUpdate().Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
-	switch f.State {
-	case file.StateDeleting:
+	if f.State == file.StateDeleting {
 		return nil, ErrNotFound
-	case file.StateReady:
-		return s.claimReady(ctx, owner, ref, consumer, consumerRef)
 	}
+	if f.State == file.StatePending {
+		f, err = s.completePending(ctx, tx, f)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if err = addClaim(ctx, tx, f.ID, consumer, consumerRef); err != nil {
+		return nil, err
+	}
+	if err = tx.Commit(); err != nil {
+		return nil, err
+	}
+	return info(f), nil
+}
+
+// The row stays locked through processing so retry and cleanup cannot race the canonical writes.
+func (s *Service) completePending(ctx context.Context, tx *ent.Tx, f *ent.File) (*ent.File, error) {
 	now := s.now()
 	if !f.UploadExpiresAt.After(now) {
 		return nil, ErrExpired
@@ -390,8 +409,6 @@ func (s *Service) CompleteUpload(ctx context.Context, owner, ref, consumer, cons
 		filename = strings.TrimSuffix(filename, filepath.Ext(filename)) + ".jpg"
 	}
 	sum := sha256.Sum256(res.Full)
-	// Canonical objects are written before the transaction: their keys are random
-	// and unreachable by the upload URL, and every failure path below queues them.
 	if err = s.Blobs.Put(ctx, f.ObjectKey, bytes.NewReader(res.Full), int64(len(res.Full)), res.ContentType); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrUnavailable, err)
 	}
@@ -400,57 +417,16 @@ func (s *Service) CompleteUpload(ctx context.Context, owner, ref, consumer, cons
 			return nil, fmt.Errorf("%w: %v", ErrUnavailable, err)
 		}
 	}
-	tx, err := s.DB.Tx(ctx)
+	f, err = f.Update().SetState(file.StateReady).SetFilename(filename).SetContentType(res.ContentType).
+		SetSizeBytes(int64(len(res.Full))).SetSha256(hex.EncodeToString(sum[:])).SetWidth(res.Width).SetHeight(res.Height).
+		SetHasThumbnail(len(res.Thumb) > 0).Save(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = tx.Rollback() }()
-	locked, err := tx.File.Query().Where(file.ID(f.ID)).ForUpdate().Only(ctx)
-	if err != nil && !ent.IsNotFound(err) {
+	if err = queue(ctx, tx, f.UploadExpiresAt.Add(time.Minute), f.UploadKey); err != nil {
 		return nil, err
 	}
-	if locked == nil || locked.State == file.StateDeleting {
-		// Deleted while we processed: the delete queued these keys before they
-		// existed, so queue them again after the fact.
-		_ = tx.Rollback()
-		s.requeueOrphans(ctx, f)
-		return nil, ErrNotFound
-	}
-	if locked.State == file.StatePending {
-		locked, err = locked.Update().SetState(file.StateReady).SetFilename(filename).SetContentType(res.ContentType).
-			SetSizeBytes(int64(len(res.Full))).SetSha256(hex.EncodeToString(sum[:])).SetWidth(res.Width).SetHeight(res.Height).
-			SetHasThumbnail(len(res.Thumb) > 0).Save(ctx)
-		if err != nil {
-			return nil, err
-		}
-		// The signed PUT may still be valid for a while: delete the staging key
-		// after it expires so a replay cannot leave bytes behind.
-		after := locked.UploadExpiresAt.Add(time.Minute)
-		if after.Before(now) {
-			after = now
-		}
-		if err = queue(ctx, tx, after, locked.UploadKey); err != nil {
-			return nil, err
-		}
-	}
-	if err = addClaim(ctx, tx, locked.ID, consumer, consumerRef); err != nil {
-		return nil, err
-	}
-	if err = tx.Commit(); err != nil {
-		return nil, err
-	}
-	return info(locked), nil
-}
-
-func (s *Service) requeueOrphans(ctx context.Context, f *ent.File) {
-	tx, err := s.DB.Tx(context.WithoutCancel(ctx))
-	if err != nil {
-		return
-	}
-	defer func() { _ = tx.Rollback() }()
-	if queue(ctx, tx, s.now(), f.ObjectKey, f.ThumbnailKey) == nil {
-		_ = tx.Commit()
-	}
+	return f, nil
 }
 
 func addClaim(ctx context.Context, tx *ent.Tx, fileID, consumer, consumerRef string) error {
@@ -460,31 +436,6 @@ func addClaim(ctx context.Context, tx *ent.Tx, fileID, consumer, consumerRef str
 		return err
 	}
 	return nil
-}
-
-func (s *Service) claimReady(ctx context.Context, owner, ref, consumer, consumerRef string) (*Info, error) {
-	tx, err := s.DB.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = tx.Rollback() }()
-	f, err := tx.File.Query().Where(file.FileRef(ref), file.OwnerID(owner)).ForUpdate().Only(ctx)
-	if ent.IsNotFound(err) {
-		return nil, ErrNotFound
-	}
-	if err != nil {
-		return nil, err
-	}
-	if f.State != file.StateReady {
-		return nil, ErrNotFound
-	}
-	if err = addClaim(ctx, tx, f.ID, consumer, consumerRef); err != nil {
-		return nil, err
-	}
-	if err = tx.Commit(); err != nil {
-		return nil, err
-	}
-	return info(f), nil
 }
 
 // process reads the staging object and turns it into canonical bytes, holding one
@@ -640,6 +591,34 @@ func (s *Service) BatchReleaseClaims(ctx context.Context, claims []Claim) (delet
 		}
 	}
 	return deleted, nil
+}
+
+func (s *Service) ListClaims(ctx context.Context, cursor string) ([]Claim, string, error) {
+	const pageSize = 100
+	if cursor != "" {
+		if _, err := uuid.Parse(cursor); err != nil {
+			return nil, "", ErrInvalid
+		}
+	}
+	rows, err := s.DB.FileClaim.Query().Where(fileclaim.IDGT(cursor)).
+		WithFile(func(q *ent.FileQuery) { q.Select(file.FieldFileRef) }).
+		Order(ent.Asc(fileclaim.FieldID)).Limit(pageSize + 1).All(ctx)
+	if err != nil {
+		return nil, "", err
+	}
+	next := ""
+	if len(rows) > pageSize {
+		rows = rows[:pageSize]
+		next = rows[pageSize-1].ID
+	}
+	claims := make([]Claim, 0, len(rows))
+	for _, row := range rows {
+		// Account cleanup may delete the file between the claim and edge queries.
+		if row.Edges.File != nil {
+			claims = append(claims, Claim{FileRef: row.Edges.File.FileRef, Consumer: row.Consumer, ConsumerRef: row.ConsumerRef})
+		}
+	}
+	return claims, next, nil
 }
 
 // DeleteAccountData removes every file of the account and queues all of its

@@ -13,7 +13,46 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file filesrv/v1/file.proto.
  */
 export const file_filesrv_v1_file: GenFile = /*@__PURE__*/
-  fileDesc("ChVmaWxlc3J2L3YxL2ZpbGUucHJvdG8SCmZpbGVzcnYudjEi8AEKCEZpbGVJbmZvEhAKCGZpbGVfcmVmGAEgASgJEhEKCW5hbWVzcGFjZRgCIAEoCRIQCghmaWxlbmFtZRgDIAEoCRIUCgxjb250ZW50X3R5cGUYBCABKAkSEgoKc2l6ZV9ieXRlcxgFIAEoAxIOCgZzaGEyNTYYBiABKAkSDQoFd2lkdGgYByABKAUSDgoGaGVpZ2h0GAggASgFEhUKDWhhc190aHVtYm5haWwYCSABKAgSDQoFc3RhdGUYCiABKAkSLgoKY3JlYXRlZF9hdBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAifgoUUHJlcGFyZVVwbG9hZFJlcXVlc3QSEQoJbmFtZXNwYWNlGAEgASgJEhAKCGZpbGVuYW1lGAIgASgJEhQKDGNvbnRlbnRfdHlwZRgDIAEoCRISCgpzaXplX2J5dGVzGAQgASgDEhcKD2lkZW1wb3RlbmN5X2tleRgFIAEoCSLwAQoVUHJlcGFyZVVwbG9hZFJlc3BvbnNlEiIKBGZpbGUYASABKAsyFC5maWxlc3J2LnYxLkZpbGVJbmZvEhIKCnVwbG9hZF91cmwYAiABKAkSPwoHaGVhZGVycxgDIAMoCzIuLmZpbGVzcnYudjEuUHJlcGFyZVVwbG9hZFJlc3BvbnNlLkhlYWRlcnNFbnRyeRIuCgpleHBpcmVzX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBouCgxIZWFkZXJzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASImChJBYm9ydFVwbG9hZFJlcXVlc3QSEAoIZmlsZV9yZWYYASABKAkiFQoTQWJvcnRVcGxvYWRSZXNwb25zZSJRChVDb21wbGV0ZVVwbG9hZFJlcXVlc3QSEAoIZmlsZV9yZWYYASABKAkSEAoIY29uc3VtZXIYAiABKAkSFAoMY29uc3VtZXJfcmVmGAMgASgJIjwKFkNvbXBsZXRlVXBsb2FkUmVzcG9uc2USIgoEZmlsZRgBIAEoCzIULmZpbGVzcnYudjEuRmlsZUluZm8iIgoOR2V0RmlsZVJlcXVlc3QSEAoIZmlsZV9yZWYYASABKAkiNQoPR2V0RmlsZVJlc3BvbnNlEiIKBGZpbGUYASABKAsyFC5maWxlc3J2LnYxLkZpbGVJbmZvIlUKF0lzc3VlRG93bmxvYWRVUkxSZXF1ZXN0EhAKCGZpbGVfcmVmGAEgASgJEigKB3ZhcmlhbnQYAiABKA4yFy5maWxlc3J2LnYxLkZpbGVWYXJpYW50IlwKHklzc3VlQXV0aG9yaXplZERvd25sb2FkUmVxdWVzdBIQCghmaWxlX3JlZhgBIAEoCRIoCgd2YXJpYW50GAIgASgOMhcuZmlsZXNydi52MS5GaWxlVmFyaWFudCJ/ChhJc3N1ZURvd25sb2FkVVJMUmVzcG9uc2USCwoDdXJsGAEgASgJEi4KCmV4cGlyZXNfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDGNvbnRlbnRfdHlwZRgDIAEoCRIQCghmaWxlbmFtZRgEIAEoCSJECghDbGFpbVJlZhIQCghmaWxlX3JlZhgBIAEoCRIQCghjb25zdW1lchgCIAEoCRIUCgxjb25zdW1lcl9yZWYYAyABKAkiOgoTUmVsZWFzZUNsYWltUmVxdWVzdBIjCgVjbGFpbRgBIAEoCzIULmZpbGVzcnYudjEuQ2xhaW1SZWYiLAoUUmVsZWFzZUNsYWltUmVzcG9uc2USFAoMZmlsZV9kZWxldGVkGAEgASgIIkEKGUJhdGNoUmVsZWFzZUNsYWltc1JlcXVlc3QSJAoGY2xhaW1zGAEgAygLMhQuZmlsZXNydi52MS5DbGFpbVJlZiIzChpCYXRjaFJlbGVhc2VDbGFpbXNSZXNwb25zZRIVCg1maWxlc19kZWxldGVkGAEgASgFKmIKC0ZpbGVWYXJpYW50EhwKGEZJTEVfVkFSSUFOVF9VTlNQRUNJRklFRBAAEhkKFUZJTEVfVkFSSUFOVF9PUklHSU5BTBABEhoKFkZJTEVfVkFSSUFOVF9USFVNQk5BSUwQAjLmBQoLRmlsZVNlcnZpY2USVAoNUHJlcGFyZVVwbG9hZBIgLmZpbGVzcnYudjEuUHJlcGFyZVVwbG9hZFJlcXVlc3QaIS5maWxlc3J2LnYxLlByZXBhcmVVcGxvYWRSZXNwb25zZRJOCgtBYm9ydFVwbG9hZBIeLmZpbGVzcnYudjEuQWJvcnRVcGxvYWRSZXF1ZXN0Gh8uZmlsZXNydi52MS5BYm9ydFVwbG9hZFJlc3BvbnNlElcKDkNvbXBsZXRlVXBsb2FkEiEuZmlsZXNydi52MS5Db21wbGV0ZVVwbG9hZFJlcXVlc3QaIi5maWxlc3J2LnYxLkNvbXBsZXRlVXBsb2FkUmVzcG9uc2USQgoHR2V0RmlsZRIaLmZpbGVzcnYudjEuR2V0RmlsZVJlcXVlc3QaGy5maWxlc3J2LnYxLkdldEZpbGVSZXNwb25zZRJdChBJc3N1ZURvd25sb2FkVVJMEiMuZmlsZXNydi52MS5Jc3N1ZURvd25sb2FkVVJMUmVxdWVzdBokLmZpbGVzcnYudjEuSXNzdWVEb3dubG9hZFVSTFJlc3BvbnNlEnEKF0lzc3VlQXV0aG9yaXplZERvd25sb2FkEiouZmlsZXNydi52MS5Jc3N1ZUF1dGhvcml6ZWREb3dubG9hZFJlcXVlc3QaJC5maWxlc3J2LnYxLklzc3VlRG93bmxvYWRVUkxSZXNwb25zZSIEoLsYARJXCgxSZWxlYXNlQ2xhaW0SHy5maWxlc3J2LnYxLlJlbGVhc2VDbGFpbVJlcXVlc3QaIC5maWxlc3J2LnYxLlJlbGVhc2VDbGFpbVJlc3BvbnNlIgSguxgBEmkKEkJhdGNoUmVsZWFzZUNsYWltcxIlLmZpbGVzcnYudjEuQmF0Y2hSZWxlYXNlQ2xhaW1zUmVxdWVzdBomLmZpbGVzcnYudjEuQmF0Y2hSZWxlYXNlQ2xhaW1zUmVzcG9uc2UiBKC7GAFCOFo2Z2l0aHViLmNvbS9rb25na2VuL21vbm8vcGtnL3Byb3RvL2ZpbGVzcnYvdjE7ZmlsZXNydnYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_platform_v1_options]);
+  fileDesc("ChVmaWxlc3J2L3YxL2ZpbGUucHJvdG8SCmZpbGVzcnYudjEiIwoRTGlzdENsYWltc1JlcXVlc3QSDgoGY3Vyc29yGAEgASgJIk8KEkxpc3RDbGFpbXNSZXNwb25zZRIkCgZjbGFpbXMYASADKAsyFC5maWxlc3J2LnYxLkNsYWltUmVmEhMKC25leHRfY3Vyc29yGAIgASgJIvABCghGaWxlSW5mbxIQCghmaWxlX3JlZhgBIAEoCRIRCgluYW1lc3BhY2UYAiABKAkSEAoIZmlsZW5hbWUYAyABKAkSFAoMY29udGVudF90eXBlGAQgASgJEhIKCnNpemVfYnl0ZXMYBSABKAMSDgoGc2hhMjU2GAYgASgJEg0KBXdpZHRoGAcgASgFEg4KBmhlaWdodBgIIAEoBRIVCg1oYXNfdGh1bWJuYWlsGAkgASgIEg0KBXN0YXRlGAogASgJEi4KCmNyZWF0ZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIn4KFFByZXBhcmVVcGxvYWRSZXF1ZXN0EhEKCW5hbWVzcGFjZRgBIAEoCRIQCghmaWxlbmFtZRgCIAEoCRIUCgxjb250ZW50X3R5cGUYAyABKAkSEgoKc2l6ZV9ieXRlcxgEIAEoAxIXCg9pZGVtcG90ZW5jeV9rZXkYBSABKAki8AEKFVByZXBhcmVVcGxvYWRSZXNwb25zZRIiCgRmaWxlGAEgASgLMhQuZmlsZXNydi52MS5GaWxlSW5mbxISCgp1cGxvYWRfdXJsGAIgASgJEj8KB2hlYWRlcnMYAyADKAsyLi5maWxlc3J2LnYxLlByZXBhcmVVcGxvYWRSZXNwb25zZS5IZWFkZXJzRW50cnkSLgoKZXhwaXJlc19hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAaLgoMSGVhZGVyc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiJgoSQWJvcnRVcGxvYWRSZXF1ZXN0EhAKCGZpbGVfcmVmGAEgASgJIhUKE0Fib3J0VXBsb2FkUmVzcG9uc2UiUQoVQ29tcGxldGVVcGxvYWRSZXF1ZXN0EhAKCGZpbGVfcmVmGAEgASgJEhAKCGNvbnN1bWVyGAIgASgJEhQKDGNvbnN1bWVyX3JlZhgDIAEoCSI8ChZDb21wbGV0ZVVwbG9hZFJlc3BvbnNlEiIKBGZpbGUYASABKAsyFC5maWxlc3J2LnYxLkZpbGVJbmZvIiIKDkdldEZpbGVSZXF1ZXN0EhAKCGZpbGVfcmVmGAEgASgJIjUKD0dldEZpbGVSZXNwb25zZRIiCgRmaWxlGAEgASgLMhQuZmlsZXNydi52MS5GaWxlSW5mbyJVChdJc3N1ZURvd25sb2FkVVJMUmVxdWVzdBIQCghmaWxlX3JlZhgBIAEoCRIoCgd2YXJpYW50GAIgASgOMhcuZmlsZXNydi52MS5GaWxlVmFyaWFudCJcCh5Jc3N1ZUF1dGhvcml6ZWREb3dubG9hZFJlcXVlc3QSEAoIZmlsZV9yZWYYASABKAkSKAoHdmFyaWFudBgCIAEoDjIXLmZpbGVzcnYudjEuRmlsZVZhcmlhbnQifwoYSXNzdWVEb3dubG9hZFVSTFJlc3BvbnNlEgsKA3VybBgBIAEoCRIuCgpleHBpcmVzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgxjb250ZW50X3R5cGUYAyABKAkSEAoIZmlsZW5hbWUYBCABKAkiRAoIQ2xhaW1SZWYSEAoIZmlsZV9yZWYYASABKAkSEAoIY29uc3VtZXIYAiABKAkSFAoMY29uc3VtZXJfcmVmGAMgASgJIjoKE1JlbGVhc2VDbGFpbVJlcXVlc3QSIwoFY2xhaW0YASABKAsyFC5maWxlc3J2LnYxLkNsYWltUmVmIiwKFFJlbGVhc2VDbGFpbVJlc3BvbnNlEhQKDGZpbGVfZGVsZXRlZBgBIAEoCCJBChlCYXRjaFJlbGVhc2VDbGFpbXNSZXF1ZXN0EiQKBmNsYWltcxgBIAMoCzIULmZpbGVzcnYudjEuQ2xhaW1SZWYiMwoaQmF0Y2hSZWxlYXNlQ2xhaW1zUmVzcG9uc2USFQoNZmlsZXNfZGVsZXRlZBgBIAEoBSpiCgtGaWxlVmFyaWFudBIcChhGSUxFX1ZBUklBTlRfVU5TUEVDSUZJRUQQABIZChVGSUxFX1ZBUklBTlRfT1JJR0lOQUwQARIaChZGSUxFX1ZBUklBTlRfVEhVTUJOQUlMEAIyuQYKC0ZpbGVTZXJ2aWNlElQKDVByZXBhcmVVcGxvYWQSIC5maWxlc3J2LnYxLlByZXBhcmVVcGxvYWRSZXF1ZXN0GiEuZmlsZXNydi52MS5QcmVwYXJlVXBsb2FkUmVzcG9uc2USTgoLQWJvcnRVcGxvYWQSHi5maWxlc3J2LnYxLkFib3J0VXBsb2FkUmVxdWVzdBofLmZpbGVzcnYudjEuQWJvcnRVcGxvYWRSZXNwb25zZRJXCg5Db21wbGV0ZVVwbG9hZBIhLmZpbGVzcnYudjEuQ29tcGxldGVVcGxvYWRSZXF1ZXN0GiIuZmlsZXNydi52MS5Db21wbGV0ZVVwbG9hZFJlc3BvbnNlEkIKB0dldEZpbGUSGi5maWxlc3J2LnYxLkdldEZpbGVSZXF1ZXN0GhsuZmlsZXNydi52MS5HZXRGaWxlUmVzcG9uc2USXQoQSXNzdWVEb3dubG9hZFVSTBIjLmZpbGVzcnYudjEuSXNzdWVEb3dubG9hZFVSTFJlcXVlc3QaJC5maWxlc3J2LnYxLklzc3VlRG93bmxvYWRVUkxSZXNwb25zZRJxChdJc3N1ZUF1dGhvcml6ZWREb3dubG9hZBIqLmZpbGVzcnYudjEuSXNzdWVBdXRob3JpemVkRG93bmxvYWRSZXF1ZXN0GiQuZmlsZXNydi52MS5Jc3N1ZURvd25sb2FkVVJMUmVzcG9uc2UiBKC7GAESVwoMUmVsZWFzZUNsYWltEh8uZmlsZXNydi52MS5SZWxlYXNlQ2xhaW1SZXF1ZXN0GiAuZmlsZXNydi52MS5SZWxlYXNlQ2xhaW1SZXNwb25zZSIEoLsYARJpChJCYXRjaFJlbGVhc2VDbGFpbXMSJS5maWxlc3J2LnYxLkJhdGNoUmVsZWFzZUNsYWltc1JlcXVlc3QaJi5maWxlc3J2LnYxLkJhdGNoUmVsZWFzZUNsYWltc1Jlc3BvbnNlIgSguxgBElEKCkxpc3RDbGFpbXMSHS5maWxlc3J2LnYxLkxpc3RDbGFpbXNSZXF1ZXN0Gh4uZmlsZXNydi52MS5MaXN0Q2xhaW1zUmVzcG9uc2UiBKC7GAFCOFo2Z2l0aHViLmNvbS9rb25na2VuL21vbm8vcGtnL3Byb3RvL2ZpbGVzcnYvdjE7ZmlsZXNydnYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_platform_v1_options]);
+
+/**
+ * @generated from message filesrv.v1.ListClaimsRequest
+ */
+export type ListClaimsRequest = Message<"filesrv.v1.ListClaimsRequest"> & {
+  /**
+   * @generated from field: string cursor = 1;
+   */
+  cursor: string;
+};
+
+/**
+ * Describes the message filesrv.v1.ListClaimsRequest.
+ * Use `create(ListClaimsRequestSchema)` to create a new message.
+ */
+export const ListClaimsRequestSchema: GenMessage<ListClaimsRequest> = /*@__PURE__*/
+  messageDesc(file_filesrv_v1_file, 0);
+
+/**
+ * @generated from message filesrv.v1.ListClaimsResponse
+ */
+export type ListClaimsResponse = Message<"filesrv.v1.ListClaimsResponse"> & {
+  /**
+   * @generated from field: repeated filesrv.v1.ClaimRef claims = 1;
+   */
+  claims: ClaimRef[];
+
+  /**
+   * @generated from field: string next_cursor = 2;
+   */
+  nextCursor: string;
+};
+
+/**
+ * Describes the message filesrv.v1.ListClaimsResponse.
+ * Use `create(ListClaimsResponseSchema)` to create a new message.
+ */
+export const ListClaimsResponseSchema: GenMessage<ListClaimsResponse> = /*@__PURE__*/
+  messageDesc(file_filesrv_v1_file, 1);
 
 /**
  * @generated from message filesrv.v1.FileInfo
@@ -82,7 +121,7 @@ export type FileInfo = Message<"filesrv.v1.FileInfo"> & {
  * Use `create(FileInfoSchema)` to create a new message.
  */
 export const FileInfoSchema: GenMessage<FileInfo> = /*@__PURE__*/
-  messageDesc(file_filesrv_v1_file, 0);
+  messageDesc(file_filesrv_v1_file, 2);
 
 /**
  * @generated from message filesrv.v1.PrepareUploadRequest
@@ -122,7 +161,7 @@ export type PrepareUploadRequest = Message<"filesrv.v1.PrepareUploadRequest"> & 
  * Use `create(PrepareUploadRequestSchema)` to create a new message.
  */
 export const PrepareUploadRequestSchema: GenMessage<PrepareUploadRequest> = /*@__PURE__*/
-  messageDesc(file_filesrv_v1_file, 1);
+  messageDesc(file_filesrv_v1_file, 3);
 
 /**
  * @generated from message filesrv.v1.PrepareUploadResponse
@@ -156,7 +195,7 @@ export type PrepareUploadResponse = Message<"filesrv.v1.PrepareUploadResponse"> 
  * Use `create(PrepareUploadResponseSchema)` to create a new message.
  */
 export const PrepareUploadResponseSchema: GenMessage<PrepareUploadResponse> = /*@__PURE__*/
-  messageDesc(file_filesrv_v1_file, 2);
+  messageDesc(file_filesrv_v1_file, 4);
 
 /**
  * @generated from message filesrv.v1.AbortUploadRequest
@@ -173,7 +212,7 @@ export type AbortUploadRequest = Message<"filesrv.v1.AbortUploadRequest"> & {
  * Use `create(AbortUploadRequestSchema)` to create a new message.
  */
 export const AbortUploadRequestSchema: GenMessage<AbortUploadRequest> = /*@__PURE__*/
-  messageDesc(file_filesrv_v1_file, 3);
+  messageDesc(file_filesrv_v1_file, 5);
 
 /**
  * @generated from message filesrv.v1.AbortUploadResponse
@@ -186,7 +225,7 @@ export type AbortUploadResponse = Message<"filesrv.v1.AbortUploadResponse"> & {
  * Use `create(AbortUploadResponseSchema)` to create a new message.
  */
 export const AbortUploadResponseSchema: GenMessage<AbortUploadResponse> = /*@__PURE__*/
-  messageDesc(file_filesrv_v1_file, 4);
+  messageDesc(file_filesrv_v1_file, 6);
 
 /**
  * @generated from message filesrv.v1.CompleteUploadRequest
@@ -216,7 +255,7 @@ export type CompleteUploadRequest = Message<"filesrv.v1.CompleteUploadRequest"> 
  * Use `create(CompleteUploadRequestSchema)` to create a new message.
  */
 export const CompleteUploadRequestSchema: GenMessage<CompleteUploadRequest> = /*@__PURE__*/
-  messageDesc(file_filesrv_v1_file, 5);
+  messageDesc(file_filesrv_v1_file, 7);
 
 /**
  * @generated from message filesrv.v1.CompleteUploadResponse
@@ -233,7 +272,7 @@ export type CompleteUploadResponse = Message<"filesrv.v1.CompleteUploadResponse"
  * Use `create(CompleteUploadResponseSchema)` to create a new message.
  */
 export const CompleteUploadResponseSchema: GenMessage<CompleteUploadResponse> = /*@__PURE__*/
-  messageDesc(file_filesrv_v1_file, 6);
+  messageDesc(file_filesrv_v1_file, 8);
 
 /**
  * @generated from message filesrv.v1.GetFileRequest
@@ -250,7 +289,7 @@ export type GetFileRequest = Message<"filesrv.v1.GetFileRequest"> & {
  * Use `create(GetFileRequestSchema)` to create a new message.
  */
 export const GetFileRequestSchema: GenMessage<GetFileRequest> = /*@__PURE__*/
-  messageDesc(file_filesrv_v1_file, 7);
+  messageDesc(file_filesrv_v1_file, 9);
 
 /**
  * @generated from message filesrv.v1.GetFileResponse
@@ -267,7 +306,7 @@ export type GetFileResponse = Message<"filesrv.v1.GetFileResponse"> & {
  * Use `create(GetFileResponseSchema)` to create a new message.
  */
 export const GetFileResponseSchema: GenMessage<GetFileResponse> = /*@__PURE__*/
-  messageDesc(file_filesrv_v1_file, 8);
+  messageDesc(file_filesrv_v1_file, 10);
 
 /**
  * @generated from message filesrv.v1.IssueDownloadURLRequest
@@ -289,7 +328,7 @@ export type IssueDownloadURLRequest = Message<"filesrv.v1.IssueDownloadURLReques
  * Use `create(IssueDownloadURLRequestSchema)` to create a new message.
  */
 export const IssueDownloadURLRequestSchema: GenMessage<IssueDownloadURLRequest> = /*@__PURE__*/
-  messageDesc(file_filesrv_v1_file, 9);
+  messageDesc(file_filesrv_v1_file, 11);
 
 /**
  * @generated from message filesrv.v1.IssueAuthorizedDownloadRequest
@@ -311,7 +350,7 @@ export type IssueAuthorizedDownloadRequest = Message<"filesrv.v1.IssueAuthorized
  * Use `create(IssueAuthorizedDownloadRequestSchema)` to create a new message.
  */
 export const IssueAuthorizedDownloadRequestSchema: GenMessage<IssueAuthorizedDownloadRequest> = /*@__PURE__*/
-  messageDesc(file_filesrv_v1_file, 10);
+  messageDesc(file_filesrv_v1_file, 12);
 
 /**
  * @generated from message filesrv.v1.IssueDownloadURLResponse
@@ -343,7 +382,7 @@ export type IssueDownloadURLResponse = Message<"filesrv.v1.IssueDownloadURLRespo
  * Use `create(IssueDownloadURLResponseSchema)` to create a new message.
  */
 export const IssueDownloadURLResponseSchema: GenMessage<IssueDownloadURLResponse> = /*@__PURE__*/
-  messageDesc(file_filesrv_v1_file, 11);
+  messageDesc(file_filesrv_v1_file, 13);
 
 /**
  * @generated from message filesrv.v1.ClaimRef
@@ -370,7 +409,7 @@ export type ClaimRef = Message<"filesrv.v1.ClaimRef"> & {
  * Use `create(ClaimRefSchema)` to create a new message.
  */
 export const ClaimRefSchema: GenMessage<ClaimRef> = /*@__PURE__*/
-  messageDesc(file_filesrv_v1_file, 12);
+  messageDesc(file_filesrv_v1_file, 14);
 
 /**
  * @generated from message filesrv.v1.ReleaseClaimRequest
@@ -387,7 +426,7 @@ export type ReleaseClaimRequest = Message<"filesrv.v1.ReleaseClaimRequest"> & {
  * Use `create(ReleaseClaimRequestSchema)` to create a new message.
  */
 export const ReleaseClaimRequestSchema: GenMessage<ReleaseClaimRequest> = /*@__PURE__*/
-  messageDesc(file_filesrv_v1_file, 13);
+  messageDesc(file_filesrv_v1_file, 15);
 
 /**
  * @generated from message filesrv.v1.ReleaseClaimResponse
@@ -406,7 +445,7 @@ export type ReleaseClaimResponse = Message<"filesrv.v1.ReleaseClaimResponse"> & 
  * Use `create(ReleaseClaimResponseSchema)` to create a new message.
  */
 export const ReleaseClaimResponseSchema: GenMessage<ReleaseClaimResponse> = /*@__PURE__*/
-  messageDesc(file_filesrv_v1_file, 14);
+  messageDesc(file_filesrv_v1_file, 16);
 
 /**
  * @generated from message filesrv.v1.BatchReleaseClaimsRequest
@@ -423,7 +462,7 @@ export type BatchReleaseClaimsRequest = Message<"filesrv.v1.BatchReleaseClaimsRe
  * Use `create(BatchReleaseClaimsRequestSchema)` to create a new message.
  */
 export const BatchReleaseClaimsRequestSchema: GenMessage<BatchReleaseClaimsRequest> = /*@__PURE__*/
-  messageDesc(file_filesrv_v1_file, 15);
+  messageDesc(file_filesrv_v1_file, 17);
 
 /**
  * @generated from message filesrv.v1.BatchReleaseClaimsResponse
@@ -440,7 +479,7 @@ export type BatchReleaseClaimsResponse = Message<"filesrv.v1.BatchReleaseClaimsR
  * Use `create(BatchReleaseClaimsResponseSchema)` to create a new message.
  */
 export const BatchReleaseClaimsResponseSchema: GenMessage<BatchReleaseClaimsResponse> = /*@__PURE__*/
-  messageDesc(file_filesrv_v1_file, 16);
+  messageDesc(file_filesrv_v1_file, 18);
 
 /**
  * @generated from enum filesrv.v1.FileVariant
@@ -561,6 +600,16 @@ export const FileService: GenService<{
     methodKind: "unary";
     input: typeof BatchReleaseClaimsRequestSchema;
     output: typeof BatchReleaseClaimsResponseSchema;
+  },
+  /**
+   * ListClaims enumerates a bounded page for BFF reconciliation with business records.
+   *
+   * @generated from rpc filesrv.v1.FileService.ListClaims
+   */
+  listClaims: {
+    methodKind: "unary";
+    input: typeof ListClaimsRequestSchema;
+    output: typeof ListClaimsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_filesrv_v1_file, 0);

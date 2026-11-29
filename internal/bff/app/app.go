@@ -43,6 +43,7 @@ import (
 	"github.com/kongken/mono/internal/platform/httpx"
 	bfftimelinev1connect "github.com/kongken/mono/pkg/proto/bff/timeline/v1/bfftimelinev1connect"
 	"github.com/kongken/mono/pkg/proto/bff/v1/bffv1connect"
+	timelinev1 "github.com/kongken/mono/pkg/proto/timeline/v1"
 	tripmapv1 "github.com/kongken/mono/pkg/proto/tripmap/v1"
 	redisclient "github.com/redis/go-redis/v9"
 )
@@ -406,6 +407,14 @@ func (h *Handlers) startFileOutbox(clients *upstream.Clients) {
 		(*old)()
 	}
 	go outbox.Run(ctx, OutboxInterval)
+	reconciler := bfffilesrv.ClaimReconciler{Files: client.Files(), Releases: outbox}
+	if conn := clients.Conn(bfftripmap.Service); conn != nil {
+		reconciler.Tripmap = tripmapv1.NewMediaServiceClient(conn)
+	}
+	if conn := clients.Conn(bfftimeline.Service); conn != nil {
+		reconciler.Timeline = timelinev1.NewMediaServiceClient(conn)
+	}
+	go reconciler.Run(ctx)
 }
 
 // releaser is the outbox as the interface the handlers take, or nil (not a typed nil) when the BFF has none.

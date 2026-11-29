@@ -168,8 +168,7 @@ func ForComplete(ctx context.Context, st *Store, userID, mediaRef, mutationID st
 }
 
 // Confirm marks the attachment ready with the metadata filesrv produced. It is idempotent: a ready
-// attachment is returned unchanged. It is rejected (NOT_FOUND) when the attachment was deleted or its entry
-// trashed or purged meanwhile; the BFF then releases the claim it just made.
+// attachment is returned unchanged. A trashed entry rejects confirmation until restored.
 func Confirm(ctx context.Context, st *Store, userID, mediaRef, mutationID string, f Ready) (*Media, error) {
 	if !st.ready() || userID == "" || !refs.Valid(mediaRef, "med_") || mutationID == "" || !validFileRef(f.FileRef) || f.SizeBytes <= 0 || f.ContentType == "" {
 		return nil, ErrInvalid
@@ -181,8 +180,11 @@ func Confirm(ctx context.Context, st *Store, userID, mediaRef, mutationID string
 	defer func() { _ = tx.Rollback() }()
 	m, err := tx.MediaObject.Query().Where(mediaobject.UserID(userID), mediaobject.PublicRefEQ(mediaRef),
 		mediaobject.HasEntryWith(entry.DeletedAtIsNil())).ForUpdate().Only(ctx)
-	if err != nil {
+	if ent.IsNotFound(err) {
 		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
 	}
 	if m.MutationID != mutationID || m.FileRef != f.FileRef {
 		return nil, ErrConflict
@@ -248,6 +250,14 @@ func IsReady(ctx context.Context, st *Store, mediaRef string) (bool, error) {
 		return false, ErrInvalid
 	}
 	return st.DB.MediaObject.Query().Where(mediaobject.PublicRefEQ(mediaRef), mediaobject.StateEQ(mediaobject.StateReady)).Exist(ctx)
+}
+
+func HasClaim(ctx context.Context, st *Store, mediaRef, fileRef string) (bool, error) {
+	if !st.ready() || !refs.Valid(mediaRef, "med_") || !validFileRef(fileRef) {
+		return false, ErrInvalid
+	}
+	return st.DB.MediaObject.Query().Where(mediaobject.PublicRefEQ(mediaRef), mediaobject.FileRefEQ(fileRef),
+		mediaobject.StateNEQ(mediaobject.StateDeleting)).Exist(ctx)
 }
 
 // Deleted is the outcome of closing an attachment: the immutable receipt and the file whose claim the

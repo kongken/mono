@@ -11,7 +11,6 @@ import (
 	bfftripmapv1 "github.com/kongken/mono/pkg/proto/bff/tripmap/v1"
 	filesrvv1 "github.com/kongken/mono/pkg/proto/filesrv/v1"
 	tripmapv1 "github.com/kongken/mono/pkg/proto/tripmap/v1"
-	"google.golang.org/grpc/status"
 )
 
 // Handler is the single orchestrator of Tripmap city media. Tripmap decides who may attach, read and delete
@@ -57,13 +56,7 @@ func (h *Handler) PrepareUpload(ctx context.Context, req *connect.Request[bfftri
 		FileRef: file.GetFile().GetFileRef(), UploadExpiresAt: file.GetExpiresAt(),
 	})
 	if err != nil {
-		if bfffilesrv.Definitive(err) {
-			// Nothing will ever confirm this reservation; give the staged file back now rather than waiting for
-			// the staging cleanup.
-			if _, aerr := h.files.AbortUpload(ctx, &filesrvv1.AbortUploadRequest{FileRef: file.GetFile().GetFileRef()}); aerr != nil {
-				slog.Warn("tripmap: could not abort an unused file reservation", "code", status.Code(aerr).String())
-			}
-		}
+		// An earlier request can already own this reservation. Unused reservations expire in filesrv.
 		return nil, upstream.ToConnect("tripmap", err)
 	}
 	// Headers and expiry travel with the URL: the presigned PUT signs Content-Type, and a client that guesses its
@@ -81,6 +74,9 @@ func (h *Handler) CompleteUpload(ctx context.Context, req *connect.Request[bfftr
 	pending, err := h.client.GetMediaForComplete(tctx, &tripmapv1.GetMediaForCompleteRequest{Id: req.Msg.GetId()})
 	if err != nil {
 		return nil, upstream.ToConnect("tripmap", err)
+	}
+	if pending.GetMedia().GetStatus() == "ready" {
+		return connect.NewResponse(&bfftripmapv1.CompleteUploadResponse{Media: mapMedia(pending.GetMedia())}), nil
 	}
 	done, err := h.files.CompleteUpload(ctx, &filesrvv1.CompleteUploadRequest{
 		FileRef: pending.GetFileRef(), Consumer: bfffilesrv.NamespaceTripmap, ConsumerRef: pending.GetConsumerRef(),

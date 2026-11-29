@@ -12,7 +12,12 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
+	bfffilesrv "github.com/kongken/mono/internal/bff/filesrv"
+	"github.com/kongken/mono/internal/bff/upstream"
+	"github.com/kongken/mono/internal/platform/rpcauth"
 	bfftripmapv1 "github.com/kongken/mono/pkg/proto/bff/tripmap/v1"
+	filesrvv1 "github.com/kongken/mono/pkg/proto/filesrv/v1"
+	tripmapv1 "github.com/kongken/mono/pkg/proto/tripmap/v1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -58,6 +63,12 @@ func TestChainMediaLifecycleAndIsolation(t *testing.T) {
 	// A lost response is retried with the same upload ID and finds the same reservation.
 	if again := prepare(); again.GetMedia().GetId() != id {
 		t.Fatalf("a retried prepare made another media: %q vs %q", again.GetMedia().GetId(), id)
+	}
+	if _, err := a.PrepareUpload(ctx, &bfftripmapv1.PrepareUploadRequest{
+		RegionCode: "330200", Filename: "西湖.png", ContentType: "image/png",
+		SizeBytes: int64(len(data)), UploadId: uploadID,
+	}); connect.CodeOf(err) != connect.CodeAlreadyExists {
+		t.Fatalf("conflicting prepare: %v", err)
 	}
 	row := h.TripmapDB.MediaObject.GetX(ctx, id)
 	if row.FileRef == "" || h.FilesDB.File.Query().CountX(ctx) != 1 {
@@ -138,6 +149,43 @@ func TestChainMediaLifecycleAndIsolation(t *testing.T) {
 	// A replayed delete answers like the first and holds nothing.
 	if err := a.DeleteMedia(ctx, id); err != nil {
 		t.Fatalf("replayed delete: %v", err)
+	}
+}
+
+func TestChainReconcilesClaimWhenBusinessDeleteCommitsWithoutOutbox(t *testing.T) {
+	h := NewChainHarness(t)
+	ctx := context.Background()
+	browser := h.FreshBrowser()
+	owner, err := browser.Register(ctx, "media_reconcile", "password1", "A")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seedCity(t, browser, "330100", "杭州市")
+	deleted := h.UploadPhoto(browser, "330100", "", true)
+	retained := h.UploadPhoto(browser, "330100", "", true)
+
+	clients, err := upstream.Dial(h.bffCfg, []string{"filesrv", "tripmap"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer clients.Close()
+	tripmap := tripmapv1.NewMediaServiceClient(clients.Conn("tripmap"))
+	if _, err := tripmap.DeleteMedia(rpcauth.WithCall(ctx, rpcauth.Call{UserID: owner}), &tripmapv1.DeleteMediaRequest{
+		Id: deleted.MediaID, MutationId: uuid.NewString(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	reconciler := bfffilesrv.ClaimReconciler{
+		Files: filesrvv1.NewFileServiceClient(clients.Conn("filesrv")), Tripmap: tripmap, Releases: h.BFF.FileOutbox(),
+	}
+	if _, err := reconciler.ReconcilePage(ctx, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Filesrv.Files().Drain(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if h.AnyPresent(deleted.Live) || !h.AllPresent(retained.Live) {
+		t.Fatal("reconciliation did not remove only the file whose attachment was deleted")
 	}
 }
 

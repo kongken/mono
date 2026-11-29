@@ -29,6 +29,7 @@ config.tripmap.yaml
 config.bff.yaml
 config.metro.yaml
 config.usersrv.yaml
+config.filesrv.yaml
 bin/
 coverage.out
 

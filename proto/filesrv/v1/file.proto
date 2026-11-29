@@ -41,6 +41,16 @@ service FileService {
   rpc BatchReleaseClaims(BatchReleaseClaimsRequest) returns (BatchReleaseClaimsResponse) {
     option (platform.v1.anonymous) = true;
   }
+  // ListClaims enumerates a bounded page for BFF reconciliation with business records.
+  rpc ListClaims(ListClaimsRequest) returns (ListClaimsResponse) {
+    option (platform.v1.anonymous) = true;
+  }
+}
+
+message ListClaimsRequest { string cursor = 1; }
+message ListClaimsResponse {
+  repeated ClaimRef claims = 1;
+  string next_cursor = 2;
 }
 
 enum FileVariant {

@@ -76,7 +76,7 @@ dev-secrets:
 # product: 18084 (HTTP) and 18085 (gRPC); it needs its own database (see config.metro.example.yaml).
 # Run `make dev-secrets` first, or configure matching inline signing keys.
 dev:
-	$(MAKE) -j5 dev-bff dev-tripmap dev-metro dev-timeline dev-usersrv dev-filesrv
+	$(MAKE) -j6 dev-bff dev-tripmap dev-metro dev-timeline dev-usersrv dev-filesrv
 
 dev-bff:
 	BUTTERFLY_CONFIG_TYPE=file BUTTERFLY_CONFIG_FILE_PATH=./config.bff.yaml PORT=18081 go run ./cmd/bff

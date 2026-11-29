@@ -53,12 +53,15 @@ const (
 	// MediaServiceIsMediaReadyProcedure is the fully-qualified name of the MediaService's IsMediaReady
 	// RPC.
 	MediaServiceIsMediaReadyProcedure = "/timeline.v1.MediaService/IsMediaReady"
+	// MediaServiceHasMediaClaimProcedure is the fully-qualified name of the MediaService's
+	// HasMediaClaim RPC.
+	MediaServiceHasMediaClaimProcedure = "/timeline.v1.MediaService/HasMediaClaim"
 )
 
 // MediaServiceClient is a client for the timeline.v1.MediaService service.
 type MediaServiceClient interface {
 	// ReserveMedia records a pending attachment for an entry the caller owns. file_ref is what the BFF
-	// got from filesrv.PrepareUpload; the BFF aborts that reservation when this call is rejected.
+	// got from filesrv.PrepareUpload; unused reservations expire at filesrv.
 	ReserveMedia(context.Context, *connect.Request[v1.ReserveMediaRequest]) (*connect.Response[v1.ReserveMediaResponse], error)
 	// GetMediaForComplete returns what the BFF needs to confirm the upload at filesrv. A ready
 	// attachment is returned as it is, so confirming twice is harmless.
@@ -75,6 +78,8 @@ type MediaServiceClient interface {
 	DeleteMedia(context.Context, *connect.Request[v1.DeleteMediaRequest]) (*connect.Response[v1.DeleteMediaResponse], error)
 	// IsMediaReady lets the BFF settle an upload it could not finish; it reveals nothing but the state.
 	IsMediaReady(context.Context, *connect.Request[v1.IsMediaReadyRequest]) (*connect.Response[v1.IsMediaReadyResponse], error)
+	// HasMediaClaim includes pending attachments and attachments in the recoverable trash.
+	HasMediaClaim(context.Context, *connect.Request[v1.HasMediaClaimRequest]) (*connect.Response[v1.HasMediaClaimResponse], error)
 }
 
 // NewMediaServiceClient constructs a client for the timeline.v1.MediaService service. By default,
@@ -130,6 +135,12 @@ func NewMediaServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(mediaServiceMethods.ByName("IsMediaReady")),
 			connect.WithClientOptions(opts...),
 		),
+		hasMediaClaim: connect.NewClient[v1.HasMediaClaimRequest, v1.HasMediaClaimResponse](
+			httpClient,
+			baseURL+MediaServiceHasMediaClaimProcedure,
+			connect.WithSchema(mediaServiceMethods.ByName("HasMediaClaim")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -142,6 +153,7 @@ type mediaServiceClient struct {
 	authorizeMediaRead  *connect.Client[v1.AuthorizeMediaReadRequest, v1.AuthorizeMediaReadResponse]
 	deleteMedia         *connect.Client[v1.DeleteMediaRequest, v1.DeleteMediaResponse]
 	isMediaReady        *connect.Client[v1.IsMediaReadyRequest, v1.IsMediaReadyResponse]
+	hasMediaClaim       *connect.Client[v1.HasMediaClaimRequest, v1.HasMediaClaimResponse]
 }
 
 // ReserveMedia calls timeline.v1.MediaService.ReserveMedia.
@@ -179,10 +191,15 @@ func (c *mediaServiceClient) IsMediaReady(ctx context.Context, req *connect.Requ
 	return c.isMediaReady.CallUnary(ctx, req)
 }
 
+// HasMediaClaim calls timeline.v1.MediaService.HasMediaClaim.
+func (c *mediaServiceClient) HasMediaClaim(ctx context.Context, req *connect.Request[v1.HasMediaClaimRequest]) (*connect.Response[v1.HasMediaClaimResponse], error) {
+	return c.hasMediaClaim.CallUnary(ctx, req)
+}
+
 // MediaServiceHandler is an implementation of the timeline.v1.MediaService service.
 type MediaServiceHandler interface {
 	// ReserveMedia records a pending attachment for an entry the caller owns. file_ref is what the BFF
-	// got from filesrv.PrepareUpload; the BFF aborts that reservation when this call is rejected.
+	// got from filesrv.PrepareUpload; unused reservations expire at filesrv.
 	ReserveMedia(context.Context, *connect.Request[v1.ReserveMediaRequest]) (*connect.Response[v1.ReserveMediaResponse], error)
 	// GetMediaForComplete returns what the BFF needs to confirm the upload at filesrv. A ready
 	// attachment is returned as it is, so confirming twice is harmless.
@@ -199,6 +216,8 @@ type MediaServiceHandler interface {
 	DeleteMedia(context.Context, *connect.Request[v1.DeleteMediaRequest]) (*connect.Response[v1.DeleteMediaResponse], error)
 	// IsMediaReady lets the BFF settle an upload it could not finish; it reveals nothing but the state.
 	IsMediaReady(context.Context, *connect.Request[v1.IsMediaReadyRequest]) (*connect.Response[v1.IsMediaReadyResponse], error)
+	// HasMediaClaim includes pending attachments and attachments in the recoverable trash.
+	HasMediaClaim(context.Context, *connect.Request[v1.HasMediaClaimRequest]) (*connect.Response[v1.HasMediaClaimResponse], error)
 }
 
 // NewMediaServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -250,6 +269,12 @@ func NewMediaServiceHandler(svc MediaServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(mediaServiceMethods.ByName("IsMediaReady")),
 		connect.WithHandlerOptions(opts...),
 	)
+	mediaServiceHasMediaClaimHandler := connect.NewUnaryHandler(
+		MediaServiceHasMediaClaimProcedure,
+		svc.HasMediaClaim,
+		connect.WithSchema(mediaServiceMethods.ByName("HasMediaClaim")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/timeline.v1.MediaService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MediaServiceReserveMediaProcedure:
@@ -266,6 +291,8 @@ func NewMediaServiceHandler(svc MediaServiceHandler, opts ...connect.HandlerOpti
 			mediaServiceDeleteMediaHandler.ServeHTTP(w, r)
 		case MediaServiceIsMediaReadyProcedure:
 			mediaServiceIsMediaReadyHandler.ServeHTTP(w, r)
+		case MediaServiceHasMediaClaimProcedure:
+			mediaServiceHasMediaClaimHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -301,4 +328,8 @@ func (UnimplementedMediaServiceHandler) DeleteMedia(context.Context, *connect.Re
 
 func (UnimplementedMediaServiceHandler) IsMediaReady(context.Context, *connect.Request[v1.IsMediaReadyRequest]) (*connect.Response[v1.IsMediaReadyResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("timeline.v1.MediaService.IsMediaReady is not implemented"))
+}
+
+func (UnimplementedMediaServiceHandler) HasMediaClaim(context.Context, *connect.Request[v1.HasMediaClaimRequest]) (*connect.Response[v1.HasMediaClaimResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("timeline.v1.MediaService.HasMediaClaim is not implemented"))
 }

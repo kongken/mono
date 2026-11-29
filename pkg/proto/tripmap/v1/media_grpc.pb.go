@@ -25,6 +25,7 @@ const (
 	MediaService_ListMedia_FullMethodName           = "/tripmap.v1.MediaService/ListMedia"
 	MediaService_AuthorizeMediaRead_FullMethodName  = "/tripmap.v1.MediaService/AuthorizeMediaRead"
 	MediaService_DeleteMedia_FullMethodName         = "/tripmap.v1.MediaService/DeleteMedia"
+	MediaService_HasMediaClaim_FullMethodName       = "/tripmap.v1.MediaService/HasMediaClaim"
 )
 
 // MediaServiceClient is the client API for MediaService service.
@@ -51,6 +52,8 @@ type MediaServiceClient interface {
 	// DeleteMedia closes the attachment. releases are the file claims the BFF must release at filesrv; a replay
 	// returns them again.
 	DeleteMedia(ctx context.Context, in *DeleteMediaRequest, opts ...grpc.CallOption) (*DeleteMediaResponse, error)
+	// HasMediaClaim reports whether the exact file reference still belongs to a non-deleting attachment.
+	HasMediaClaim(ctx context.Context, in *HasMediaClaimRequest, opts ...grpc.CallOption) (*HasMediaClaimResponse, error)
 }
 
 type mediaServiceClient struct {
@@ -121,6 +124,16 @@ func (c *mediaServiceClient) DeleteMedia(ctx context.Context, in *DeleteMediaReq
 	return out, nil
 }
 
+func (c *mediaServiceClient) HasMediaClaim(ctx context.Context, in *HasMediaClaimRequest, opts ...grpc.CallOption) (*HasMediaClaimResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(HasMediaClaimResponse)
+	err := c.cc.Invoke(ctx, MediaService_HasMediaClaim_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // MediaServiceServer is the server API for MediaService service.
 // All implementations must embed UnimplementedMediaServiceServer
 // for forward compatibility.
@@ -145,6 +158,8 @@ type MediaServiceServer interface {
 	// DeleteMedia closes the attachment. releases are the file claims the BFF must release at filesrv; a replay
 	// returns them again.
 	DeleteMedia(context.Context, *DeleteMediaRequest) (*DeleteMediaResponse, error)
+	// HasMediaClaim reports whether the exact file reference still belongs to a non-deleting attachment.
+	HasMediaClaim(context.Context, *HasMediaClaimRequest) (*HasMediaClaimResponse, error)
 	mustEmbedUnimplementedMediaServiceServer()
 }
 
@@ -172,6 +187,9 @@ func (UnimplementedMediaServiceServer) AuthorizeMediaRead(context.Context, *Auth
 }
 func (UnimplementedMediaServiceServer) DeleteMedia(context.Context, *DeleteMediaRequest) (*DeleteMediaResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method DeleteMedia not implemented")
+}
+func (UnimplementedMediaServiceServer) HasMediaClaim(context.Context, *HasMediaClaimRequest) (*HasMediaClaimResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method HasMediaClaim not implemented")
 }
 func (UnimplementedMediaServiceServer) mustEmbedUnimplementedMediaServiceServer() {}
 func (UnimplementedMediaServiceServer) testEmbeddedByValue()                      {}
@@ -302,6 +320,24 @@ func _MediaService_DeleteMedia_Handler(srv interface{}, ctx context.Context, dec
 	return interceptor(ctx, in, info, handler)
 }
 
+func _MediaService_HasMediaClaim_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(HasMediaClaimRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MediaServiceServer).HasMediaClaim(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MediaService_HasMediaClaim_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MediaServiceServer).HasMediaClaim(ctx, req.(*HasMediaClaimRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // MediaService_ServiceDesc is the grpc.ServiceDesc for MediaService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -332,6 +368,10 @@ var MediaService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteMedia",
 			Handler:    _MediaService_DeleteMedia_Handler,
+		},
+		{
+			MethodName: "HasMediaClaim",
+			Handler:    _MediaService_HasMediaClaim_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

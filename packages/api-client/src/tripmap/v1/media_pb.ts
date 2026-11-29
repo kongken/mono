@@ -6,13 +6,53 @@ import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegen
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv1";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import { file_platform_v1_options } from "../../platform/v1/options_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file tripmap/v1/media.proto.
  */
 export const file_tripmap_v1_media: GenFile = /*@__PURE__*/
-  fileDesc("ChZ0cmlwbWFwL3YxL21lZGlhLnByb3RvEgp0cmlwbWFwLnYxIpACCglNZWRpYUluZm8SCgoCaWQYASABKAkSEwoLcmVnaW9uX2NvZGUYAiABKAkSEAoIZmlsZW5hbWUYAyABKAkSFAoMY29udGVudF90eXBlGAQgASgJEhIKCnNpemVfYnl0ZXMYBSABKAMSDQoFd2lkdGgYBiABKAUSDgoGaGVpZ2h0GAcgASgFEg4KBnN0YXR1cxgIIAEoCRIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIPCgd0cmlwX2lkGAogASgJEhEKCW1lZGlhX3JlZhgLIAEoCRIRCgllbnRyeV9yZWYYDCABKAkSEAoIcmV2aXNpb24YDSABKAMi5gEKE1Jlc2VydmVNZWRpYVJlcXVlc3QSEwoLcmVnaW9uX2NvZGUYASABKAkSEAoIZmlsZW5hbWUYAiABKAkSFAoMY29udGVudF90eXBlGAMgASgJEhIKCnNpemVfYnl0ZXMYBCABKAMSEQoJdXBsb2FkX2lkGAUgASgJEg8KB3RyaXBfaWQYBiABKAkSEQoJZW50cnlfcmVmGAcgASgJEhAKCGZpbGVfcmVmGAggASgJEjUKEXVwbG9hZF9leHBpcmVzX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCI8ChRSZXNlcnZlTWVkaWFSZXNwb25zZRIkCgVtZWRpYRgBIAEoCzIVLnRyaXBtYXAudjEuTWVkaWFJbmZvIigKGkdldE1lZGlhRm9yQ29tcGxldGVSZXF1ZXN0EgoKAmlkGAEgASgJImsKG0dldE1lZGlhRm9yQ29tcGxldGVSZXNwb25zZRIkCgVtZWRpYRgBIAEoCzIVLnRyaXBtYXAudjEuTWVkaWFJbmZvEhAKCGZpbGVfcmVmGAIgASgJEhQKDGNvbnN1bWVyX3JlZhgDIAEoCSKTAQoYQ29uZmlybU1lZGlhUmVhZHlSZXF1ZXN0EgoKAmlkGAEgASgJEhAKCGZpbGVfcmVmGAIgASgJEhQKDGNvbnRlbnRfdHlwZRgDIAEoCRIQCghmaWxlbmFtZRgEIAEoCRISCgpzaXplX2J5dGVzGAUgASgDEg0KBXdpZHRoGAYgASgFEg4KBmhlaWdodBgHIAEoBSJBChlDb25maXJtTWVkaWFSZWFkeVJlc3BvbnNlEiQKBW1lZGlhGAEgASgLMhUudHJpcG1hcC52MS5NZWRpYUluZm8iOAoQTGlzdE1lZGlhUmVxdWVzdBITCgtyZWdpb25fY29kZRgBIAEoCRIPCgd0cmlwX2lkGAIgASgJIjkKEUxpc3RNZWRpYVJlc3BvbnNlEiQKBW1lZGlhGAEgAygLMhUudHJpcG1hcC52MS5NZWRpYUluZm8iOgoZQXV0aG9yaXplTWVkaWFSZWFkUmVxdWVzdBIKCgJpZBgBIAEoCRIRCgl0aHVtYm5haWwYAiABKAgiVgoaQXV0aG9yaXplTWVkaWFSZWFkUmVzcG9uc2USEAoIZmlsZV9yZWYYASABKAkSFAoMY29udGVudF90eXBlGAIgASgJEhAKCGZpbGVuYW1lGAMgASgJIn4KEkRlbGV0ZU1lZGlhUmVxdWVzdBIKCgJpZBgBIAEoCRITCgttdXRhdGlvbl9pZBgCIAEoCRIRCgltZWRpYV9yZWYYAyABKAkSHgoRZXhwZWN0ZWRfcmV2aXNpb24YBCABKANIAIgBAUIUChJfZXhwZWN0ZWRfcmV2aXNpb24icwoTRGVsZXRlTWVkaWFSZXNwb25zZRIxCgdyZWNlaXB0GAEgASgLMiAudHJpcG1hcC52MS5NZWRpYU11dGF0aW9uUmVjZWlwdBIpCghyZWxlYXNlcxgCIAMoCzIXLnRyaXBtYXAudjEuRmlsZVJlbGVhc2UiNQoLRmlsZVJlbGVhc2USEAoIZmlsZV9yZWYYASABKAkSFAoMY29uc3VtZXJfcmVmGAIgASgJIpoCChRNZWRpYU11dGF0aW9uUmVjZWlwdBITCgttdXRhdGlvbl9pZBgBIAEoCRIQCghtZWRpYV9pZBgCIAEoCRIUCgxyZXN1bHRfc3RhdGUYAyABKAkSEAoIcmVwbGF5ZWQYBCABKAgSLwoLcmVjb3JkZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhEKCW1lZGlhX3JlZhgGIAEoCRIRCgllbnRyeV9yZWYYByABKAkSFwoPcmVzdWx0X3JldmlzaW9uGAggASgDEhcKD3Jlc3VsdF9zbmFwc2hvdBgJIAEoDBIYChBzbmFwc2hvdF92ZXJzaW9uGAogASgFEhAKCGZpbGVfcmVmGAsgASgJMqoECgxNZWRpYVNlcnZpY2USUQoMUmVzZXJ2ZU1lZGlhEh8udHJpcG1hcC52MS5SZXNlcnZlTWVkaWFSZXF1ZXN0GiAudHJpcG1hcC52MS5SZXNlcnZlTWVkaWFSZXNwb25zZRJmChNHZXRNZWRpYUZvckNvbXBsZXRlEiYudHJpcG1hcC52MS5HZXRNZWRpYUZvckNvbXBsZXRlUmVxdWVzdBonLnRyaXBtYXAudjEuR2V0TWVkaWFGb3JDb21wbGV0ZVJlc3BvbnNlEmAKEUNvbmZpcm1NZWRpYVJlYWR5EiQudHJpcG1hcC52MS5Db25maXJtTWVkaWFSZWFkeVJlcXVlc3QaJS50cmlwbWFwLnYxLkNvbmZpcm1NZWRpYVJlYWR5UmVzcG9uc2USSAoJTGlzdE1lZGlhEhwudHJpcG1hcC52MS5MaXN0TWVkaWFSZXF1ZXN0Gh0udHJpcG1hcC52MS5MaXN0TWVkaWFSZXNwb25zZRJjChJBdXRob3JpemVNZWRpYVJlYWQSJS50cmlwbWFwLnYxLkF1dGhvcml6ZU1lZGlhUmVhZFJlcXVlc3QaJi50cmlwbWFwLnYxLkF1dGhvcml6ZU1lZGlhUmVhZFJlc3BvbnNlEk4KC0RlbGV0ZU1lZGlhEh4udHJpcG1hcC52MS5EZWxldGVNZWRpYVJlcXVlc3QaHy50cmlwbWFwLnYxLkRlbGV0ZU1lZGlhUmVzcG9uc2VCOFo2Z2l0aHViLmNvbS9rb25na2VuL21vbm8vcGtnL3Byb3RvL3RyaXBtYXAvdjE7dHJpcG1hcHYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
+  fileDesc("ChZ0cmlwbWFwL3YxL21lZGlhLnByb3RvEgp0cmlwbWFwLnYxIjsKFEhhc01lZGlhQ2xhaW1SZXF1ZXN0EhEKCW1lZGlhX3JlZhgBIAEoCRIQCghmaWxlX3JlZhgCIAEoCSInChVIYXNNZWRpYUNsYWltUmVzcG9uc2USDgoGZXhpc3RzGAEgASgIIpACCglNZWRpYUluZm8SCgoCaWQYASABKAkSEwoLcmVnaW9uX2NvZGUYAiABKAkSEAoIZmlsZW5hbWUYAyABKAkSFAoMY29udGVudF90eXBlGAQgASgJEhIKCnNpemVfYnl0ZXMYBSABKAMSDQoFd2lkdGgYBiABKAUSDgoGaGVpZ2h0GAcgASgFEg4KBnN0YXR1cxgIIAEoCRIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIPCgd0cmlwX2lkGAogASgJEhEKCW1lZGlhX3JlZhgLIAEoCRIRCgllbnRyeV9yZWYYDCABKAkSEAoIcmV2aXNpb24YDSABKAMi5gEKE1Jlc2VydmVNZWRpYVJlcXVlc3QSEwoLcmVnaW9uX2NvZGUYASABKAkSEAoIZmlsZW5hbWUYAiABKAkSFAoMY29udGVudF90eXBlGAMgASgJEhIKCnNpemVfYnl0ZXMYBCABKAMSEQoJdXBsb2FkX2lkGAUgASgJEg8KB3RyaXBfaWQYBiABKAkSEQoJZW50cnlfcmVmGAcgASgJEhAKCGZpbGVfcmVmGAggASgJEjUKEXVwbG9hZF9leHBpcmVzX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCI8ChRSZXNlcnZlTWVkaWFSZXNwb25zZRIkCgVtZWRpYRgBIAEoCzIVLnRyaXBtYXAudjEuTWVkaWFJbmZvIigKGkdldE1lZGlhRm9yQ29tcGxldGVSZXF1ZXN0EgoKAmlkGAEgASgJImsKG0dldE1lZGlhRm9yQ29tcGxldGVSZXNwb25zZRIkCgVtZWRpYRgBIAEoCzIVLnRyaXBtYXAudjEuTWVkaWFJbmZvEhAKCGZpbGVfcmVmGAIgASgJEhQKDGNvbnN1bWVyX3JlZhgDIAEoCSKTAQoYQ29uZmlybU1lZGlhUmVhZHlSZXF1ZXN0EgoKAmlkGAEgASgJEhAKCGZpbGVfcmVmGAIgASgJEhQKDGNvbnRlbnRfdHlwZRgDIAEoCRIQCghmaWxlbmFtZRgEIAEoCRISCgpzaXplX2J5dGVzGAUgASgDEg0KBXdpZHRoGAYgASgFEg4KBmhlaWdodBgHIAEoBSJBChlDb25maXJtTWVkaWFSZWFkeVJlc3BvbnNlEiQKBW1lZGlhGAEgASgLMhUudHJpcG1hcC52MS5NZWRpYUluZm8iOAoQTGlzdE1lZGlhUmVxdWVzdBITCgtyZWdpb25fY29kZRgBIAEoCRIPCgd0cmlwX2lkGAIgASgJIjkKEUxpc3RNZWRpYVJlc3BvbnNlEiQKBW1lZGlhGAEgAygLMhUudHJpcG1hcC52MS5NZWRpYUluZm8iOgoZQXV0aG9yaXplTWVkaWFSZWFkUmVxdWVzdBIKCgJpZBgBIAEoCRIRCgl0aHVtYm5haWwYAiABKAgiVgoaQXV0aG9yaXplTWVkaWFSZWFkUmVzcG9uc2USEAoIZmlsZV9yZWYYASABKAkSFAoMY29udGVudF90eXBlGAIgASgJEhAKCGZpbGVuYW1lGAMgASgJIn4KEkRlbGV0ZU1lZGlhUmVxdWVzdBIKCgJpZBgBIAEoCRITCgttdXRhdGlvbl9pZBgCIAEoCRIRCgltZWRpYV9yZWYYAyABKAkSHgoRZXhwZWN0ZWRfcmV2aXNpb24YBCABKANIAIgBAUIUChJfZXhwZWN0ZWRfcmV2aXNpb24icwoTRGVsZXRlTWVkaWFSZXNwb25zZRIxCgdyZWNlaXB0GAEgASgLMiAudHJpcG1hcC52MS5NZWRpYU11dGF0aW9uUmVjZWlwdBIpCghyZWxlYXNlcxgCIAMoCzIXLnRyaXBtYXAudjEuRmlsZVJlbGVhc2UiNQoLRmlsZVJlbGVhc2USEAoIZmlsZV9yZWYYASABKAkSFAoMY29uc3VtZXJfcmVmGAIgASgJIpoCChRNZWRpYU11dGF0aW9uUmVjZWlwdBITCgttdXRhdGlvbl9pZBgBIAEoCRIQCghtZWRpYV9pZBgCIAEoCRIUCgxyZXN1bHRfc3RhdGUYAyABKAkSEAoIcmVwbGF5ZWQYBCABKAgSLwoLcmVjb3JkZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhEKCW1lZGlhX3JlZhgGIAEoCRIRCgllbnRyeV9yZWYYByABKAkSFwoPcmVzdWx0X3JldmlzaW9uGAggASgDEhcKD3Jlc3VsdF9zbmFwc2hvdBgJIAEoDBIYChBzbmFwc2hvdF92ZXJzaW9uGAogASgFEhAKCGZpbGVfcmVmGAsgASgJMoYFCgxNZWRpYVNlcnZpY2USUQoMUmVzZXJ2ZU1lZGlhEh8udHJpcG1hcC52MS5SZXNlcnZlTWVkaWFSZXF1ZXN0GiAudHJpcG1hcC52MS5SZXNlcnZlTWVkaWFSZXNwb25zZRJmChNHZXRNZWRpYUZvckNvbXBsZXRlEiYudHJpcG1hcC52MS5HZXRNZWRpYUZvckNvbXBsZXRlUmVxdWVzdBonLnRyaXBtYXAudjEuR2V0TWVkaWFGb3JDb21wbGV0ZVJlc3BvbnNlEmAKEUNvbmZpcm1NZWRpYVJlYWR5EiQudHJpcG1hcC52MS5Db25maXJtTWVkaWFSZWFkeVJlcXVlc3QaJS50cmlwbWFwLnYxLkNvbmZpcm1NZWRpYVJlYWR5UmVzcG9uc2USSAoJTGlzdE1lZGlhEhwudHJpcG1hcC52MS5MaXN0TWVkaWFSZXF1ZXN0Gh0udHJpcG1hcC52MS5MaXN0TWVkaWFSZXNwb25zZRJjChJBdXRob3JpemVNZWRpYVJlYWQSJS50cmlwbWFwLnYxLkF1dGhvcml6ZU1lZGlhUmVhZFJlcXVlc3QaJi50cmlwbWFwLnYxLkF1dGhvcml6ZU1lZGlhUmVhZFJlc3BvbnNlEk4KC0RlbGV0ZU1lZGlhEh4udHJpcG1hcC52MS5EZWxldGVNZWRpYVJlcXVlc3QaHy50cmlwbWFwLnYxLkRlbGV0ZU1lZGlhUmVzcG9uc2USWgoNSGFzTWVkaWFDbGFpbRIgLnRyaXBtYXAudjEuSGFzTWVkaWFDbGFpbVJlcXVlc3QaIS50cmlwbWFwLnYxLkhhc01lZGlhQ2xhaW1SZXNwb25zZSIEoLsYAUI4WjZnaXRodWIuY29tL2tvbmdrZW4vbW9uby9wa2cvcHJvdG8vdHJpcG1hcC92MTt0cmlwbWFwdjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_platform_v1_options]);
+
+/**
+ * @generated from message tripmap.v1.HasMediaClaimRequest
+ */
+export type HasMediaClaimRequest = Message<"tripmap.v1.HasMediaClaimRequest"> & {
+  /**
+   * @generated from field: string media_ref = 1;
+   */
+  mediaRef: string;
+
+  /**
+   * @generated from field: string file_ref = 2;
+   */
+  fileRef: string;
+};
+
+/**
+ * Describes the message tripmap.v1.HasMediaClaimRequest.
+ * Use `create(HasMediaClaimRequestSchema)` to create a new message.
+ */
+export const HasMediaClaimRequestSchema: GenMessage<HasMediaClaimRequest> = /*@__PURE__*/
+  messageDesc(file_tripmap_v1_media, 0);
+
+/**
+ * @generated from message tripmap.v1.HasMediaClaimResponse
+ */
+export type HasMediaClaimResponse = Message<"tripmap.v1.HasMediaClaimResponse"> & {
+  /**
+   * @generated from field: bool exists = 1;
+   */
+  exists: boolean;
+};
+
+/**
+ * Describes the message tripmap.v1.HasMediaClaimResponse.
+ * Use `create(HasMediaClaimResponseSchema)` to create a new message.
+ */
+export const HasMediaClaimResponseSchema: GenMessage<HasMediaClaimResponse> = /*@__PURE__*/
+  messageDesc(file_tripmap_v1_media, 1);
 
 /**
  * @generated from message tripmap.v1.MediaInfo
@@ -91,7 +131,7 @@ export type MediaInfo = Message<"tripmap.v1.MediaInfo"> & {
  * Use `create(MediaInfoSchema)` to create a new message.
  */
 export const MediaInfoSchema: GenMessage<MediaInfo> = /*@__PURE__*/
-  messageDesc(file_tripmap_v1_media, 0);
+  messageDesc(file_tripmap_v1_media, 2);
 
 /**
  * @generated from message tripmap.v1.ReserveMediaRequest
@@ -156,7 +196,7 @@ export type ReserveMediaRequest = Message<"tripmap.v1.ReserveMediaRequest"> & {
  * Use `create(ReserveMediaRequestSchema)` to create a new message.
  */
 export const ReserveMediaRequestSchema: GenMessage<ReserveMediaRequest> = /*@__PURE__*/
-  messageDesc(file_tripmap_v1_media, 1);
+  messageDesc(file_tripmap_v1_media, 3);
 
 /**
  * @generated from message tripmap.v1.ReserveMediaResponse
@@ -173,7 +213,7 @@ export type ReserveMediaResponse = Message<"tripmap.v1.ReserveMediaResponse"> & 
  * Use `create(ReserveMediaResponseSchema)` to create a new message.
  */
 export const ReserveMediaResponseSchema: GenMessage<ReserveMediaResponse> = /*@__PURE__*/
-  messageDesc(file_tripmap_v1_media, 2);
+  messageDesc(file_tripmap_v1_media, 4);
 
 /**
  * @generated from message tripmap.v1.GetMediaForCompleteRequest
@@ -190,7 +230,7 @@ export type GetMediaForCompleteRequest = Message<"tripmap.v1.GetMediaForComplete
  * Use `create(GetMediaForCompleteRequestSchema)` to create a new message.
  */
 export const GetMediaForCompleteRequestSchema: GenMessage<GetMediaForCompleteRequest> = /*@__PURE__*/
-  messageDesc(file_tripmap_v1_media, 3);
+  messageDesc(file_tripmap_v1_media, 5);
 
 /**
  * @generated from message tripmap.v1.GetMediaForCompleteResponse
@@ -219,7 +259,7 @@ export type GetMediaForCompleteResponse = Message<"tripmap.v1.GetMediaForComplet
  * Use `create(GetMediaForCompleteResponseSchema)` to create a new message.
  */
 export const GetMediaForCompleteResponseSchema: GenMessage<GetMediaForCompleteResponse> = /*@__PURE__*/
-  messageDesc(file_tripmap_v1_media, 4);
+  messageDesc(file_tripmap_v1_media, 6);
 
 /**
  * @generated from message tripmap.v1.ConfirmMediaReadyRequest
@@ -266,7 +306,7 @@ export type ConfirmMediaReadyRequest = Message<"tripmap.v1.ConfirmMediaReadyRequ
  * Use `create(ConfirmMediaReadyRequestSchema)` to create a new message.
  */
 export const ConfirmMediaReadyRequestSchema: GenMessage<ConfirmMediaReadyRequest> = /*@__PURE__*/
-  messageDesc(file_tripmap_v1_media, 5);
+  messageDesc(file_tripmap_v1_media, 7);
 
 /**
  * @generated from message tripmap.v1.ConfirmMediaReadyResponse
@@ -283,7 +323,7 @@ export type ConfirmMediaReadyResponse = Message<"tripmap.v1.ConfirmMediaReadyRes
  * Use `create(ConfirmMediaReadyResponseSchema)` to create a new message.
  */
 export const ConfirmMediaReadyResponseSchema: GenMessage<ConfirmMediaReadyResponse> = /*@__PURE__*/
-  messageDesc(file_tripmap_v1_media, 6);
+  messageDesc(file_tripmap_v1_media, 8);
 
 /**
  * @generated from message tripmap.v1.ListMediaRequest
@@ -309,7 +349,7 @@ export type ListMediaRequest = Message<"tripmap.v1.ListMediaRequest"> & {
  * Use `create(ListMediaRequestSchema)` to create a new message.
  */
 export const ListMediaRequestSchema: GenMessage<ListMediaRequest> = /*@__PURE__*/
-  messageDesc(file_tripmap_v1_media, 7);
+  messageDesc(file_tripmap_v1_media, 9);
 
 /**
  * @generated from message tripmap.v1.ListMediaResponse
@@ -326,7 +366,7 @@ export type ListMediaResponse = Message<"tripmap.v1.ListMediaResponse"> & {
  * Use `create(ListMediaResponseSchema)` to create a new message.
  */
 export const ListMediaResponseSchema: GenMessage<ListMediaResponse> = /*@__PURE__*/
-  messageDesc(file_tripmap_v1_media, 8);
+  messageDesc(file_tripmap_v1_media, 10);
 
 /**
  * @generated from message tripmap.v1.AuthorizeMediaReadRequest
@@ -348,7 +388,7 @@ export type AuthorizeMediaReadRequest = Message<"tripmap.v1.AuthorizeMediaReadRe
  * Use `create(AuthorizeMediaReadRequestSchema)` to create a new message.
  */
 export const AuthorizeMediaReadRequestSchema: GenMessage<AuthorizeMediaReadRequest> = /*@__PURE__*/
-  messageDesc(file_tripmap_v1_media, 9);
+  messageDesc(file_tripmap_v1_media, 11);
 
 /**
  * @generated from message tripmap.v1.AuthorizeMediaReadResponse
@@ -375,7 +415,7 @@ export type AuthorizeMediaReadResponse = Message<"tripmap.v1.AuthorizeMediaReadR
  * Use `create(AuthorizeMediaReadResponseSchema)` to create a new message.
  */
 export const AuthorizeMediaReadResponseSchema: GenMessage<AuthorizeMediaReadResponse> = /*@__PURE__*/
-  messageDesc(file_tripmap_v1_media, 10);
+  messageDesc(file_tripmap_v1_media, 12);
 
 /**
  * @generated from message tripmap.v1.DeleteMediaRequest
@@ -407,7 +447,7 @@ export type DeleteMediaRequest = Message<"tripmap.v1.DeleteMediaRequest"> & {
  * Use `create(DeleteMediaRequestSchema)` to create a new message.
  */
 export const DeleteMediaRequestSchema: GenMessage<DeleteMediaRequest> = /*@__PURE__*/
-  messageDesc(file_tripmap_v1_media, 11);
+  messageDesc(file_tripmap_v1_media, 13);
 
 /**
  * @generated from message tripmap.v1.DeleteMediaResponse
@@ -429,7 +469,7 @@ export type DeleteMediaResponse = Message<"tripmap.v1.DeleteMediaResponse"> & {
  * Use `create(DeleteMediaResponseSchema)` to create a new message.
  */
 export const DeleteMediaResponseSchema: GenMessage<DeleteMediaResponse> = /*@__PURE__*/
-  messageDesc(file_tripmap_v1_media, 12);
+  messageDesc(file_tripmap_v1_media, 14);
 
 /**
  * FileRelease is one file claim to release at filesrv.
@@ -453,7 +493,7 @@ export type FileRelease = Message<"tripmap.v1.FileRelease"> & {
  * Use `create(FileReleaseSchema)` to create a new message.
  */
 export const FileReleaseSchema: GenMessage<FileRelease> = /*@__PURE__*/
-  messageDesc(file_tripmap_v1_media, 13);
+  messageDesc(file_tripmap_v1_media, 15);
 
 /**
  * @generated from message tripmap.v1.MediaMutationReceipt
@@ -523,7 +563,7 @@ export type MediaMutationReceipt = Message<"tripmap.v1.MediaMutationReceipt"> & 
  * Use `create(MediaMutationReceiptSchema)` to create a new message.
  */
 export const MediaMutationReceiptSchema: GenMessage<MediaMutationReceipt> = /*@__PURE__*/
-  messageDesc(file_tripmap_v1_media, 14);
+  messageDesc(file_tripmap_v1_media, 16);
 
 /**
  * City media, business side only. Tripmap decides who may attach, read and delete what; it holds no object
@@ -595,6 +635,16 @@ export const MediaService: GenService<{
     methodKind: "unary";
     input: typeof DeleteMediaRequestSchema;
     output: typeof DeleteMediaResponseSchema;
+  },
+  /**
+   * HasMediaClaim reports whether the exact file reference still belongs to a non-deleting attachment.
+   *
+   * @generated from rpc tripmap.v1.MediaService.HasMediaClaim
+   */
+  hasMediaClaim: {
+    methodKind: "unary";
+    input: typeof HasMediaClaimRequestSchema;
+    output: typeof HasMediaClaimResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_tripmap_v1_media, 0);

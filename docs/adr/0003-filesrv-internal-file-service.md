@@ -33,10 +33,11 @@
 | --- | --- |
 | `PrepareUpload` | 按命名空间（`tripmap`、`timeline`）的策略校验类型、大小与每小时配额，返回 `file_ref`、签名 PUT 地址与必须回放的头；幂等键相同且内容相同返回原预留，内容不同返回 `already_exists` |
 | `AbortUpload` | 业务拒绝预留时的尽力补偿：释放 pending 预留并删除 staging 对象 |
-| `CompleteUpload` | 校验对象、重新编码为不含元数据的 JPEG（PDF 只校验头尾）、生成缩略图、写入规范 key，并在同一事务里写入 `(file_ref, consumer, consumer_ref)` 认领；重复调用幂等 |
+| `CompleteUpload` | 锁定文件行后校验对象，按策略重新编码及生成缩略图并写入规范 key；文件就绪与认领同事务提交，并发重试复用已经写入的结果 |
 | `IssueDownloadURL` | 仅所有者可取，返回短时 GET 地址 |
 | `IssueAuthorizedDownload` | 匿名方法，仍要求 BFF 签名；文件必须有认领；用于共同旅行成员与公开分享页（业务服务已先完成授权） |
 | `ReleaseClaim` / `BatchReleaseClaims` | 释放认领；未知文件或认领视为成功，调用方可以任意重试 |
+| `ListClaims` | 分页列出认领，供 BFF 调用业务服务的 `HasMediaClaim` 对账 |
 
 `filesrv.v1.AccountCleanupService.DeleteAccountData` 删除一个用户的全部文件。`filesrv.v1.SystemService.GetStatus` 与 `/readyz` 检查 PostgreSQL 与 S3。
 
@@ -44,8 +45,8 @@
 
 | 流程 | 顺序 | 失败补偿 |
 | --- | --- | --- |
-| 预签名 | `filesrv.PrepareUpload`（幂等键为 `upload_id`）→ `tripmap.ReserveMedia` | 业务明确拒绝时 `filesrv.AbortUpload`，不可确定的失败不补偿 |
-| 确认 | `tripmap.GetMediaForComplete` → `filesrv.CompleteUpload`（`consumer=tripmap`，`consumer_ref`=媒体公开引用）→ `tripmap.ConfirmMediaReady` | 业务因并发删除拒绝确认时，经 outbox 释放这条认领 |
+| 预签名 | `filesrv.PrepareUpload`（幂等键为 `upload_id`）→ `tripmap.ReserveMedia` | 业务拒绝时不交付签名地址，未使用的预留由 filesrv 到期回收。冲突重放不取消原上传 |
+| 确认 | `tripmap.GetMediaForComplete`（已就绪直接返回）→ `filesrv.CompleteUpload`（`consumer=tripmap`，`consumer_ref`=媒体公开引用）→ `tripmap.ConfirmMediaReady` | 业务因并发删除拒绝确认时，经 outbox 释放这条认领。Timeline 回收站拒绝确认，但保留认领供恢复后使用 |
 | 本人读取 | `tripmap.AuthorizeMediaRead` → `filesrv.IssueDownloadURL` | — |
 | 共同旅行读取 | `tripmap.AuthorizeSharedTripMediaRead` → `filesrv.IssueAuthorizedDownload` | — |
 | 公开分享页照片 | `tripmap.ResolveSharePhoto`（令牌、限流、句柄）→ `filesrv.IssueAuthorizedDownload` → `302`（`Cache-Control: no-store`、`Referrer-Policy: no-referrer`） | — |
@@ -58,7 +59,7 @@
 - **零数据丢失**：`CompleteUpload` 先认领后确认。认领存在时文件不会被清理；业务因并发删除拒绝确认时，BFF 释放认领，文件随即进入清理。
 - **不留永久孤儿**：未确认的 pending 预留在上传窗口加 1 小时宽限后被回收；staging 对象由清理队列和存储桶的 `filesrv-staging` 生命周期规则兜底；已删除文件的行保留 30 天供重试后清理。
 - **账号注销不留文件**：`DeleteAccountData` 与删除文件行、写清理队列同事务；对象由队列最终删除，存储不可用不会让注销停在“删除中”，也不会丢对象。
-- **已接受的窗口**：BFF 在 `filesrv.CompleteUpload` 成功之后、`ConfirmMediaReady` 之前崩溃，且业务侧的 pending 行随后被 24 小时维护清理时，这条认领没有人释放，文件和对象会保留。这需要进程在两个调用之间崩溃并且用户之后不再重试，是被接受的窄窗口；`filesrv` 的 `file_claims` 可以用 `consumer_ref` 对业务表做离线对账。
+- **崩溃后继续清理**：BFF 周期性分页读取认领。业务明确报告同一 `consumer_ref` 和 `file_ref` 的附件已删除或不存在时，BFF 通过 outbox 释放认领。业务不可用时保留认领；pending 行与回收站中的附件继续持有认领。即使删除的响应丢失或 BFF 未能入队，也无需客户端重放。
 
 ## 数据库
 
@@ -69,7 +70,7 @@
 ## 配置与部署
 
 - 只有 `config.filesrv.example.yaml` 有 `storage` 与 `store.s3`；`config.tripmap.example.yaml` 与 `config.timeline.example.yaml` 没有。
-- `cmd/storage-init`（随 `filesrv` 镜像发布，入口 `/storage-init`）创建存储桶、浏览器直传 CORS（规则 ID `filesrv-upload`）和 staging 过期（规则 ID `filesrv-staging`）；服务启动时从不改动存储桶。
+- `cmd/storage-init`（随 `filesrv` 镜像发布，入口 `/storage-init`）创建存储桶、浏览器 PUT/GET CORS（规则 ID `filesrv-upload`）和 staging 过期（规则 ID `filesrv-staging`）；服务启动时从不改动存储桶。
 - BFF 的 `upstreams.filesrv` 与 `grpc.services.filesrv` 必填，`filesrv` 是 `auth.account_cleanup` 的必选项且排在业务产品之后。
 - 公开分享页的 `Content-Security-Policy` 默认 `img-src 'self' data: blob:`，照片重定向到签名地址后需要 `share.file_origin`（存储或其前面的 CDN 的 origin）放行。
 

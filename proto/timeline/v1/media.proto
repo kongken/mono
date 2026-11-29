@@ -10,7 +10,7 @@ import "timeline/v1/timeline.proto";
 // keeps the opaque file_ref of each attachment next to the entry it belongs to.
 service MediaService {
   // ReserveMedia records a pending attachment for an entry the caller owns. file_ref is what the BFF
-  // got from filesrv.PrepareUpload; the BFF aborts that reservation when this call is rejected.
+  // got from filesrv.PrepareUpload; unused reservations expire at filesrv.
   rpc ReserveMedia(ReserveMediaRequest) returns (ReserveMediaResponse);
   // GetMediaForComplete returns what the BFF needs to confirm the upload at filesrv. A ready
   // attachment is returned as it is, so confirming twice is harmless.
@@ -29,7 +29,14 @@ service MediaService {
   rpc IsMediaReady(IsMediaReadyRequest) returns (IsMediaReadyResponse) {
     option (platform.v1.anonymous) = true;
   }
+  // HasMediaClaim includes pending attachments and attachments in the recoverable trash.
+  rpc HasMediaClaim(HasMediaClaimRequest) returns (HasMediaClaimResponse) {
+    option (platform.v1.anonymous) = true;
+  }
 }
+
+message HasMediaClaimRequest { string media_ref = 1; string file_ref = 2; }
+message HasMediaClaimResponse { bool exists = 1; }
 
 message MediaInfo { string media_ref = 1; string entry_ref = 2; string filename = 3; string content_type = 4; int64 size_bytes = 5; string status = 6; google.protobuf.Timestamp created_at = 7; int64 revision = 8; }
 

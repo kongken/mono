@@ -46,6 +46,23 @@ func NewMediaService(src StoreSource, idx *regions.Index) *MediaService {
 
 var mediaRefPattern = regexp.MustCompile(`^med_[0-9a-f]{26}$`)
 var entryRefPattern = regexp.MustCompile(`^ent_[0-9a-f]{26}$`)
+var fileRefPattern = regexp.MustCompile(`^fil_[0-9a-f]{26}$`)
+
+func (s *MediaService) HasMediaClaim(ctx context.Context, req *connect.Request[tripmapv1.HasMediaClaimRequest]) (*connect.Response[tripmapv1.HasMediaClaimResponse], error) {
+	if !mediaRefPattern.MatchString(req.Msg.GetMediaRef()) || !fileRefPattern.MatchString(req.Msg.GetFileRef()) {
+		return nil, invalid("invalid file claim")
+	}
+	st, err := storeFrom(s.src)
+	if err != nil {
+		return nil, err
+	}
+	exists, err := st.DB.MediaObject.Query().Where(mediaobject.PublicRefEQ(req.Msg.GetMediaRef()),
+		mediaobject.FileRefEQ(req.Msg.GetFileRef()), mediaobject.StatusNEQ(mediaobject.StatusDeleting)).Exist(ctx)
+	if err != nil {
+		return nil, internalError(err)
+	}
+	return connect.NewResponse(&tripmapv1.HasMediaClaimResponse{Exists: exists}), nil
+}
 
 func mediaPublicRef(id string) string {
 	digest := sha256.Sum256([]byte(id))

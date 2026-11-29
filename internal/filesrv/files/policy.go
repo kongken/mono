@@ -30,10 +30,16 @@ type Policy struct {
 
 // Override changes selected values of a namespace policy; zero values keep the default.
 type Override struct {
-	MaxBytes          int64
-	IssueLimitPerHour int
-	UploadTTL         time.Duration
-	DownloadTTL       time.Duration
+	AllowedMIME       []string      `yaml:"allowed_mime"`
+	MaxBytes          int64         `yaml:"max_bytes"`
+	MaxSide           int           `yaml:"max_side"`
+	MaxPixels         int64         `yaml:"max_pixels"`
+	Reencode          *bool         `yaml:"reencode"`
+	Thumbnail         *bool         `yaml:"thumbnail"`
+	ThumbnailSide     int           `yaml:"thumbnail_side"`
+	IssueLimitPerHour int           `yaml:"issue_limit_per_hour"`
+	UploadTTL         time.Duration `yaml:"upload_ttl"`
+	DownloadTTL       time.Duration `yaml:"download_ttl"`
 }
 
 func photoAndPDF() Policy {
@@ -67,11 +73,40 @@ func (p Policies) WithOverrides(overrides map[string]Override) (Policies, error)
 		if !ok {
 			policy = photoAndPDF()
 		}
-		if o.MaxBytes < 0 || o.IssueLimitPerHour < 0 || o.UploadTTL < 0 || o.DownloadTTL < 0 {
+		if o.MaxBytes < 0 || o.MaxSide < 0 || o.MaxPixels < 0 || o.ThumbnailSide < 0 ||
+			o.IssueLimitPerHour < 0 || o.UploadTTL < 0 || o.DownloadTTL < 0 {
 			return nil, fmt.Errorf("namespace %q: negative limits are not allowed", name)
+		}
+		if o.AllowedMIME != nil {
+			defaults := photoAndPDF().AllowedMIME
+			policy.AllowedMIME = make(map[string]bool, len(o.AllowedMIME))
+			if len(o.AllowedMIME) == 0 {
+				return nil, fmt.Errorf("namespace %q: allowed_mime must contain at least one type", name)
+			}
+			for _, mime := range o.AllowedMIME {
+				if !defaults[mime] {
+					return nil, fmt.Errorf("namespace %q: unsupported MIME type %q", name, mime)
+				}
+				policy.AllowedMIME[mime] = true
+			}
 		}
 		if o.MaxBytes > 0 {
 			policy.MaxBytes = o.MaxBytes
+		}
+		if o.MaxSide > 0 {
+			policy.MaxSide = o.MaxSide
+		}
+		if o.MaxPixels > 0 {
+			policy.MaxPixels = o.MaxPixels
+		}
+		if o.Reencode != nil {
+			policy.Reencode = *o.Reencode
+		}
+		if o.Thumbnail != nil {
+			policy.Thumbnail = *o.Thumbnail
+		}
+		if o.ThumbnailSide > 0 {
+			policy.ThumbnailSide = o.ThumbnailSide
 		}
 		if o.IssueLimitPerHour > 0 {
 			policy.IssueLimitPerHour = o.IssueLimitPerHour

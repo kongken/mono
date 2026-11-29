@@ -45,6 +45,7 @@ jobs:
       FILESRV_TEST_S3_ACCESS_KEY: tripmap-ci
       FILESRV_TEST_S3_SECRET_KEY: tripmap-ci-secret
       FILESRV_TEST_S3_BUCKET: tripmap
+      FILESRV_TEST_S3_CORS_ORIGIN: https://trip.example.com
       # The S3 scenarios of internal/e2e fail, rather than skip or fall back to the in-memory store,
       # when the S3 service above is not configured.
       E2E_REQUIRE_REAL_S3: "1"
@@ -69,7 +70,7 @@ jobs:
           s=Path('config.filesrv.example.yaml').read_text().replace('tripmap-local-secret','tripmap-ci-secret').replace('tripmap-local','tripmap-ci').replace('127.0.0.1:19000','127.0.0.1:9000')
           Path('/tmp/filesrv-ci.yaml').write_text(s)
           PYCODE
-          go run ./cmd/storage-init -config /tmp/filesrv-ci.yaml
+          go run ./cmd/storage-init -config /tmp/filesrv-ci.yaml -media-cors-origins "$FILESRV_TEST_S3_CORS_ORIGIN"
       - name: Vet
         run: go vet ./...
       # The matrix is data no Go build compiles: this check reads the real

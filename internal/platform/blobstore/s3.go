@@ -68,7 +68,9 @@ func (s *S3) SignDownload(ctx context.Context, key string, ttl time.Duration) (s
 	if s.signer == nil || ttl <= 0 {
 		return "", ErrSigningUnavailable
 	}
-	out, err := s.signer.PresignGetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(s.bucket), Key: aws.String(k)}, func(o *s3.PresignOptions) { o.Expires = ttl })
+	out, err := s.signer.PresignGetObject(ctx, &s3.GetObjectInput{
+		Bucket: aws.String(s.bucket), Key: aws.String(k), ResponseCacheControl: aws.String("no-store"),
+	}, func(o *s3.PresignOptions) { o.Expires = ttl })
 	if err != nil {
 		return "", err
 	}

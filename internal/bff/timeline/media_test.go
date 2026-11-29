@@ -24,6 +24,7 @@ type fakeTimeline struct {
 	reserved                          *v1.ReserveMediaRequest
 	confirmed                         *v1.ConfirmMediaReadyRequest
 	releases                          []*v1.FileRelease
+	claimExists                       bool
 }
 
 func (f *fakeTimeline) ReserveMedia(_ context.Context, r *v1.ReserveMediaRequest, _ ...grpc.CallOption) (*v1.ReserveMediaResponse, error) {
@@ -42,6 +43,9 @@ func (f *fakeTimeline) ConfirmMediaReady(_ context.Context, r *v1.ConfirmMediaRe
 		return nil, f.confirmErr
 	}
 	return &v1.ConfirmMediaReadyResponse{Media: &v1.MediaInfo{MediaRef: r.MediaRef, ContentType: r.ContentType, Status: "ready", SizeBytes: r.SizeBytes}}, nil
+}
+func (f *fakeTimeline) HasMediaClaim(context.Context, *v1.HasMediaClaimRequest, ...grpc.CallOption) (*v1.HasMediaClaimResponse, error) {
+	return &v1.HasMediaClaimResponse{Exists: f.claimExists}, nil
 }
 func (f *fakeTimeline) ListMedia(context.Context, *v1.ListMediaRequest, ...grpc.CallOption) (*v1.ListMediaResponse, error) {
 	return &v1.ListMediaResponse{Media: []*v1.MediaInfo{{MediaRef: "med_abc", Filename: "photo.jpg", CreatedAt: timestamppb.Now()}}}, nil
@@ -136,15 +140,15 @@ func TestPrepareUploadReservesAtBothServicesAndCarriesTheSignedHeaders(t *testin
 	}
 }
 
-func TestPrepareUploadAbortsTheStagedFileWhenTimelineRefuses(t *testing.T) {
+func TestPrepareUploadPreservesTheOriginalReservationOnConflict(t *testing.T) {
 	f := newFixture()
-	f.tl.reserveErr = status.Error(codes.NotFound, "entry not found")
+	f.tl.reserveErr = status.Error(codes.AlreadyExists, "different entry for this mutation")
 	_, err := f.h.PrepareUpload(context.Background(), connect.NewRequest(&bff.PrepareUploadRequest{EntryRef: "ent_gone", Filename: "photo.jpg", ContentType: "image/jpeg", SizeBytes: 12, MutationId: "mutation-1"}))
-	if connect.CodeOf(err) != connect.CodeNotFound {
-		t.Fatalf("err = %v, want not found", err)
+	if connect.CodeOf(err) != connect.CodeAlreadyExists {
+		t.Fatalf("err = %v, want already exists", err)
 	}
-	if len(f.fs.aborted) != 1 || f.fs.aborted[0] != "fil_1" {
-		t.Fatalf("aborted = %v, want the reserved file", f.fs.aborted)
+	if len(f.fs.aborted) != 0 {
+		t.Fatalf("conflicting replay aborted the original reservation: %v", f.fs.aborted)
 	}
 	// A transient failure keeps the reservation: the client retries with the same mutation id.
 	f = newFixture()
@@ -203,6 +207,18 @@ func TestCompleteUploadStopsWhenFilesrvRefuses(t *testing.T) {
 	}
 	if f.tl.confirmed != nil || len(f.outb.got) != 0 {
 		t.Fatal("an unconfirmed upload was marked ready or released")
+	}
+}
+
+func TestCompleteUploadKeepsTheClaimWhenTimelineMovesTheEntryToTrash(t *testing.T) {
+	f := newFixture()
+	f.tl.confirmErr = status.Error(codes.NotFound, "entry in trash")
+	f.tl.claimExists = true
+	_, err := f.h.CompleteUpload(context.Background(), connect.NewRequest(&bff.CompleteUploadRequest{
+		MediaRef: "med_abc", MutationId: "mutation-1",
+	}))
+	if connect.CodeOf(err) != connect.CodeNotFound || len(f.outb.got) != 0 {
+		t.Fatalf("err = %v, releases = %v", err, f.outb.got)
 	}
 }
 

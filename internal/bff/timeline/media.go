@@ -66,9 +66,6 @@ func info(m *v1.MediaInfo) *bff.MediaInfo {
 
 var errFilesUnavailable = bfffilesrv.ErrUnavailable
 
-// definitive reports a business answer that will not change on retry: see bfffilesrv.Definitive.
-func definitive(err error) bool { return bfffilesrv.Definitive(err) }
-
 func (m *MediaHandler) PrepareUpload(c context.Context, r *connect.Request[bff.PrepareUploadRequest]) (*connect.Response[bff.PrepareUploadResponse], error) {
 	if m.files == nil {
 		return nil, errFilesUnavailable
@@ -86,13 +83,7 @@ func (m *MediaHandler) PrepareUpload(c context.Context, r *connect.Request[bff.P
 		MutationId: r.Msg.MutationId, FileRef: file.File.GetFileRef(), UploadExpiresAt: file.ExpiresAt,
 	})
 	if e != nil {
-		if definitive(e) {
-			// Nothing will ever confirm this reservation; give the staged file back now rather than waiting for the
-			// staging cleanup.
-			if _, aerr := m.files.AbortUpload(c, &filesrvv1.AbortUploadRequest{FileRef: file.File.GetFileRef()}); aerr != nil {
-				slog.Warn("timeline: could not abort an unused file reservation", "code", status.Code(aerr).String())
-			}
-		}
+		// An earlier request can already own this reservation. Unused reservations expire in filesrv.
 		return nil, upstream.ToConnect("timeline", e)
 	}
 	// Headers and expiry travel with the URL: the presigned PUT signs Content-Type, and a client that guesses its
@@ -108,6 +99,9 @@ func (m *MediaHandler) CompleteUpload(c context.Context, r *connect.Request[bff.
 	if e != nil {
 		return nil, upstream.ToConnect("timeline", e)
 	}
+	if pending.GetMedia().GetStatus() == "ready" {
+		return connect.NewResponse(&bff.CompleteUploadResponse{Media: info(pending.GetMedia())}), nil
+	}
 	done, e := m.files.CompleteUpload(c, &filesrvv1.CompleteUploadRequest{FileRef: pending.FileRef, Consumer: bfffilesrv.NamespaceTimeline, ConsumerRef: pending.ConsumerRef})
 	if e != nil {
 		return nil, upstream.ToConnect("filesrv", e)
@@ -118,12 +112,13 @@ func (m *MediaHandler) CompleteUpload(c context.Context, r *connect.Request[bff.
 		ContentType: f.GetContentType(), SizeBytes: f.GetSizeBytes(), Width: f.GetWidth(), Height: f.GetHeight(),
 	})
 	if e != nil {
-		if definitive(e) {
-			// The claim exists but Timeline refuses the attachment (deleted or trashed in between): give it back so
-			// the file does not outlive its only reason to exist. A transient failure keeps the claim; the retry of
-			// this call finds the file already ready and confirms.
-			if rerr := m.releases.Release(c, bfffilesrv.Release{FileRef: pending.FileRef, Consumer: bfffilesrv.NamespaceTimeline, ConsumerRef: pending.ConsumerRef}); rerr != nil {
-				slog.Error("timeline: could not record a file release", "error", rerr)
+		if status.Code(e) == codes.NotFound {
+			// A trashed entry also returns NOT_FOUND. Its claim must survive restoration.
+			claim, checkErr := m.client.HasMediaClaim(c, &v1.HasMediaClaimRequest{MediaRef: pending.ConsumerRef, FileRef: pending.FileRef})
+			if checkErr == nil && !claim.GetExists() {
+				if rerr := m.releases.Release(c, bfffilesrv.Release{FileRef: pending.FileRef, Consumer: bfffilesrv.NamespaceTimeline, ConsumerRef: pending.ConsumerRef}); rerr != nil {
+					slog.Error("timeline: could not record a file release", "error", rerr)
+				}
 			}
 		}
 		return nil, upstream.ToConnect("timeline", e)

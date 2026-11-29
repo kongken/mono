@@ -6,7 +6,9 @@ import (
 	"errors"
 	"image"
 	"image/png"
+	"io"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -623,17 +625,32 @@ func TestDeletedFilesKeepTheirKeyReservedUntilRetentionEnds(t *testing.T) {
 	}
 }
 
+type countedWrites struct {
+	*blobstore.Memory
+	writes atomic.Int32
+}
+
+func (s *countedWrites) Put(ctx context.Context, key string, data io.ReadSeeker, size int64, contentType string) error {
+	s.writes.Add(1)
+	return s.Memory.Put(ctx, key, data, size, contentType)
+}
+
 func TestConcurrentCompleteIsSafe(t *testing.T) {
 	f := newFixture(t, nil)
 	ctx := context.Background()
 	up := f.upload("u1", "tripmap", "concurrent-key1", photo(t, 200, 100, ""), "image/png")
+	store := &countedWrites{Memory: f.blobs}
+	f.svc.Blobs = store
+	start := make(chan struct{})
 	errs := make(chan error, 4)
 	for i := 0; i < 4; i++ {
 		go func() {
+			<-start
 			_, err := f.svc.CompleteUpload(ctx, "u1", up.File.Ref, "tripmap", "med_c")
 			errs <- err
 		}()
 	}
+	close(start)
 	for i := 0; i < 4; i++ {
 		if err := <-errs; err != nil {
 			t.Fatal(err)
@@ -644,5 +661,8 @@ func TestConcurrentCompleteIsSafe(t *testing.T) {
 	}
 	if f.row(up.File.Ref).State != file.StateReady {
 		t.Fatal("not ready")
+	}
+	if writes := store.writes.Load(); writes != 2 {
+		t.Fatalf("%d canonical writes, want one original and one thumbnail", writes)
 	}
 }

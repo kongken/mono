@@ -54,7 +54,20 @@ func TestValidateRejectsMissingSettings(t *testing.T) {
 
 func TestNamespaceOverridesApply(t *testing.T) {
 	c := exampleConfig(t)
-	c.Namespaces = map[string]NamespaceConfig{"tripmap": {IssueLimitPerHour: 7, DownloadTTL: time.Minute}}
+	err := yaml.Unmarshal([]byte(`namespaces:
+  tripmap:
+    allowed_mime: [image/png]
+    max_side: 1200
+    max_pixels: 900000
+    reencode: false
+    thumbnail: true
+    thumbnail_side: 240
+    issue_limit_per_hour: 7
+    download_ttl: 1m
+`), c)
+	if err != nil {
+		t.Fatal(err)
+	}
 	p, err := c.Policies()
 	if err != nil {
 		t.Fatal(err)
@@ -62,5 +75,9 @@ func TestNamespaceOverridesApply(t *testing.T) {
 	got, ok := p["tripmap"]
 	if !ok || got.IssueLimitPerHour != 7 || got.DownloadTTL != time.Minute {
 		t.Fatalf("tripmap policy: %+v", got)
+	}
+	if got.MaxSide != 1200 || got.MaxPixels != 900000 || got.Reencode || !got.Thumbnail || got.ThumbnailSide != 240 ||
+		len(got.AllowedMIME) != 1 || !got.AllowedMIME["image/png"] || !p["timeline"].Reencode {
+		t.Fatalf("image overrides or namespace isolation: %+v", p)
 	}
 }

@@ -26,6 +26,7 @@ const (
 	MediaService_AuthorizeMediaRead_FullMethodName  = "/timeline.v1.MediaService/AuthorizeMediaRead"
 	MediaService_DeleteMedia_FullMethodName         = "/timeline.v1.MediaService/DeleteMedia"
 	MediaService_IsMediaReady_FullMethodName        = "/timeline.v1.MediaService/IsMediaReady"
+	MediaService_HasMediaClaim_FullMethodName       = "/timeline.v1.MediaService/HasMediaClaim"
 )
 
 // MediaServiceClient is the client API for MediaService service.
@@ -37,7 +38,7 @@ const (
 // keeps the opaque file_ref of each attachment next to the entry it belongs to.
 type MediaServiceClient interface {
 	// ReserveMedia records a pending attachment for an entry the caller owns. file_ref is what the BFF
-	// got from filesrv.PrepareUpload; the BFF aborts that reservation when this call is rejected.
+	// got from filesrv.PrepareUpload; unused reservations expire at filesrv.
 	ReserveMedia(ctx context.Context, in *ReserveMediaRequest, opts ...grpc.CallOption) (*ReserveMediaResponse, error)
 	// GetMediaForComplete returns what the BFF needs to confirm the upload at filesrv. A ready
 	// attachment is returned as it is, so confirming twice is harmless.
@@ -54,6 +55,8 @@ type MediaServiceClient interface {
 	DeleteMedia(ctx context.Context, in *DeleteMediaRequest, opts ...grpc.CallOption) (*DeleteMediaResponse, error)
 	// IsMediaReady lets the BFF settle an upload it could not finish; it reveals nothing but the state.
 	IsMediaReady(ctx context.Context, in *IsMediaReadyRequest, opts ...grpc.CallOption) (*IsMediaReadyResponse, error)
+	// HasMediaClaim includes pending attachments and attachments in the recoverable trash.
+	HasMediaClaim(ctx context.Context, in *HasMediaClaimRequest, opts ...grpc.CallOption) (*HasMediaClaimResponse, error)
 }
 
 type mediaServiceClient struct {
@@ -134,6 +137,16 @@ func (c *mediaServiceClient) IsMediaReady(ctx context.Context, in *IsMediaReadyR
 	return out, nil
 }
 
+func (c *mediaServiceClient) HasMediaClaim(ctx context.Context, in *HasMediaClaimRequest, opts ...grpc.CallOption) (*HasMediaClaimResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(HasMediaClaimResponse)
+	err := c.cc.Invoke(ctx, MediaService_HasMediaClaim_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // MediaServiceServer is the server API for MediaService service.
 // All implementations must embed UnimplementedMediaServiceServer
 // for forward compatibility.
@@ -143,7 +156,7 @@ func (c *mediaServiceClient) IsMediaReady(ctx context.Context, in *IsMediaReadyR
 // keeps the opaque file_ref of each attachment next to the entry it belongs to.
 type MediaServiceServer interface {
 	// ReserveMedia records a pending attachment for an entry the caller owns. file_ref is what the BFF
-	// got from filesrv.PrepareUpload; the BFF aborts that reservation when this call is rejected.
+	// got from filesrv.PrepareUpload; unused reservations expire at filesrv.
 	ReserveMedia(context.Context, *ReserveMediaRequest) (*ReserveMediaResponse, error)
 	// GetMediaForComplete returns what the BFF needs to confirm the upload at filesrv. A ready
 	// attachment is returned as it is, so confirming twice is harmless.
@@ -160,6 +173,8 @@ type MediaServiceServer interface {
 	DeleteMedia(context.Context, *DeleteMediaRequest) (*DeleteMediaResponse, error)
 	// IsMediaReady lets the BFF settle an upload it could not finish; it reveals nothing but the state.
 	IsMediaReady(context.Context, *IsMediaReadyRequest) (*IsMediaReadyResponse, error)
+	// HasMediaClaim includes pending attachments and attachments in the recoverable trash.
+	HasMediaClaim(context.Context, *HasMediaClaimRequest) (*HasMediaClaimResponse, error)
 	mustEmbedUnimplementedMediaServiceServer()
 }
 
@@ -190,6 +205,9 @@ func (UnimplementedMediaServiceServer) DeleteMedia(context.Context, *DeleteMedia
 }
 func (UnimplementedMediaServiceServer) IsMediaReady(context.Context, *IsMediaReadyRequest) (*IsMediaReadyResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method IsMediaReady not implemented")
+}
+func (UnimplementedMediaServiceServer) HasMediaClaim(context.Context, *HasMediaClaimRequest) (*HasMediaClaimResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method HasMediaClaim not implemented")
 }
 func (UnimplementedMediaServiceServer) mustEmbedUnimplementedMediaServiceServer() {}
 func (UnimplementedMediaServiceServer) testEmbeddedByValue()                      {}
@@ -338,6 +356,24 @@ func _MediaService_IsMediaReady_Handler(srv interface{}, ctx context.Context, de
 	return interceptor(ctx, in, info, handler)
 }
 
+func _MediaService_HasMediaClaim_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(HasMediaClaimRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MediaServiceServer).HasMediaClaim(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MediaService_HasMediaClaim_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MediaServiceServer).HasMediaClaim(ctx, req.(*HasMediaClaimRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // MediaService_ServiceDesc is the grpc.ServiceDesc for MediaService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -372,6 +408,10 @@ var MediaService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "IsMediaReady",
 			Handler:    _MediaService_IsMediaReady_Handler,
+		},
+		{
+			MethodName: "HasMediaClaim",
+			Handler:    _MediaService_HasMediaClaim_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

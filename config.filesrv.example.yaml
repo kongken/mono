@@ -25,6 +25,12 @@ storage:
 # (timeline 120), 10 minute upload window, 5 minute download links.
 # namespaces:
 #   tripmap:
+#     allowed_mime: [image/jpeg, image/png, image/webp, application/pdf]
+#     max_side: 8000
+#     max_pixels: 24000000
+#     reencode: true
+#     thumbnail: true
+#     thumbnail_side: 480
 #     issue_limit_per_hour: 60
 #     download_ttl: 5m
 

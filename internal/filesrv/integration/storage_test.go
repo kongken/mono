@@ -165,9 +165,28 @@ func TestFilesrvPresignedRoundTripThroughTheBucket(t *testing.T) {
 		if remaining := time.Until(d.ExpiresAt); remaining <= 0 || remaining > 10*time.Minute {
 			t.Fatalf("expiry %s is outside the short-lived window", remaining)
 		}
-		status, body := get(t, d.URL)
-		if status != 200 || len(body) == 0 || !bytes.HasPrefix(body, []byte{0xff, 0xd8}) {
-			t.Fatalf("signed GET (%d): %d, %d bytes", variant, status, len(body))
+		req, err := http.NewRequestWithContext(f.ctx, http.MethodGet, d.URL, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		origin := os.Getenv("FILESRV_TEST_S3_CORS_ORIGIN")
+		if origin != "" {
+			req.Header.Set("Origin", origin)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if err != nil || resp.StatusCode != http.StatusOK || !bytes.HasPrefix(body, []byte{0xff, 0xd8}) {
+			t.Fatalf("signed GET (%d): %d, %d bytes: %v", variant, resp.StatusCode, len(body), err)
+		}
+		if got := resp.Header.Get("Cache-Control"); got != "no-store" {
+			t.Fatalf("signed GET (%d): Cache-Control = %q", variant, got)
+		}
+		if got := resp.Header.Get("Access-Control-Allow-Origin"); origin != "" && got != origin {
+			t.Fatalf("signed GET (%d): Access-Control-Allow-Origin = %q, want %q", variant, got, origin)
 		}
 	}
 	if _, err = f.svc.IssueDownload(f.ctx, "someone-else", info.Ref, files.VariantOriginal); err == nil {
@@ -192,6 +211,17 @@ func TestFilesrvPresignedRoundTripThroughTheBucket(t *testing.T) {
 	}
 	if status, _ := get(t, original.URL); status != http.StatusNotFound {
 		t.Fatalf("the old signed address still serves the deleted object: %d", status)
+	}
+	staging, err := f.db.FileCleanupObject.Query().Only(f.ctx)
+	if err != nil || staging.ObjectKey != row.UploadKey || !staging.DeleteAfter.After(up.ExpiresAt) {
+		t.Fatalf("expected only the delayed staging cleanup, got %+v: %v", staging, err)
+	}
+	f.svc.SetClock(func() time.Time { return staging.DeleteAfter })
+	if err := f.svc.Drain(f.ctx); err != nil {
+		t.Fatalf("drain expired staging: %v", err)
+	}
+	if _, err := f.blobs.Get(f.ctx, row.UploadKey); err == nil {
+		t.Fatal("staging object survived its expiry")
 	}
 	if n := f.db.FileCleanupObject.Query().CountX(f.ctx); n != 0 {
 		t.Fatalf("%d queue rows left after the drain", n)

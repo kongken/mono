@@ -27,6 +27,7 @@ const (
 	FileService_IssueAuthorizedDownload_FullMethodName = "/filesrv.v1.FileService/IssueAuthorizedDownload"
 	FileService_ReleaseClaim_FullMethodName            = "/filesrv.v1.FileService/ReleaseClaim"
 	FileService_BatchReleaseClaims_FullMethodName      = "/filesrv.v1.FileService/BatchReleaseClaims"
+	FileService_ListClaims_FullMethodName              = "/filesrv.v1.FileService/ListClaims"
 )
 
 // FileServiceClient is the client API for FileService service.
@@ -61,6 +62,8 @@ type FileServiceClient interface {
 	// Releasing an unknown file or claim succeeds, so compensation can retry.
 	ReleaseClaim(ctx context.Context, in *ReleaseClaimRequest, opts ...grpc.CallOption) (*ReleaseClaimResponse, error)
 	BatchReleaseClaims(ctx context.Context, in *BatchReleaseClaimsRequest, opts ...grpc.CallOption) (*BatchReleaseClaimsResponse, error)
+	// ListClaims enumerates a bounded page for BFF reconciliation with business records.
+	ListClaims(ctx context.Context, in *ListClaimsRequest, opts ...grpc.CallOption) (*ListClaimsResponse, error)
 }
 
 type fileServiceClient struct {
@@ -151,6 +154,16 @@ func (c *fileServiceClient) BatchReleaseClaims(ctx context.Context, in *BatchRel
 	return out, nil
 }
 
+func (c *fileServiceClient) ListClaims(ctx context.Context, in *ListClaimsRequest, opts ...grpc.CallOption) (*ListClaimsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListClaimsResponse)
+	err := c.cc.Invoke(ctx, FileService_ListClaims_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // FileServiceServer is the server API for FileService service.
 // All implementations must embed UnimplementedFileServiceServer
 // for forward compatibility.
@@ -183,6 +196,8 @@ type FileServiceServer interface {
 	// Releasing an unknown file or claim succeeds, so compensation can retry.
 	ReleaseClaim(context.Context, *ReleaseClaimRequest) (*ReleaseClaimResponse, error)
 	BatchReleaseClaims(context.Context, *BatchReleaseClaimsRequest) (*BatchReleaseClaimsResponse, error)
+	// ListClaims enumerates a bounded page for BFF reconciliation with business records.
+	ListClaims(context.Context, *ListClaimsRequest) (*ListClaimsResponse, error)
 	mustEmbedUnimplementedFileServiceServer()
 }
 
@@ -216,6 +231,9 @@ func (UnimplementedFileServiceServer) ReleaseClaim(context.Context, *ReleaseClai
 }
 func (UnimplementedFileServiceServer) BatchReleaseClaims(context.Context, *BatchReleaseClaimsRequest) (*BatchReleaseClaimsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method BatchReleaseClaims not implemented")
+}
+func (UnimplementedFileServiceServer) ListClaims(context.Context, *ListClaimsRequest) (*ListClaimsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListClaims not implemented")
 }
 func (UnimplementedFileServiceServer) mustEmbedUnimplementedFileServiceServer() {}
 func (UnimplementedFileServiceServer) testEmbeddedByValue()                     {}
@@ -382,6 +400,24 @@ func _FileService_BatchReleaseClaims_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _FileService_ListClaims_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListClaimsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(FileServiceServer).ListClaims(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: FileService_ListClaims_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(FileServiceServer).ListClaims(ctx, req.(*ListClaimsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // FileService_ServiceDesc is the grpc.ServiceDesc for FileService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -420,6 +456,10 @@ var FileService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "BatchReleaseClaims",
 			Handler:    _FileService_BatchReleaseClaims_Handler,
+		},
+		{
+			MethodName: "ListClaims",
+			Handler:    _FileService_ListClaims_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

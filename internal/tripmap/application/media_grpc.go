@@ -39,3 +39,7 @@ func (m mediaGRPC) AuthorizeMediaRead(ctx context.Context, req *tripmapv1.Author
 func (m mediaGRPC) DeleteMedia(ctx context.Context, req *tripmapv1.DeleteMediaRequest) (*tripmapv1.DeleteMediaResponse, error) {
 	return connectUnary(m.MediaService.DeleteMedia, nil, ctx, req)
 }
+
+func (m mediaGRPC) HasMediaClaim(ctx context.Context, req *tripmapv1.HasMediaClaimRequest) (*tripmapv1.HasMediaClaimResponse, error) {
+	return connectUnary(m.MediaService.HasMediaClaim, nil, ctx, req)
+}

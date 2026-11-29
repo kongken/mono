@@ -50,6 +50,9 @@ const (
 	// MediaServiceDeleteMediaProcedure is the fully-qualified name of the MediaService's DeleteMedia
 	// RPC.
 	MediaServiceDeleteMediaProcedure = "/tripmap.v1.MediaService/DeleteMedia"
+	// MediaServiceHasMediaClaimProcedure is the fully-qualified name of the MediaService's
+	// HasMediaClaim RPC.
+	MediaServiceHasMediaClaimProcedure = "/tripmap.v1.MediaService/HasMediaClaim"
 )
 
 // MediaServiceClient is a client for the tripmap.v1.MediaService service.
@@ -69,6 +72,8 @@ type MediaServiceClient interface {
 	// DeleteMedia closes the attachment. releases are the file claims the BFF must release at filesrv; a replay
 	// returns them again.
 	DeleteMedia(context.Context, *connect.Request[v1.DeleteMediaRequest]) (*connect.Response[v1.DeleteMediaResponse], error)
+	// HasMediaClaim reports whether the exact file reference still belongs to a non-deleting attachment.
+	HasMediaClaim(context.Context, *connect.Request[v1.HasMediaClaimRequest]) (*connect.Response[v1.HasMediaClaimResponse], error)
 }
 
 // NewMediaServiceClient constructs a client for the tripmap.v1.MediaService service. By default, it
@@ -118,6 +123,12 @@ func NewMediaServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(mediaServiceMethods.ByName("DeleteMedia")),
 			connect.WithClientOptions(opts...),
 		),
+		hasMediaClaim: connect.NewClient[v1.HasMediaClaimRequest, v1.HasMediaClaimResponse](
+			httpClient,
+			baseURL+MediaServiceHasMediaClaimProcedure,
+			connect.WithSchema(mediaServiceMethods.ByName("HasMediaClaim")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -129,6 +140,7 @@ type mediaServiceClient struct {
 	listMedia           *connect.Client[v1.ListMediaRequest, v1.ListMediaResponse]
 	authorizeMediaRead  *connect.Client[v1.AuthorizeMediaReadRequest, v1.AuthorizeMediaReadResponse]
 	deleteMedia         *connect.Client[v1.DeleteMediaRequest, v1.DeleteMediaResponse]
+	hasMediaClaim       *connect.Client[v1.HasMediaClaimRequest, v1.HasMediaClaimResponse]
 }
 
 // ReserveMedia calls tripmap.v1.MediaService.ReserveMedia.
@@ -161,6 +173,11 @@ func (c *mediaServiceClient) DeleteMedia(ctx context.Context, req *connect.Reque
 	return c.deleteMedia.CallUnary(ctx, req)
 }
 
+// HasMediaClaim calls tripmap.v1.MediaService.HasMediaClaim.
+func (c *mediaServiceClient) HasMediaClaim(ctx context.Context, req *connect.Request[v1.HasMediaClaimRequest]) (*connect.Response[v1.HasMediaClaimResponse], error) {
+	return c.hasMediaClaim.CallUnary(ctx, req)
+}
+
 // MediaServiceHandler is an implementation of the tripmap.v1.MediaService service.
 type MediaServiceHandler interface {
 	// ReserveMedia records a pending attachment for an upload the BFF has reserved at filesrv. Exact replays of
@@ -178,6 +195,8 @@ type MediaServiceHandler interface {
 	// DeleteMedia closes the attachment. releases are the file claims the BFF must release at filesrv; a replay
 	// returns them again.
 	DeleteMedia(context.Context, *connect.Request[v1.DeleteMediaRequest]) (*connect.Response[v1.DeleteMediaResponse], error)
+	// HasMediaClaim reports whether the exact file reference still belongs to a non-deleting attachment.
+	HasMediaClaim(context.Context, *connect.Request[v1.HasMediaClaimRequest]) (*connect.Response[v1.HasMediaClaimResponse], error)
 }
 
 // NewMediaServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -223,6 +242,12 @@ func NewMediaServiceHandler(svc MediaServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(mediaServiceMethods.ByName("DeleteMedia")),
 		connect.WithHandlerOptions(opts...),
 	)
+	mediaServiceHasMediaClaimHandler := connect.NewUnaryHandler(
+		MediaServiceHasMediaClaimProcedure,
+		svc.HasMediaClaim,
+		connect.WithSchema(mediaServiceMethods.ByName("HasMediaClaim")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/tripmap.v1.MediaService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MediaServiceReserveMediaProcedure:
@@ -237,6 +262,8 @@ func NewMediaServiceHandler(svc MediaServiceHandler, opts ...connect.HandlerOpti
 			mediaServiceAuthorizeMediaReadHandler.ServeHTTP(w, r)
 		case MediaServiceDeleteMediaProcedure:
 			mediaServiceDeleteMediaHandler.ServeHTTP(w, r)
+		case MediaServiceHasMediaClaimProcedure:
+			mediaServiceHasMediaClaimHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -268,4 +295,8 @@ func (UnimplementedMediaServiceHandler) AuthorizeMediaRead(context.Context, *con
 
 func (UnimplementedMediaServiceHandler) DeleteMedia(context.Context, *connect.Request[v1.DeleteMediaRequest]) (*connect.Response[v1.DeleteMediaResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tripmap.v1.MediaService.DeleteMedia is not implemented"))
+}
+
+func (UnimplementedMediaServiceHandler) HasMediaClaim(context.Context, *connect.Request[v1.HasMediaClaimRequest]) (*connect.Response[v1.HasMediaClaimResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("tripmap.v1.MediaService.HasMediaClaim is not implemented"))
 }

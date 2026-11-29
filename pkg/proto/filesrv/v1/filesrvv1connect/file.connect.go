@@ -55,6 +55,8 @@ const (
 	// FileServiceBatchReleaseClaimsProcedure is the fully-qualified name of the FileService's
 	// BatchReleaseClaims RPC.
 	FileServiceBatchReleaseClaimsProcedure = "/filesrv.v1.FileService/BatchReleaseClaims"
+	// FileServiceListClaimsProcedure is the fully-qualified name of the FileService's ListClaims RPC.
+	FileServiceListClaimsProcedure = "/filesrv.v1.FileService/ListClaims"
 )
 
 // FileServiceClient is a client for the filesrv.v1.FileService service.
@@ -79,6 +81,8 @@ type FileServiceClient interface {
 	// Releasing an unknown file or claim succeeds, so compensation can retry.
 	ReleaseClaim(context.Context, *connect.Request[v1.ReleaseClaimRequest]) (*connect.Response[v1.ReleaseClaimResponse], error)
 	BatchReleaseClaims(context.Context, *connect.Request[v1.BatchReleaseClaimsRequest]) (*connect.Response[v1.BatchReleaseClaimsResponse], error)
+	// ListClaims enumerates a bounded page for BFF reconciliation with business records.
+	ListClaims(context.Context, *connect.Request[v1.ListClaimsRequest]) (*connect.Response[v1.ListClaimsResponse], error)
 }
 
 // NewFileServiceClient constructs a client for the filesrv.v1.FileService service. By default, it
@@ -140,6 +144,12 @@ func NewFileServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(fileServiceMethods.ByName("BatchReleaseClaims")),
 			connect.WithClientOptions(opts...),
 		),
+		listClaims: connect.NewClient[v1.ListClaimsRequest, v1.ListClaimsResponse](
+			httpClient,
+			baseURL+FileServiceListClaimsProcedure,
+			connect.WithSchema(fileServiceMethods.ByName("ListClaims")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -153,6 +163,7 @@ type fileServiceClient struct {
 	issueAuthorizedDownload *connect.Client[v1.IssueAuthorizedDownloadRequest, v1.IssueDownloadURLResponse]
 	releaseClaim            *connect.Client[v1.ReleaseClaimRequest, v1.ReleaseClaimResponse]
 	batchReleaseClaims      *connect.Client[v1.BatchReleaseClaimsRequest, v1.BatchReleaseClaimsResponse]
+	listClaims              *connect.Client[v1.ListClaimsRequest, v1.ListClaimsResponse]
 }
 
 // PrepareUpload calls filesrv.v1.FileService.PrepareUpload.
@@ -195,6 +206,11 @@ func (c *fileServiceClient) BatchReleaseClaims(ctx context.Context, req *connect
 	return c.batchReleaseClaims.CallUnary(ctx, req)
 }
 
+// ListClaims calls filesrv.v1.FileService.ListClaims.
+func (c *fileServiceClient) ListClaims(ctx context.Context, req *connect.Request[v1.ListClaimsRequest]) (*connect.Response[v1.ListClaimsResponse], error) {
+	return c.listClaims.CallUnary(ctx, req)
+}
+
 // FileServiceHandler is an implementation of the filesrv.v1.FileService service.
 type FileServiceHandler interface {
 	// PrepareUpload reserves a file for the caller and returns a presigned PUT.
@@ -217,6 +233,8 @@ type FileServiceHandler interface {
 	// Releasing an unknown file or claim succeeds, so compensation can retry.
 	ReleaseClaim(context.Context, *connect.Request[v1.ReleaseClaimRequest]) (*connect.Response[v1.ReleaseClaimResponse], error)
 	BatchReleaseClaims(context.Context, *connect.Request[v1.BatchReleaseClaimsRequest]) (*connect.Response[v1.BatchReleaseClaimsResponse], error)
+	// ListClaims enumerates a bounded page for BFF reconciliation with business records.
+	ListClaims(context.Context, *connect.Request[v1.ListClaimsRequest]) (*connect.Response[v1.ListClaimsResponse], error)
 }
 
 // NewFileServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -274,6 +292,12 @@ func NewFileServiceHandler(svc FileServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(fileServiceMethods.ByName("BatchReleaseClaims")),
 		connect.WithHandlerOptions(opts...),
 	)
+	fileServiceListClaimsHandler := connect.NewUnaryHandler(
+		FileServiceListClaimsProcedure,
+		svc.ListClaims,
+		connect.WithSchema(fileServiceMethods.ByName("ListClaims")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/filesrv.v1.FileService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case FileServicePrepareUploadProcedure:
@@ -292,6 +316,8 @@ func NewFileServiceHandler(svc FileServiceHandler, opts ...connect.HandlerOption
 			fileServiceReleaseClaimHandler.ServeHTTP(w, r)
 		case FileServiceBatchReleaseClaimsProcedure:
 			fileServiceBatchReleaseClaimsHandler.ServeHTTP(w, r)
+		case FileServiceListClaimsProcedure:
+			fileServiceListClaimsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -331,4 +357,8 @@ func (UnimplementedFileServiceHandler) ReleaseClaim(context.Context, *connect.Re
 
 func (UnimplementedFileServiceHandler) BatchReleaseClaims(context.Context, *connect.Request[v1.BatchReleaseClaimsRequest]) (*connect.Response[v1.BatchReleaseClaimsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("filesrv.v1.FileService.BatchReleaseClaims is not implemented"))
+}
+
+func (UnimplementedFileServiceHandler) ListClaims(context.Context, *connect.Request[v1.ListClaimsRequest]) (*connect.Response[v1.ListClaimsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("filesrv.v1.FileService.ListClaims is not implemented"))
 }

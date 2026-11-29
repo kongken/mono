@@ -69,25 +69,28 @@ func Process(data []byte, mime string, l Limits) (*Result, error) {
 		(l.MaxPixels > 0 && int64(cfg.Width)*int64(cfg.Height) > l.MaxPixels) {
 		return nil, fmt.Errorf("%w: invalid image type or dimensions", ErrInvalid)
 	}
-	if !l.Reencode {
-		return &Result{Full: data, ContentType: mime, Width: cfg.Width, Height: cfg.Height}, nil
-	}
 	im, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
 		return nil, fmt.Errorf("%w: corrupt image", ErrInvalid)
+	}
+	out := &Result{Full: data, ContentType: mime, Width: cfg.Width, Height: cfg.Height}
+	if !l.Reencode && !l.Thumbnail {
+		return out, nil
 	}
 	// Flatten transparency onto white, then discard all source metadata.
 	flat := image.NewRGBA(image.Rect(0, 0, cfg.Width, cfg.Height))
 	draw.Draw(flat, flat.Bounds(), image.NewUniform(color.White), image.Point{}, draw.Src)
 	draw.Draw(flat, flat.Bounds(), im, im.Bounds().Min, draw.Over)
-	var encoded bytes.Buffer
-	if err = jpeg.Encode(&encoded, flat, &jpeg.Options{Quality: 90}); err != nil {
-		return nil, err
+	if l.Reencode {
+		var encoded bytes.Buffer
+		if err = jpeg.Encode(&encoded, flat, &jpeg.Options{Quality: 90}); err != nil {
+			return nil, err
+		}
+		if int64(encoded.Len()) > l.MaxBytes {
+			return nil, fmt.Errorf("%w: normalized image exceeds the size limit", ErrInvalid)
+		}
+		out.Full, out.ContentType, out.Reencoded = encoded.Bytes(), "image/jpeg", true
 	}
-	if int64(encoded.Len()) > l.MaxBytes {
-		return nil, fmt.Errorf("%w: normalized image exceeds the size limit", ErrInvalid)
-	}
-	out := &Result{Full: encoded.Bytes(), ContentType: "image/jpeg", Reencoded: true, Width: cfg.Width, Height: cfg.Height}
 	if l.Thumbnail {
 		side := l.ThumbnailSide
 		if side <= 0 {
