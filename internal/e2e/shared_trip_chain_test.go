@@ -1,18 +1,15 @@
 package e2e_test
 
 import (
-	"bytes"
 	"context"
 	"testing"
 
 	"connectrpc.com/connect"
-	"github.com/google/uuid"
 	bfftripmapv1 "github.com/kongken/mono/pkg/proto/bff/tripmap/v1"
 )
 
 func TestChainSharedTripViewerWriteDeniedAndSharedMedia(t *testing.T) {
-	blobs := newChainMediaBlobs()
-	h := NewChainHarness(t, blobs)
+	h := NewChainHarness(t)
 	ctx := context.Background()
 
 	owner := h.FreshBrowser()
@@ -107,13 +104,30 @@ func TestChainSharedTripViewerWriteDeniedAndSharedMedia(t *testing.T) {
 		t.Fatalf("viewer sync upsert_trip: %v", err)
 	}
 
-	ownerMedia := uploadChainTripPhoto(t, ctx, h, blobs, owner, "330100", "t-shared")
+	upload := h.UploadPhoto(owner, "330100", "t-shared", true)
+	ownerMedia := upload.MediaID
 	list, err := viewer.ListSharedTripMedia(ctx, stID)
 	if err != nil || len(list.GetMedia()) != 1 {
 		t.Fatalf("viewer list shared media: %+v err=%v", list, err)
 	}
-	if _, err = viewer.ReadSharedTripMedia(ctx, stID, ownerMedia, true); err != nil {
-		t.Fatalf("viewer read shared media: %v", err)
+	// A member reads the photo through a short-lived signed address (the original and the thumbnail),
+	// never through the BFF's own bytes.
+	for _, thumb := range []bool{false, true} {
+		read, err := viewer.ReadSharedTripMedia(ctx, stID, ownerMedia, thumb)
+		if err != nil || read.GetUrl() == "" || read.GetExpiresAt() == nil {
+			t.Fatalf("viewer read shared media (thumbnail=%v): %+v %v", thumb, read, err)
+		}
+		if data, status := h.FetchSigned(read.GetUrl()); status != 200 || len(data) == 0 {
+			t.Fatalf("signed address (thumbnail=%v): %d, %d bytes", thumb, status, len(data))
+		}
+	}
+	// Someone outside the shared trip gets nothing, not even for a known media ID.
+	stranger := h.FreshBrowser()
+	if _, err = stranger.Register(ctx, "st_stranger", "password1", "Stranger"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = stranger.ReadSharedTripMedia(ctx, stID, ownerMedia, false); err == nil {
+		t.Fatal("a stranger read a shared trip's photo")
 	}
 
 	csrfO := owner.refreshCSRF(ctx)
@@ -167,28 +181,6 @@ func findFriendship(t *testing.T, ctx context.Context, b *Browser, friendUserID 
 	}
 	t.Fatalf("friendship not found for %s", friendUserID)
 	return ""
-}
-
-func uploadChainTripPhoto(t *testing.T, ctx context.Context, h *ChainHarness, blobs *chainMediaBlobs, b *Browser, region, tripID string) string {
-	t.Helper()
-	data := photoPNG(t)
-	uploadID := uuid.NewString()
-	prep, err := b.PrepareUpload(ctx, &bfftripmapv1.PrepareUploadRequest{
-		RegionCode: region, TripId: tripID, Filename: "shot.png", ContentType: "image/png",
-		SizeBytes: int64(len(data)), UploadId: uploadID,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	id := prep.GetMedia().GetId()
-	m := h.TripmapDB.MediaObject.GetX(ctx, id)
-	if err = blobs.Put(ctx, m.UploadKey, bytes.NewReader(data), int64(len(data)), "image/png"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err = b.CompleteUpload(ctx, id); err != nil {
-		t.Fatal(err)
-	}
-	return id
 }
 
 func (b *Browser) InviteSharedTrip(ctx context.Context, region, tripID, friendUserID, role string) (*bfftripmapv1.SharedTripInfo, error) {

@@ -135,6 +135,7 @@ func TestChainRecoveryAfterTheStartResponseIsLost(t *testing.T) {
 	if err != nil || d.GetState() != completedState {
 		t.Fatalf("retry: %v %v", d, err)
 	}
+	s.settle()
 	if s.hasObject(aKey) {
 		t.Fatal("media survived")
 	}
@@ -226,6 +227,7 @@ func TestChainRecoverySurvivesAnotherAccountAndCompletionLeavesItSignedIn(t *tes
 	if err != nil || d.GetState() != completedState {
 		t.Fatalf("final retry: %v %v", d, err)
 	}
+	s.settle()
 	if s.hasObject(aKey) {
 		t.Fatal("media survived")
 	}
@@ -477,6 +479,7 @@ func TestChainRecoveryCookieShowsTheResultAfterARestart(t *testing.T) {
 	if n, err := restarted.RunDeletionsOnce(ctx); err != nil || n != 1 {
 		t.Fatalf("runner after the restart: %d %v", n, err)
 	}
+	s.settle()
 	if s.hasObject(aKey) {
 		t.Fatal("media survived")
 	}
@@ -636,6 +639,7 @@ func TestChainLateStatusAnswerCannotTakeTheRecoveryCredentialAway(t *testing.T) 
 	if d, err := a.RetryAccountDeletion(ctx); err != nil || d.GetState() != completedState {
 		t.Fatalf("retry: %v %v", d, err)
 	}
+	s.settle()
 	if s.hasObject(aKey) {
 		t.Fatal("media survived")
 	}
@@ -829,6 +833,7 @@ func TestChainLegacyFixedNameRecoveryCookieIsAdoptedAndRetired(t *testing.T) {
 		if d, err := x.b.RetryAccountDeletion(ctx); err != nil || d.GetState() != completedState {
 			t.Fatalf("retry: %v %v", d, err)
 		}
+		s.settle()
 		if s.hasObject(x.key) {
 			t.Fatal("media survived")
 		}

@@ -1,7 +1,6 @@
 package e2e_test
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -9,11 +8,13 @@ import (
 	"slices"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	bffconfig "github.com/kongken/mono/internal/bff/config"
 	"github.com/kongken/mono/internal/bff/ent/accountdeletion"
 	"github.com/kongken/mono/internal/bff/ent/schema"
+	filesrvfiles "github.com/kongken/mono/internal/filesrv/files"
 	"github.com/kongken/mono/internal/metro/ent/riderline"
 	"github.com/kongken/mono/internal/platform/blobstore"
 	"github.com/kongken/mono/internal/tripmap/ent/cityvisit"
@@ -27,8 +28,17 @@ import (
 
 // flakyBlobs wraps an object store so that deleting can be made to fail, as an S3 outage would.
 type flakyBlobs struct {
-	blobstore.Store
+	filesrvfiles.Store
 	failDelete atomic.Bool
+}
+
+// The signers are the wrapped store's own: the file service type-asserts them.
+func (f *flakyBlobs) SignUpload(ctx context.Context, key string, size int64, mime string, ttl time.Duration) (string, map[string]string, error) {
+	return f.Store.(blobstore.UploadSigner).SignUpload(ctx, key, size, mime, ttl)
+}
+
+func (f *flakyBlobs) SignDownload(ctx context.Context, key string, ttl time.Duration) (string, error) {
+	return f.Store.(blobstore.DownloadSigner).SignDownload(ctx, key, ttl)
 }
 
 func (f *flakyBlobs) Delete(ctx context.Context, key string) error {
@@ -39,21 +49,22 @@ func (f *flakyBlobs) Delete(ctx context.Context, key string) error {
 }
 
 // closeAccountStack is the product chain the OzID "close account" page works on: tripmap
-// with media in an object store and metro, the metro cleanup failing while `failMetro` is set
+// with media in the file service's object store and metro, the metro cleanup failing while `failMetro` is set
 // and the object store's deletes failing while `store.failDelete` is set.
 type closeAccountStack struct {
 	*ChainHarness
 	store     *flakyBlobs
 	failMetro *atomic.Bool
+	uploads   map[string]Upload
 }
 
 // newCloseAccountStack runs on an in-memory object store.
 func newCloseAccountStack(t *testing.T, extras ...any) *closeAccountStack {
 	t.Helper()
-	return newCloseAccountStackOn(t, newChainMediaBlobs(), extras...)
+	return newCloseAccountStackOn(t, blobstore.NewMemory(), extras...)
 }
 
-func newCloseAccountStackOn(t *testing.T, store blobstore.Store, extras ...any) *closeAccountStack {
+func newCloseAccountStackOn(t *testing.T, store filesrvfiles.Store, extras ...any) *closeAccountStack {
 	t.Helper()
 	failMetro := &atomic.Bool{}
 	inject := func(ctx context.Context, req any, info *grpc.UnaryServerInfo, next grpc.UnaryHandler) (any, error) {
@@ -63,17 +74,16 @@ func newCloseAccountStackOn(t *testing.T, store blobstore.Store, extras ...any) 
 		return next(ctx, req)
 	}
 	flaky := &flakyBlobs{Store: store}
-	h := NewChainHarness(t, append([]any{ChainMetro{}, ChainMetroUnary{inject}, blobstore.Store(flaky)}, extras...)...)
+	h := NewChainHarness(t, append([]any{ChainMetro{}, ChainMetroUnary{inject}, filesrvfiles.Store(flaky)}, extras...)...)
 	ctx := context.Background()
 	sh := h.MetroDB.City.Create().SetSlug("shanghai").SetName("上海").SaveX(ctx)
 	h.MetroDB.Line.Create().SetCode("sh-1").SetCityID(sh.ID).SetName("1号线").SetColor("#E4002B").SaveX(ctx)
-	return &closeAccountStack{ChainHarness: h, store: flaky, failMetro: failMetro}
+	return &closeAccountStack{ChainHarness: h, store: flaky, failMetro: failMetro, uploads: map[string]Upload{}}
 }
 
-func thumbOf(key string) string { return key + ".thumb" }
-
-// account registers a user with a tripmap visit, a photo and its thumbnail (rows and objects) and a
-// metro ride. The object keys are unique to the user.
+// account registers a user with a tripmap visit, a completed photo (a Tripmap row, a filesrv file and its
+// objects, made through the whole chain) and a metro ride. The third value is the photo's file reference,
+// the handle of hasObject and hasAllObjects.
 func (s *closeAccountStack) account(subject string) (*Browser, string, string) {
 	s.T.Helper()
 	ctx := context.Background()
@@ -82,31 +92,32 @@ func (s *closeAccountStack) account(subject string) (*Browser, string, string) {
 	if err != nil {
 		s.T.Fatal(err)
 	}
-	key := "owned/" + subject + "/photo.jpg"
-	for _, k := range []string{key, thumbOf(key)} {
-		if err = s.store.Put(ctx, k, bytes.NewReader([]byte("jpeg")), 4, "image/jpeg"); err != nil {
-			s.T.Fatal(err)
-		}
-	}
-	s.TripmapDB.MediaObject.Create().SetUserID(id).SetPublicRef("med_" + subject).SetEntryPublicRef("ent_" + subject).SetRevision(1).SetObjectKey(key).SetThumbnailKey(thumbOf(key)).SetContentType("image/jpeg").SetSizeBytes(4).ExecX(ctx)
 	s.TripmapDB.CityVisit.Create().SetUserID(id).SetRegionCode("330100").SetRegionName("杭州市").SetProvinceCode("330000").SetColor("#4b937d").ExecX(ctx)
+	up := s.UploadPhoto(b, "330100", "", true)
+	s.uploads[up.FileRef] = up
 	if _, err = b.MetroRider.MarkLine(ctx, riderWrite(b, &bffmetrov1.MarkLineRequest{LineCode: "sh-1"})); err != nil {
 		s.T.Fatal(err)
 	}
-	return b, id, key
+	return b, id, up.FileRef
 }
 
-func (s *closeAccountStack) hasObject(key string) bool {
+// settle runs filesrv's cleanup queue once, as its maintenance tick would: deleting an account removes
+// its files at once and leaves the objects to the queue.
+func (s *closeAccountStack) settle() {
 	s.T.Helper()
-	r, err := s.store.Get(context.Background(), key)
-	if err == nil {
-		_ = r.Close()
-		return true
-	}
-	if !errors.Is(err, blobstore.ErrNotFound) {
-		s.T.Fatalf("get %s: %v", key, err)
-	}
-	return false
+	_ = s.Filesrv.Files().Drain(context.Background())
+}
+
+// hasObject reports whether any object of the photo (the original or its thumbnail) is in the store;
+// hasAllObjects whether all of them are.
+func (s *closeAccountStack) hasObject(ref string) bool {
+	s.T.Helper()
+	return s.AnyPresent(s.uploads[ref].Live)
+}
+
+func (s *closeAccountStack) hasAllObjects(ref string) bool {
+	s.T.Helper()
+	return s.AllPresent(s.uploads[ref].Live)
 }
 
 // A restart with a changed configuration never skips a product of a deletion that began: the
@@ -124,7 +135,8 @@ func TestChainCloseAccountRestartAndConfigChangeNeverSkipAProduct(t *testing.T) 
 		t.Fatalf("a failing product must fail the deletion: %v", err)
 	}
 	// Tripmap, first in the list, is cleaned with its media; metro is not.
-	if s.hasObject(aKey) || s.hasObject(thumbOf(aKey)) {
+	s.settle()
+	if s.hasObject(aKey) {
 		t.Fatal("the media of the first product survived its cleanup")
 	}
 	if wf := s.workflowOf(ctx, aID); wf.Stage != schema.DeletionStageCleanup || !slices.Equal(wf.Products, []string{"tripmap", "metro", "filesrv"}) || !slices.Equal(wf.Completed, []string{"tripmap", "filesrv"}) {
@@ -180,8 +192,9 @@ func TestChainCloseAccountRestartAndConfigChangeNeverSkipAProduct(t *testing.T) 
 	if n := s.TripmapDB.CityVisit.Query().CountX(ctx); n != 1 {
 		t.Fatalf("%d tripmap visits left, want only B's", n)
 	}
-	if n := s.TripmapDB.MediaObject.Query().CountX(ctx); n != 1 || !s.hasObject(bKey) || !s.hasObject(thumbOf(bKey)) || s.hasObject(aKey) || s.hasObject(thumbOf(aKey)) {
-		t.Fatalf("media: %d rows, B's objects %v/%v, A's objects %v/%v", n, s.hasObject(bKey), s.hasObject(thumbOf(bKey)), s.hasObject(aKey), s.hasObject(thumbOf(aKey)))
+	s.settle()
+	if n := s.TripmapDB.MediaObject.Query().CountX(ctx); n != 1 || !s.hasAllObjects(bKey) || s.hasObject(aKey) {
+		t.Fatalf("media: %d rows, B's objects %v, A's objects %v", n, s.hasAllObjects(bKey), s.hasObject(aKey))
 	}
 }
 
@@ -239,6 +252,7 @@ func TestChainCloseAccountKeepsTheRecoveryCookieWhilePending(t *testing.T) {
 	if a.RecoveryCookie() != "" {
 		t.Fatal("the finished deletion did not clear the recovery Cookie")
 	}
+	s.settle()
 	if s.hasObject(aKey) {
 		t.Fatal("media survived the deletion")
 	}
@@ -268,7 +282,7 @@ func TestChainCloseAccountRefusesAPlatformAdministrator(t *testing.T) {
 // closeAccountSeed is what the browser scenario seeded for one isolated test account.
 type closeAccountSeed struct {
 	ID  string
-	Key string
+	Key string // the photo's file reference
 }
 
 // control is the browser scenario's window into the stack behind the front: it reports what is
@@ -304,6 +318,7 @@ func (s *closeAccountStack) control(seeds map[string]closeAccountSeed) http.Hand
 			return
 		}
 		ctx := r.Context()
+		s.settle() // the harness's stand-in for filesrv's maintenance tick
 		stage := "none"
 		if wf, err := s.BFFDB.AccountDeletion.Query().Where(accountdeletion.UserID(seed.ID)).Only(ctx); err == nil {
 			stage = wf.Stage
@@ -311,7 +326,7 @@ func (s *closeAccountStack) control(seeds map[string]closeAccountSeed) http.Hand
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"mediaRows": s.TripmapDB.MediaObject.Query().Where(mediaobject.UserID(seed.ID)).CountX(ctx),
-			"object":    s.hasObject(seed.Key) || s.hasObject(thumbOf(seed.Key)),
+			"object":    s.hasObject(seed.Key),
 			"visits":    s.TripmapDB.CityVisit.Query().Where(cityvisit.UserID(seed.ID)).CountX(ctx),
 			"metroRows": s.MetroDB.RiderLine.Query().Where(riderline.UserID(seed.ID)).CountX(ctx),
 			"workflow":  stage,
@@ -320,79 +335,78 @@ func (s *closeAccountStack) control(seeds map[string]closeAccountSeed) http.Hand
 	return mux
 }
 
-// The same recovery with the object store failing, through the real S3 of TRIPMAP_TEST_S3_* when
-// it is configured (CI's Backend job, where E2E_REQUIRE_REAL_S3=1 makes a missing configuration a
-// failure) and an in-memory store otherwise: an S3 outage keeps the
-// deletion open with the media still there, a restart of the BFF keeps holding it, and once the
-// store is back the background runner finishes it with every object of the account gone and
-// another user's objects untouched. The object keys are unique to the two accounts.
+// An object store outage cannot hold an account deletion or lose an object: through the real S3 of
+// FILESRV_TEST_S3_* when it is configured (CI's Backend job, where E2E_REQUIRE_REAL_S3=1 makes a
+// missing configuration a failure) and an in-memory store otherwise, the deletion completes at once
+// (filesrv's rows go in one transaction), the objects stay in filesrv's durable cleanup queue while the
+// store refuses the deletes, and once the store is back the queue removes every object of the account
+// and leaves another user's alone. The deleted account has no file left that anything could read.
 func TestChainCloseAccountRecoversFromAnObjectStoreOutage(t *testing.T) {
 	store := objectStoreForChain(t)
-	// Registered before anything is written, so a failure half-way still removes every object this
-	// test may have made (the keys are fixed by the account names; deleting a missing one is fine).
-	t.Cleanup(func() {
-		for _, subject := range []string{"s3out_a", "s3out_b"} {
-			key := "owned/" + subject + "/photo.jpg"
-			for _, k := range []string{key, thumbOf(key)} {
-				_ = store.Delete(context.Background(), k)
-			}
-		}
-	})
 	s := newCloseAccountStackOn(t, store)
 	ctx := context.Background()
 	a, aID, aKey := s.account("s3out_a")
 	_, _, bKey := s.account("s3out_b")
-	for _, k := range []string{aKey, thumbOf(aKey), bKey, thumbOf(bKey)} {
-		if !s.hasObject(k) {
-			t.Fatalf("object %s is missing before the deletion", k)
+	// Every object this test made goes away with it, whatever the outcome (deleting a missing one is fine).
+	t.Cleanup(func() {
+		for _, up := range s.uploads {
+			for _, k := range up.All {
+				_ = store.Delete(context.Background(), k)
+			}
 		}
+	})
+	if !s.hasAllObjects(aKey) || !s.hasAllObjects(bKey) {
+		t.Fatal("objects are missing before the deletion")
 	}
 
 	s.store.failDelete.Store(true)
-	if err := a.DeleteAccount(ctx, &bffv1.DeleteAccountRequest{Confirmation: "DELETE", MutationId: "s3out-1"}); connect.CodeOf(err) != connect.CodeUnavailable {
-		t.Fatalf("an object store outage must keep the deletion open: %v", err)
+	if err := a.DeleteAccount(ctx, &bffv1.DeleteAccountRequest{Confirmation: "DELETE", MutationId: "s3out-1"}); err != nil {
+		t.Fatalf("an object store outage must not hold the deletion: %v", err)
 	}
-	if !s.hasObject(aKey) || !s.hasObject(thumbOf(aKey)) {
-		t.Fatal("objects vanished although the store refused the deletes")
+	if wf := s.workflowOf(ctx, aID); wf.Stage != schema.DeletionStageDone {
+		t.Fatalf("workflow during the outage: %+v", wf)
 	}
 	if _, err := a.Me(ctx); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("the account stayed open: %v", err)
 	}
-	if wf := s.workflowOf(ctx, aID); wf.Stage != schema.DeletionStageCleanup || wf.LastError == "" {
-		t.Fatalf("workflow during the outage: %+v", wf)
+	if n := s.FilesDB.File.Query().CountX(ctx); n != 1 || s.TripmapDB.MediaObject.Query().CountX(ctx) != 1 {
+		t.Fatalf("%d files, %d media rows: only the other user's may be left", n, s.TripmapDB.MediaObject.Query().CountX(ctx))
 	}
-
-	// A restarted BFF keeps trying and keeps holding it while the outage lasts.
-	s.dueNow(ctx)
-	restarted := s.RestartBFF(nil)
-	if _, err := restarted.RunDeletionsOnce(ctx); err != nil {
-		t.Fatal(err)
+	// The queue holds the objects, and a pass during the outage fails without losing any of them.
+	queued := s.FilesDB.FileCleanupObject.Query().CountX(ctx)
+	if queued == 0 {
+		t.Fatal("nothing is queued for the account's objects")
 	}
-	if wf := s.workflowOf(ctx, aID); wf.Stage != schema.DeletionStageCleanup {
-		t.Fatalf("workflow after a restart during the outage: %+v", wf)
+	if err := s.Filesrv.Files().Drain(ctx); err == nil {
+		t.Fatal("a drain against a failing store reported success")
 	}
-	if !s.hasObject(aKey) {
-		t.Fatal("the media went away during the outage")
+	if !s.hasAllObjects(aKey) || s.FilesDB.FileCleanupObject.Query().CountX(ctx) != queued {
+		t.Fatal("the outage lost an object or its queue row")
 	}
 
 	s.store.failDelete.Store(false)
-	s.dueNow(ctx)
-	if n, err := restarted.RunDeletionsOnce(ctx); err != nil || n != 1 {
-		t.Fatalf("runner after the outage: %d %v", n, err)
+	s.dueFiles(ctx)
+	if err := s.Filesrv.Files().Drain(ctx); err != nil {
+		t.Fatalf("drain after the outage: %v", err)
 	}
-	if wf := s.workflowOf(ctx, aID); wf.Stage != schema.DeletionStageDone {
-		t.Fatalf("workflow after the outage: %+v", wf)
+	if s.hasObject(aKey) {
+		t.Fatal("an object of the deleted account is still in the store")
+	}
+	if !s.hasAllObjects(bKey) {
+		t.Fatal("an object of another account was deleted")
+	}
+	if n := s.FilesDB.FileCleanupObject.Query().CountX(ctx); n != 0 {
+		t.Fatalf("%d queue rows left after the drain", n)
 	}
 	if d, err := a.GetAccountDeletion(ctx); err != nil || d.GetState() != bffv1.AccountDeletionState_ACCOUNT_DELETION_STATE_COMPLETED {
 		t.Fatalf("receipt: %v %v", d, err)
 	}
-	if s.hasObject(aKey) || s.hasObject(thumbOf(aKey)) {
-		t.Fatal("an object of the deleted account is still in the store")
-	}
-	if !s.hasObject(bKey) || !s.hasObject(thumbOf(bKey)) {
-		t.Fatal("an object of another account was deleted")
-	}
-	if n := s.TripmapDB.MediaObject.Query().CountX(ctx); n != 1 {
-		t.Fatalf("%d media rows left, want only the other user's", n)
+}
+
+// dueFiles makes every queued object due now, as if the backoff of a failed delete had passed.
+func (h *ChainHarness) dueFiles(ctx context.Context) {
+	h.T.Helper()
+	if _, err := h.FilesDB.FileCleanupObject.Update().SetDeleteAfter(time.Now().UTC().Add(-time.Second)).Save(ctx); err != nil {
+		h.T.Fatal(err)
 	}
 }

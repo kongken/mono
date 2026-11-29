@@ -48,6 +48,13 @@ type Handlers struct {
 	resources atomic.Pointer[Resources]
 	grpc      atomic.Pointer[grpcx.Server]
 	stopMaint atomic.Pointer[context.CancelFunc]
+	// grpcUnaryExtra run after authentication; tests inject faults with them.
+	grpcUnaryExtra []grpc.UnaryServerInterceptor
+}
+
+// SetGRPCTestUnaryInterceptors adds server interceptors behind the authentication one; tests only.
+func (h *Handlers) SetGRPCTestUnaryInterceptors(in ...grpc.UnaryServerInterceptor) {
+	h.grpcUnaryExtra = append(h.grpcUnaryExtra, in...)
 }
 
 func New(cfg *config.AppConfig) *Handlers { return &Handlers{cfg: cfg} }
@@ -130,7 +137,7 @@ func (h *Handlers) StartGRPC() error {
 			filesrvv1.RegisterFileServiceServer(r, application.NewFileService(res.Files))
 			filesrvv1.RegisterAccountCleanupServiceServer(r, application.NewAccountCleanupService(res.Files))
 		}
-	}, []grpc.UnaryServerInterceptor{rpcauth.UnaryServerInterceptor(verifier)}, []grpc.StreamServerInterceptor{rpcauth.StreamServerInterceptor(verifier)})
+	}, append([]grpc.UnaryServerInterceptor{rpcauth.UnaryServerInterceptor(verifier)}, h.grpcUnaryExtra...), []grpc.StreamServerInterceptor{rpcauth.StreamServerInterceptor(verifier)})
 	if err != nil {
 		return fmt.Errorf("start grpc: %w", err)
 	}

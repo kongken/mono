@@ -106,10 +106,11 @@ type ChainHarness struct {
 	Inbox        *Inbox
 	usersrvFault *usersrvFault
 
-	// Filesrv is the real file service; FileBlobs is its in-memory object store and FilesDB its database.
+	// Filesrv is the real file service; FileBlobs is its object store (in memory unless the test passed
+	// another filesrvfiles.Store) and FilesDB its database.
 	Filesrv   *filesrvapp.Handlers
 	FilesDB   *filesrvent.Client
-	FileBlobs *blobstore.Memory
+	FileBlobs filesrvfiles.Store
 
 	// Metro and MetroDB are set when the harness was built with ChainMetro.
 	Metro   *metroapp.Handlers
@@ -172,13 +173,16 @@ type ChainMetro struct{}
 // injecting faults.
 type ChainMetroUnary []grpc.UnaryServerInterceptor
 
+// ChainFilesrvUnary adds server interceptors to filesrv (after authentication), for injecting faults.
+type ChainFilesrvUnary []grpc.UnaryServerInterceptor
+
 // ChainTransport selects the internal gRPC transport of a harness ("tls" or
 // "h2c"). Without it the harness uses TRIPMAP_TEST_GRPC_TRANSPORT, then tls, so
 // the whole suite can be rerun over h2c.
 type ChainTransport string
 
 // NewChainHarness builds the full stack or skips when storage env is unset.
-// Optional extras: ChainUsersrvLimits, func(*tripmapconfig.AppConfig), blobstore.Store,
+// Optional extras: ChainUsersrvLimits, func(*tripmapconfig.AppConfig), filesrvfiles.Store (the file service's object store),
 // ChainHTTPOptions, ChainTransport, []grpc.UnaryServerInterceptor.
 func NewChainHarness(t *testing.T, extras ...any) *ChainHarness {
 	t.Helper()
@@ -188,8 +192,9 @@ func NewChainHarness(t *testing.T, extras ...any) *ChainHarness {
 	var tripUnary []grpc.UnaryServerInterceptor
 	withMetro := false
 	var metroUnary []grpc.UnaryServerInterceptor
+	var filesUnary []grpc.UnaryServerInterceptor
 	transport := os.Getenv("TRIPMAP_TEST_GRPC_TRANSPORT")
-	blob := blobstore.Store(noopBlobs{})
+	var fileStore filesrvfiles.Store = blobstore.NewMemory()
 	for _, e := range extras {
 		switch v := e.(type) {
 		case ChainHTTPOptions:
@@ -200,13 +205,15 @@ func NewChainHarness(t *testing.T, extras ...any) *ChainHarness {
 			withMetro = true
 		case ChainMetroUnary:
 			metroUnary = v
+		case ChainFilesrvUnary:
+			filesUnary = v
 		case ChainUsersrvLimits:
 			usersrvLimit = usersrvapplication.Limits(v)
 		case func(*tripmapconfig.AppConfig):
 			mutate = append(mutate, v)
-		case blobstore.Store:
+		case filesrvfiles.Store:
 			if v != nil {
-				blob = v
+				fileStore = v
 			}
 		case []grpc.UnaryServerInterceptor:
 			tripUnary = v
@@ -253,11 +260,10 @@ func NewChainHarness(t *testing.T, extras ...any) *ChainHarness {
 		h.Tripmap.SetGRPCTestUnaryInterceptors(tripUnary...)
 	}
 	h.Tripmap.SetResources(&tripmapapp.Resources{
-		DB: tripDB, Redis: tripRedis, Blobs: blob, KeyPrefix: tripPrefix,
+		DB: tripDB, Redis: tripRedis, KeyPrefix: tripPrefix,
 		Health: health.New(
 			health.Probe{Name: "postgres", Check: func(ctx context.Context) error { _, err := tripDB.User.Query().Exist(ctx); return err }},
 			health.Probe{Name: "redis", Check: func(ctx context.Context) error { return tripRedis.Ping(ctx).Err() }},
-			health.Probe{Name: "s3", Check: func(context.Context) error { return nil }},
 		),
 	})
 	if err := h.Tripmap.StartGRPC(); err != nil {
@@ -325,7 +331,7 @@ func NewChainHarness(t *testing.T, extras ...any) *ChainHarness {
 	t.Cleanup(usersrvSrv.Close)
 
 	// filesrv: the real file service over its own PostgreSQL schema and an in-memory object store.
-	h.FileBlobs = blobstore.NewMemory()
+	h.FileBlobs = fileStore
 	h.FilesDB = filesrvtestutil.DB(t)
 	filesGRPC := grpcx.ServerConfig{Transport: transport, Listen: "127.0.0.1:0"}
 	if transport == "tls" {
@@ -341,6 +347,9 @@ func NewChainHarness(t *testing.T, extras ...any) *ChainHarness {
 		t.Fatal(err)
 	}
 	h.Filesrv = filesrvapp.New(filesCfg)
+	if len(filesUnary) > 0 {
+		h.Filesrv.SetGRPCTestUnaryInterceptors(filesUnary...)
+	}
 	h.Filesrv.SetResources(&filesrvapp.Resources{
 		DB: h.FilesDB, Blobs: h.FileBlobs, Files: filesrvfiles.New(h.FilesDB, h.FileBlobs, filesSvcCfg),
 		Health: health.New(

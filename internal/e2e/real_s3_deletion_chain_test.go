@@ -1,9 +1,7 @@
 package e2e_test
 
 import (
-	"bytes"
 	"context"
-	"errors"
 	"os"
 	"testing"
 
@@ -12,14 +10,14 @@ import (
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/google/uuid"
+	filesrvfiles "github.com/kongken/mono/internal/filesrv/files"
 	"github.com/kongken/mono/internal/platform/blobstore"
-	tripmapconfig "github.com/kongken/mono/internal/tripmap/config"
 	bfftripmapv1 "github.com/kongken/mono/pkg/proto/bff/tripmap/v1"
 	bffv1 "github.com/kongken/mono/pkg/proto/bff/v1"
 )
 
 // requireRealS3Env switches the S3 scenarios from "use the real object store when one is
-// configured" to "must use it": with E2E_REQUIRE_REAL_S3=1 a missing or incomplete TRIPMAP_TEST_S3_*
+// configured" to "must use it": with E2E_REQUIRE_REAL_S3=1 a missing or incomplete FILESRV_TEST_S3_*
 // configuration fails the test instead of skipping it or falling back to the in-memory store. CI's
 // Backend job sets it, so its S3 evidence never rests on another test's PASS line; a local run
 // leaves it unset and keeps the in-memory default.
@@ -27,7 +25,7 @@ const requireRealS3Env = "E2E_REQUIRE_REAL_S3"
 
 func realS3Required() bool { return os.Getenv(requireRealS3Env) == "1" }
 
-var s3TestVariables = []string{"TRIPMAP_TEST_S3_ENDPOINT", "TRIPMAP_TEST_S3_ACCESS_KEY", "TRIPMAP_TEST_S3_SECRET_KEY", "TRIPMAP_TEST_S3_BUCKET"}
+var s3TestVariables = []string{"FILESRV_TEST_S3_ENDPOINT", "FILESRV_TEST_S3_ACCESS_KEY", "FILESRV_TEST_S3_SECRET_KEY", "FILESRV_TEST_S3_BUCKET"}
 
 // realS3Configured reports whether the real object store is configured. In the required mode it
 // fails the test when any of the variables is missing.
@@ -40,105 +38,67 @@ func realS3Configured(t *testing.T) bool {
 			}
 		}
 	}
-	return os.Getenv("TRIPMAP_TEST_S3_ENDPOINT") != ""
+	return os.Getenv("FILESRV_TEST_S3_ENDPOINT") != ""
 }
 
-// realS3 returns an object store on the S3 server of TRIPMAP_TEST_S3_* (the Compose or CI
+// realS3 returns an object store on the S3 server of FILESRV_TEST_S3_* (the Compose or CI
 // service). Without one it skips, or fails in the required mode. Its keys live under a prefix of
 // its own, so no other test or run shares an object with it.
 func realS3(t *testing.T) *blobstore.S3 {
 	t.Helper()
 	if !realS3Configured(t) {
-		t.Skip("set TRIPMAP_TEST_S3_ENDPOINT (and the other TRIPMAP_TEST_S3_* variables) for a real object store")
+		t.Skip("set FILESRV_TEST_S3_ENDPOINT (and the other FILESRV_TEST_S3_* variables) for a real object store")
 	}
 	client := s3.NewFromConfig(aws.Config{
 		Region:      "us-east-1",
-		Credentials: credentials.NewStaticCredentialsProvider(os.Getenv("TRIPMAP_TEST_S3_ACCESS_KEY"), os.Getenv("TRIPMAP_TEST_S3_SECRET_KEY"), ""),
+		Credentials: credentials.NewStaticCredentialsProvider(os.Getenv("FILESRV_TEST_S3_ACCESS_KEY"), os.Getenv("FILESRV_TEST_S3_SECRET_KEY"), ""),
 	}, func(o *s3.Options) {
-		o.BaseEndpoint = aws.String(os.Getenv("TRIPMAP_TEST_S3_ENDPOINT"))
+		o.BaseEndpoint = aws.String(os.Getenv("FILESRV_TEST_S3_ENDPOINT"))
 		o.UsePathStyle = true
 	})
 	prefix := "e2e-" + uuid.NewString()
-	store := blobstore.NewS3(client, os.Getenv("TRIPMAP_TEST_S3_BUCKET"), prefix)
+	store := blobstore.NewS3(client, os.Getenv("FILESRV_TEST_S3_BUCKET"), prefix)
 	if err := store.Check(context.Background()); err != nil {
 		t.Fatalf("configured S3 endpoint is not ready: %v", err)
 	}
-	t.Logf("object store: real S3 (bucket %s, key prefix %s)", os.Getenv("TRIPMAP_TEST_S3_BUCKET"), prefix)
+	t.Logf("object store: real S3 (bucket %s, key prefix %s)", os.Getenv("FILESRV_TEST_S3_BUCKET"), prefix)
 	return store
 }
 
 // objectStoreForChain is the real S3 when it is configured (or required) and an in-memory store
 // otherwise, and says which in the log, so a run's evidence shows what it ran on.
-func objectStoreForChain(t *testing.T) blobstore.Store {
+func objectStoreForChain(t *testing.T) filesrvfiles.Store {
 	t.Helper()
 	if realS3Configured(t) {
 		return realS3(t)
 	}
-	t.Log("object store: in-memory (no TRIPMAP_TEST_S3_ENDPOINT)")
-	return newChainMediaBlobs()
+	t.Log("object store: in-memory (no FILESRV_TEST_S3_ENDPOINT)")
+	return blobstore.NewMemory()
 }
 
 // Spec §14 scenarios 19-21 against a real object store: an account with an uploaded photo (and
 // its derived thumbnail) and a not yet completed upload is deleted through the whole chain, and
-// every object of it is gone from S3 afterwards while another user's photo is untouched.
+// every object of it is gone from S3 afterwards while another user's photo is untouched. The
+// browser's PUT and the reads go through the real signed addresses.
 func TestChainAccountDeletionRemovesPhotosFromRealS3(t *testing.T) {
 	store := realS3(t)
-	h := NewChainHarness(t, store, func(cfg *tripmapconfig.AppConfig) {
-		cfg.Storage = tripmapconfig.StorageConfig{KeyPrefix: "tripmap"}
-	})
+	h := NewChainHarness(t, filesrvfiles.Store(store))
 	ctx := context.Background()
 
-	upload := func(b *Browser, region string, complete bool) (id string, keys []string) {
-		t.Helper()
-		data := photoPNG(t)
-		prep, err := b.PrepareUpload(ctx, &bfftripmapv1.PrepareUploadRequest{
-			RegionCode: region, Filename: "photo.png", ContentType: "image/png",
-			SizeBytes: int64(len(data)), UploadId: uuid.NewString(),
-		})
-		if err != nil {
-			t.Fatalf("prepare: %v", err)
-		}
-		id = prep.GetMedia().GetId()
-		m := h.TripmapDB.MediaObject.GetX(ctx, id)
-		if err = store.Put(ctx, m.UploadKey, bytes.NewReader(data), int64(len(data)), "image/png"); err != nil {
-			t.Fatal(err)
-		}
-		if complete {
-			if _, err = b.CompleteUpload(ctx, id); err != nil {
-				t.Fatalf("complete: %v", err)
-			}
-			m = h.TripmapDB.MediaObject.GetX(ctx, id)
-		}
-		// Completing moves the photo out of staging: the live objects are then the photo and
-		// its thumbnail; an unfinished upload only has its staging object.
-		live := []string{m.ObjectKey, m.ThumbnailKey}
-		if !complete {
-			live = []string{m.UploadKey}
-		}
-		for _, k := range live {
-			if k != "" {
-				keys = append(keys, k)
-			}
-		}
-		// Every object this test made goes away with it, whatever the outcome.
-		t.Cleanup(func() {
-			for _, k := range append([]string{m.UploadKey}, keys...) {
+	var made []Upload
+	// Every object this test made goes away with it, whatever the outcome.
+	t.Cleanup(func() {
+		for _, up := range made {
+			for _, k := range up.All {
 				_ = store.Delete(context.Background(), k)
 			}
-		})
-		return id, keys
-	}
-	exists := func(key string) bool {
+		}
+	})
+	upload := func(b *Browser, complete bool) Upload {
 		t.Helper()
-		r, err := store.Get(ctx, key)
-		if err == nil {
-			_ = r.Close()
-			return true
-		}
-		if !errors.Is(err, blobstore.ErrNotFound) {
-			t.Fatalf("get %s: %v", key, err)
-		}
-		return false
+		up := h.UploadPhoto(b, "330100", "", complete)
+		made = append(made, up)
+		return up
 	}
 
 	a, other := h.FreshBrowser(), h.FreshBrowser()
@@ -150,21 +110,23 @@ func TestChainAccountDeletionRemovesPhotosFromRealS3(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, b := range []*Browser{a, other} {
-		csrf := b.refreshCSRF(ctx)
-		req := newSyncCity(b, csrf, "330100", "杭州市", "m-"+uuid.NewString()[:6])
-		if _, err = b.Foot.SyncChanges(ctx, req); err != nil {
-			t.Fatal(err)
-		}
+		seedCity(t, b, "330100", "杭州市")
 	}
-	_, mine := upload(a, "330100", true)
-	_, pending := upload(a, "330100", false)
-	_, theirs := upload(other, "330100", true)
-	if len(mine) == 0 || len(pending) == 0 || len(theirs) == 0 {
-		t.Fatalf("test objects were not created: %v %v %v", mine, pending, theirs)
+	mine := upload(a, true)
+	pending := upload(a, false)
+	theirs := upload(other, true)
+
+	// The signed read address of a stored photo works against the real store.
+	read, err := a.ReadMedia(ctx, mine.MediaID, true)
+	if err != nil || read.GetUrl() == "" {
+		t.Fatalf("read: %+v %v", read, err)
 	}
-	for _, k := range append(append(append([]string{}, mine...), pending...), theirs...) {
-		if !exists(k) {
-			t.Fatalf("object %s is missing before the deletion", k)
+	if data, status := h.FetchSigned(read.GetUrl()); status != 200 || len(data) == 0 {
+		t.Fatalf("signed GET against S3: %d, %d bytes", status, len(data))
+	}
+	for _, keys := range [][]string{mine.Live, pending.Live, theirs.Live} {
+		if !h.AllPresent(keys) {
+			t.Fatalf("objects %v are missing before the deletion", keys)
 		}
 	}
 
@@ -174,18 +136,23 @@ func TestChainAccountDeletionRemovesPhotosFromRealS3(t *testing.T) {
 	if err = a.DeleteAccount(ctx, &bffv1.DeleteAccountRequest{Confirmation: "DELETE", MutationId: "s3-delete-1"}, aID); err != nil {
 		t.Fatalf("delete account: %v", err)
 	}
-	for _, k := range append(append([]string{}, mine...), pending...) {
-		if exists(k) {
-			t.Errorf("object %s of the deleted account is still in S3", k)
+	// The objects go with filesrv's cleanup queue, which its maintenance runs in the service.
+	if err = h.Filesrv.Files().Drain(ctx); err != nil {
+		t.Fatalf("drain: %v", err)
+	}
+	for _, up := range []Upload{mine, pending} {
+		if h.AnyPresent(up.Live) {
+			t.Errorf("objects %v of the deleted account are still in S3", up.Live)
 		}
 	}
-	for _, k := range theirs {
-		if !exists(k) {
-			t.Errorf("object %s of another account was deleted", k)
-		}
+	if !h.AllPresent(theirs.Live) {
+		t.Errorf("objects %v of another account were deleted", theirs.Live)
 	}
 	if n := h.TripmapDB.MediaObject.Query().CountX(ctx); n != 1 {
 		t.Errorf("%d media rows left, want only the other user's", n)
+	}
+	if n := h.FilesDB.File.Query().CountX(ctx); n != 1 {
+		t.Errorf("%d files left in filesrv, want only the other user's", n)
 	}
 }
 
