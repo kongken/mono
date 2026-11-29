@@ -4,7 +4,7 @@ import (
 	"errors"
 
 	"connectrpc.com/connect"
-	"github.com/kongken/mono/internal/tripmap/blobstore"
+	"github.com/kongken/mono/internal/platform/blobstore"
 	"github.com/kongken/mono/internal/tripmap/config"
 	"github.com/kongken/mono/internal/tripmap/ent"
 	"github.com/redis/go-redis/v9"

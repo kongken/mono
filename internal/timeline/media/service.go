@@ -12,13 +12,13 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kongken/mono/internal/platform/blobstore"
 	"github.com/kongken/mono/internal/timeline/accountcleanup"
 	"github.com/kongken/mono/internal/timeline/ent"
 	"github.com/kongken/mono/internal/timeline/ent/entry"
 	"github.com/kongken/mono/internal/timeline/ent/mediaobject"
 	"github.com/kongken/mono/internal/timeline/ent/receipt"
 	"github.com/kongken/mono/internal/timeline/refs"
-	"github.com/kongken/mono/internal/tripmap/blobstore"
 )
 
 var (

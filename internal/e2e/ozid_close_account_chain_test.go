@@ -15,7 +15,7 @@ import (
 	"github.com/kongken/mono/internal/bff/ent/accountdeletion"
 	"github.com/kongken/mono/internal/bff/ent/schema"
 	"github.com/kongken/mono/internal/metro/ent/riderline"
-	"github.com/kongken/mono/internal/tripmap/blobstore"
+	"github.com/kongken/mono/internal/platform/blobstore"
 	"github.com/kongken/mono/internal/tripmap/ent/cityvisit"
 	"github.com/kongken/mono/internal/tripmap/ent/mediaobject"
 	bffmetrov1 "github.com/kongken/mono/pkg/proto/bff/metro/v1"

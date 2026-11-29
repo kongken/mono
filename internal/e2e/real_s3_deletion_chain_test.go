@@ -12,7 +12,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/google/uuid"
-	"github.com/kongken/mono/internal/tripmap/blobstore"
+	"github.com/kongken/mono/internal/platform/blobstore"
 	tripmapconfig "github.com/kongken/mono/internal/tripmap/config"
 	bfftripmapv1 "github.com/kongken/mono/pkg/proto/bff/tripmap/v1"
 	bffv1 "github.com/kongken/mono/pkg/proto/bff/v1"

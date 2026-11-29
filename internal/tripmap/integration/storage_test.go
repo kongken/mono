@@ -19,9 +19,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
-	"github.com/redis/go-redis/v9"
-	"github.com/kongken/mono/internal/tripmap/blobstore"
+	"github.com/kongken/mono/internal/platform/blobstore"
 	"github.com/kongken/mono/internal/tripmap/ent"
+	"github.com/redis/go-redis/v9"
 )
 
 func TestPostgresSchema(t *testing.T) {

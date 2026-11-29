@@ -15,6 +15,7 @@ import (
 var boundaries = map[string][]string{
 	"github.com/kongken/mono/cmd/bff": {
 		"github.com/kongken/mono/internal/tripmap",
+		"github.com/kongken/mono/internal/timeline",
 		"github.com/kongken/mono/internal/metro",
 		"github.com/kongken/mono/internal/usersrv",
 	},
@@ -22,22 +23,32 @@ var boundaries = map[string][]string{
 		"github.com/kongken/mono/internal/bff",
 		"github.com/kongken/mono/internal/metro",
 		"github.com/kongken/mono/internal/usersrv",
+		"github.com/kongken/mono/internal/timeline",
 	},
 	"github.com/kongken/mono/cmd/metro": {
 		"github.com/kongken/mono/internal/bff",
 		"github.com/kongken/mono/internal/tripmap",
 		"github.com/kongken/mono/internal/usersrv",
+		"github.com/kongken/mono/internal/timeline",
 	},
 	"github.com/kongken/mono/cmd/usersrv": {
 		"github.com/kongken/mono/internal/bff",
 		"github.com/kongken/mono/internal/tripmap",
 		"github.com/kongken/mono/internal/metro",
+		"github.com/kongken/mono/internal/timeline",
+	},
+	"github.com/kongken/mono/cmd/timeline": {
+		"github.com/kongken/mono/internal/bff",
+		"github.com/kongken/mono/internal/tripmap",
+		"github.com/kongken/mono/internal/metro",
+		"github.com/kongken/mono/internal/usersrv",
 	},
 	// The operator tool is part of the usersrv image tree and has the same limits.
 	"github.com/kongken/mono/cmd/usersrv-admin": {
 		"github.com/kongken/mono/internal/bff",
 		"github.com/kongken/mono/internal/tripmap",
 		"github.com/kongken/mono/internal/metro",
+		"github.com/kongken/mono/internal/timeline",
 	},
 }
 
@@ -85,7 +96,7 @@ func TestServiceImportBoundaries(t *testing.T) {
 	}
 }
 
-var businessTrees = []string{"bff", "tripmap", "metro", "usersrv"}
+var businessTrees = []string{"bff", "tripmap", "timeline", "metro", "usersrv"}
 
 // depsOf lists the import paths a package pattern depends on (tests excluded).
 func depsOf(t *testing.T, pattern string) []string {
@@ -137,6 +148,70 @@ func TestPlatformDoesNotDependOnBusinessTrees(t *testing.T) {
 		for _, tree := range businessTrees {
 			if hasTree(dep, tree) {
 				t.Errorf("internal/platform must not import internal/%s (found %s)", tree, dep)
+			}
+		}
+	}
+}
+
+// The S3 client lives in internal/platform/blobstore and is held by the file
+// service and the storage bootstrap tool only (ADR 0003). While filesrv is not
+// yet extracted, the services that still own media storage are listed
+// explicitly; no other service entry point may reach the S3 client or the AWS
+// SDK, so the dependency cannot spread to new services.
+var s3Holders = map[string]bool{
+	"cmd/filesrv":      true,
+	"cmd/storage-init": true,
+	"cmd/tripmap":      true, // until Phase 5 moves tripmap onto filesrv
+	"cmd/timeline":     true, // until Phase 4 moves timeline onto filesrv
+}
+
+func TestOnlyFileServiceAndStorageInitDependOnS3(t *testing.T) {
+	root := moduleRoot(t)
+	entries, err := os.ReadDir(filepath.Join(root, "cmd"))
+	if err != nil {
+		t.Skip("no cmd tree")
+	}
+	checked := 0
+	for _, e := range entries {
+		if !e.IsDir() || s3Holders["cmd/"+e.Name()] {
+			continue
+		}
+		checked++
+		for _, dep := range depsOf(t, "./cmd/"+e.Name()) {
+			if dep == "github.com/kongken/mono/internal/platform/blobstore" {
+				t.Errorf("cmd/%s must not depend on the platform S3 client (found %s)", e.Name(), dep)
+			}
+		}
+	}
+	if checked == 0 {
+		t.Skip("no service entry points to check")
+	}
+}
+
+// Nothing in the repository imports the AWS SDK directly except the platform
+// S3 client and the storage bootstrap tool (the SDK also appears transitively
+// through framework dependencies, so only direct imports are meaningful).
+func TestAWSSDKImportedOnlyByBlobstoreAndStorageInit(t *testing.T) {
+	root := moduleRoot(t)
+	cmd := exec.Command("go", "list", "-buildvcs=false", "-f",
+		"{{.ImportPath}}|{{join .Imports \" \"}}", "./internal/...", "./cmd/...")
+	cmd.Dir = root
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("go list: %v", err)
+	}
+	allowed := map[string]bool{
+		"github.com/kongken/mono/internal/platform/blobstore": true,
+		"github.com/kongken/mono/cmd/storage-init":            true,
+	}
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		pkg, imports, _ := strings.Cut(line, "|")
+		if allowed[pkg] {
+			continue
+		}
+		for _, imp := range strings.Fields(imports) {
+			if strings.HasPrefix(imp, "github.com/aws/aws-sdk-go") {
+				t.Errorf("%s must not import the AWS SDK directly (found %s)", pkg, imp)
 			}
 		}
 	}

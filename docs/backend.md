@@ -99,7 +99,7 @@ Redis 客户端已接入，后续用于会话、缓存或限流；本次没有�
 | `cmd/vapid-keygen/` | `make vapid-keys`：生成 Web Push 的 VAPID 密钥对 |
 | `internal/tripmap/regions/` | 嵌入的行政区域索引，供服务端校验区域 ID、名称与归属 |
 | `internal/tripmap/testutil/` | 带独立 schema 和 Redis key 前缀的集成测试辅助 |
-| `internal/tripmap/blobstore/` | S3 Put/Get/Delete 与 bucket 检查，不依赖具体供应方 |
+| `internal/platform/blobstore/` | S3 Put/Get/Delete 与 bucket 检查，不依赖具体供应方 |
 | `internal/tripmap/ent/schema/` | 数据库 schema 源文件 |
 | `internal/tripmap/ent/` | 生成的 Ent 客户端与迁移结构 |
 | `proto/tripmap/v1/` | Protobuf 接口定义 |

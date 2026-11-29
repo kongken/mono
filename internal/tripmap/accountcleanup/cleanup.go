@@ -9,7 +9,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/kongken/mono/internal/tripmap/blobstore"
+	"github.com/kongken/mono/internal/platform/blobstore"
 	"github.com/kongken/mono/internal/tripmap/ent"
 	"github.com/kongken/mono/internal/tripmap/ent/friendship"
 	entitinerary "github.com/kongken/mono/internal/tripmap/ent/itinerary"

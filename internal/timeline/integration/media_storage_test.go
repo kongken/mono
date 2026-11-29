@@ -38,12 +38,12 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
 
+	"github.com/kongken/mono/internal/platform/blobstore"
 	"github.com/kongken/mono/internal/timeline/accountcleanup"
 	"github.com/kongken/mono/internal/timeline/ent"
 	"github.com/kongken/mono/internal/timeline/ent/mediaobject"
 	"github.com/kongken/mono/internal/timeline/media"
 	"github.com/kongken/mono/internal/timeline/refs"
-	"github.com/kongken/mono/internal/tripmap/blobstore"
 )
 
 // aPNG is a real 1x1 image: enough bytes for http.DetectContentType to agree with

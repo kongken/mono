@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/kongken/mono/internal/tripmap/blobstore"
+	"github.com/kongken/mono/internal/platform/blobstore"
 )
 
 // noopBlobs satisfies tripmap health probes and footprint reads without S3.
