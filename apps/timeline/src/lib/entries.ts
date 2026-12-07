@@ -6,8 +6,19 @@ import type { Entry } from "@kongken/api-client/bff/timeline/v1/timeline_pb";
  * "记一笔" draft the way the server will validate it (see internal/timeline/application/timeline.go).
  */
 
-/** The two views the sidebar switches between; both read the same list. */
-export type View = "timeline" | "trash" | "categories" | "settings";
+/**
+ * The pages of the app: the three tabs of the bottom bar (今日, 时间线, 我的) and the three pages 我的 opens (分类管理,
+ * 回收站, 设置与 MCP). The timeline and the trash read the same list; today reads its own recent days.
+ */
+export type View = "today" | "timeline" | "me" | "trash" | "categories" | "settings";
+
+/** The bottom bar's tabs. */
+export type Tab = "today" | "timeline" | "me";
+
+/** The tab a page lives under: 我的 owns the pages it opens, so its tab stays lit while one of them is showing. */
+export function tabOf(view: View): Tab {
+  return view === "today" || view === "timeline" ? view : "me";
+}
 
 /** What the search box and the filter bar send with every list call (empty means unfiltered). */
 export type FilterState = {
@@ -81,6 +92,11 @@ export function isValidDate(value: string): boolean {
 /** True for a time the server accepts (`HH:MM` or `HH:MM:SS`); the empty string is "no time". */
 export function isValidTime(value: string): boolean {
   return value === "" || TIME_RE.test(value);
+}
+
+/** `12:30`: the clock time of a record (`HH:MM` or `HH:MM:SS`), or the empty string when it is only a day. */
+export function clockLabel(time: string): string {
+  return time.slice(0, 5);
 }
 
 /** `11 月 7 日`: the day heading's own label, with no weekday. */
