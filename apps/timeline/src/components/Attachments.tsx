@@ -73,7 +73,7 @@ export function Attachments({ items, readOnly = false, onDeleted, onError }: Att
       </p>
       <ul className="flex flex-col gap-1.5">
         {items.map((item) => (
-          <li key={item.mediaRef} className="flex max-w-xs items-center gap-1 rounded-field bg-subtle p-2">
+          <li key={item.mediaRef} className="flex max-w-xs items-center gap-1 rounded-2xl bg-sand p-2">
             <button
               type="button"
               onClick={() => void open(item)}
@@ -81,7 +81,7 @@ export function Attachments({ items, readOnly = false, onDeleted, onError }: Att
               aria-label={`打开附件「${item.filename}」`}
               className="flex min-w-0 flex-1 items-center gap-2 text-left disabled:opacity-50"
             >
-              <span className={`grid size-7 shrink-0 place-items-center rounded-tag bg-canvas ${isImage(item.contentType) ? "text-leaf" : "text-required"}`}>
+              <span className={`grid size-8 shrink-0 place-items-center rounded-xl bg-white ${isImage(item.contentType) ? "text-forest" : "text-danger"}`}>
                 {isImage(item.contentType) ? <ImageSquare size={18} /> : <FilePdf size={18} />}
               </span>
               <span className="flex min-w-0 flex-1 flex-col">
@@ -96,7 +96,7 @@ export function Attachments({ items, readOnly = false, onDeleted, onError }: Att
                 onClick={() => void remove(item)}
                 disabled={busy !== null}
                 aria-label={`删除附件「${item.filename}」`}
-                className="grid size-6 shrink-0 place-items-center rounded-tag text-soft transition-colors hover:bg-canvas hover:text-danger disabled:opacity-50"
+                className="grid size-7 shrink-0 place-items-center rounded-full text-soft transition-colors hover:bg-white hover:text-danger disabled:opacity-50"
               >
                 <X size={12} />
               </button>
@@ -105,11 +105,11 @@ export function Attachments({ items, readOnly = false, onDeleted, onError }: Att
         ))}
       </ul>
       {preview !== null && (
-        <figure className="overflow-hidden rounded-field bg-canvas p-1.5">
-          <img src={preview.url} alt={preview.name} referrerPolicy="no-referrer" className="max-h-64 w-auto rounded-tag" />
+        <figure className="overflow-hidden rounded-2xl bg-sand p-1.5">
+          <img src={preview.url} alt={preview.name} referrerPolicy="no-referrer" className="max-h-64 w-auto rounded-xl" />
           <figcaption className="mt-1 flex items-center justify-between px-1 text-[11px] text-soft">
             <span className="truncate">{preview.name}</span>
-            <button type="button" onClick={() => setPreview(null)} className="rounded px-1 text-leaf hover:bg-subtle">
+            <button type="button" onClick={() => setPreview(null)} className="rounded-full px-2 text-forest hover:bg-white">
               收起
             </button>
           </figcaption>

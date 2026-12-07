@@ -278,8 +278,9 @@ jobs:
         run: npm run test:e2e:ozid
       - name: Browser acceptance for the admin console (mocked BFF)
         run: npm run test:e2e:admin
-      # The design's own screens, driven against a fake RecordService: the rail, the month and day
-      # rules, 检索/筛选, the 记一笔 drawer (including the refusal of an empty title) and 回收站.
+      # The design's own screens, driven against a fake RecordService: 今日 (the orb, the 7/14/30 day pill
+      # and the wave), the month and day rules of 时间线, 检索/筛选, the 记一笔 sheet (including the refusal
+      # of an empty title) and 回收站 under 我的, on a 1440×960 desktop and a 393×852 phone.
       - name: Browser acceptance for Timeline (mocked BFF, the design's screen)
         run: npm run test:e2e:timeline
 

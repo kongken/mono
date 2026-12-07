@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Plus, WarningCircle } from "@phosphor-icons/react";
+import { CaretLeft, WarningCircle } from "@phosphor-icons/react";
 import type { AccountProfile } from "@kongken/account/api";
 import type { Entry } from "@kongken/api-client/bff/timeline/v1/timeline_pb";
 import type { MediaInfo } from "@kongken/api-client/bff/timeline/v1/media_pb";
-import { Composer } from "@/components/Composer.tsx";
+import { BottomDock } from "@/components/BottomDock.tsx";
 import { CategoryPanel } from "@/components/CategoryPanel.tsx";
+import { Composer } from "@/components/Composer.tsx";
 import { FilterBar } from "@/components/FilterBar.tsx";
-import { Sidebar } from "@/components/Sidebar.tsx";
-import { Timeline } from "@/components/Timeline.tsx";
-import { TopBar } from "@/components/TopBar.tsx";
-import { Trash } from "@/components/Trash.tsx";
+import { MePage } from "@/components/MePage.tsx";
 import { SettingsPanel } from "@/components/SettingsPanel.tsx";
+import { Timeline } from "@/components/Timeline.tsx";
+import { TodayPage } from "@/components/TodayPage.tsx";
+import { Trash } from "@/components/Trash.tsx";
 import { explainUploadFailure, type UploadItem } from "@/lib/attachments.ts";
 import { resolveOzid } from "@/lib/config.ts";
 import {
@@ -20,13 +21,14 @@ import {
   groupEntries,
   listRequest,
   localToday,
+  tabOf,
   validateDraft,
   type DraftEntry,
   type FilterState,
   type View,
 } from "@/lib/entries.ts";
 import { describeError, isUnauthenticated } from "@/lib/errors.ts";
-import { account, media, mutationID, setTransportAccount, timeline, write } from "@/lib/rpc.ts";
+import { account, attachmentsOf, media, mutationID, setTransportAccount, timeline, write } from "@/lib/rpc.ts";
 
 function uploadSessionKey(entryRef: string, file: File): string {
   return `${entryRef}:${file.name}:${file.size}:${file.lastModified}:${file.type}`;
@@ -48,7 +50,9 @@ function putUpload(url: string, file: File, headers: Record<string, string>, onP
 }
 
 export default function App() {
-  const [view, setView] = useState<View>("timeline");
+  const [view, setView] = useState<View>("today");
+  // Bumped after every write: the Today page reads its own window of records, so it needs to be told to read it again.
+  const [version, setVersion] = useState(0);
   const [pending, setPending] = useState<FilterState>(EMPTY_FILTERS);
   const [applied, setApplied] = useState<FilterState>(EMPTY_FILTERS);
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -136,16 +140,7 @@ export default function App() {
         setEntries((current) => (pageToken === "" ? response.entries : [...current, ...response.entries]));
         // One list per record; a failed media read is reported as "no attachments" for that record rather than
         // blanking the timeline: the records are the page, the attachments hang off them.
-        const listed = await Promise.all(
-          response.entries.map(async (entry) => {
-            try {
-              const answer = await media.listMedia({ entryRef: entry.entryRef });
-              return [entry.entryRef, answer.media] as const;
-            } catch {
-              return [entry.entryRef, [] as MediaInfo[]] as const;
-            }
-          }),
-        );
+        const listed = await Promise.all(response.entries.map(async (entry) => [entry.entryRef, await attachmentsOf(entry.entryRef)] as const));
         setAttachments((current) => ({ ...current, ...Object.fromEntries(listed) }));
         setNextToken(response.nextPageToken);
       } catch (error) {
@@ -161,7 +156,8 @@ export default function App() {
   );
 
   useEffect(() => {
-    if (!signedIn) return;
+    // The Today page reads its own records; only the timeline and the trash read this list.
+    if (!signedIn || (view !== "timeline" && view !== "trash")) return;
     // A new view or filter means a new request: the loading flag flips now, before the first await.
     // oxlint-disable-next-line react/set-state-in-effect
     void load(view === "trash");
@@ -178,6 +174,12 @@ export default function App() {
   const readFailed = listError !== null && visible.length === 0;
 
   const today = localToday();
+
+  /** Every write ends here: the Today page reads its window again, and the list on screen (timeline or trash) reloads. */
+  const refresh = async () => {
+    setVersion((current) => current + 1);
+    if (view === "timeline" || view === "trash") await load(view === "trash");
+  };
 
   const openComposer = () => {
     setEditingEntry(null);
@@ -312,7 +314,7 @@ export default function App() {
         return;
       }
       closeComposer();
-      await load(view === "trash");
+      await refresh();
     } catch (error) {
       setSaveError(describeError(error, "保存失败"));
     } finally {
@@ -336,7 +338,7 @@ export default function App() {
         return;
       }
       closeComposer();
-      await load(view === "trash");
+      await refresh();
     } finally {
       setSaving(false);
     }
@@ -362,13 +364,13 @@ export default function App() {
           mutationId: mutationID(),
           permanent: false,
         }),
-      () => load(view === "trash"),
+      refresh,
     );
 
   const restoreEntry = (entry: Entry) =>
     mutate(
       () => timeline.restoreEntry({ entryRef: entry.entryRef, expectedRevision: entry.revision, mutationId: mutationID() }),
-      () => load(true),
+      refresh,
     );
 
   const signOut = async () => {
@@ -387,138 +389,146 @@ export default function App() {
     }
   };
 
-  const heading: Record<View, { title: string; hint: string }> = {
+  // The pages that have a header of their own here; 今日 and 我的 draw theirs inside the page.
+  const heading: Partial<Record<View, { title: string; hint: string }>> = {
     timeline: { title: "时间线", hint: "记录生活中已经发生的小事，在时间流里重逢。" },
     trash: { title: "回收站", hint: "删除的记录先放在这里，可以恢复。" },
     categories: { title: "分类管理", hint: "给记录归类，让时间线更好检索。" },
     settings: { title: "设置与 MCP", hint: "访问令牌（PAT）用于 MCP 等外部工具读写你的时间线。" },
   };
-
-  const focusSearch = () => {
-    setView("timeline");
-    // The search field is part of the timeline page: let it mount before it takes focus.
-    setTimeout(() => document.getElementById("timeline-search")?.focus(), 0);
-  };
+  const pageHeading = heading[view];
+  // 我的 opens three pages; they carry a way back to it, and the tab bar keeps 我的 lit while one is open.
+  const openedFromMe = view === "categories" || view === "trash" || view === "settings";
+  // The lists the timeline's own read feeds; every other page reads for itself.
+  const listing = view === "timeline" || view === "trash";
+  // 记一笔 floats above the tab bar where records are listed to be added to, and is out of the way everywhere else.
+  const canWrite = !composerOpen && (view === "today" || view === "timeline");
 
   return (
-    <div className="flex min-h-screen flex-col bg-canvas lg:flex-row">
-      <Sidebar
-        view={view}
-        onView={setView}
-        profile={profile}
-        signedOut={signedOut}
-        loginUrl={ozid.ok ? ozid.login : null}
-        signingOut={signingOut}
-        onSignOut={() => void signOut()}
-      />
+    <div className="min-h-dvh bg-canvas">
+      <div className="mx-auto flex w-full max-w-[1100px] items-start justify-center gap-5">
+        <main className="flex min-h-dvh w-full max-w-[620px] min-w-0 flex-col gap-5 px-5 pt-[max(12px,env(safe-area-inset-top))]">
+          {signedOut ? (
+            <div className="surface mt-16 px-8 py-12 text-center">
+              <h1 className="text-xl font-bold text-ink">请先登录</h1>
+              <p className="mt-1 text-sm text-soft">Timeline 的记录属于你的 OzID 账号。</p>
+              {ozid.ok ? (
+                <a
+                  href={ozid.login}
+                  className="mt-5 inline-flex rounded-full bg-forest px-6 py-2.5 text-[13px] leading-5 font-semibold text-white transition-colors hover:bg-forest-deep"
+                >
+                  去 OzID 登录
+                </a>
+              ) : (
+                <p className="mt-3 text-xs text-soft">本构建没有配置 OzID 地址。</p>
+              )}
+            </div>
+          ) : (
+            <>
+              {openedFromMe && (
+                <button
+                  type="button"
+                  onClick={() => setView("me")}
+                  aria-label="返回「我的」"
+                  className="-mb-2 inline-flex items-center gap-1 self-start rounded-full py-1 pr-3 pl-1.5 text-[13px] leading-5 font-semibold text-forest transition-colors hover:bg-forest-tint"
+                >
+                  <CaretLeft size={14} weight="bold" aria-hidden="true" />
+                  我的
+                </button>
+              )}
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar title={`${today.slice(0, 4)}年 阳历记录本`} onSearch={focusSearch} onWrite={openComposer} signedIn={signedIn} />
-
-        <main className="flex-1 pb-16">
-          <div className="mx-auto flex w-full max-w-[1560px] items-start gap-5 px-5 py-3">
-            <div className="flex min-w-0 flex-1 justify-center">
-              <div className="flex w-full max-w-[740px] flex-col gap-5">
-                <header className="flex flex-col gap-3 pt-1">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex flex-col">
-                      <h1 className="text-[22px] leading-8 font-semibold tracking-tight text-ink">{heading[view].title}</h1>
-                      <p className="mt-0.5 text-xs leading-4 text-soft">{heading[view].hint}</p>
-                    </div>
-                    {view === "timeline" && (
-                      <button
-                        type="button"
-                        onClick={openComposer}
-                        className="flex shrink-0 items-center gap-1.5 rounded-card bg-leaf px-4 py-2 text-[13px] leading-[18px] font-medium text-white transition-colors hover:bg-leaf-hover"
-                      >
-                        <Plus size={18} />
-                        <span>记一笔</span>
-                      </button>
-                    )}
+              {pageHeading !== undefined && (
+                <header className="flex flex-col gap-3.5 pt-2">
+                  <div className="flex flex-col">
+                    <h1 className="text-[30px] leading-9 font-bold tracking-tight text-ink">{pageHeading.title}</h1>
+                    <p className="mt-0.5 text-sm leading-5 text-soft">{pageHeading.hint}</p>
                   </div>
-
                   {view === "timeline" && <FilterBar filters={pending} onChange={changeFilters} categories={categories} />}
                 </header>
+              )}
 
-                {view === "categories" && <CategoryPanel />}
-                {view === "settings" && <SettingsPanel />}
+              {actionError !== null && (
+                <p className="flex items-start gap-1.5 rounded-2xl bg-danger-tint px-3.5 py-2.5 text-xs text-danger" role="alert">
+                  <WarningCircle size={14} className="mt-px shrink-0" />
+                  {actionError}
+                </p>
+              )}
 
-                {actionError !== null && (
-                  <p className="flex items-start gap-1.5 rounded-field bg-required-container px-3 py-2 text-xs text-required" role="alert">
-                    <WarningCircle size={14} className="mt-px shrink-0" />
-                    {actionError}
-                  </p>
-                )}
+              {notice !== null && <p className="rounded-2xl bg-forest-tint px-3.5 py-2.5 text-xs text-forest">{notice}</p>}
 
-                {notice !== null && <p className="rounded-field bg-subtle px-3 py-2 text-xs text-leaf">{notice}</p>}
+              {profile === null && view !== "me" && listError === null && <p className="text-sm text-soft">正在读取账号…</p>}
 
-                {signedOut && (
-                  <div className="rounded-card bg-paper px-8 py-12 text-center">
-                    <p className="text-base font-medium text-ink">请先登录</p>
-                    <p className="mt-1 text-sm text-soft">Timeline 的记录属于你的 OzID 账号。</p>
-                    {ozid.ok && (
-                      <a
-                        href={ozid.login}
-                        className="mt-5 inline-flex rounded-card bg-leaf px-4 py-2 text-[13px] leading-[18px] font-medium text-white transition-colors hover:bg-leaf-hover"
-                      >
-                        去 OzID 登录
-                      </a>
-                    )}
-                  </div>
-                )}
+              {signedIn && view === "today" && (
+                <TodayPage
+                  today={today}
+                  version={version}
+                  onEdit={openEditor}
+                  onDelete={(entry) => void removeEntry(entry)}
+                  onNotice={setNotice}
+                  onError={setActionError}
+                />
+              )}
 
-                {!signedOut && listError !== null && (
-                  <div className="flex items-center gap-3 rounded-field bg-required-container px-3 py-2 text-xs text-required" role="alert">
-                    <WarningCircle size={14} className="shrink-0" />
-                    <span className="flex-1">{listError}</span>
-                    <button type="button" onClick={() => void load(view === "trash")} className="rounded-tag bg-canvas/70 px-2 py-1 font-medium text-required">
-                      重试
-                    </button>
-                  </div>
-                )}
+              {view === "me" && <MePage profile={profile} signingOut={signingOut} onSignOut={() => void signOut()} onOpen={setView} />}
 
-                {!signedOut && loading && visible.length === 0 && <p className="text-sm text-soft">正在读取记录…</p>}
+              {view === "categories" && <CategoryPanel />}
+              {view === "settings" && <SettingsPanel />}
 
-                {!signedOut && !loading && !readFailed && view === "timeline" && (
-                  <Timeline
-                    months={months}
-                    empty={visible.length === 0}
-                    loadingMore={loadingMore}
-                    canLoadMore={nextToken !== ""}
-                    onLoadMore={() => void load(false, nextToken)}
-                    media={attachments}
-                    onDelete={(entry) => void removeEntry(entry)}
-                    onEdit={openEditor}
-                    onMediaDeleted={(entryRef, mediaRef) => {
-                      setAttachments((current) => ({ ...current, [entryRef]: (current[entryRef] ?? []).filter((item) => item.mediaRef !== mediaRef) }));
-                      setNotice("附件已删除，存储空间会在后台回收。");
-                    }}
-                    onMediaError={setActionError}
-                  />
-                )}
+              {listError !== null && (listing || profile === null) && (
+                <div className="flex items-center gap-3 rounded-2xl bg-danger-tint px-3.5 py-2.5 text-xs text-danger" role="alert">
+                  <WarningCircle size={14} className="shrink-0" />
+                  <span className="flex-1">{listError}</span>
+                  <button
+                    type="button"
+                    onClick={() => (listing ? void load(view === "trash") : window.location.reload())}
+                    className="rounded-full bg-white/80 px-3 py-1 font-semibold text-danger"
+                  >
+                    重试
+                  </button>
+                </div>
+              )}
 
-                {!signedOut && !loading && !readFailed && view === "trash" && (
-                  <Trash entries={visible} onRestore={(entry) => void restoreEntry(entry)} />
-                )}
-              </div>
-            </div>
+              {listing && loading && visible.length === 0 && <p className="text-sm text-soft">正在读取记录…</p>}
 
-            {composerOpen && (
-              <Composer
-                open={composerOpen}
-                initial={composerSeed}
-                mode={editingEntry === null ? "create" : "edit"}
-                categories={categories}
-                saving={saving}
-                error={saveError}
-                uploads={uploads}
-                onRetry={() => void retryUploads()}
-                onClose={closeComposer}
-                onSubmit={(draft, files) => void submitDraft(draft, files)}
-              />
-            )}
-          </div>
+              {signedIn && !loading && !readFailed && view === "timeline" && (
+                <Timeline
+                  months={months}
+                  empty={visible.length === 0}
+                  loadingMore={loadingMore}
+                  canLoadMore={nextToken !== ""}
+                  onLoadMore={() => void load(false, nextToken)}
+                  media={attachments}
+                  onDelete={(entry) => void removeEntry(entry)}
+                  onEdit={openEditor}
+                  onMediaDeleted={(entryRef, mediaRef) => {
+                    setAttachments((current) => ({ ...current, [entryRef]: (current[entryRef] ?? []).filter((item) => item.mediaRef !== mediaRef) }));
+                    setNotice("附件已删除，存储空间会在后台回收。");
+                  }}
+                  onMediaError={setActionError}
+                />
+              )}
+
+              {signedIn && !loading && !readFailed && view === "trash" && <Trash entries={visible} onRestore={(entry) => void restoreEntry(entry)} />}
+
+              <BottomDock tab={tabOf(view)} onTab={setView} onWrite={canWrite ? openComposer : null} />
+            </>
+          )}
         </main>
+
+        {composerOpen && (
+          <Composer
+            open={composerOpen}
+            initial={composerSeed}
+            mode={editingEntry === null ? "create" : "edit"}
+            categories={categories}
+            saving={saving}
+            error={saveError}
+            uploads={uploads}
+            onRetry={() => void retryUploads()}
+            onClose={closeComposer}
+            onSubmit={(draft, files) => void submitDraft(draft, files)}
+          />
+        )}
       </div>
     </div>
   );

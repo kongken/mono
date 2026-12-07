@@ -3,7 +3,7 @@ import { createConnectTransport } from "@connectrpc/connect-web";
 import { createAccountApi } from "@kongken/account/api";
 import { AuthService } from "@kongken/api-client/bff/v1/auth_pb";
 import { TimelineService } from "@kongken/api-client/bff/timeline/v1/timeline_pb";
-import { MediaService } from "@kongken/api-client/bff/timeline/v1/media_pb";
+import { MediaService, type MediaInfo } from "@kongken/api-client/bff/timeline/v1/media_pb";
 import { AccessTokenService } from "@kongken/api-client/bff/v1/access_token_pb";
 import { APP_ID, resolveApiBase } from "./config.ts";
 import { createApiTransport } from "./transport.ts";
@@ -46,6 +46,18 @@ export const account = createAccountApi({ transport, appId: APP_ID, ensureCsrf }
 export const timeline = createClient(TimelineService, transport);
 export const media = createClient(MediaService, transport);
 export const accessTokens = createClient(AccessTokenService, transport);
+
+/**
+ * A record's attachments, or none when the read fails: the records are the page and the attachments hang off them,
+ * so a failed media read is reported as "no attachments" for that record rather than blanking it.
+ */
+export async function attachmentsOf(entryRef: string): Promise<MediaInfo[]> {
+  try {
+    return (await media.listMedia({ entryRef })).media;
+  } catch {
+    return [];
+  }
+}
 
 /**
  * Runs a state-changing call with a fresh CSRF token (the BFF double-submit check). Reads never need it. A token
