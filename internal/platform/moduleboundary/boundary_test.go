@@ -21,8 +21,8 @@ var boundaries = forbidOtherTrees(map[string]string{
 	"usersrv":  "usersrv",
 	"timeline": "timeline",
 	"filesrv":  "filesrv",
-	// The offline airport catalog importer is the first flight program; the flight
-	// business has no service entry point yet.
+	// The flight service and its offline airport catalog importer share one business tree.
+	"flight":                 "flight",
 	"flight-import-airports": "flight",
 	// The operator tool is part of the usersrv image tree and has the same limits.
 	"usersrv-admin": "usersrv",

@@ -1,4 +1,4 @@
-.PHONY: filesrv-migration ent-filesrv dev-filesrv metro-migration timeline-migration bff-migration usersrv-migration build test ent ent-bff ent-metro ent-timeline ent-usersrv buf dev dev-bff dev-tripmap dev-metro dev-timeline dev-usersrv dev-metro-web dev-secrets deps-up deps-down storage-init migration vapid-keys check-import-boundaries check-docs
+.PHONY: filesrv-migration ent-filesrv dev-filesrv dev-flight metro-migration timeline-migration bff-migration usersrv-migration build test ent ent-bff ent-metro ent-timeline ent-usersrv buf dev dev-bff dev-tripmap dev-metro dev-timeline dev-usersrv dev-metro-web dev-secrets deps-up deps-down storage-init migration vapid-keys check-import-boundaries check-docs
 
 build:
 	go build -o bin/bff ./cmd/bff
@@ -8,6 +8,7 @@ build:
 	go build -o bin/usersrv ./cmd/usersrv
 	go build -o bin/filesrv ./cmd/filesrv
 	go build -o bin/usersrv-admin ./cmd/usersrv-admin
+	go build -o bin/flight ./cmd/flight
 	go build -o bin/flight-import-airports ./cmd/flight-import-airports
 
 test:
@@ -99,6 +100,10 @@ dev-usersrv:
 # reaches it through upstreams.filesrv, and tripmap/timeline media need it.
 dev-filesrv:
 	BUTTERFLY_CONFIG_TYPE=file BUTTERFLY_CONFIG_FILE_PATH=./config.filesrv.yaml PORT=18090 go run ./cmd/filesrv
+
+# flight needs the airport catalog first: go run ./cmd/flight-import-airports -input <airports.csv> -output airports.pilot.json
+dev-flight:
+	BUTTERFLY_CONFIG_TYPE=file BUTTERFLY_CONFIG_FILE_PATH=./config.flight.yaml PORT=18092 go run ./cmd/flight
 
 dev-timeline:
 	BUTTERFLY_CONFIG_TYPE=file BUTTERFLY_CONFIG_FILE_PATH=./config.timeline.yaml PORT=18088 go run ./cmd/timeline

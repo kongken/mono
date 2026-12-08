@@ -1,6 +1,6 @@
 # 试点机场目录导入（flight，离线）
 
-`cmd/flight-import-airports` 把本地的 [OurAirports](https://ourairports.com/data/) `airports.csv` 转成试点机场 JSON，是 flight 业务的第一个程序（需求见 [kongken/mono#134](https://github.com/kongken/mono/issues/134)）。算法在 `internal/flight/catalog`。
+`cmd/flight-import-airports` 把本地的 [OurAirports](https://ourairports.com/data/) `airports.csv` 转成试点机场 JSON，是 flight 业务的第一个程序（需求见 [kongken/mono#134](https://github.com/kongken/mono/issues/134)）。算法在 `internal/flight/catalog`；生成的 JSON 由 [flight 服务](service.md)加载并提供内网查询。
 
 ## 当前已实现
 
@@ -98,7 +98,7 @@ go run ./cmd/flight-import-airports \
 
 ## 当前限制
 
-- 只做导入：没有定时拉取、数据库、BFF、Web、全球同步，也没有航司目录或航线指标。
+- 导入程序本身只做导入：没有定时拉取、数据库、BFF、Web、全球同步，也没有航司目录或航线指标；查询由 [flight 服务](service.md)提供。
 - 重复 IATA 只报告不解决；OurAirports 里已关闭机场可能与现役机场共用代码，遇到时需要使用者处理输入。
 - 时区只覆盖上表六个机场；其余机场输出 `unknown`，需要先核对再扩表。
 - 经纬度原样沿用上游数值（不做重采样或校正）。

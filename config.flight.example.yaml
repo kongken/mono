@@ -1,0 +1,24 @@
+# Local-only flight service configuration. Copy to ignored config.flight.yaml.
+# flight has no database and no object storage: it loads one local airport catalog file and
+# answers over internal gRPC. Create the catalog first with
+#   go run ./cmd/flight-import-airports -input <airports.csv> -output airports.pilot.json
+# (see docs/flight/airport-catalog.md and docs/flight/service.md).
+log:
+  level: info
+  format: text
+  add_source: false
+
+catalog:
+  # Validated at startup; a missing or invalid file stops the start (the service never reports ready).
+  path: ./airports.pilot.json
+
+grpc:
+  listen: 127.0.0.1:18093
+  transport: h2c
+
+internal_auth:
+  issuer: tripmap-bff
+  audience: flight
+  trusted_keys:
+    - kid: dev-1
+      public_key_file: dev-secrets/bff.pub
