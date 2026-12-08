@@ -304,6 +304,9 @@ var thirdParty = map[string]bool{
 	"www.instagram.com": true, "weibo.com": true, "www.facebook.com": true, "x.com": true,
 	"fcm.googleapis.com": true, "updates.push.services.mozilla.com": true,
 	"caddyserver.com": true, "nginx.org": true, "playwright.dev": true,
+	// The flight airport import (docs/flight/airport-catalog.md) cites its two official data sources:
+	// the OurAirports data page and data dictionary, and the IANA tzdb zone1970.tab. Neither is a deployment.
+	"ourairports.com": true, "data.iana.org": true,
 }
 
 // publicFile is the set the T12 rule covers: documentation, examples, deployment files, scripts and workflows.
