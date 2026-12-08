@@ -1,0 +1,104 @@
+# 试点机场目录导入（flight，离线）
+
+`cmd/flight-import-airports` 把本地的 [OurAirports](https://ourairports.com/data/) `airports.csv` 转成试点机场 JSON，是 flight 业务的第一个程序（需求见 [kongken/mono#134](https://github.com/kongken/mono/issues/134)）。算法在 `internal/flight/catalog`。
+
+## 当前已实现
+
+- 只读本地文件：不联网、不连数据库、不读取当前时间；同一输入、机场范围与来源元数据重复运行，输出字节一致。
+- 目录只是机场信息：**机场入选不代表存在或当前有直飞航线**，不能用它证明航线。
+- 不提交全量 CSV。仓库里只有合成夹具 `internal/flight/catalog/testdata/`（不是上游数据的快照）。
+
+## 获取输入并运行
+
+1. 从 [OurAirports 数据页](https://ourairports.com/data/) 下载 `airports.csv`（该页声明数据为 Public Domain），保存到仓库之外，例如 `~/data/airports.csv`。字段含义见[数据字典](https://ourairports.com/help/data-dictionary.html)。
+2. 运行：
+
+```sh
+go run ./cmd/flight-import-airports \
+  -input ~/data/airports.csv \
+  -output airports.pilot.json \
+  -snapshot-date 2026-12-08 \
+  -retrieved-at 2026-12-08
+```
+
+| 参数 | 含义 |
+| --- | --- |
+| `-input` | 必填，本地 `airports.csv` |
+| `-output` | 输出 JSON 路径；省略时写标准输出。只在导入成功后才写入，失败不改动已有文件 |
+| `-airports` | 逗号分隔的 IATA 代码；省略且无 `-airports-file` 时用默认试点范围 `HKG,SZX,CAN,SIN,BKK,TPE` |
+| `-airports-file` | 每行一个 IATA 代码的清单，支持空行和 `#` 注释；可与 `-airports` 合用（取并集） |
+| `-source-version` | 上游版本标识；只在确有依据时填写，否则输出 `null` |
+| `-snapshot-date` | 快照所代表的日期（`YYYY-MM-DD`），不知道就不填 |
+| `-retrieved-at` | 下载日期（`YYYY-MM-DD`）。取得日期由调用者显式传入，程序不读取时钟 |
+
+退出码：`0` 成功；`1` 请求的机场有错误（不写输出）；`2` 参数或输入文件有问题。警告写到标准错误，同时保存在 JSON 的 `warnings`。
+
+复跑：保留同一份 `airports.csv`、同样的参数；对比输出里的 `source.input_sha256`（输入文件的 SHA-256）即可确认输入是否相同。上游文件每天更新，换了快照就会得到不同的摘要，请同时更新 `-snapshot-date`。
+
+## 输出
+
+顶层字段：`schema_version`（当前 1）、`source`、`timezone_source`、`requested_iata_codes`（排序去重后的请求范围）、`airports`、`warnings`。
+
+`source`：`name`、`url`、`file`、`data_dictionary`、`license`（`Public Domain`）、`license_note`、`version`、`snapshot_date`、`retrieved_at`（后三项未传入时为 `null`，不会编造）、`input_sha256`（实际读入字节的 SHA-256，十六进制）。
+
+`airports` 按 IATA 代码排序，每项：
+
+| 字段 | 来源 |
+| --- | --- |
+| `source_id` | CSV `id`（OurAirports 机场 ID） |
+| `iata_code` | CSV `iata_code`（大写） |
+| `icao_code` | CSV 专用 `icao_code` 列；缺失即报错，**不用 `gps_code` 代替** |
+| `name` | CSV `name` |
+| `service_city` | CSV `municipality`；为空时输出空串并给出警告 |
+| `country_code` | CSV `iso_country`（ISO 3166-1 alpha-2，含 `HK`、`TW` 等地区代码） |
+| `latitude_deg`、`longitude_deg` | CSV 十进制度数 |
+| `timezone` | 已核对的 IANA 时区名；没有核对过的映射时为 `unknown` |
+
+读取规则：按表头名读列（列顺序、行顺序不影响结果，允许 UTF-8 BOM）；表头缺少必需列（`id`、`name`、`latitude_deg`、`longitude_deg`、`iso_country`、`municipality`、`icao_code`、`iata_code`）或有重复列时整次导入失败。只有 `iata_code` 命中请求范围的行才会被校验，其他行即使字段缺失或坐标非法也不影响导入。
+
+## 诊断
+
+请求的机场出现下列错误时，导入整体失败，列出全部错误，不写输出，也不猜测或覆盖：
+
+| 代码 | 含义 |
+| --- | --- |
+| `airport_missing` | 输入里没有该 IATA 代码的行 |
+| `duplicate_iata` | 同一 IATA 代码有多行；列出全部候选 `source_ids`，需要使用者另行处理输入（例如换更干净的快照），程序不挑选（不按类型或是否关闭来猜） |
+| `missing_icao_code` | 缺少 `icao_code` |
+| `missing_source_id`、`missing_name`、`missing_country` | 缺少对应必需字段 |
+| `invalid_coordinates` | 纬度/经度为空、不是十进制数、非有限值或超出范围（纬度 ±90、经度 ±180） |
+
+警告（保留在输出的 `warnings`）：
+
+| 代码 | 含义 |
+| --- | --- |
+| `unknown_timezone` | 该机场没有已核对的时区映射，或行里的 `iso_country` 与核对时的国家/地区不一致；`timezone` 为 `unknown` |
+| `missing_service_city` | `municipality` 为空 |
+
+## 时区映射
+
+`internal/flight/catalog/timezone.go` 是人工核对过的“机场 → IANA 区域”表，对照 [tzdb `zone1970.tab`](https://data.iana.org/time-zones/tzdb/zone1970.tab)（版本 2026f）逐项确认区域存在且包含该机场所在国家/地区：
+
+| 机场 | 国家/地区 | 区域 |
+| --- | --- | --- |
+| HKG | HK | `Asia/Hong_Kong` |
+| SZX、CAN | CN | `Asia/Shanghai` |
+| SIN | SG | `Asia/Singapore` |
+| BKK | TH | `Asia/Bangkok` |
+| TPE | TW | `Asia/Taipei` |
+
+不由 UTC 偏移或“国家 → 区域”猜测：新增机场前先对照 `zone1970.tab` 核对，再在表里加一行。输出的 `timezone_source` 记录来源和版本。
+
+## 测试
+
+全部离线，不依赖实时 CSV：
+
+- `go test ./internal/flight/... ./cmd/flight-import-airports/`：合成 CSV 与 golden JSON（`testdata/pilot.golden.json`、`warnings.golden.json`；用 `go test ./internal/flight/catalog -update` 重写），覆盖正常、行/列乱序与重复运行字节一致、无关坏行、缺机场、重复 IATA、缺 ICAO、非法坐标、未知时区和命令行行为。
+- `make check-import-boundaries`：`flight` 已登记为业务目录，`cmd/flight-import-airports` 与 `internal/flight` 不得 import 其他业务目录。
+
+## 当前限制
+
+- 只做导入：没有定时拉取、数据库、BFF、Web、全球同步，也没有航司目录或航线指标。
+- 重复 IATA 只报告不解决；OurAirports 里已关闭机场可能与现役机场共用代码，遇到时需要使用者处理输入。
+- 时区只覆盖上表六个机场；其余机场输出 `unknown`，需要先核对再扩表。
+- 经纬度原样沿用上游数值（不做重采样或校正）。

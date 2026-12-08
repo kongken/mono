@@ -1,0 +1,4 @@
+"id","ident","type","name","latitude_deg","longitude_deg","elevation_ft","continent","iso_country","iso_region","municipality","scheduled_service","icao_code","iata_code","gps_code","local_code","home_link","wikipedia_link","keywords"
+26535,"RJAA","large_airport","Narita International Airport",35.7647,140.386,141,"AS","JP","JP-12","Tokyo","yes","RJAA","NRT","RJAA",,"","",
+26887,"WSSS","large_airport","Singapore Changi Airport",1.35019,103.994003,22,"AS","SG","SG-04","","yes","WSSS","SIN","WSSS",,"","",
+5528,"RCTP","large_airport","Taiwan Taoyuan International Airport",25.0777,121.233002,106,"AS","CN","TW-TAO","Taoyuan","yes","RCTP","TPE","RCTP",,"","",

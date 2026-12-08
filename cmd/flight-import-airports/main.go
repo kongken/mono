@@ -1,0 +1,127 @@
+// Command flight-import-airports turns a local OurAirports airports.csv into the
+// pilot airport catalog JSON of the flight business. It reads only the file it
+// is given: no network, no database, no clock. See docs/flight/airport-catalog.md.
+package main
+
+import (
+	"bufio"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+
+	"github.com/kongken/mono/internal/flight/catalog"
+)
+
+// defaultAirports is the pilot list used when no airports are selected: Hong
+// Kong, Shenzhen and Guangzhou plus a few destinations. Membership says nothing
+// about whether any route to or from these airports exists.
+var defaultAirports = []string{"HKG", "SZX", "CAN", "SIN", "BKK", "TPE"}
+
+func main() {
+	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+}
+
+// run returns the process exit code: 0 on success, 1 when the import fails and
+// 2 on a usage or input error.
+func run(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("flight-import-airports", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	input := fs.String("input", "", "path of the local OurAirports airports.csv (required)")
+	output := fs.String("output", "", "path of the JSON file to write (default: standard output)")
+	airports := fs.String("airports", "", "comma-separated IATA codes to import (default: "+strings.Join(defaultAirports, ",")+")")
+	airportsFile := fs.String("airports-file", "", "file with one IATA code per line; blank lines and # comments are ignored; combined with -airports")
+	version := fs.String("source-version", "", "upstream release identifier of the snapshot, only if there is evidence of one")
+	snapshot := fs.String("snapshot-date", "", "date (YYYY-MM-DD) the snapshot represents, if known")
+	retrieved := fs.String("retrieved-at", "", "date (YYYY-MM-DD) the file was downloaded, if you want it recorded")
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
+		return 2
+	}
+	if fs.NArg() > 0 {
+		fmt.Fprintf(stderr, "unexpected arguments: %s\n", strings.Join(fs.Args(), " "))
+		return 2
+	}
+	if *input == "" {
+		fmt.Fprintln(stderr, "-input is required")
+		return 2
+	}
+
+	var codes []string
+	if *airports != "" {
+		codes = append(codes, strings.Split(*airports, ",")...)
+	}
+	if *airportsFile != "" {
+		fromFile, err := readAirportsFile(*airportsFile)
+		if err != nil {
+			fmt.Fprintln(stderr, err)
+			return 2
+		}
+		codes = append(codes, fromFile...)
+	}
+	if *airports == "" && *airportsFile == "" {
+		codes = defaultAirports
+	}
+
+	data, err := os.ReadFile(*input)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 2
+	}
+	result, err := catalog.Import(data, catalog.Options{
+		Airports: codes, SourceVersion: *version, SnapshotDate: *snapshot, RetrievedAt: *retrieved,
+	})
+	if err != nil {
+		var de *catalog.DiagnosticsError
+		if errors.As(err, &de) {
+			for _, d := range de.Diagnostics {
+				fmt.Fprintf(stderr, "error: %s %s: %s\n", d.IATACode, d.Code, d.Message)
+			}
+			fmt.Fprintf(stderr, "no output written: %d airport error(s)\n", len(de.Diagnostics))
+			return 1
+		}
+		fmt.Fprintln(stderr, err)
+		return 2
+	}
+	out, err := result.Marshal()
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	for _, d := range result.Warnings {
+		fmt.Fprintf(stderr, "warning: %s %s: %s\n", d.IATACode, d.Code, d.Message)
+	}
+	if *output == "" {
+		if _, err := stdout.Write(out); err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		return 0
+	}
+	if err := os.WriteFile(*output, out, 0o644); err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	return 0
+}
+
+func readAirportsFile(path string) ([]string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	var codes []string
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		line, _, _ := strings.Cut(sc.Text(), "#")
+		if line = strings.TrimSpace(line); line != "" {
+			codes = append(codes, line)
+		}
+	}
+	return codes, sc.Err()
+}

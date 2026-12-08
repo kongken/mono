@@ -1,0 +1,11 @@
+"id","ident","type","name","latitude_deg","longitude_deg","elevation_ft","continent","iso_country","iso_region","municipality","scheduled_service","icao_code","iata_code","gps_code","local_code","home_link","wikipedia_link","keywords"
+27194,"ZGGG","large_airport","Guangzhou Baiyun International Airport",23.392401,113.299004,50,"AS","CN","CN-44","Guangzhou (Huadu)","yes","ZGGG","CAN","ZGGG",,"","",
+100001,"ZZZ1","small_airport","Unrelated Strip Without Coordinates",,,12,"AS","CN","CN-44","Nowhere","no",,"","ZZZ1",,"","",
+28118,"VTBS","large_airport","Suvarnabhumi Airport",13.6811,100.747002,5,"AS","TH","TH-10","Bangkok","yes","VTBS","BKK","VTBS",,"","",
+100002,"ZZZ2","heliport","Unrelated Heliport With Bad Latitude",not-a-number,200,0,"AS","CN","CN-44","Nowhere","no","","ZZH","ZZZ2",,"","",
+26535,"VHHH","large_airport","Hong Kong International Airport",22.31184,113.914862,28,"AS","HK","HK-NT","Hong Kong","yes","VHHH","HKG","VHHH",,"","","Chek Lap Kok Airport, 赤鱲角機場"
+100003,"ZZZ3","closed","Unrelated Short Row"
+27198,"ZGSZ","large_airport","Shenzhen Bao'an International Airport",22.639474,113.803262,13,"AS","CN","CN-44","Shenzhen","yes","ZGSZ","SZX","ZGSZ",,"","","Baoan, Huangtian Airport, 深圳, 深圳宝安国际机场"
+100004,"ZZZ4","closed","Unrelated Closed Airport Without ICAO",1.0,2.0,0,"AS","SG","SG-04","Singapore","no","","","ZZZ4",,"","",
+26887,"WSSS","large_airport","Singapore Changi Airport",1.35019,103.994003,22,"AS","SG","SG-04","Singapore","yes","WSSS","SIN","WSSS",,"","","RAF Changi"
+5528,"RCTP","large_airport","Taiwan Taoyuan International Airport",25.0777,121.233002,106,"AS","TW","TW-TAO","Taoyuan","yes","RCTP","TPE","RCTP",,"","",

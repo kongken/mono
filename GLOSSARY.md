@@ -98,3 +98,13 @@
 | 管理令牌 | 供 MCP 客户端使用的长期凭证，由管理员创建，可吊销；以 `mcp_` 开头，BFF 只存摘要 |
 
 详见 [metro 规格](docs/metro/spec.md) 与 [功能描述](docs/metro/features.md)。
+
+## 航班数据（flight，仅离线机场导入）
+
+| 术语 | 含义 |
+| --- | --- |
+| 试点机场目录 | `cmd/flight-import-airports` 从本地 OurAirports `airports.csv` 生成的少量机场 JSON；入选只表示被请求并导入成功，不代表该机场之间存在或当前有直飞航线 |
+| 已核对时区 | 人工对照 IANA tzdb `zone1970.tab` 确认过的“机场 → IANA 区域”映射；没有核对的机场输出 `unknown`，不从 UTC 偏移或国家猜测 |
+| 输入摘要（`input_sha256`） | 实际读入的 `airports.csv` 字节的 SHA-256，用来确认复跑使用同一份快照 |
+
+详见 [试点机场目录导入](docs/flight/airport-catalog.md)。

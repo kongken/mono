@@ -8,6 +8,7 @@ build:
 	go build -o bin/usersrv ./cmd/usersrv
 	go build -o bin/filesrv ./cmd/filesrv
 	go build -o bin/usersrv-admin ./cmd/usersrv-admin
+	go build -o bin/flight-import-airports ./cmd/flight-import-airports
 
 test:
 	go test ./...

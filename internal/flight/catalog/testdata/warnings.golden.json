@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "source": {
+    "name": "OurAirports",
+    "url": "https://ourairports.com/data/",
+    "file": "airports.csv",
+    "data_dictionary": "https://ourairports.com/help/data-dictionary.html",
+    "license": "Public Domain",
+    "license_note": "Declared on the OurAirports data page: all data is released to the Public Domain.",
+    "version": null,
+    "snapshot_date": null,
+    "retrieved_at": null,
+    "input_sha256": "f095b1ba1e9c0253da7446828d3d52babb41014f4fe7d82ae825dcc0504f1837"
+  },
+  "timezone_source": {
+    "name": "IANA Time Zone Database",
+    "url": "https://data.iana.org/time-zones/tzdb/zone1970.tab",
+    "version": "2026f",
+    "note": "Zones are assigned per airport from a reviewed table and checked against zone1970.tab; they are never derived from a UTC offset or the country alone."
+  },
+  "requested_iata_codes": [
+    "NRT",
+    "SIN",
+    "TPE"
+  ],
+  "airports": [
+    {
+      "source_id": "26535",
+      "iata_code": "NRT",
+      "icao_code": "RJAA",
+      "name": "Narita International Airport",
+      "service_city": "Tokyo",
+      "country_code": "JP",
+      "latitude_deg": 35.7647,
+      "longitude_deg": 140.386,
+      "timezone": "unknown"
+    },
+    {
+      "source_id": "26887",
+      "iata_code": "SIN",
+      "icao_code": "WSSS",
+      "name": "Singapore Changi Airport",
+      "service_city": "",
+      "country_code": "SG",
+      "latitude_deg": 1.35019,
+      "longitude_deg": 103.994003,
+      "timezone": "Asia/Singapore"
+    },
+    {
+      "source_id": "5528",
+      "iata_code": "TPE",
+      "icao_code": "RCTP",
+      "name": "Taiwan Taoyuan International Airport",
+      "service_city": "Taoyuan",
+      "country_code": "CN",
+      "latitude_deg": 25.0777,
+      "longitude_deg": 121.233002,
+      "timezone": "unknown"
+    }
+  ],
+  "warnings": [
+    {
+      "severity": "warning",
+      "code": "unknown_timezone",
+      "iata_code": "NRT",
+      "source_ids": [
+        "26535"
+      ],
+      "message": "timezone is unknown: no reviewed IANA mapping for NRT"
+    },
+    {
+      "severity": "warning",
+      "code": "missing_service_city",
+      "iata_code": "SIN",
+      "source_ids": [
+        "26887"
+      ],
+      "message": "row has no municipality; service_city is empty"
+    },
+    {
+      "severity": "warning",
+      "code": "unknown_timezone",
+      "iata_code": "TPE",
+      "source_ids": [
+        "5528"
+      ],
+      "message": "timezone is unknown: the reviewed mapping for TPE is for another country than iso_country \"CN\""
+    }
+  ]
+}
