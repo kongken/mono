@@ -5,6 +5,8 @@ package main
 
 import (
 	"bufio"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
@@ -125,14 +127,16 @@ func writeFileAtomic(path string, data []byte) (err error) {
 	if dir == "" {
 		dir = "."
 	}
-	mode := os.FileMode(0o644)
+	// existing is the permission of the regular file being replaced, if any.
+	var existing *os.FileMode
 	if info, statErr := os.Stat(path); statErr == nil {
 		if !info.Mode().IsRegular() {
 			return fmt.Errorf("%s exists and is not a regular file", path)
 		}
-		mode = info.Mode().Perm() // keep the permissions of the snapshot being replaced
+		perm := info.Mode().Perm()
+		existing = &perm
 	}
-	tmp, err := os.CreateTemp(dir, "."+base+".tmp-*")
+	tmp, err := createTemp(dir, base)
 	if err != nil {
 		return err
 	}
@@ -146,8 +150,13 @@ func writeFileAtomic(path string, data []byte) (err error) {
 	if err = writeTemp(tmp, data); err != nil {
 		return err
 	}
-	if err = tmp.Chmod(mode); err != nil {
-		return err
+	if existing != nil {
+		// Replacing a file keeps its permissions. A new file keeps what creating it
+		// gave it (0644 filtered by the caller's umask), so a restrictive umask is
+		// never widened.
+		if err = tmp.Chmod(*existing); err != nil {
+			return err
+		}
 	}
 	if err = tmp.Sync(); err != nil {
 		return err
@@ -156,6 +165,25 @@ func writeFileAtomic(path string, data []byte) (err error) {
 		return err
 	}
 	return renameFile(tmpName, path)
+}
+
+// createTemp exclusively creates a uniquely named file next to the target. It
+// is opened with 0644 so the kernel applies the process umask, as it would for
+// a file created directly; the process-wide umask is neither read nor changed.
+func createTemp(dir, base string) (*os.File, error) {
+	for range 100 {
+		var suffix [8]byte
+		if _, err := rand.Read(suffix[:]); err != nil {
+			return nil, err
+		}
+		name := filepath.Join(dir, "."+base+".tmp-"+hex.EncodeToString(suffix[:]))
+		f, err := os.OpenFile(name, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o644)
+		if errors.Is(err, os.ErrExist) {
+			continue
+		}
+		return f, err
+	}
+	return nil, fmt.Errorf("cannot create a temporary file next to %s", dir+base)
 }
 
 func readAirportsFile(path string) ([]string, error) {

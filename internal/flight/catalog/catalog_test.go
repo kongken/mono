@@ -2,6 +2,7 @@ package catalog_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"flag"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"testing"
 	"time"
 	_ "time/tzdata"
+	"unicode/utf8"
 
 	"github.com/kongken/mono/internal/flight/catalog"
 )
@@ -456,6 +458,8 @@ func FuzzImportedCatalogsAreLoadable(f *testing.F) {
 		{"5", "A", "22", "113", "HK", "X", "VHHH", "5", "B", "22", "113", "CN", "ZGSZ"},
 		{"1", "A", "nan", "113", "HK", "X", "VHHH", "2", "B", "22", "-181", "CN", "ZGSZ"},
 		{"", " ", "1e1", "0x1", "hk", "X", "vhhh", "2", "B", "22", "113", "", "ZGSZ"},
+		{"\xff", "A", "22", "113", "HK", "X", "VHHH", "\xfe", "B", "22", "113", "CN", "ZGSZ"},
+		{"1", "A\xc3", "22", "113", "HK", "X\xff", "VHHH", "2", "B", "22", "113", "C\xfeN", "ZGSZ"},
 	} {
 		f.Add(s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7], s[8], s[9], s[10], s[11], s[12])
 	}
@@ -477,4 +481,85 @@ func FuzzImportedCatalogsAreLoadable(f *testing.F) {
 			t.Fatalf("Import succeeded but Parse refused its output: %v\ninput:\n%s\noutput:\n%s", err, in, out)
 		}
 	})
+}
+
+// Invalid UTF-8 would be turned into U+FFFD by the JSON encoder, so two different
+// bad ids would become the same id and only the loader would notice. The importer
+// refuses them itself.
+func TestInvalidUTF8InARequestedRowIsRefused(t *testing.T) {
+	two := csvOf(
+		row("\xff", "Hong Kong International", "22.3", "113.9", "HK", "Hong Kong", "VHHH", "HKG", "VHHH"),
+		row("\xfe", "Shenzhen Bao'an", "22.6", "113.8", "CN", "Shenzhen", "ZGSZ", "SZX", "ZGSZ"),
+	)
+	ds := diagnosticsOf(t, two, "HKG", "SZX")
+	if len(ds) != 2 {
+		t.Fatalf("diagnostics = %+v", ds)
+	}
+	for i, iata := range []string{"HKG", "SZX"} {
+		d := ds[i]
+		if d.IATACode != iata || d.Code != catalog.CodeInvalidUTF8 || d.Severity != catalog.SeverityError || !strings.Contains(d.Message, "id") {
+			t.Fatalf("diagnostic %d = %+v", i, d)
+		}
+		for _, id := range d.SourceIDs {
+			if !utf8.ValidString(id) {
+				t.Fatalf("a diagnostic carries invalid UTF-8: %q", id)
+			}
+		}
+	}
+	// It is the parse step that would have collided: both ids encode to the same JSON string.
+	a, _ := json.Marshal("\xff")
+	b, _ := json.Marshal("\xfe")
+	if string(a) != string(b) {
+		t.Fatal("the premise of the test changed: distinct invalid bytes no longer encode alike")
+	}
+
+	// Every column that reaches the output, and the coordinates, are covered.
+	for name, r := range map[string]string{
+		"name":         row("1", "Hong\xffKong", "22.3", "113.9", "HK", "Hong Kong", "VHHH", "HKG", "VHHH"),
+		"municipality": row("1", "A", "22.3", "113.9", "HK", "Hong\xffKong", "VHHH", "HKG", "VHHH"),
+		"iso_country":  row("1", "A", "22.3", "113.9", "H\xffK", "Hong Kong", "VHHH", "HKG", "VHHH"),
+		"icao_code":    row("1", "A", "22.3", "113.9", "HK", "Hong Kong", "VH\xffH", "HKG", "VHHH"),
+		"id":           row("1\xff", "A", "22.3", "113.9", "HK", "Hong Kong", "VHHH", "HKG", "VHHH"),
+	} {
+		ds := diagnosticsOf(t, csvOf(r), "HKG")
+		found := false
+		for _, d := range ds {
+			found = found || d.Code == catalog.CodeInvalidUTF8 && strings.Contains(d.Message, name)
+		}
+		if !found {
+			t.Errorf("%s: diagnostics = %+v", name, ds)
+		}
+	}
+
+	// Case mapping must not hide the bytes: ToUpper would turn 0xFF into U+FFFD.
+	ds = diagnosticsOf(t, csvOf(row("1", "A", "22.3", "113.9", "HK", "Hong Kong", "\xff\xff\xff\xff", "HKG", "VHHH")), "HKG")
+	hasUTF8 := false
+	for _, d := range ds {
+		hasUTF8 = hasUTF8 || d.Code == catalog.CodeInvalidUTF8
+	}
+	if !hasUTF8 {
+		t.Fatalf("diagnostics = %+v", ds)
+	}
+}
+
+func TestInvalidUTF8InUnrelatedRowsIsIgnored(t *testing.T) {
+	in := csvOf(
+		row("1", "Hong Kong International", "22.3", "113.9", "HK", "Hong Kong", "VHHH", "HKG", "VHHH"),
+		row("\xff", "Bad\xfe", "x\xff", "\xfe", "\xff", "\xff", "\xff", "ZZZ", ""),
+		row("\xff", "Bad\xfe", "x\xff", "\xfe", "\xff", "\xff", "\xff", "", ""),
+	)
+	c, err := catalog.Import(in, catalog.Options{Airports: []string{"HKG"}})
+	if err != nil {
+		t.Fatalf("unrelated rows with invalid bytes failed the import: %v", err)
+	}
+	out, err := c.Marshal()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !utf8.Valid(out) || bytes.Contains(out, []byte("\uFFFD")) {
+		t.Fatalf("output contains replacement characters:\n%s", out)
+	}
+	if _, err = catalog.Parse(out); err != nil {
+		t.Fatalf("Import -> Marshal -> Parse: %v", err)
+	}
 }

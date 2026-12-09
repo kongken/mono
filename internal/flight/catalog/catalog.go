@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // SchemaVersion is the version of the JSON document written by Marshal.
@@ -43,6 +44,7 @@ const (
 	CodeMissingName        = "missing_name"
 	CodeMissingCountry     = "missing_country"
 	CodeInvalidCoordinates = "invalid_coordinates"
+	CodeInvalidUTF8        = "invalid_utf8"
 
 	CodeUnknownTimezone    = "unknown_timezone"
 	CodeMissingServiceCity = "missing_service_city"
@@ -214,7 +216,7 @@ func Import(input []byte, opts Options) (*Catalog, error) {
 		case len(candidates) > 1:
 			ids := make([]string, 0, len(candidates))
 			for _, c := range candidates {
-				ids = append(ids, c.id)
+				ids = append(ids, printable(c.id))
 			}
 			sortIDs(ids)
 			errs = append(errs, Diagnostic{
@@ -312,6 +314,9 @@ func optional(s string) *string {
 // strings that still need validation.
 type candidate struct {
 	id, name, lat, lon, country, municipality, icao string
+	// badUTF8 names the columns whose raw value is not valid UTF-8. They are
+	// recorded before any case mapping or trimming, which would hide the bytes.
+	badUTF8 []string
 }
 
 // readCandidates parses the CSV and returns the rows of requested airports
@@ -373,11 +378,18 @@ func readCandidates(input []byte, requested []string) (map[string][]candidate, e
 		if !want[iata] {
 			continue
 		}
-		out[iata] = append(out[iata], candidate{
+		c := candidate{
 			id: get("id"), name: get("name"), lat: get("latitude_deg"), lon: get("longitude_deg"),
 			country: strings.ToUpper(get("iso_country")), municipality: get("municipality"),
 			icao: strings.ToUpper(get("icao_code")),
-		})
+		}
+		// Only requested rows are looked at, so an unrelated row with bad bytes stays harmless.
+		for _, column := range []string{"id", "name", "iso_country", "municipality", "icao_code", "latitude_deg", "longitude_deg"} {
+			if i := col[column]; i < len(rec) && !utf8.ValidString(rec[i]) {
+				c.badUTF8 = append(c.badUTF8, column)
+			}
+		}
+		out[iata] = append(out[iata], c)
 	}
 	return out, nil
 }
@@ -389,13 +401,18 @@ func buildAirport(iata string, c candidate) (*Airport, []Diagnostic) {
 	var ds []Diagnostic
 	ids := []string{}
 	if c.id != "" {
-		ids = []string{c.id}
+		ids = []string{printable(c.id)}
 	}
 	add := func(severity, code, format string, args ...any) {
 		ds = append(ds, Diagnostic{
 			Severity: severity, Code: code, IATACode: iata, SourceIDs: ids,
 			Message: fmt.Sprintf(format, args...),
 		})
+	}
+	// JSON would silently turn invalid bytes into U+FFFD, merging distinct values
+	// (two ids 0xFF and 0xFE would both become U+FFFD), so such a row is refused.
+	if len(c.badUTF8) > 0 {
+		add(SeverityError, CodeInvalidUTF8, "column(s) %s contain bytes that are not valid UTF-8; the value cannot be written to JSON without changing it", strings.Join(c.badUTF8, ", "))
 	}
 	lat, latErr := parseCoordinate(c.lat, 90)
 	lon, lonErr := parseCoordinate(c.lon, 180)
@@ -478,3 +495,7 @@ func sortDiagnostics(ds []Diagnostic) {
 		return strings.Compare(a.Code, b.Code)
 	})
 }
+
+// printable makes a raw source value safe to show in a diagnostic: invalid
+// UTF-8 is shown as U+FFFD. It is for messages only, never for output data.
+func printable(s string) string { return strings.ToValidUTF8(s, "\uFFFD") }

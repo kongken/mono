@@ -3,8 +3,11 @@ package main
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -159,7 +162,8 @@ func TestOutputIsReplacedAtomicallyAndOldSnapshotSurvivesFailures(t *testing.T) 
 		if code := run(args(out), &stdout, &stderr); code != 0 {
 			t.Fatalf("exit %d: %s", code, stderr.String())
 		}
-		if info, err := os.Stat(out); err != nil || info.Mode().Perm() != 0o644 {
+		// 0644 filtered by whatever umask the test process has, never wider.
+		if info, err := os.Stat(out); err != nil || info.Mode().Perm()&^0o644 != 0 || info.Mode().Perm()&0o600 != 0o600 {
 			t.Fatalf("%v %v", info, err)
 		}
 	})
@@ -255,4 +259,122 @@ func TestOutputIsReplacedAtomicallyAndOldSnapshotSurvivesFailures(t *testing.T) 
 			t.Fatalf("temporary files left behind: %v", extra)
 		}
 	})
+}
+
+func TestInvalidUTF8IDsFailWithoutTouchingTheOutput(t *testing.T) {
+	// Two requested airports whose source ids are the single bytes 0xFF and 0xFE:
+	// distinct in the CSV, both U+FFFD once encoded as JSON.
+	csv := "\"id\",\"name\",\"latitude_deg\",\"longitude_deg\",\"iso_country\",\"municipality\",\"icao_code\",\"iata_code\"\n" +
+		"\xff,\"Hong Kong International Airport\",22.3,113.9,\"HK\",\"Hong Kong\",\"VHHH\",\"HKG\"\n" +
+		"\xfe,\"Shenzhen Bao'an International Airport\",22.6,113.8,\"CN\",\"Shenzhen\",\"ZGSZ\",\"SZX\"\n"
+	dir := t.TempDir()
+	in := filepath.Join(dir, "airports.csv")
+	out := filepath.Join(dir, "airports.json")
+	old := []byte(`{"previous":"snapshot"}` + "\n")
+	if err := os.WriteFile(in, []byte(csv), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(out, old, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"-input", in, "-airports", "HKG,SZX", "-output", out}, &stdout, &stderr); code != 1 {
+		t.Fatalf("exit %d, want 1; stderr: %s", code, stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "HKG invalid_utf8") || !strings.Contains(stderr.String(), "SZX invalid_utf8") || !strings.Contains(stderr.String(), "not valid UTF-8") {
+		t.Fatalf("stderr lacks the readable diagnostics: %s", stderr.String())
+	}
+	if got, _ := os.ReadFile(out); !bytes.Equal(got, old) {
+		t.Fatalf("the old snapshot was changed: %q", got)
+	}
+	if extra := leftovers(t, dir, "airports.json"); len(extra) != 1 || extra[0] != "airports.csv" {
+		t.Fatalf("unexpected files: %v", extra)
+	}
+	if stdout.Len() != 0 {
+		t.Fatalf("stdout = %q", stdout.String())
+	}
+	// Without -output nothing is printed either.
+	stdout.Reset()
+	if code := run([]string{"-input", in, "-airports", "HKG,SZX"}, &stdout, &stderr); code != 1 || stdout.Len() != 0 {
+		t.Fatalf("exit %d, stdout %q", code, stdout.String())
+	}
+}
+
+// TestUmaskChild is the child half of TestOutputPermissionsFollowTheUmask: the
+// parent starts it through a shell that has set the umask, so this process's own
+// umask is never changed or read by the code under test.
+func TestUmaskChild(t *testing.T) {
+	out := os.Getenv("FLIGHT_UMASK_OUT")
+	if out == "" {
+		t.Skip("only runs as a child of TestOutputPermissionsFollowTheUmask")
+	}
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"-input", fixtures + "airports_sample.csv", "-output", out}, &stdout, &stderr); code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr.String())
+	}
+}
+
+func TestOutputPermissionsFollowTheUmask(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("umask is a POSIX concept")
+	}
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skip("no sh to set a umask for the child process")
+	}
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	runChild := func(t *testing.T, umask, out string) {
+		t.Helper()
+		cmd := exec.Command(sh, "-c", `umask `+umask+` && exec "$0" -test.run='^TestUmaskChild$' -test.count=1`, self)
+		cmd.Env = append(os.Environ(), "FLIGHT_UMASK_OUT="+out)
+		if b, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("child with umask %s: %v\n%s", umask, err, b)
+		}
+	}
+	perm := func(t *testing.T, path string) os.FileMode {
+		t.Helper()
+		info, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return info.Mode().Perm()
+	}
+	for umask, want := range map[string]os.FileMode{"077": 0o600, "027": 0o640, "022": 0o644} {
+		t.Run("new file, umask "+umask, func(t *testing.T) {
+			dir := t.TempDir()
+			out := filepath.Join(dir, "airports.json")
+			runChild(t, umask, out)
+			if got := perm(t, out); got != want {
+				t.Fatalf("new file mode = %v, want %v", got, want)
+			}
+			if extra := leftovers(t, dir, "airports.json"); len(extra) != 0 {
+				t.Fatalf("temporary files left behind: %v", extra)
+			}
+		})
+	}
+	// An existing file keeps its own permissions whatever the umask is.
+	for _, tc := range []struct {
+		umask string
+		mode  os.FileMode
+	}{{"077", 0o644}, {"022", 0o600}, {"022", 0o664}} {
+		t.Run(fmt.Sprintf("existing %v, umask %s", tc.mode, tc.umask), func(t *testing.T) {
+			out := filepath.Join(t.TempDir(), "airports.json")
+			if err := os.WriteFile(out, []byte("old\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chmod(out, tc.mode); err != nil {
+				t.Fatal(err)
+			}
+			runChild(t, tc.umask, out)
+			if got := perm(t, out); got != tc.mode {
+				t.Fatalf("mode = %v, want the existing %v", got, tc.mode)
+			}
+			if b, _ := os.ReadFile(out); bytes.Equal(b, []byte("old\n")) {
+				t.Fatal("the file was not replaced")
+			}
+		})
+	}
 }

@@ -24,7 +24,7 @@ go run ./cmd/flight-import-airports \
 | 参数 | 含义 |
 | --- | --- |
 | `-input` | 必填，本地 `airports.csv` |
-| `-output` | 输出 JSON 路径；省略时写标准输出。只在导入成功后才写入：先写同目录的临时文件，完整写入并同步后原子替换目标文件；任何一步失败都会清理临时文件，已有文件保持原字节 |
+| `-output` | 输出 JSON 路径；省略时写标准输出。只在导入成功后才写入：先写同目录的临时文件，完整写入并同步后原子替换目标文件；任何一步失败都会清理临时文件，已有文件保持原字节。替换已有的普通文件时沿用它原来的权限；新建文件按创建时的 umask 取 `0644` 的子集（例如 `umask 077` 下是 `0600`），不会比 umask 允许的更宽，程序不读取也不修改进程的 umask |
 | `-airports` | 逗号分隔的 IATA 代码；省略且无 `-airports-file` 时用默认试点范围 `HKG,SZX,CAN,SIN,BKK,TPE` |
 | `-airports-file` | 每行一个 IATA 代码的清单，支持空行和 `#` 注释；可与 `-airports` 合用（取并集） |
 | `-source-version` | 上游版本标识；只在确有依据时填写，否则输出 `null` |
@@ -65,6 +65,7 @@ go run ./cmd/flight-import-airports \
 | `airport_missing` | 输入里没有该 IATA 代码的行 |
 | `duplicate_iata` | 同一 IATA 代码有多行；列出全部候选 `source_ids`，需要使用者另行处理输入（例如换更干净的快照），程序不挑选（不按类型或是否关闭来猜） |
 | `missing_icao_code` | 缺少 `icao_code` |
+| `invalid_utf8` | 命中请求的行里，写入输出的列（`id`、`name`、`iso_country`、`municipality`、`icao_code`）或坐标列含有非法 UTF-8 字节。JSON 会把这些字节悄悄变成 U+FFFD，可能让不同的值变得相同，所以拒绝而不是替换；无关行里的坏字节不受影响 |
 | `invalid_icao_code` | `icao_code` 非空但不是三到四位字母或数字（例如 `INVALID`） |
 | `duplicate_icao_code`、`duplicate_source_id` | 两个请求的机场共用同一 ICAO 代码或源 ID；列出涉及的 IATA 和 `source_ids`，不挑选 |
 | `missing_source_id`、`missing_name`、`missing_country` | 缺少对应必需字段 |
