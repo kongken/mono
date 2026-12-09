@@ -2,6 +2,7 @@ package catalog_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -84,8 +85,8 @@ func TestParseRefusesInvalidCatalogs(t *testing.T) {
 		"missing source_id":   {func(c *catalog.Catalog) { c.Airports[0].SourceID = "" }, "source_id is empty"},
 		"missing name":        {func(c *catalog.Catalog) { c.Airports[0].Name = " " }, "name is empty"},
 		"missing country":     {func(c *catalog.Catalog) { c.Airports[0].CountryCode = "" }, "country_code"},
-		"latitude range":      {func(c *catalog.Catalog) { c.Airports[0].Latitude = 91 }, "out of range"},
-		"longitude range":     {func(c *catalog.Catalog) { c.Airports[0].Longitude = -181 }, "out of range"},
+		"latitude range":      {func(c *catalog.Catalog) { c.Airports[0].Latitude = 91 }, "not valid decimal degrees"},
+		"longitude range":     {func(c *catalog.Catalog) { c.Airports[0].Longitude = -181 }, "not valid decimal degrees"},
 		"empty timezone":      {func(c *catalog.Catalog) { c.Airports[0].Timezone = "" }, "timezone"},
 		"offset timezone":     {func(c *catalog.Catalog) { c.Airports[0].Timezone = "UTC+8" }, "not an IANA zone"},
 		"local timezone":      {func(c *catalog.Catalog) { c.Airports[0].Timezone = "Local" }, "timezone"},
@@ -215,5 +216,77 @@ func TestIndexIsIndependentOfTheCatalogItWasBuiltFrom(t *testing.T) {
 	}
 	if info := ix.Info(); info.Source.Name != "OurAirports" || len(info.Airports) != 0 || ix.Len() != 6 {
 		t.Fatalf("info = %+v", info)
+	}
+}
+
+// editFirstAirport decodes the golden document generically, lets change edit the
+// first airport's JSON object and returns the re-encoded document, so a test can
+// delete a key or write null, which the Go types cannot express.
+func editFirstAirport(t *testing.T, change func(map[string]any)) []byte {
+	t.Helper()
+	var doc map[string]any
+	if err := json.Unmarshal(readFixture(t, "pilot.golden.json"), &doc); err != nil {
+		t.Fatal(err)
+	}
+	change(doc["airports"].([]any)[0].(map[string]any))
+	out, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func TestParseTellsMissingAndNullCoordinatesFromZero(t *testing.T) {
+	for _, key := range []string{"latitude_deg", "longitude_deg"} {
+		t.Run(key+" missing", func(t *testing.T) {
+			_, err := catalog.Parse(editFirstAirport(t, func(a map[string]any) { delete(a, key) }))
+			var le *catalog.LoadError
+			if !errors.As(err, &le) || !strings.Contains(err.Error(), key+" is missing or null") {
+				t.Fatalf("a deleted %s was accepted or misreported: %v", key, err)
+			}
+			if strings.Contains(err.Error(), "not valid decimal degrees") {
+				t.Fatalf("a missing coordinate was also judged as the placeholder 0: %v", err)
+			}
+		})
+		t.Run(key+" null", func(t *testing.T) {
+			_, err := catalog.Parse(editFirstAirport(t, func(a map[string]any) { a[key] = nil }))
+			if err == nil || !strings.Contains(err.Error(), key+" is missing or null") {
+				t.Fatalf("a null %s was accepted or misreported: %v", key, err)
+			}
+		})
+		t.Run(key+" zero", func(t *testing.T) {
+			c, err := catalog.Parse(editFirstAirport(t, func(a map[string]any) { a[key] = 0 }))
+			if err != nil {
+				t.Fatalf("a real 0 was refused: %v", err)
+			}
+			a := c.Airports[0]
+			if (key == "latitude_deg" && a.Latitude != 0) || (key == "longitude_deg" && a.Longitude != 0) {
+				t.Fatalf("0 was not kept: %+v", a)
+			}
+			// The other coordinate keeps its own value.
+			if key == "latitude_deg" && a.Longitude == 0 || key == "longitude_deg" && a.Latitude == 0 {
+				t.Fatalf("the other coordinate was clobbered: %+v", a)
+			}
+		})
+	}
+	// Both missing, both null and both 0 at once.
+	if _, err := catalog.Parse(editFirstAirport(t, func(a map[string]any) { delete(a, "latitude_deg"); delete(a, "longitude_deg") })); err == nil ||
+		!strings.Contains(err.Error(), "latitude_deg is missing") || !strings.Contains(err.Error(), "longitude_deg is missing") {
+		t.Fatalf("both missing: %v", err)
+	}
+	if _, err := catalog.Parse(editFirstAirport(t, func(a map[string]any) { a["latitude_deg"], a["longitude_deg"] = nil, nil })); err == nil {
+		t.Fatal("both null was accepted")
+	}
+	c, err := catalog.Parse(editFirstAirport(t, func(a map[string]any) { a["latitude_deg"], a["longitude_deg"] = 0, 0 }))
+	if err != nil || c.Airports[0].Latitude != 0 || c.Airports[0].Longitude != 0 {
+		t.Fatalf("both 0: %v", err)
+	}
+	// The same holds for a file on disk, through LoadFile.
+	path := filepath.Join(t.TempDir(), "airports.json")
+	if err := os.WriteFile(path, editFirstAirport(t, func(a map[string]any) { delete(a, "longitude_deg") }), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := catalog.LoadFile(path); err == nil {
+		t.Fatal("LoadFile accepted an airport without longitude_deg")
 	}
 }

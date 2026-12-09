@@ -235,6 +235,24 @@ func Import(input []byte, opts Options) (*Catalog, error) {
 			}
 		}
 	}
+	// Two requested airports must not share an ICAO code or a source id either:
+	// the loader refuses such a catalog, so the importer refuses to write it.
+	for _, d := range duplicates(airports) {
+		if d.Code == CodeDuplicateIATA {
+			continue // one row per requested IATA code is already guaranteed above
+		}
+		var iatas, ids []string
+		for _, i := range d.Indexes {
+			iatas = append(iatas, airports[i].IATACode)
+			ids = append(ids, airports[i].SourceID)
+		}
+		sortIDs(ids)
+		slices.Sort(iatas)
+		errs = append(errs, Diagnostic{
+			Severity: SeverityError, Code: d.Code, IATACode: iatas[0], SourceIDs: ids,
+			Message: fmt.Sprintf("%s %q is shared by %s (ids %s); not choosing one", d.Field, d.Key, strings.Join(iatas, ", "), strings.Join(ids, ", ")),
+		})
+	}
 	if len(errs) > 0 {
 		sortDiagnostics(errs)
 		return nil, &DiagnosticsError{Diagnostics: errs}
@@ -364,8 +382,9 @@ func readCandidates(input []byte, requested []string) (map[string][]candidate, e
 	return out, nil
 }
 
-// buildAirport validates one candidate. The airport is nil when any error
-// diagnostic was produced.
+// buildAirport validates one candidate with the shared airport rules (the ones
+// Parse applies when a service loads the catalog). The airport is nil when any
+// error diagnostic was produced.
 func buildAirport(iata string, c candidate) (*Airport, []Diagnostic) {
 	var ds []Diagnostic
 	ids := []string{}
@@ -378,42 +397,40 @@ func buildAirport(iata string, c candidate) (*Airport, []Diagnostic) {
 			Message: fmt.Sprintf(format, args...),
 		})
 	}
-	if c.id == "" {
-		add(SeverityError, CodeMissingSourceID, "row has no id")
-	}
-	// icao_code is the dedicated ICAO column; gps_code is never used as a substitute.
-	if c.icao == "" {
-		add(SeverityError, CodeMissingICAOCode, "row has no icao_code (gps_code is not used instead)")
-	}
-	if c.name == "" {
-		add(SeverityError, CodeMissingName, "row has no name")
-	}
-	if c.country == "" {
-		add(SeverityError, CodeMissingCountry, "row has no iso_country")
-	}
 	lat, latErr := parseCoordinate(c.lat, 90)
 	lon, lonErr := parseCoordinate(c.lon, 180)
 	if latErr != nil || lonErr != nil {
-		add(SeverityError, CodeInvalidCoordinates, "latitude_deg=%q longitude_deg=%q are not valid decimal degrees (latitude -90..90, longitude -180..180)", c.lat, c.lon)
+		// An unreadable coordinate becomes NaN so the shared range rule rejects it.
+		lat, lon = math.NaN(), math.NaN()
 	}
-	for _, d := range ds {
-		if d.Severity == SeverityError {
-			return nil, ds
+	airport := Airport{
+		SourceID: c.id, IATACode: iata, ICAOCode: c.icao, Name: c.name,
+		ServiceCity: c.municipality, CountryCode: c.country,
+		Latitude: lat, Longitude: lon, Timezone: UnknownTimezone,
+	}
+	zone, reason := lookupTimezone(iata, c.country)
+	airport.Timezone = zone
+	for _, p := range airportProblems(airport) {
+		message := p.Message
+		switch p.Code {
+		case CodeMissingICAOCode:
+			message = "row has no icao_code (gps_code is not used instead)"
+		case CodeInvalidCoordinates:
+			message = fmt.Sprintf("latitude_deg=%q longitude_deg=%q are not valid decimal degrees (latitude -90..90, longitude -180..180)", c.lat, c.lon)
 		}
+		add(SeverityError, p.Code, "%s", message)
+	}
+	if len(ds) > 0 {
+		return nil, ds
 	}
 
 	if c.municipality == "" {
 		add(SeverityWarning, CodeMissingServiceCity, "row has no municipality; service_city is empty")
 	}
-	zone, reason := lookupTimezone(iata, c.country)
 	if reason != "" {
 		add(SeverityWarning, CodeUnknownTimezone, "timezone is %s: %s", UnknownTimezone, timezoneReason(reason, iata, c.country))
 	}
-	return &Airport{
-		SourceID: c.id, IATACode: iata, ICAOCode: c.icao, Name: c.name,
-		ServiceCity: c.municipality, CountryCode: c.country,
-		Latitude: lat, Longitude: lon, Timezone: zone,
-	}, ds
+	return &airport, ds
 }
 
 func timezoneReason(reason, iata, country string) string {

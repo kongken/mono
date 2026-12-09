@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"os"
 	"regexp"
 	"strings"
@@ -47,22 +46,39 @@ func LoadFile(path string) (*Catalog, error) {
 	return Parse(data)
 }
 
+// airportDoc and catalogDoc decode the document so that a missing or null
+// latitude_deg/longitude_deg is told apart from a real 0 (a float64 cannot).
+// Fields of the embedded types with the same JSON name are shadowed by the
+// shallower ones, and unknown fields are still refused.
+type airportDoc struct {
+	Airport
+	Latitude  *float64 `json:"latitude_deg"`
+	Longitude *float64 `json:"longitude_deg"`
+}
+
+type catalogDoc struct {
+	Catalog
+	Airports []airportDoc `json:"airports"`
+}
+
 // Parse decodes and validates a catalog document. The format is strict:
 // unknown fields, trailing data, an unsupported schema_version, a missing or
-// malformed required field, an unknown zone name, a coordinate out of range
-// and any duplicate IATA code, ICAO code or source id are all refused. A zone
-// of "unknown" is valid and stays unknown. The catalog must hold at least one
-// airport.
+// malformed required field (a missing or null coordinate included; 0 is a
+// valid coordinate), an unknown zone name, a coordinate out of range and any
+// duplicate IATA code, ICAO code or source id are all refused. A zone of
+// "unknown" is valid and stays unknown. The catalog must hold at least one
+// airport. Each airport is checked by the same rules Import applies.
 func Parse(data []byte) (*Catalog, error) {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
-	var c Catalog
-	if err := dec.Decode(&c); err != nil {
+	var doc catalogDoc
+	if err := dec.Decode(&doc); err != nil {
 		return nil, fmt.Errorf("decode airport catalog: %w", err)
 	}
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		return nil, errors.New("decode airport catalog: unexpected data after the JSON document")
 	}
+	c := doc.Catalog
 	var problems []string
 	add := func(format string, args ...any) { problems = append(problems, fmt.Sprintf(format, args...)) }
 
@@ -86,51 +102,43 @@ func Parse(data []byte) (*Catalog, error) {
 			add("%s %q is not YYYY-MM-DD", d.name, *d.value)
 		}
 	}
-	if len(c.Airports) == 0 {
+	if len(doc.Airports) == 0 {
 		add("airports is empty")
 	}
 
-	iata := map[string]string{}
-	icao := map[string]string{}
-	ids := map[string]string{}
-	for i, a := range c.Airports {
-		at := fmt.Sprintf("airports[%d]", i)
+	airports := make([]Airport, len(doc.Airports))
+	label := make([]string, len(doc.Airports))
+	for i, d := range doc.Airports {
+		a := d.Airport
+		label[i] = fmt.Sprintf("airports[%d]", i)
 		if a.IATACode != "" {
-			at += " " + a.IATACode
+			label[i] += " " + a.IATACode
 		}
-		if !iataPattern.MatchString(a.IATACode) {
-			add("%s: iata_code %q is not three capital letters", at, a.IATACode)
-		} else if first, dup := iata[a.IATACode]; dup {
-			add("%s: duplicate iata_code (also %s)", at, first)
+		// A coordinate that is absent or null is never read as 0.
+		if d.Latitude == nil {
+			add("%s: latitude_deg is missing or null", label[i])
 		} else {
-			iata[a.IATACode] = at
+			a.Latitude = *d.Latitude
 		}
-		if !icaoPattern.MatchString(a.ICAOCode) {
-			add("%s: icao_code %q is not three or four capital letters or digits", at, a.ICAOCode)
-		} else if first, dup := icao[a.ICAOCode]; dup {
-			add("%s: duplicate icao_code %s (also %s)", at, a.ICAOCode, first)
+		if d.Longitude == nil {
+			add("%s: longitude_deg is missing or null", label[i])
 		} else {
-			icao[a.ICAOCode] = at
+			a.Longitude = *d.Longitude
 		}
-		if a.SourceID == "" {
-			add("%s: source_id is empty", at)
-		} else if first, dup := ids[a.SourceID]; dup {
-			add("%s: duplicate source_id %s (also %s)", at, a.SourceID, first)
-		} else {
-			ids[a.SourceID] = at
+		for _, p := range airportProblems(a) {
+			if p.Code == CodeInvalidCoordinates && (d.Latitude == nil || d.Longitude == nil) {
+				continue // already reported as missing; the placeholder 0 is not a finding
+			}
+			add("%s: %s", label[i], p.Message)
 		}
-		if strings.TrimSpace(a.Name) == "" {
-			add("%s: name is empty", at)
+		airports[i] = a
+	}
+	for _, d := range duplicates(airports) {
+		var where []string
+		for _, i := range d.Indexes {
+			where = append(where, label[i])
 		}
-		if strings.TrimSpace(a.CountryCode) == "" {
-			add("%s: country_code is empty", at)
-		}
-		if !validCoordinate(a.Latitude, 90) || !validCoordinate(a.Longitude, 180) {
-			add("%s: coordinates (%v, %v) are out of range", at, a.Latitude, a.Longitude)
-		}
-		if err := checkTimezone(a.Timezone); err != nil {
-			add("%s: %v", at, err)
-		}
+		add("duplicate %s %s shared by %s", d.Field, d.Key, strings.Join(where, " and "))
 	}
 	if len(problems) > 0 {
 		e := &LoadError{Problems: problems}
@@ -139,22 +147,6 @@ func Parse(data []byte) (*Catalog, error) {
 		}
 		return nil, e
 	}
+	c.Airports = airports
 	return &c, nil
-}
-
-func validCoordinate(v, limit float64) bool {
-	return !math.IsNaN(v) && !math.IsInf(v, 0) && v >= -limit && v <= limit
-}
-
-func checkTimezone(zone string) error {
-	switch zone {
-	case UnknownTimezone:
-		return nil
-	case "", "Local":
-		return fmt.Errorf("timezone %q is neither an IANA zone nor %q", zone, UnknownTimezone)
-	}
-	if _, err := time.LoadLocation(zone); err != nil {
-		return fmt.Errorf("timezone %q is not an IANA zone", zone)
-	}
-	return nil
 }

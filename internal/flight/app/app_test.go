@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -421,5 +422,44 @@ func TestBootstrapRefusesIncompleteConfiguration(t *testing.T) {
 	cfg.InternalAuth.TrustedKeys = nil
 	if err := app.New(cfg).Bootstrap(context.Background()); err == nil {
 		t.Fatal("Bootstrap succeeded without trusted keys")
+	}
+}
+
+func TestMissingOrNullCoordinatesNeverMakeTheServiceReady(t *testing.T) {
+	raw, err := os.ReadFile(pilotFixture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, edit := range map[string]func(map[string]any){
+		"latitude missing":  func(a map[string]any) { delete(a, "latitude_deg") },
+		"longitude missing": func(a map[string]any) { delete(a, "longitude_deg") },
+		"latitude null":     func(a map[string]any) { a["latitude_deg"] = nil },
+		"longitude null":    func(a map[string]any) { a["longitude_deg"] = nil },
+	} {
+		var fresh map[string]any
+		_ = json.Unmarshal(raw, &fresh)
+		edit(fresh["airports"].([]any)[0].(map[string]any))
+		data, _ := json.Marshal(fresh)
+		path := filepath.Join(t.TempDir(), "airports.json")
+		if err = os.WriteFile(path, data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		cfg, _ := newConfig(t, path)
+		h := app.New(cfg)
+		if err = h.Bootstrap(context.Background()); err == nil {
+			_ = h.Shutdown()
+			t.Errorf("%s: Bootstrap succeeded", name)
+			continue
+		}
+		if h.GRPCAddr() != "" {
+			t.Errorf("%s: a listener is open", name)
+		}
+		r := gin.New()
+		h.Routes(r)
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+		if w.Code != http.StatusServiceUnavailable {
+			t.Errorf("%s: /readyz = %d, want 503", name, w.Code)
+		}
 	}
 }

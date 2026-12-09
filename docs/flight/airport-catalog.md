@@ -24,7 +24,7 @@ go run ./cmd/flight-import-airports \
 | 参数 | 含义 |
 | --- | --- |
 | `-input` | 必填，本地 `airports.csv` |
-| `-output` | 输出 JSON 路径；省略时写标准输出。只在导入成功后才写入，失败不改动已有文件 |
+| `-output` | 输出 JSON 路径；省略时写标准输出。只在导入成功后才写入：先写同目录的临时文件，完整写入并同步后原子替换目标文件；任何一步失败都会清理临时文件，已有文件保持原字节 |
 | `-airports` | 逗号分隔的 IATA 代码；省略且无 `-airports-file` 时用默认试点范围 `HKG,SZX,CAN,SIN,BKK,TPE` |
 | `-airports-file` | 每行一个 IATA 代码的清单，支持空行和 `#` 注释；可与 `-airports` 合用（取并集） |
 | `-source-version` | 上游版本标识；只在确有依据时填写，否则输出 `null` |
@@ -58,13 +58,15 @@ go run ./cmd/flight-import-airports \
 
 ## 诊断
 
-请求的机场出现下列错误时，导入整体失败，列出全部错误，不写输出，也不猜测或覆盖：
+这些规则与 [flight 服务](service.md)加载目录时的校验共用同一份实现：导入成功写出的 JSON 一定能被服务加载。请求的机场出现下列错误时，导入整体失败，列出全部错误，不写输出，也不猜测或覆盖：
 
 | 代码 | 含义 |
 | --- | --- |
 | `airport_missing` | 输入里没有该 IATA 代码的行 |
 | `duplicate_iata` | 同一 IATA 代码有多行；列出全部候选 `source_ids`，需要使用者另行处理输入（例如换更干净的快照），程序不挑选（不按类型或是否关闭来猜） |
 | `missing_icao_code` | 缺少 `icao_code` |
+| `invalid_icao_code` | `icao_code` 非空但不是三到四位字母或数字（例如 `INVALID`） |
+| `duplicate_icao_code`、`duplicate_source_id` | 两个请求的机场共用同一 ICAO 代码或源 ID；列出涉及的 IATA 和 `source_ids`，不挑选 |
 | `missing_source_id`、`missing_name`、`missing_country` | 缺少对应必需字段 |
 | `invalid_coordinates` | 纬度/经度为空、不是十进制数、非有限值或超出范围（纬度 ±90、经度 ±180） |
 

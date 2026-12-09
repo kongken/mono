@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/kongken/mono/internal/flight/catalog"
@@ -102,11 +103,59 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		return 0
 	}
-	if err := os.WriteFile(*output, out, 0o644); err != nil {
+	if err := writeFileAtomic(*output, out); err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
 	}
 	return 0
+}
+
+// Seams for the failure tests; production uses the os functions.
+var (
+	writeTemp  = func(f *os.File, data []byte) error { _, err := f.Write(data); return err }
+	renameFile = os.Rename
+)
+
+// writeFileAtomic replaces path with data without ever exposing a partial or
+// truncated file: the bytes go to a temporary file in the same directory, are
+// synced and closed, and only then renamed over path. On any failure the
+// temporary file is removed and the previous file keeps its bytes.
+func writeFileAtomic(path string, data []byte) (err error) {
+	dir, base := filepath.Split(path)
+	if dir == "" {
+		dir = "."
+	}
+	mode := os.FileMode(0o644)
+	if info, statErr := os.Stat(path); statErr == nil {
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("%s exists and is not a regular file", path)
+		}
+		mode = info.Mode().Perm() // keep the permissions of the snapshot being replaced
+	}
+	tmp, err := os.CreateTemp(dir, "."+base+".tmp-*")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	defer func() {
+		if err != nil {
+			_ = tmp.Close() // already closed on most paths; the error is irrelevant here
+			_ = os.Remove(tmpName)
+		}
+	}()
+	if err = writeTemp(tmp, data); err != nil {
+		return err
+	}
+	if err = tmp.Chmod(mode); err != nil {
+		return err
+	}
+	if err = tmp.Sync(); err != nil {
+		return err
+	}
+	if err = tmp.Close(); err != nil {
+		return err
+	}
+	return renameFile(tmpName, path)
 }
 
 func readAirportsFile(path string) ([]string, error) {

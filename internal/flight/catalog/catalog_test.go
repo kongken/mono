@@ -355,3 +355,126 @@ func TestMetadataIsNullUnlessProvided(t *testing.T) {
 		}
 	}
 }
+
+func TestInvalidICAOCodeIsRefusedWithADiagnostic(t *testing.T) {
+	for _, icao := range []string{"INVALID", "VH", "vh-h", "V H"} {
+		ds := diagnosticsOf(t, csvOf(row("1", "A", "22.3", "113.9", "HK", "Hong Kong", icao, "HKG", "VHHH")), "HKG")
+		if len(ds) != 1 || ds[0].Code != catalog.CodeInvalidICAOCode || ds[0].IATACode != "HKG" || strings.Join(ds[0].SourceIDs, ",") != "1" ||
+			!strings.Contains(ds[0].Message, "icao_code") {
+			t.Fatalf("icao %q: diagnostics = %+v", icao, ds)
+		}
+	}
+	// Lower-case input is normalized, as the loader's capital-letter rule needs.
+	c, err := catalog.Import(csvOf(row("1", "A", "22.3", "113.9", "HK", "Hong Kong", "vhhh", "HKG", "VHHH")), catalog.Options{Airports: []string{"HKG"}})
+	if err != nil || c.Airports[0].ICAOCode != "VHHH" {
+		t.Fatalf("%v %v", c, err)
+	}
+}
+
+func TestRequestedAirportsSharingAnICAOCodeOrSourceIDAreRefused(t *testing.T) {
+	opts := []string{"HKG", "SZX"}
+	in := csvOf(
+		row("1", "A", "22.3", "113.9", "HK", "Hong Kong", "VHHH", "HKG", "VHHH"),
+		row("2", "B", "22.6", "113.8", "CN", "Shenzhen", "VHHH", "SZX", "ZGSZ"),
+	)
+	ds := diagnosticsOf(t, in, opts...)
+	if len(ds) != 1 || ds[0].Code != catalog.CodeDuplicateICAO || ds[0].IATACode != "HKG" ||
+		strings.Join(ds[0].SourceIDs, ",") != "1,2" || !strings.Contains(ds[0].Message, "HKG, SZX") {
+		t.Fatalf("shared ICAO: diagnostics = %+v", ds)
+	}
+	in = csvOf(
+		row("7", "A", "22.3", "113.9", "HK", "Hong Kong", "VHHH", "HKG", "VHHH"),
+		row("7", "B", "22.6", "113.8", "CN", "Shenzhen", "ZGSZ", "SZX", "ZGSZ"),
+	)
+	ds = diagnosticsOf(t, in, opts...)
+	if len(ds) != 1 || ds[0].Code != catalog.CodeDuplicateSource || strings.Join(ds[0].SourceIDs, ",") != "7,7" {
+		t.Fatalf("shared source id: diagnostics = %+v", ds)
+	}
+	// An airport that is not requested may share anything: it is not in the catalog.
+	in = csvOf(
+		row("1", "A", "22.3", "113.9", "HK", "Hong Kong", "VHHH", "HKG", "VHHH"),
+		row("1", "B", "35.0", "139.0", "JP", "Tokyo", "VHHH", "NRT", "RJAA"),
+	)
+	if _, err := catalog.Import(in, catalog.Options{Airports: []string{"HKG"}}); err != nil {
+		t.Fatalf("an unrequested row was judged: %v", err)
+	}
+}
+
+// What Import writes, Parse (and so the service) accepts, byte for byte.
+func TestImportMarshalParseRoundTrip(t *testing.T) {
+	for _, tc := range []struct {
+		fixture  string
+		airports []string
+		opts     catalog.Options
+	}{
+		{"airports_sample.csv", pilot, fullMeta},
+		{"airports_warnings.csv", []string{"TPE", "NRT", "SIN"}, catalog.Options{}},
+	} {
+		tc.opts.Airports = tc.airports
+		c, err := catalog.Import(readFixture(t, tc.fixture), tc.opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := c.Marshal()
+		if err != nil {
+			t.Fatal(err)
+		}
+		parsed, err := catalog.Parse(out)
+		if err != nil {
+			t.Fatalf("%s: the loader refused the importer's own output: %v", tc.fixture, err)
+		}
+		again, err := parsed.Marshal()
+		if err != nil || !bytes.Equal(again, out) {
+			t.Fatalf("%s: Parse then Marshal changed the document (%v)", tc.fixture, err)
+		}
+		path := filepath.Join(t.TempDir(), "airports.json")
+		if err = os.WriteFile(path, out, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = catalog.LoadFile(path); err != nil {
+			t.Fatalf("%s: LoadFile: %v", tc.fixture, err)
+		}
+	}
+	// Coordinates of 0 survive the whole loop.
+	c, err := catalog.Import(csvOf(row("1", "A", "0", "0", "HK", "Hong Kong", "VHHH", "HKG", "VHHH")), catalog.Options{Airports: []string{"HKG"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, _ := c.Marshal()
+	if parsed, err := catalog.Parse(out); err != nil || parsed.Airports[0].Latitude != 0 || parsed.Airports[0].Longitude != 0 {
+		t.Fatalf("0,0 did not round-trip: %v", err)
+	}
+}
+
+// FuzzImportedCatalogsAreLoadable states the invariant itself: whenever Import
+// succeeds, Parse accepts what Marshal wrote. The seeds run as ordinary tests.
+func FuzzImportedCatalogsAreLoadable(f *testing.F) {
+	for _, s := range [][]string{
+		{"1", "Hong Kong International", "22.3", "113.9", "HK", "Hong Kong", "VHHH", "2", "Shenzhen", "22.6", "113.8", "CN", "ZGSZ"},
+		{"1", "A", "0", "0", "HK", "", "INVALID", "2", "B", "1", "1", "CN", "ZGSZ"},
+		{"1", "A", "22", "113", "HK", "X", "VHHH", "2", "B", "22", "113", "CN", "VHHH"},
+		{"5", "A", "22", "113", "HK", "X", "VHHH", "5", "B", "22", "113", "CN", "ZGSZ"},
+		{"1", "A", "nan", "113", "HK", "X", "VHHH", "2", "B", "22", "-181", "CN", "ZGSZ"},
+		{"", " ", "1e1", "0x1", "hk", "X", "vhhh", "2", "B", "22", "113", "", "ZGSZ"},
+	} {
+		f.Add(s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7], s[8], s[9], s[10], s[11], s[12])
+	}
+	f.Fuzz(func(t *testing.T, id1, name1, lat1, lon1, country1, city1, icao1, id2, name2, lat2, lon2, country2, icao2 string) {
+		clean := func(s string) string { return strings.NewReplacer("\"", "", "\n", "", "\r", "", ",", "").Replace(s) }
+		in := csvOf(
+			row(clean(id1), clean(name1), clean(lat1), clean(lon1), clean(country1), clean(city1), clean(icao1), "HKG", ""),
+			row(clean(id2), clean(name2), clean(lat2), clean(lon2), clean(country2), "", clean(icao2), "SZX", ""),
+		)
+		c, err := catalog.Import(in, catalog.Options{Airports: []string{"HKG", "SZX"}})
+		if err != nil {
+			return
+		}
+		out, err := c.Marshal()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = catalog.Parse(out); err != nil {
+			t.Fatalf("Import succeeded but Parse refused its output: %v\ninput:\n%s\noutput:\n%s", err, in, out)
+		}
+	})
+}
