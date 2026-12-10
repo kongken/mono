@@ -166,7 +166,7 @@ func TestMalformedAndStrictDecoding(t *testing.T) {
 
 func TestRuleViolations(t *testing.T) {
 	evidence := func() *Evidence {
-		return &Evidence{Kind: KindAirlineOfficial, SourceURL: "https://airline-one.example/x", AsOf: "2026-12-01", ReviewedAt: "2026-12-10"}
+		return &Evidence{Kind: KindAirlineOfficial, SourceURL: "https://airline-one.example/x", AsOf: str("2026-12-01"), ReviewedAt: "2026-12-10"}
 	}
 	tests := []struct {
 		name string
@@ -212,7 +212,15 @@ func TestRuleViolations(t *testing.T) {
 		{"wikipedia is not evidence", func(c *Catalog) {
 			c.Airlines[0].Group.Evidence.SourceURL = "https://en.wikipedia.org/wiki/Synthetic"
 		}, CodeInvalidEvidence},
-		{"evidence date", func(c *Catalog) { c.Airlines[0].OperatingModel.Evidence.AsOf = "" }, CodeInvalidDate},
+		{"as_of not a calendar date", func(c *Catalog) { c.Airlines[0].OperatingModel.Evidence.AsOf = str("2026-02-30") }, CodeInvalidDate},
+		{"as_of wrong format", func(c *Catalog) { c.Airlines[0].OperatingModel.Evidence.AsOf = str("2026-1-5") }, CodeInvalidDate},
+		{"as_of garbage", func(c *Catalog) { c.Airlines[0].Group.Evidence.AsOf = str("last year") }, CodeInvalidDate},
+		{"reviewed_at missing", func(c *Catalog) { c.Airlines[0].OperatingModel.Evidence.ReviewedAt = "" }, CodeInvalidDate},
+		{"reviewed_at invalid", func(c *Catalog) { c.Airlines[0].Hubs[0].Evidence.ReviewedAt = "2026-13-01" }, CodeInvalidDate},
+		{"reviewed_at missing with unknown as_of", func(c *Catalog) {
+			e := c.Airlines[1].PilotBasis.Evidence // fixture: as_of is null
+			e.ReviewedAt = ""
+		}, CodeInvalidDate},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -247,6 +255,53 @@ func TestAllErrorsAreReportedAtOnce(t *testing.T) {
 	}
 }
 
+func TestUnknownAsOfIsAcceptedAndCanonicalIsNull(t *testing.T) {
+	// The fixture already has evidence with as_of null: valid, no warning, and it stays null.
+	c, warnings, err := Parse(readFile(t, "testdata/synthetic.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(codes(warnings), CodeNotCanonical) {
+		t.Fatal("as_of null must be canonical")
+	}
+	e := c.Airlines[1].PilotBasis.Evidence
+	if e.AsOf != nil || e.ReviewedAt != "2026-12-10" {
+		t.Fatalf("evidence = %+v, want unknown as_of and the review date kept apart", e)
+	}
+
+	// Empty, blank and absent as_of all mean unknown; they are rewritten to null.
+	canon := string(readFile(t, "testdata/synthetic.json"))
+	const nullAsOf = `"as_of": null,`
+	for name, repl := range map[string]string{
+		"empty":  `"as_of": "",`,
+		"blank":  `"as_of": "  ",`,
+		"absent": ``,
+	} {
+		in := strings.Replace(canon, nullAsOf, repl, 1)
+		parsed, warnings, err := Parse([]byte(in))
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if parsed.Airlines[1].PilotBasis.Evidence.AsOf != nil {
+			t.Errorf("%s: as_of = %q, want null", name, *parsed.Airlines[1].PilotBasis.Evidence.AsOf)
+		}
+		if !slices.Contains(codes(warnings), CodeNotCanonical) {
+			t.Errorf("%s: want not_canonical warning (the file was not in canonical form)", name)
+		}
+		out, _ := Marshal(parsed)
+		if string(out) != canon {
+			t.Errorf("%s: canonical output differs from the fixture", name)
+		}
+	}
+
+	// A review date is never promoted to an applicable date.
+	out, _ := Marshal(c)
+	if !strings.Contains(string(out), nullAsOf) {
+		t.Fatal("canonical output lost the null as_of")
+	}
+}
+
 func TestUnknownValuesAreAccepted(t *testing.T) {
 	// Unknown classification, null group and no hubs are valid and stay as written.
 	c, _, err := Parse(readFile(t, "testdata/synthetic.json"))
@@ -259,8 +314,9 @@ func TestUnknownValuesAreAccepted(t *testing.T) {
 	}
 }
 
-// TestPilotSeed checks the committed seed: it must be valid and canonical, and
-// while no verified pilot list exists it must say so and list nobody.
+// TestPilotSeed checks the committed seed: it must be valid and canonical, hold
+// exactly the three airlines checked against the HKG official directory, claim
+// nothing beyond what that evidence shows, and contain no synthetic data.
 func TestPilotSeed(t *testing.T) {
 	data := readFile(t, "seed/airlines.pilot.json")
 	c, warnings, err := Parse(data)
@@ -270,13 +326,34 @@ func TestPilotSeed(t *testing.T) {
 	if len(warnings) > 0 {
 		t.Fatalf("seed warnings: %+v", warnings)
 	}
-	if c.Scope.Status == ScopeUndetermined && len(c.Airlines) != 0 {
-		t.Fatalf("undetermined scope with %d airlines", len(c.Airlines))
+	if c.Scope.Status != ScopeExplicit || !strings.Contains(c.Scope.Basis, "HKG airline lookup sample") ||
+		!strings.Contains(c.Scope.Basis, "not current flights, route coverage, a complete airline list or a list of actual operating carriers") {
+		t.Fatalf("scope = %+v, must state the HKG lookup sample and what it does not claim", c.Scope)
 	}
-	// No synthetic data may leak into the real seed.
+	type row struct{ id, name, iata, icao string }
+	var got []row
 	for _, a := range c.Airlines {
+		got = append(got, row{a.WikidataID, a.Name, *a.IATACode, *a.ICAOCode})
 		if strings.Contains(strings.ToLower(a.Name), "synthetic") || strings.HasPrefix(a.WikidataID, "Q9000000") {
 			t.Fatalf("synthetic airline %s in the pilot seed", a.WikidataID)
 		}
+		// Only the airport directory is cited, and it states no applicable date.
+		ev := a.PilotBasis.Evidence
+		if ev == nil || ev.Kind != KindAirportOfficial || ev.AsOf != nil || ev.ReviewedAt != "2026-12-10" ||
+			ev.SourceURL != "https://www.hongkongairport.com/en/flights/airlines-information/airlines.page" {
+			t.Fatalf("%s: pilot_basis evidence = %+v", a.WikidataID, ev)
+		}
+		// Nothing is inferred from the airport directory.
+		if a.OperatingModel.Value != OperatingUnknown || a.OperatingModel.Evidence != nil || a.Group != nil || len(a.Hubs) != 0 {
+			t.Fatalf("%s: classification, group or hubs filled without independent official evidence", a.WikidataID)
+		}
+	}
+	want := []row{
+		{"Q32141", "Cathay Pacific", "CX", "CPA"},
+		{"Q1035195", "Hong Kong Airlines", "HX", "CRK"},
+		{"Q1365358", "HK Express", "UO", "HKE"},
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("seed airlines = %v, want %v", got, want)
 	}
 }

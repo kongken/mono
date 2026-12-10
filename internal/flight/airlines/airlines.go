@@ -164,11 +164,16 @@ type Claim struct {
 
 // Evidence cites an official source: the page, what kind of source it is, the
 // date the statement applies to and the date it was reviewed.
+//
+// AsOf is the date the source says its statement applies to. Many official
+// pages give none; then AsOf is null (the canonical form; an empty string is
+// read as null and rewritten). A review date is never a substitute: ReviewedAt
+// is always required and says only when a person checked the page.
 type Evidence struct {
-	Kind       string `json:"kind"`
-	SourceURL  string `json:"source_url"`
-	AsOf       string `json:"as_of"`
-	ReviewedAt string `json:"reviewed_at"`
+	Kind       string  `json:"kind"`
+	SourceURL  string  `json:"source_url"`
+	AsOf       *string `json:"as_of"`
+	ReviewedAt string  `json:"reviewed_at"`
 }
 
 // Parse decodes, normalises and validates a seed. On success the returned
@@ -405,7 +410,14 @@ func (v *validator) evidence(path string, e *Evidence, required bool, kinds ...s
 	if msg := checkSourceURL(e.SourceURL); msg != "" {
 		v.err(path+".evidence.source_url", CodeInvalidEvidence, "%s", msg)
 	}
-	e.AsOf = v.date(path+".evidence.as_of", e.AsOf)
+	if e.AsOf != nil {
+		if trimmed := strings.TrimSpace(*e.AsOf); trimmed == "" {
+			e.AsOf = nil // unknown: canonical null
+		} else {
+			trimmed = v.date(path+".evidence.as_of", trimmed)
+			e.AsOf = &trimmed
+		}
+	}
 	e.ReviewedAt = v.date(path+".evidence.reviewed_at", e.ReviewedAt)
 }
 

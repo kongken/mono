@@ -79,7 +79,7 @@
         "evidence": {
           "kind": "airport_official",
           "source_url": "https://airport-one.example/timetable",
-          "as_of": "2026-12-01",
+          "as_of": null,
           "reviewed_at": "2026-12-10"
         }
       },

@@ -108,8 +108,9 @@
 | 输入摘要（`input_sha256`） | 实际读入的 `airports.csv` 字节的 SHA-256，用来确认复跑使用同一份快照 |
 | flight 服务 | `cmd/flight`：启动时校验并加载试点机场目录 JSON，建立内存索引，只经内部 gRPC（`flight.v1`）回答 `GetAirport` / `ListAirports`；没有数据库、对象存储、公网路径或打分，默认不部署 |
 | 目录快照 | flight 服务加载的那一份机场 JSON；响应里的 `CatalogInfo`（来源、许可、版本/日期、`input_sha256`）描述它，未提供的元数据保持未设置 |
-| 试点航司目录种子 | `internal/flight/airlines/seed/airlines.pilot.json`：小型、人工维护的航司目录；名称和 IATA/ICAO 取自 Wikidata（CC0）作线索，分类、集团、枢纽只在有官方证据时填写，否则 `Unknown`/`null`/`[]`；不代表航线或承运关系 |
-| 航司范围声明（`scope`） | 种子里的 `undetermined`/`explicit`：没有已核对的试点名单时为 `undetermined`，此时不得列出任何航司，避免合成名单冒充覆盖 |
+| 试点航司目录种子 | `internal/flight/airlines/seed/airlines.pilot.json`：小型、人工维护的航司目录，目前是“香港机场官方目录中核对过的航司查询样本”（三家，不代表航班、航线、完整清单或实际承运）；名称和 IATA/ICAO 取自 Wikidata（CC0）作线索，分类、集团、枢纽只在有官方证据时填写，否则 `Unknown`/`null`/`[]`；不代表航线或承运关系 |
+| 航司范围声明（`scope`） | 种子里的 `undetermined`/`explicit`：没有已核对的名单时为 `undetermined`，此时不得列出任何航司，避免合成名单冒充覆盖；有航司时为 `explicit` 并写明名单来源与不代表什么 |
+| 适用日期（`as_of`）与复核日期（`reviewed_at`） | 证据里来源声明的适用日期（来源没给就是 `null`）和人工核对的日期（必填）；复核日期不得充当适用日期 |
 | 合成夹具 | `internal/flight/airlines/testdata/synthetic.json`：虚构航司，只用于测试规则，不是真实数据 |
 
 详见 [试点机场目录导入](docs/flight/airport-catalog.md)、[试点航司目录种子](docs/flight/airline-catalog.md) 与 [flight 服务](docs/flight/service.md)。
