@@ -282,6 +282,18 @@ jobs:
       # rules, 检索/筛选, the 记一笔 drawer (including the refusal of an empty title) and 回收站.
       - name: Browser acceptance for Timeline (mocked BFF, the design's screen)
         run: npm run test:e2e:timeline
+      # apps/flight is in its first phase (kongken/mono#141): it only answers from synthetic airports until the
+      # BFF contract of #140 is merged, and nothing is deployed from it. A build must name the synthetic source
+      # explicitly; without it the build has to fail rather than quietly ship made-up airports.
+      - name: Flight build gate refuses a build that did not choose the synthetic source (required)
+        shell: bash
+        run: |
+          if env -u VITE_FLIGHT_SOURCE npm run build:flight >/tmp/flight-gate.log 2>&1; then
+            echo "the flight build succeeded without VITE_FLIGHT_SOURCE"; exit 1
+          fi
+          grep -q VITE_FLIGHT_SOURCE /tmp/flight-gate.log || { echo "the refusal does not name VITE_FLIGHT_SOURCE"; cat /tmp/flight-gate.log; exit 1; }
+      - name: Browser acceptance for flight (synthetic airports, not the real BFF)
+        run: npm run test:e2e:flight
 
   # OzID in a real browser against the real BFF and usersrv: HTTPS, sibling sub-domains of a
   # reserved test site, the host-only Cookie, exact CORS/CSRF/Origin checks. It builds the OzID

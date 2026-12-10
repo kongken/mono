@@ -7,7 +7,7 @@
 - 只读本地目录文件，不联网，不用数据库、对象存储（S3/filesrv）或供应商凭据；查询没有任何持久化副作用。
 - 启动时严格校验目录（见下），通过后在内存里建索引；之后不再读文件，也不热更新（换目录要重启）。
 - 内部 gRPC：`flight.v1.AirportService`（`GetAirport`、`ListAirports`）与 `flight.v1.SystemService`（`GetStatus`）。
-- HTTP 只有 `/ping` 与 `/readyz`（监听范围见下）、没有业务路径，也没有挂到公网 BFF（没有 `proto/bff/flight`、没有 gateway 登记、没有前端）。
+- HTTP 只有 `/ping` 与 `/readyz`（监听范围见下）、没有业务路径，也没有挂到公网 BFF（没有 `proto/bff/flight`、没有 gateway 登记；独立前端 `apps/flight` 的第一阶段只用合成数据，见 [机场查询 Web](web.md)）。
 - 默认不部署：`make dev` 不启动它，没有镜像或 Compose/K8s 示例。
 
 ## 运行
@@ -85,4 +85,4 @@ HTTP 由 Butterfly 框架启动（`gin` 的 `Run()`），只读环境变量 `POR
 - 只服务目录文件里的机场（首批试点：HKG、SZX、CAN、SIN、BKK、TPE），不承诺全球覆盖；不能用来判断某条航线是否存在或当前有哪些直飞。
 - 目录只在启动时加载；更新目录需要重启，没有热更新、定时同步或 filesrv 分发。
 - 搜索是简单子串匹配，没有相关度排序、拼音或重音折叠；`ListAirports` 没有分页，只有上限。
-- 没有镜像、部署示例、BFF 公开路径或前端。
+- 没有镜像、部署示例或 BFF 公开路径；`apps/flight` 的第一阶段尚未联调（见 [机场查询 Web](web.md)）。
