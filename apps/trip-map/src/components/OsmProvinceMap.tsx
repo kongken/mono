@@ -4,11 +4,17 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { geometryGcj02ToWgs84 } from "@/lib/coords";
 import { mapboxFeedbackUrl } from "@/lib/tiles";
-import { TILES } from "@/lib/tileConfig";
+import { TILES, VECTOR } from "@/lib/tileConfig";
+import type { VectorHandle } from "@/lib/vectorBasemap";
 import mapboxLogo from "@/assets/mapbox-logo.svg";
 import type { Feature } from "geojson";
 import type { MapData } from "@/lib/maps";
 import type { ItineraryInfo } from "@/lib/itinerary";
+
+// Once the vector basemap has failed, the PNG basemap is used for the rest of the page
+// session (a reload tries the vector basemap again), so a broken style is not retried
+// on every province change.
+let vectorUnavailable = false;
 
 /** [[south, west], [north, east]] in WGS-84. */
 export type ViewBounds = [[number, number], [number, number]];
@@ -27,6 +33,8 @@ type Props = {
   onToggle: (code: string) => void;
   onHover: (name: string, code: string) => void;
   onTileError: () => void;
+  /** The vector basemap could not be used and the PNG basemap was put in its place. */
+  onVectorFallback?: () => void;
   /** Tooltip text per region; return null for no label. Defaults to the name without 市. */
   regionLabel?: (name: string, code: string) => string | null;
   /** Non-interactive boundary lines drawn over the regions (e.g. provinces over cities). */
@@ -76,6 +84,7 @@ export default function OsmProvinceMap({
   onToggle,
   onHover,
   onTileError,
+  onVectorFallback,
   regionLabel,
   outline,
   outlineLabel,
@@ -97,6 +106,7 @@ export default function OsmProvinceMap({
     onToggle,
     onHover,
     onTileError,
+    onVectorFallback,
     onOutlineSelect,
     fine,
   });
@@ -110,6 +120,7 @@ export default function OsmProvinceMap({
       onToggle,
       onHover,
       onTileError,
+      onVectorFallback,
       onOutlineSelect,
       fine,
     };
@@ -126,70 +137,108 @@ export default function OsmProvinceMap({
 
   useEffect(() => {
     if (!container.current) return;
+    const wantsVector = VECTOR.enabled && !vectorUnavailable;
     const instance = L.map(container.current, {
       zoomSnap: 0.25,
       worldCopyJump: false,
       zoomControl: false,
       attributionControl: false,
+      // Without a tile layer that sets it, Leaflet has no upper zoom limit.
+      ...(wantsVector && VECTOR.enabled ? { maxZoom: VECTOR.maxZoom } : {}),
     });
     const credits = L.control
       .attribution({ position: "bottomleft" })
       .addTo(instance);
     let stopFeedback: (() => void) | undefined;
-    if (TILES.provider === "mapbox") {
-      // Mapbox requires its logo next to the map and an "Improve this map" link for
-      // the current view. The logo is added after the credits so it stacks above them.
-      const Logo = L.Control.extend({
-        onAdd() {
-          const link = L.DomUtil.create("a", "mapbox-logo");
-          link.href = "https://www.mapbox.com/";
-          link.target = "_blank";
-          link.rel = "noreferrer";
-          link.setAttribute("aria-label", "Mapbox");
-          const img = L.DomUtil.create("img", "", link);
-          img.src = mapboxLogo;
-          img.alt = "Mapbox";
-          img.width = 65;
-          img.height = 20;
-          L.DomEvent.disableClickPropagation(link);
-          return link;
-        },
+    let rasterAdded = false;
+    // The PNG basemap: the default, and the fallback of the vector basemap.
+    const addRaster = () => {
+      if (rasterAdded) return;
+      rasterAdded = true;
+      if (wantsVector) instance.setMaxZoom(TILES.maxZoom);
+      if (TILES.provider === "mapbox") {
+        // Mapbox requires its logo next to the map and an "Improve this map" link for
+        // the current view. The logo is added after the credits so it stacks above them.
+        const Logo = L.Control.extend({
+          onAdd() {
+            const link = L.DomUtil.create("a", "mapbox-logo");
+            link.href = "https://www.mapbox.com/";
+            link.target = "_blank";
+            link.rel = "noreferrer";
+            link.setAttribute("aria-label", "Mapbox");
+            const img = L.DomUtil.create("img", "", link);
+            img.src = mapboxLogo;
+            img.alt = "Mapbox";
+            img.width = 65;
+            img.height = 20;
+            L.DomEvent.disableClickPropagation(link);
+            return link;
+          },
+        });
+        new Logo({ position: "bottomleft" }).addTo(instance);
+        const updateFeedback = () => {
+          const center = instance.getCenter();
+          const link = credits
+            .getContainer()
+            ?.querySelector<HTMLAnchorElement>("a[data-mapbox-feedback]");
+          if (link)
+            link.href = mapboxFeedbackUrl({
+              lng: center.lng,
+              lat: center.lat,
+              zoom: instance.getZoom(),
+            });
+        };
+        // The tile layer's credits are written on "layeradd", which Leaflet defers until the
+        // view exists, so listen to it as well to have the right link before any pan.
+        const events = "load layeradd moveend zoomend";
+        instance.on(events, updateFeedback);
+        stopFeedback = () => instance.off(events, updateFeedback);
+      }
+      const tiles = L.tileLayer(TILES.url, {
+        maxZoom: TILES.maxZoom,
+        attribution: TILES.attribution,
       });
-      new Logo({ position: "bottomleft" }).addTo(instance);
-      const updateFeedback = () => {
-        const center = instance.getCenter();
-        const link = credits
-          .getContainer()
-          ?.querySelector<HTMLAnchorElement>("a[data-mapbox-feedback]");
-        if (link)
-          link.href = mapboxFeedbackUrl({
-            lng: center.lng,
-            lat: center.lat,
-            zoom: instance.getZoom(),
-          });
+      tiles.on("tileerror", () => {
+        if (tileFailed.current) return;
+        tileFailed.current = true;
+        latest.current.onTileError();
+      });
+      tiles.addTo(instance);
+    };
+
+    let cancelled = false;
+    let vector: VectorHandle | undefined;
+    if (wantsVector && VECTOR.enabled) {
+      const { styleUrl, attribution } = VECTOR;
+      const fallBack = () => {
+        if (cancelled || rasterAdded) return;
+        vectorUnavailable = true;
+        vector?.remove();
+        addRaster();
+        latest.current.onVectorFallback?.();
       };
-      // The tile layer's credits are written on "layeradd", which Leaflet defers until the
-      // view exists, so listen to it as well to have the right link before any pan.
-      const events = "load layeradd moveend zoomend";
-      instance.on(events, updateFeedback);
-      stopFeedback = () => instance.off(events, updateFeedback);
+      // maplibre-gl is a large chunk, fetched only now that the vector basemap is wanted.
+      import("@/lib/vectorBasemap")
+        .then(({ addVectorBasemap }) => {
+          if (cancelled) return;
+          vector = addVectorBasemap(instance, {
+            styleUrl,
+            attribution,
+            onFailure: fallBack,
+          });
+        })
+        .catch(fallBack);
+    } else {
+      addRaster();
     }
-    const tiles = L.tileLayer(TILES.url, {
-      maxZoom: TILES.maxZoom,
-      attribution: TILES.attribution,
-    });
-    tiles.on("tileerror", () => {
-      if (tileFailed.current) return;
-      tileFailed.current = true;
-      latest.current.onTileError();
-    });
-    tiles.addTo(instance);
     leaflet.current = instance;
     const observer = new ResizeObserver(() => instance.invalidateSize());
     observer.observe(container.current);
     return () => {
+      cancelled = true;
       observer.disconnect();
       stopFeedback?.();
+      vector?.remove();
       instance.remove();
       leaflet.current = null;
     };

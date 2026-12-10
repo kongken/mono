@@ -21,9 +21,10 @@ var boundaries = forbidOtherTrees(map[string]string{
 	"usersrv":  "usersrv",
 	"timeline": "timeline",
 	"filesrv":  "filesrv",
-	// The flight service and its offline airport catalog importer share one business tree.
+	// The flight service and its offline catalog tools (airport importer, airline seed checker) share one business tree.
 	"flight":                 "flight",
 	"flight-import-airports": "flight",
+	"flight-check-airlines":  "flight",
 	// The operator tool is part of the usersrv image tree and has the same limits.
 	"usersrv-admin": "usersrv",
 	// The storage bootstrap tool reads filesrv's configuration and nothing else.

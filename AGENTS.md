@@ -16,7 +16,7 @@
 - 复用 `packages/ui/src/` 中的 shadcn 组件（在 `apps/trip-map` 内引用为 `@kongken/ui/button` 等），图标使用 `@phosphor-icons/react`，沿用现有浅色、绿色主题和响应式布局。
 - 全国地图、省内地图与目的地列表使用一致的区域 ID；台湾补充区域使用 `tw-` 前缀。区域名称用于展示，ID 用于识别。
 - 省份独立标记与城市足迹分别存储。统计中的已探索省份取两者并集；移除一类记录时保留另一类记录。
-- 地图使用随项目分发的 GeoJSON；默认保持运行时无需第三方地图请求或 API Key。联网底图是显式启用的可选能力（OSM 或服务端代理的 Mapbox，见 [数据与地图说明](docs/trip-map/data-and-maps.md)），Mapbox token 只留在 tripmap 配置，不进入前端。
+- 地图使用随项目分发的 GeoJSON；默认保持运行时无需第三方地图请求或 API Key。联网底图是显式启用的可选能力（OSM、服务端代理的 Mapbox，或构建时配置的 OpenFreeMap 矢量底图，见 [数据与地图说明](docs/trip-map/data-and-maps.md)；矢量底图失败时回退 PNG，PNG 失败时仍可用离线 SVG），Mapbox token 只留在 tripmap 配置，不进入前端。
 - 更改存储结构或区域索引时，处理已有足迹的兼容或迁移，避免将旧数据直接当作空数据覆盖。
 
 - 前端是 npm workspaces monorepo，细节见 [前后端 monorepo 布局](docs/monorepo.md)：`apps/<应用>` 是可独立构建部署的前端应用（当前有 `apps/trip-map`、`apps/metro`、`apps/ozid`、`apps/admin` 与 `apps/homepage`，包名 `@kongken/trip-map`、`@kongken/metro`、`@kongken/ozid`、`@kongken/admin`、`@kongken/homepage`），`packages/` 放跨应用或前后端共用的代码和数据（`ui`、`api-client`、`geo-data`、`fixtures`、`account`、`metro-core`）。应用之间不互相 import，共用部分抽到 `packages/`；只被一个应用使用的代码留在该应用内，出现第二个使用方时再抽出。
@@ -26,7 +26,7 @@
 
 - Go module 位于根目录；前端是 npm workspaces（见下节“前端约定”）。一个仓库承载多个后端服务：`cmd/<服务>/` 为入口，业务代码放在 `internal/<业务>/`（tripmap 的 `app/` 装配、`application/` RPC 服务、存储模块和 Ent schema 都在 `internal/tripmap/`），跨服务共享代码放在 `internal/platform/`。
 - 业务包之间不互相 import，`internal/platform/` 不依赖任何业务包；只被一个业务使用的代码留在该业务目录，出现第二个使用方时再移入 `internal/platform/`。各服务镜像只复制本服务与 `internal/platform`，越界 import 会使镜像构建失败。
-- `flight`（航班数据）是独立业务目录 `internal/flight/`，同样不 import 其他业务：离线程序 `cmd/flight-import-airports` 生成机场目录 JSON，内部服务 `cmd/flight`（只有内网 gRPC 与健康检查，不用数据库、S3 或 BFF 公开路径，默认不部署）加载它并提供查询，契约在 `proto/flight/v1`。修改机场导入、诊断或时区映射前阅读 [试点机场目录导入](docs/flight/airport-catalog.md)，修改服务前阅读 [flight 服务](docs/flight/service.md)，修改独立前端 `apps/flight` 前阅读 [机场查询 Web](docs/flight/web.md)（匿名调用 BFF，构建必须有有效 `VITE_API_BASE_URL`，合成数据只在显式测试构建里，不能回落）；机场目录不能用来证明航线存在。
+- `flight`（航班数据）是独立业务目录 `internal/flight/`，同样不 import 其他业务：离线程序 `cmd/flight-import-airports` 生成机场目录 JSON，内部服务 `cmd/flight`（只有内网 gRPC 与健康检查，不用数据库、S3 或 BFF 公开路径，默认不部署）加载它并提供查询，契约在 `proto/flight/v1`。修改机场导入、诊断或时区映射前阅读 [试点机场目录导入](docs/flight/airport-catalog.md)，修改服务前阅读 [flight 服务](docs/flight/service.md)，修改独立前端 `apps/flight` 前阅读 [机场查询 Web](docs/flight/web.md)（匿名调用 BFF，构建必须有有效 `VITE_API_BASE_URL`，合成数据只在显式测试构建里，不能回落）；机场目录不能用来证明航线存在；试点航司目录种子由离线工具 `cmd/flight-check-airlines` 校验，修改前阅读 [试点航司目录种子](docs/flight/airline-catalog.md)（只有来自官方证据的分类、集团、枢纽才可填写，未知写 `Unknown`；官方来源没给适用日期时 `as_of` 为 `null`，不用复核日期顶替；种子不接服务）。
 - BFF（`cmd/bff`、`internal/bff/`）是唯一公网入口，统一处理跨域、客户端地址（覆盖写入 `X-Real-IP`）和追踪脱敏；业务服务只在内网监听，提供 `/ping` 与 `/readyz`。账号、会话、CSRF 与入口策略是共用的（`bff.v1`、`internal/bff/auth` 等）；每个产品的浏览器契约放在 `proto/bff/<产品>/v1`（包名 `bff.<产品>.v1`），BFF 适配代码放在 `internal/bff/<产品>/`，并由该包的 `Mount*` 函数在 `internal/bff/app` 登记，产品之间不互相 import。新增业务或公开路径时在 `internal/bff/gateway/services.go` 登记 proto 包、HTTP 路径和浏览器请求头，携带凭据的路径填写 `Trace`，并在 BFF 配置的 `upstreams` 中增加地址。
 - 修改 `proto/` 后运行 `make buf`，修改 `internal/<业务>/ent/schema/` 后运行 `make ent`，将生成的 Go / TypeScript / Ent 文件一起提交；生成文件只通过生成器更新。版本化迁移按业务放在 `migrations/<业务>/`。
 - 私有业务接口先实现认证与用户隔离，当前公共接口除健康状态外，只有可选的匿名瓦片代理 `GET /api/tiles/{z}/{x}/{y}.png`（默认关闭，见 [后端初始化](docs/backend.md)）；城市区域 ID 规则与前端一致。
