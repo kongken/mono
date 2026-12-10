@@ -13,7 +13,7 @@ import (
 	bfftripmapv1 "github.com/kongken/mono/pkg/proto/bff/tripmap/v1"
 )
 
-// Complements the store-free real catalog chain in bff/app: production route
+// Complements the store-free real catalog chain in flight_catalog_public_test: production route
 // table, Redis rate limiter and a signed-in product request across a flight outage.
 func TestChainFlightOutageKeepsSignedInProductsAvailable(t *testing.T) {
 	for _, transport := range []string{"tls", "h2c"} {

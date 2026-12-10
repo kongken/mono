@@ -1,4 +1,4 @@
-package app_test
+package e2e_test
 
 import (
 	"context"
@@ -31,11 +31,22 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
+// The non-flight product here is a signed status stub; the database-backed
+// companion test exercises a real signed-in tripmap request.
+type airportTripmap struct {
+	tripmapv1.UnimplementedSystemServiceServer
+	srv *grpcx.Server
+}
+
+func (*airportTripmap) GetStatus(context.Context, *tripmapv1.GetStatusRequest) (*tripmapv1.GetStatusResponse, error) {
+	return &tripmapv1.GetStatusResponse{Ready: true}, nil
+}
+
 type airportStack struct {
 	bff        *httptest.Server
 	flight     *flightapp.Handlers
 	flightHTTP *httptest.Server
-	trip       *fakeTripmap
+	trip       *airportTripmap
 	client     bffflightv1connect.AirportServiceClient
 }
 
@@ -53,7 +64,7 @@ func newAirportStack(t *testing.T, transport, fixture string, enabled bool) *air
 		}
 		return c
 	}
-	trip := &fakeTripmap{reply: readyReply, canceled: make(chan struct{}, 1)}
+	trip := &airportTripmap{}
 	verifier := &servicetoken.Verifier{Issuer: "bff", Audience: "tripmap", Keys: map[string]ed25519.PublicKey{"k1": keys.Private.Public().(ed25519.PublicKey)}}
 	srv, err := grpcx.Start(serverCfg(), func(r grpc.ServiceRegistrar) { tripmapv1.RegisterSystemServiceServer(r, trip) }, []grpc.UnaryServerInterceptor{rpcauth.UnaryServerInterceptor(verifier)}, nil)
 	if err != nil {
@@ -61,7 +72,8 @@ func newAirportStack(t *testing.T, transport, fixture string, enabled bool) *air
 	}
 	t.Cleanup(func() { srv.Shutdown(time.Second) })
 	trip.srv = srv
-	tripHTTP := newFake(t, "tripmap")
+	tripHTTP := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
+	t.Cleanup(tripHTTP.Close)
 	cfg := &config.Config{Upstreams: map[string]string{"tripmap": tripHTTP.URL},
 		CORSAllowedOrigins: []string{"https://flight.example.com"},
 		InternalAuth:       config.InternalAuth{Issuer: "bff", KID: "k1", PrivateKeyFile: keys.PrivateFile},
@@ -69,7 +81,7 @@ func newAirportStack(t *testing.T, transport, fixture string, enabled bool) *air
 	}
 	stack := &airportStack{trip: trip}
 	if enabled {
-		f := flightapp.New(&flightconfig.AppConfig{Catalog: flightconfig.CatalogConfig{Path: "../../flight/catalog/testdata/" + fixture}, GRPC: serverCfg(),
+		f := flightapp.New(&flightconfig.AppConfig{Catalog: flightconfig.CatalogConfig{Path: "../flight/catalog/testdata/" + fixture}, GRPC: serverCfg(),
 			InternalAuth: servicetoken.VerifyConfig{Issuer: "bff", Audience: "flight", TrustedKeys: []servicetoken.TrustedKey{{KID: "k1", PublicKeyFile: keys.PublicFile}}},
 		})
 		if err := f.Bootstrap(context.Background()); err != nil {

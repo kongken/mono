@@ -933,4 +933,4 @@ flight 仍是默认不部署的独立业务，不依赖数据库、S3、filesrv�
 
 BFF 默认没有 flight 配置或机场路由；启用需同时设置 `upstreams.flight` 与 `grpc.services.flight`，传输与 flight 匹配。flight 的 HTTP/gRPC 不对公网开放。BFF 不将 flight 加入账号数据清理；查询故障返回脱敏 `UNAVAILABLE`。flight 的 HTTP/签名 gRPC 健康单独由 BFF `/readyz/flight` 报告，**不影响也不延迟全局 `/readyz`**；其他 upstream 聚合规则不变。没有前端、航班列表、评分或在线启用。
 
-契约修改后运行 `make buf`、`buf lint --path proto/bff/flight --path proto/flight`、`npm run build`；后端运行 `make test` / `make build`。机场链路测试无需存储（`go test ./internal/bff/app -run Flight`）；正式路由表、Redis 限流与已登录产品的故障隔离测试为 `go test ./internal/e2e -run TestChainFlight -count=1 -v`，需要前文的 PostgreSQL/Redis 测试变量。
+契约修改后运行 `make buf`、`buf lint --path proto/bff/flight --path proto/flight`、`npm run build`；后端运行 `make test` / `make build`。机场链路测试无需存储（`go test ./internal/e2e -run '^TestFlight'`）；正式路由表、Redis 限流与已登录产品的故障隔离测试为 `go test ./internal/e2e -run TestChainFlight -count=1 -v`，需要前文的 PostgreSQL/Redis 测试变量。
