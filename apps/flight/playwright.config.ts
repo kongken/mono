@@ -5,10 +5,12 @@ const host = "127.0.0.1";
 const freePort = `fuser -k ${port}/tcp 2>/dev/null || true`;
 
 // The specs run the built page against the app's synthetic airport service (src/test-support), steered through
-// `window.__flightFake`. No network is used. The real BFF chain is not covered yet: it waits for kongken/mono#140.
+// `window.__flightFake`. No network is used. The real BFF chain is covered by internal/e2e (TestFlightBrowserChain).
 const baseURL = `http://${host}:${port}`;
 export default defineConfig({
   testDir: "tests",
+  // The real-stack specs have their own config and are started by internal/e2e TestFlightBrowserChain.
+  testIgnore: "real-stack/**",
   timeout: 30000,
   fullyParallel: false,
   workers: 1,

@@ -4,18 +4,27 @@ import { fileURLToPath, URL } from "node:url";
 import { defineConfig, loadEnv } from "vite";
 import { resolveFlightSource } from "./src/lib/source-gate.ts";
 
-// Unlike the other apps this one needs no backend address yet: the first phase answers only from synthetic
-// airports (see docs/flight/web.md). The build gate below is what keeps it from being mistaken for the real
-// thing: a build must ask for the synthetic source by name, and no other source exists until the BFF contract
-// of kongken/mono#140 is merged and `@kongken/api-client` carries the generated client.
+// Dev-server proxy target: the BFF (make dev). Only used when the dev server runs without VITE_API_BASE_URL.
+const backend = process.env.FLIGHT_DEV_BACKEND ?? "http://127.0.0.1:18081";
+
+// A build must say where its airports come from (src/lib/source-gate.ts): an absolute BFF address, or, for the
+// browser tests only, the synthetic source by name. A missing or malformed address fails the build instead of
+// shipping a page that cannot reach its data, and nothing ever falls back to the synthetic airports. Both are
+// public build settings; the page holds no token and no session.
 export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");
-  const decision = resolveFlightSource(command, process.env.VITE_FLIGHT_SOURCE ?? env.VITE_FLIGHT_SOURCE);
+  const decision = resolveFlightSource(command, {
+    source: process.env.VITE_FLIGHT_SOURCE ?? env.VITE_FLIGHT_SOURCE,
+    apiBase: process.env.VITE_API_BASE_URL ?? env.VITE_API_BASE_URL,
+  });
   if (!decision.ok) throw new Error(`@kongken/flight cannot be built: ${decision.error}.`);
   return {
-    server: { port: 5176, strictPort: true },
+    server: { port: 5176, strictPort: true, proxy: { "/api": backend } },
     plugins: [react(), tailwindcss()],
-    define: { __FLIGHT_SOURCE__: JSON.stringify(decision.source) },
+    define: {
+      __FLIGHT_SOURCE__: JSON.stringify(decision.source),
+      __FLIGHT_API_BASE__: JSON.stringify(decision.source === "bff" ? decision.apiBase : ""),
+    },
     resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   };
 });

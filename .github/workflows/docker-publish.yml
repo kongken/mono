@@ -50,6 +50,14 @@ jobs:
             build_args: |
               VITE_API_BASE_URL=https://api.example.com/api
               VITE_OZID_ORIGIN=https://id.example.com
+          # The anonymous airport lookup (first phase, not deployed): the page calls the BFF's canonical address, so
+          # the build needs it and has no default. Built for a reserved example address, it is a build check, not
+          # a deployable.
+          - image: flight-web
+            suffix: '-flight-web'
+            dockerfile: deploy/flight-web/Dockerfile
+            build_args: |
+              VITE_API_BASE_URL=https://api.example.com/api
           - image: metro
             suffix: '-metro'
             dockerfile: deploy/metro/Dockerfile

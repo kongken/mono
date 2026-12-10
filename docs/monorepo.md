@@ -11,7 +11,7 @@ apps/
   admin/                前端应用“统一管理控制台”（T4）：Vite + React，匿名跳 OzID 登录、按真实角色分区、用户查询、（T5）普通账号状态/`metro-admin` 的受限修改与（T6）账号安全与管理审计查询页、（T8）metro 目录管理（城市、线路、车型、专题、导入/导出、目录审计、管理令牌，已从 `apps/metro` 迁入）；没有同源代理，构建必须给出绝对 `VITE_API_BASE_URL` 与 `VITE_OZID_ORIGIN`；tests/ 有模拟 BFF 的 Playwright 与真实 BFF 的 real-stack 用例（由 internal/e2e 的 `TestAdminBrowserChain` 启动）
   ozid/                 前端应用“OzID 用户中心”：Vite + React，登录、注册、找回密码、邮件落地页（注册验证、密码重置）、概览、密码重新认证，以及资料、改密码与设备会话页面（T3）；没有同源代理，构建必须给出绝对 `VITE_API_BASE_URL`；tests/ 有模拟 BFF 的 Playwright 与真实 BFF 的 real-stack 用例（由 internal/e2e 启动）
   timeline/             前端应用“Timeline 手账”：Vite + React，按 Stitch 设计稿“Timeline WebApp UI/UX Design”（设计系统 Quiet Chrono Journal，含 `DESIGN.md`、`screen.png`、`code.html`）实现时间线与右侧“记一笔”面板；只调用 BFF 的 `bff.timeline.v1.TimelineService`，账号入口都去 OzID，没有同源代理，构建必须给出绝对 `VITE_API_BASE_URL` 与 `VITE_OZID_ORIGIN`；tests/ 有模拟 BFF 的 Playwright（含按设计稿的版式与交互用例）
-  flight/               前端应用“机场查询”（第一阶段，仅测试模式）：Vite + React，不登录，按代码/名称/城市查机场，只依赖 `@kongken/ui`；只读查询端口 `AirportQuery`，目前只有测试用的合成实现，构建必须显式设置 `VITE_FLIGHT_SOURCE=test-fixture`，否则失败；真实 BFF 客户端等 #140 合并后接入，没有部署；见 [机场查询 Web](flight/web.md)
+  flight/               前端应用“机场查询”：Vite + React，不登录，按代码/名称/城市查机场，只依赖 `@kongken/ui` 与 `@kongken/api-client`；`AirportQuery` 端口有两个实现：默认的 BFF 实现（生成的 `bff.flight.v1.AirportService` 客户端，匿名、`credentials: omit`，构建必须给出绝对 `VITE_API_BASE_URL`，没有 OzID 依赖）与只给测试用的合成实现（必须显式 `VITE_FLIGHT_SOURCE=test-fixture`，不会进入 BFF 构建）；tests/ 有合成服务的 Playwright 与真实 BFF 的 real-stack 用例（由 internal/e2e 的 `TestFlightBrowserChain` 启动）；没有部署，见 [机场查询 Web](flight/web.md)
   homepage/             前端应用“Oz Studio 站点”：Vite + React 多页构建（`index.html` 首页与 `extensions/index.html` 插件列表），没有账号或接口依赖，可独立部署到 Cloudflare Pages；页面与插件列表维护见 [站点功能描述](homepage/features.md)
 packages/
   ui/                   shadcn 组件与 cn()：@kongken/ui/button、dialog、input、utils
@@ -54,7 +54,7 @@ deploy/                 Dockerfile、Nginx 与 Compose/K8s/反代示例（deploy
 
 1. 建 `apps/<名称>/`，带 `package.json`（`name` 取 `@kongken/<名称>`，依赖用到的 `@kongken/*` 包，版本写 `*`）。
 2. 复制 `apps/trip-map` 的 Vite、TypeScript 配置，在 CSS 入口加 `@source "…/packages/ui/src"`。
-3. 在根 `package.json` 增加按应用命名的转发脚本（`dev:<名称>`、`build:<名称>`、`test:<名称>` 等），或直接使用 `npm run <脚本> -w @kongken/<名称>`；根 `test` 会自动覆盖所有应用；根 `build` 只构建 trip-map（本地模式可无后端），metro、OzID 与控制台必须带绝对地址单独构建（`npm run build:metro`、`build:ozid`、`build:admin`）。
+3. 在根 `package.json` 增加按应用命名的转发脚本（`dev:<名称>`、`build:<名称>`、`test:<名称>` 等），或直接使用 `npm run <脚本> -w @kongken/<名称>`；根 `test` 会自动覆盖所有应用；根 `build` 只构建 trip-map（本地模式可无后端），metro、OzID 与控制台必须带绝对地址单独构建（`npm run build:metro`、`build:ozid`、`build:admin`；机场查询是 `build:flight`，只需绝对 `VITE_API_BASE_URL`，没有 OzID 地址）。
 4. 新增 `deploy/<名称>-web/Dockerfile`（镜像后缀 `-<名称>-web`），先复制各 workspace 的 `package.json` 再 `npm ci`，并在 `.github/workflows/docker-publish.yml` 的矩阵中登记、在 `internal/release/publish_matrix_test.go` 的 `publishedMatrix` 中列出（该测试会拒绝缺失、重复或被替换的矩阵项）；`.github/workflows/ci.yml` 增加对应测试。
 5. 如需访问后端，在 BFF 路由表登记浏览器请求头（见 [BFF](bff.md)），应用只使用 `@kongken/api-client`。
 
@@ -85,6 +85,18 @@ deploy/                 Dockerfile、Nginx 与 Compose/K8s/反代示例（deploy
 | Build output directory | `apps/homepage/dist` |
 | Install command | 默认（在根目录执行） |
 | `NODE_VERSION` | `24` |
+
+### 机场查询（flight，未启用）
+
+| 设置 | 值 |
+| --- | --- |
+| Root directory（根目录） | 留空（仓库根目录） |
+| Build command | `npm run build:flight` |
+| Build output directory | `apps/flight/dist` |
+| Install command | 默认（在根目录执行） |
+| `NODE_VERSION` | `24` |
+
+`VITE_API_BASE_URL`（BFF 的绝对公开地址，例如 `https://api.example.com/api`）**是必需的**：缺失、相对路径或不合格（非 https，回环地址除外）时 `apps/flight/vite.config.ts` 的构建门让构建失败，而不是发布一个没有数据的页面，也不会改用合成数据。页面匿名调用该地址，没有 OzID 地址要配；页面所在 origin 要被 BFF 的 `cors_allowed_origins` 接受。仓库没有为它创建任何 Pages 项目，也不改线上配置，见 [机场查询 Web](flight/web.md)。
 
 ### Timeline
 

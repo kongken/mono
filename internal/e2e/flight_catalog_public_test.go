@@ -54,6 +54,13 @@ type airportStack struct {
 // checkout. Flight is the real app with the importer's validated golden output.
 func newAirportStack(t *testing.T, transport, fixture string, enabled bool) *airportStack {
 	t.Helper()
+	return newAirportStackFor(t, transport, fixture, enabled, []string{"https://flight.example.com"})
+}
+
+// newAirportStackFor is the same stack with the browser origins the BFF's exact CORS list admits (the real
+// browser smoke serves apps/flight from one of its own).
+func newAirportStackFor(t *testing.T, transport, fixture string, enabled bool, origins []string) *airportStack {
+	t.Helper()
 	gin.SetMode(gin.TestMode)
 	keys, ca := testkit.NewKeys(t), testkit.NewCA(t)
 	serverCfg := func() grpcx.ServerConfig {
@@ -75,7 +82,7 @@ func newAirportStack(t *testing.T, transport, fixture string, enabled bool) *air
 	tripHTTP := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
 	t.Cleanup(tripHTTP.Close)
 	cfg := &config.Config{Upstreams: map[string]string{"tripmap": tripHTTP.URL},
-		CORSAllowedOrigins: []string{"https://flight.example.com"},
+		CORSAllowedOrigins: origins,
 		InternalAuth:       config.InternalAuth{Issuer: "bff", KID: "k1", PrivateKeyFile: keys.PrivateFile},
 		GRPC:               config.GRPCConfig{CAFile: ca.CAFile, Services: map[string]config.GRPCService{"tripmap": {Address: srv.Addr(), Transport: transport}}},
 	}

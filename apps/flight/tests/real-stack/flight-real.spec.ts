@@ -1,0 +1,133 @@
+import { expect, test, type Page, type Request } from "@playwright/test";
+
+// Against the real BFF and flight's local catalogue (the importer's golden fixture), no mock anywhere: see
+// internal/e2e TestFlightBrowserChain. The browser is anonymous; a Cookie planted for the API host proves that
+// nothing of the browser's credentials is sent.
+
+const stack = JSON.parse(process.env.FLIGHT_REAL_STACK ?? "{}") as { flight: string; api: string };
+const NOW = new Date("2026-12-10T08:00:00Z");
+const HKG_PAGE = "https://www.hongkongairport.com/en/flights/departures/passenger.page";
+
+async function start(page: Page, path = "/") {
+  const api: Request[] = [];
+  const other: string[] = [];
+  page.on("request", (request) => {
+    const origin = new URL(request.url()).origin;
+    if (origin === stack.api) api.push(request);
+    else if (origin !== stack.flight) other.push(request.url());
+  });
+  // A session Cookie for the API host: it must never be sent, because every call is `credentials: omit`.
+  await page.context().addCookies([{ name: "bff_session", value: "must-not-be-sent", url: stack.api }]);
+  await page.clock.setFixedTime(NOW);
+  await page.goto(`${stack.flight}${path}`);
+  return { api, other };
+}
+
+async function search(page: Page, text: string) {
+  await page.getByLabel("搜索机场").fill(text);
+  await page.getByRole("button", { name: "查找" }).click();
+}
+
+test.describe("real BFF", () => {
+  test("lists the catalogue's airports and says nothing about test mode", async ({ page }) => {
+    const seen = await start(page);
+    await expect(page.getByTestId("airport-card")).toHaveCount(6);
+    await expect(page.getByTestId("test-mode-banner")).toHaveCount(0);
+    const order = await page.getByTestId("airport-card").evaluateAll((cards) => cards.map((c) => c.getAttribute("data-iata")));
+    expect(order).toEqual(["BKK", "CAN", "HKG", "SIN", "SZX", "TPE"]);
+    expect(seen.api.length).toBeGreaterThan(0);
+    for (const request of seen.api) {
+      expect(request.url()).toBe(`${stack.api}/api/bff.flight.v1.AirportService/ListAirports`);
+    }
+  });
+
+  for (const code of ["HKG", "VHHH", " vhhh "]) {
+    test(`${code.trim()} opens the Hong Kong record the real catalogue holds`, async ({ page }) => {
+      const seen = await start(page);
+      await search(page, code);
+      const detail = page.getByTestId("airport-detail");
+      await expect(detail).toHaveAttribute("data-iata", "HKG");
+      await expect(page).toHaveURL(/\?airport=HKG$/);
+      await expect(page.getByTestId("airport-name")).toHaveText("Hong Kong International Airport");
+      await expect(detail.getByLabel("ICAO 代码")).toHaveText("VHHH");
+      await expect(page.getByTestId("fact-position")).toContainText("22.3118° 北纬，113.9149° 东经");
+      await expect(page.getByTestId("fact-timezone")).toContainText("Asia/Hong_Kong");
+      await expect(page.getByTestId("fact-timezone")).toContainText("IANA Time Zone Database 2026f");
+      await expect(page.getByTestId("local-time")).toHaveText("16:00");
+      await expect(page.getByTestId("local-date")).toContainText("2026-12-10 · UTC+8");
+      const source = page.getByTestId("source");
+      await expect(source.getByTestId("source-name")).toContainText("OurAirports");
+      await expect(source.getByTestId("source-name")).toContainText("Public Domain");
+      await expect(source.getByTestId("source-version")).toContainText("fixture-1");
+      await expect(source.getByTestId("source-snapshot")).toContainText("2026-12-08");
+      await expect(source.getByTestId("source-retrieved")).toContainText("2026-12-08");
+      // The official departures board is a plain link; this page never contacts the airport's site.
+      const link = page.getByTestId("official-link").getByRole("link");
+      await expect(link).toHaveAttribute("href", HKG_PAGE);
+      await expect(link).toHaveAttribute("rel", /noopener/);
+      expect(seen.other).toEqual([]);
+    });
+  }
+
+  test("the browser is anonymous: no Cookie, no Authorization, no CSRF or user header, only the two methods", async ({ page }) => {
+    const seen = await start(page);
+    await search(page, "hong");
+    await expect(page.getByTestId("airport-card")).toHaveCount(1);
+    await search(page, "VHHH");
+    await expect(page.getByTestId("airport-detail")).toBeVisible();
+    expect(seen.api.length).toBeGreaterThanOrEqual(3);
+    for (const request of seen.api) {
+      expect(request.method()).toBe("POST");
+      const headers = await request.allHeaders();
+      for (const name of ["cookie", "authorization", "x-csrf-token", "x-kongken-user"]) expect(headers[name], `${request.url()} ${name}`).toBeUndefined();
+      expect(request.url()).toMatch(/\/api\/bff\.flight\.v1\.AirportService\/(GetAirport|ListAirports)$/);
+    }
+    // The planted Cookie is still there: it was kept back, not cleared.
+    expect((await page.context().cookies(stack.api)).map((c) => c.name)).toEqual(["bff_session"]);
+  });
+
+  test("a code the catalogue does not hold is the real NOT_FOUND, then an empty search: no match, not unavailable", async ({ page }) => {
+    await start(page);
+    await search(page, "QQQ");
+    await expect(page.getByTestId("no-match")).toContainText("没有匹配“QQQ”的机场");
+    await expect(page.getByTestId("unavailable")).toHaveCount(0);
+    await page.goto(`${stack.flight}/?airport=ZZZZ`);
+    await expect(page.getByTestId("no-match")).toContainText("没有代码“ZZZZ”的机场");
+  });
+
+  test("a malformed code in the address never reaches the BFF", async ({ page }) => {
+    const seen = await start(page, "/?airport=H-KG");
+    await expect(page.getByTestId("no-match")).toContainText("不是机场代码");
+    expect(seen.api).toEqual([]);
+  });
+
+  test("name and city searches answer from the real catalogue", async ({ page }) => {
+    await start(page);
+    await search(page, "hong kong");
+    await expect(page.getByTestId("airport-card")).toHaveAttribute("data-iata", "HKG");
+    await search(page, "SHENZHEN");
+    await expect(page.getByTestId("airport-card")).toHaveAttribute("data-iata", "SZX");
+    await search(page, "Atlantis");
+    await expect(page.getByTestId("no-match")).toBeVisible();
+    await expect(page.getByTestId("unavailable")).toHaveCount(0);
+  });
+
+  test("an airport without a checked official link shows none", async ({ page }) => {
+    await start(page, "/?airport=SZX");
+    await expect(page.getByTestId("airport-detail")).toHaveAttribute("data-iata", "SZX");
+    await expect(page.getByTestId("official-link")).toHaveCount(0);
+  });
+});
+
+test.describe("real BFF with flight stopped", () => {
+  test("flight stopped: the page says the service is unavailable, which is not a no-match, and a retry stays honest", async ({ page }) => {
+    await start(page);
+    await expect(page.getByTestId("unavailable")).toBeVisible();
+    await expect(page.getByTestId("no-match")).toHaveCount(0);
+    await page.getByRole("button", { name: "重试" }).click();
+    await expect(page.getByTestId("unavailable")).toBeVisible();
+    await page.goto(`${stack.flight}/?airport=HKG`);
+    await expect(page.getByTestId("unavailable")).toBeVisible();
+    await expect(page.getByTestId("airport-detail")).toHaveCount(0);
+  });
+});
