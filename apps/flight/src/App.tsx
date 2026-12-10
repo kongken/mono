@@ -2,7 +2,7 @@ import { Airplane, Flask } from "@phosphor-icons/react";
 import { useCallback } from "react";
 import { AirportPage } from "@/components/AirportPage";
 import { SearchPage } from "@/components/SearchPage";
-import { cameFromApp, useRoute } from "@/lib/route";
+import { searchEntryBefore, useRoute } from "@/lib/route";
 import { usesSyntheticData } from "@/lib/source";
 import { useAirportQuery } from "@/lib/useAirportQuery";
 
@@ -13,8 +13,9 @@ export default function App() {
   const search = useCallback((q: string) => go({ q }), [go]);
   const canonical = useCallback((iata: string) => go({ airport: iata }, "replace"), [go]);
   const back = useCallback(() => {
-    // Back to the search the reader came from when there is one; otherwise to the start page.
-    if (cameFromApp()) window.history.back();
+    // Back to the search the reader came from when this very history entry was pushed from one; otherwise (opened
+    // directly, or reached some other way) open the app's own browse page rather than trust the browser history.
+    if (searchEntryBefore()) window.history.back();
     else go({});
   }, [go]);
 

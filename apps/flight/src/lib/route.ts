@@ -22,9 +22,27 @@ export function routeUrl(route: Partial<Route>): string {
   return `${window.location.pathname}${query ? `?${query}` : ""}`;
 }
 
-// True once this page itself pushed an entry, so "back" can use the browser history instead of a new entry.
-let pushedByApp = false;
-export const cameFromApp = () => pushedByApp;
+// What each history entry remembers about how it was reached. The browser keeps `history.state` with the entry
+// itself (it survives Back, Forward and reload, and a replaced entry keeps it), so "where did this page come from"
+// is answered per entry and never by a flag that lives longer than one entry.
+interface EntryState {
+  /** The address of the app page this entry was pushed from, which is the entry right before it in the history. */
+  from: string;
+}
+
+const currentUrl = () => `${window.location.pathname}${window.location.search}`;
+
+/**
+ * Where "back to search" can safely go with the browser's Back: only when this very entry was pushed by the app
+ * from a search or browse page, so the entry right before it is that page and Back stays inside the app. An entry
+ * that was opened directly, reloaded from outside, or reached from a detail page has no such page, and the answer is
+ * null: the caller then opens the app's own browse page instead of leaving through history.
+ */
+export function searchEntryBefore(): string | null {
+  const state = window.history.state as Partial<EntryState> | null;
+  if (typeof state?.from !== "string") return null;
+  return parseRoute(new URL(state.from, window.location.origin).search).airport === "" ? state.from : null;
+}
 
 export function useRoute() {
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.search));
@@ -35,11 +53,10 @@ export function useRoute() {
   }, []);
   const go = useCallback((next: Partial<Route>, mode: "push" | "replace" = "push") => {
     const url = routeUrl(next);
-    if (mode === "replace") window.history.replaceState(null, "", url);
-    else {
-      window.history.pushState(null, "", url);
-      pushedByApp = true;
-    }
+    // A replacement is still the same history entry (an IATA address replacing the ICAO one the reader typed), so
+    // it keeps what the entry knew about where it came from; a push starts a new entry that remembers the page it left.
+    if (mode === "replace") window.history.replaceState(window.history.state, "", url);
+    else window.history.pushState({ from: currentUrl() } satisfies EntryState, "", url);
     setRoute(parseRoute(window.location.search));
   }, []);
   return { route, go };

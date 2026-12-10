@@ -248,3 +248,80 @@ test.describe("official departures link", () => {
     expect(session.requests.filter((url) => !url.startsWith(new URL(page.url()).origin))).toEqual([]);
   });
 });
+
+// "返回搜索" is decided by the history entry the detail page is on (what that entry remembers), never by something
+// the page learned earlier: Back, Forward and reload move between entries that were reached in different ways.
+test.describe("返回搜索", () => {
+  const searchBox = (page: import("@playwright/test").Page) => page.getByLabel("搜索机场");
+  const back = (page: import("@playwright/test").Page) => page.getByRole("button", { name: "返回搜索" });
+
+  test("an airport opened directly, then the header, then browser Back: 返回搜索 shows the search page", async ({ page }) => {
+    await open(page, "/?airport=HKG");
+    await expect(page.getByTestId("airport-detail")).toBeVisible();
+    await page.getByRole("link", { name: "机场查询" }).click(); // the header: back to the browse page
+    await expect(page.getByTestId("airport-card")).toHaveCount(6);
+    await page.goBack(); // the original detail entry, which was opened directly
+    await expect(page.getByTestId("airport-detail")).toBeVisible();
+    await back(page).click();
+    await expect(searchBox(page)).toBeVisible();
+    await expect(page.getByTestId("airport-card")).toHaveCount(6);
+    await expect(page).not.toHaveURL(/airport=/);
+  });
+
+  test("with outside history before the app, an opened detail never sends the reader out of the app", async ({ page }) => {
+    await page.goto("about:blank");
+    await open(page, "/?airport=VHHH");
+    await expect(page).toHaveURL(/\?airport=HKG$/);
+    await back(page).click();
+    await expect(searchBox(page)).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+    expect(page.url()).not.toBe("about:blank");
+  });
+
+  test("a detail reached from keyword results returns to those results", async ({ page }) => {
+    await open(page);
+    await search(page, "Synthetic");
+    await expect(page.getByTestId("airport-card")).toHaveCount(6);
+    await page.locator('[data-iata="SZX"]').click();
+    await expect(page.getByTestId("airport-detail")).toHaveAttribute("data-iata", "SZX");
+    await back(page).click();
+    await expect(page).toHaveURL(/\?q=Synthetic$/);
+    await expect(searchBox(page)).toHaveValue("Synthetic");
+    await expect(page.getByTestId("airport-card")).toHaveCount(6);
+  });
+
+  test("the entry keeps its origin across a reload", async ({ page }) => {
+    await open(page);
+    await search(page, "Taipei");
+    await page.locator('[data-iata="TPE"]').click();
+    await expect(page.getByTestId("airport-detail")).toBeVisible();
+    await page.reload();
+    await expect(page.getByTestId("airport-detail")).toBeVisible();
+    await back(page).click();
+    await expect(page).toHaveURL(/\?q=Taipei$/);
+    await expect(page.getByTestId("airport-card")).toHaveAttribute("data-iata", "TPE");
+  });
+
+  test("an ICAO search becomes the IATA page in the same entry and still returns to the search it started from", async ({ page }) => {
+    await open(page);
+    await search(page, "hong"); // a keyword search first, so the page it started from is not the start page
+    await expect(page.getByTestId("airport-card")).toHaveCount(1);
+    await search(page, "VHHH");
+    await expect(page.getByTestId("airport-detail")).toHaveAttribute("data-iata", "HKG");
+    await expect(page).toHaveURL(/\?airport=HKG$/);
+    await back(page).click();
+    await expect(page).toHaveURL(/\?q=hong$/);
+    await expect(searchBox(page)).toHaveValue("hong");
+    // The browser's own Back from the results is the start page, not the ICAO search the detail replaced.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/$/);
+  });
+
+  test("a direct address in ICAO form is rewritten in place and 返回搜索 still opens the app's search page", async ({ page }) => {
+    await open(page, "/?airport=vhhh");
+    await expect(page).toHaveURL(/\?airport=HKG$/);
+    await back(page).click();
+    await expect(searchBox(page)).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+  });
+});
