@@ -40,3 +40,4 @@ playwright-report/
 test-results/
 /dev-secrets/
 /.real-stack/
+dist-vector
