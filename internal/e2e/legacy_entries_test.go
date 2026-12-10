@@ -307,6 +307,9 @@ var thirdParty = map[string]bool{
 	// The flight airport import (docs/flight/airport-catalog.md) cites its two official data sources:
 	// the OurAirports data page and data dictionary, and the IANA tzdb zone1970.tab. Neither is a deployment.
 	"ourairports.com": true, "data.iana.org": true,
+	// The flight airline seed (docs/flight/airline-catalog.md) cites Wikidata's CC0 licensing and
+	// its two code properties. It is a public dataset, not a deployment.
+	"www.wikidata.org": true,
 }
 
 // publicFile is the set the T12 rule covers: documentation, examples, deployment files, scripts and workflows.

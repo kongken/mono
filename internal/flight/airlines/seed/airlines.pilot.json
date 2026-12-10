@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "source": {
+    "name": "Wikidata",
+    "url": "https://www.wikidata.org/",
+    "license": "CC0 1.0",
+    "license_url": "https://www.wikidata.org/wiki/Wikidata:Licensing",
+    "iata_property": "P229",
+    "icao_property": "P230"
+  },
+  "scope": {
+    "status": "undetermined",
+    "basis": "No verified pilot airline list exists yet: LIO-40 fixes the pilot airports but not the airlines, and the airline list must come from carriers actually observed on pilot flights, which needs the schedule data source that is not chosen or accessed. Blocked on that evidence; no airline is listed rather than guessing.",
+    "reviewed_at": "2026-12-10"
+  },
+  "airlines": []
+}

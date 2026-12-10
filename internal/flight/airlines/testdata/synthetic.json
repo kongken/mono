@@ -1,0 +1,151 @@
+{
+  "schema_version": 1,
+  "source": {
+    "name": "Wikidata",
+    "url": "https://www.wikidata.org/",
+    "license": "CC0 1.0",
+    "license_url": "https://www.wikidata.org/wiki/Wikidata:Licensing",
+    "iata_property": "P229",
+    "icao_property": "P230"
+  },
+  "scope": {
+    "status": "explicit",
+    "basis": "SYNTHETIC TEST FIXTURE: invented airlines used only to exercise the rules; not a pilot list and not real data.",
+    "reviewed_at": "2026-12-10"
+  },
+  "airlines": [
+    {
+      "wikidata_id": "Q900000001",
+      "name": "Synthetic Airline One",
+      "iata_code": "X1",
+      "icao_code": "XQA",
+      "wikidata_reviewed_at": "2026-12-10",
+      "pilot_basis": {
+        "value": "Synthetic: invented carrier of a made-up route",
+        "evidence": {
+          "kind": "airport_official",
+          "source_url": "https://airport-one.example/timetable",
+          "as_of": "2026-12-01",
+          "reviewed_at": "2026-12-10"
+        }
+      },
+      "operating_model": {
+        "value": "FSC",
+        "evidence": {
+          "kind": "airline_official",
+          "source_url": "https://airline-one.example/about",
+          "as_of": "2026-12-01",
+          "reviewed_at": "2026-12-10"
+        }
+      },
+      "group": {
+        "value": "Synthetic Group A",
+        "evidence": {
+          "kind": "group_disclosure",
+          "source_url": "https://group-a.example/annual-report",
+          "as_of": "2025-12-31",
+          "reviewed_at": "2026-12-10"
+        }
+      },
+      "hubs": [
+        {
+          "value": "ZZA",
+          "evidence": {
+            "kind": "airline_official",
+            "source_url": "https://airline-one.example/about",
+            "as_of": "2026-12-01",
+            "reviewed_at": "2026-12-10"
+          }
+        },
+        {
+          "value": "ZZB",
+          "evidence": {
+            "kind": "airline_official",
+            "source_url": "https://airline-one.example/about",
+            "as_of": "2026-12-01",
+            "reviewed_at": "2026-12-10"
+          }
+        }
+      ]
+    },
+    {
+      "wikidata_id": "Q900000002",
+      "name": "Synthetic Airline Two",
+      "iata_code": "X2",
+      "icao_code": "XQB",
+      "wikidata_reviewed_at": "2026-12-10",
+      "pilot_basis": {
+        "value": "Synthetic: second carrier of the same invented group, kept as its own entry",
+        "evidence": {
+          "kind": "airport_official",
+          "source_url": "https://airport-one.example/timetable",
+          "as_of": "2026-12-01",
+          "reviewed_at": "2026-12-10"
+        }
+      },
+      "operating_model": {
+        "value": "LCC",
+        "evidence": {
+          "kind": "airline_official",
+          "source_url": "https://airline-two.example/about",
+          "as_of": "2026-12-01",
+          "reviewed_at": "2026-12-10"
+        }
+      },
+      "group": {
+        "value": "Synthetic Group A",
+        "evidence": {
+          "kind": "group_disclosure",
+          "source_url": "https://group-a.example/annual-report",
+          "as_of": "2025-12-31",
+          "reviewed_at": "2026-12-10"
+        }
+      },
+      "hubs": []
+    },
+    {
+      "wikidata_id": "Q900000003",
+      "name": "Synthetic Airline Three",
+      "iata_code": "X3",
+      "icao_code": null,
+      "wikidata_reviewed_at": "2026-12-10",
+      "pilot_basis": {
+        "value": "Synthetic: carrier with no ICAO code on record and nothing verified",
+        "evidence": {
+          "kind": "airport_official",
+          "source_url": "https://airport-one.example/timetable",
+          "as_of": "2026-12-01",
+          "reviewed_at": "2026-12-10"
+        }
+      },
+      "operating_model": {
+        "value": "Unknown",
+        "evidence": null
+      },
+      "group": null,
+      "hubs": []
+    },
+    {
+      "wikidata_id": "Q900000004",
+      "name": "Synthetic Airline Four",
+      "iata_code": null,
+      "icao_code": "XQD",
+      "wikidata_reviewed_at": "2026-12-10",
+      "pilot_basis": {
+        "value": "Synthetic: carrier with no IATA code on record",
+        "evidence": {
+          "kind": "regulator",
+          "source_url": "https://regulator.example/operators",
+          "as_of": "2026-12-01",
+          "reviewed_at": "2026-12-10"
+        }
+      },
+      "operating_model": {
+        "value": "Unknown",
+        "evidence": null
+      },
+      "group": null,
+      "hubs": []
+    }
+  ]
+}

@@ -42,6 +42,7 @@ cmd/
   usersrv-admin/      usersrv 的角色与账号状态运维命令
   flight/             flight 内部服务入口（本地机场目录 → 内网 gRPC 查询，默认不部署，见 [说明](docs/flight/service.md)）
   flight-import-airports/  离线导入 OurAirports 试点机场目录（flight，见 [说明](docs/flight/airport-catalog.md)）
+  flight-check-airlines/   离线校验试点航司目录种子（flight，见 [说明](docs/flight/airline-catalog.md)）
   ...                 数据迁移、存储初始化与密钥生成工具
 internal/
   bff/                BFF 认证、接口适配与 Ent schema
@@ -116,7 +117,7 @@ Vite 将 `/api`、`/s/` 和健康检查请求代理到 BFF `http://127.0.0.1:180
 | 前端 | `npm run test:e2e:trip-map` | 运行 Playwright 浏览器测试 |
 | 前端 | `npm run build:metro`、`npm run test:metro`、`npm run test:e2e:metro` | 构建（需 `VITE_API_BASE_URL` 与 `VITE_OZID_ORIGIN`）、单元测试与 Playwright 测试地铁足迹（浏览器测试使用模拟 BFF；真实跨 origin 链路 `METRO_BROWSER_E2E=1 go test ./internal/e2e -run TestMetroBrowserChain`） |
 | 地图与数据 | `npm run check:maps` | 检查地图、区域索引及前后端数据副本 |
-| 后端 | `make build` | 构建 BFF、tripmap、metro、usersrv、usersrv-admin、flight 与 flight-import-airports 至 `bin/` |
+| 后端 | `make build` | 构建 BFF、tripmap、metro、usersrv、usersrv-admin、flight、flight-import-airports 与 flight-check-airlines 至 `bin/` |
 | 后端 | `make test-integration-usersrv` | 用本地 PostgreSQL 与 Redis 运行 usersrv 的全部测试（独立 schema 与 key 前缀） |
 | 后端 | `make test` | 运行 Go 测试，未配置存储连接时相关集成测试跳过 |
 | 后端 | `make test-integration` | 在独立的 Compose 开发依赖上验证存储与服务链路 |

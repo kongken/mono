@@ -10,6 +10,7 @@ build:
 	go build -o bin/usersrv-admin ./cmd/usersrv-admin
 	go build -o bin/flight ./cmd/flight
 	go build -o bin/flight-import-airports ./cmd/flight-import-airports
+	go build -o bin/flight-check-airlines ./cmd/flight-check-airlines
 
 test:
 	go test ./...
