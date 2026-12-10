@@ -100,7 +100,7 @@ Ed25519 私钥 / 公钥在 `tls` 与 `h2c` 两种内部传输下**都必需**：
 
 默认关闭。只是前端的构建时选项，后端、BFF 与 Nginx/Caddy 不参与：浏览器直接向样式所在的 OpenFreeMap 主机取样式、瓦片、字体和图标。规则、署名与回退见 [数据与地图说明](trip-map/data-and-maps.md#openfreemap-矢量底图可选)。
 
-1. **前端**：构建时传入 `VITE_VECTOR_BASEMAP_STYLE_URL`（例如 `https://tiles.lovec.at/styles/liberty`），可选 `VITE_VECTOR_BASEMAP_MAX_ZOOM`；Docker 镜像用 `--build-arg`，Cloudflare Pages 写在项目变量里。不设置或地址无效时与原来完全一样。当前 CI 工作流未传递这些变量。与 `VITE_OSM_TILE_*` 相互独立：启用后 `VITE_OSM_TILE_*`（或默认 OSM）成为矢量底图失败时的 PNG 回退。
+1. **前端**：构建时传入 `VITE_VECTOR_BASEMAP_STYLE_URL`（例如 `https://tiles.example.com/styles/liberty`，示例域名，换成实际部署的地址），可选 `VITE_VECTOR_BASEMAP_MAX_ZOOM`；Docker 镜像用 `--build-arg`，Cloudflare Pages 写在项目变量里。不设置或地址无效时与原来完全一样。当前 CI 工作流未传递这些变量。与 `VITE_OSM_TILE_*` 相互独立：启用后 `VITE_OSM_TILE_*`（或默认 OSM）成为矢量底图失败时的 PNG 回退。
 2. **OpenFreeMap 主机**：样式、TileJSON、瓦片、字体与图标都要允许跨域（`Access-Control-Allow-Origin`），并经 HTTPS 提供；本站点页面是 HTTPS 时不要使用 `http://` 样式。如果前端站点配置了 CSP，需要允许这个主机的 `connect-src`、`img-src`，以及 `worker-src 'self' blob:`。
 3. **验证**：打开全国与省内地图，底图关闭时网络面板没有矢量或 PNG 请求；开启后请求只指向样式主机，不请求 `tile.openstreetmap.org`，署名为 OpenFreeMap、© OpenMapTiles、OpenStreetMap。把样式地址临时指向不可用主机并重新构建，开启底图应提示“矢量底图不可用，已改用 …”，并出现 PNG 底图。
 4. **回退到仅 PNG**：删除该构建变量并重新构建即可，偏好 `shanhai-basemap-v1`、足迹数据和备份都不受影响。

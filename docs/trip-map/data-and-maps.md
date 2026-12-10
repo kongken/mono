@@ -295,18 +295,18 @@ S3 key 属于 filesrv，在它配置的前缀下分为 staging 与正式对象�
 
 ## OpenFreeMap 矢量底图（可选）
 
-部署者可让“联网底图”改用 [OpenFreeMap](https://openfreemap.org/) 的矢量样式（OpenMapTiles 数据，源自 OpenStreetMap），由 MapLibre GL 绘制。它与上面的 PNG 底图是两套独立配置：**默认关闭**，未配置时所有行为、请求与设置都与原来一致；启用也只是把底图开关打开后显示的底图换成矢量底图，不改默认值，不改世界 SVG 视图。
+部署者可让“联网底图”改用 OpenFreeMap（官网 openfreemap.org）的矢量样式（OpenMapTiles 数据，源自 OpenStreetMap），由 MapLibre GL 绘制。它与上面的 PNG 底图是两套独立配置：**默认关闭**，未配置时所有行为、请求与设置都与原来一致；启用也只是把底图开关打开后显示的底图换成矢量底图，不改默认值，不改世界 SVG 视图。
 
 **配置**（构建时，修改后需重新构建；Docker 镜像用 `--build-arg`，Cloudflare Pages 写在项目变量里；当前 CI 工作流未传递）：
 
-- `VITE_VECTOR_BASEMAP_STYLE_URL`：MapLibre 样式地址，例如 `https://tiles.lovec.at/styles/liberty`（mars 上部署的 OpenFreeMap Liberty）。必须是绝对的 `http(s)` 地址，且不含账号密码、查询串（密钥）或片段，否则视为未配置。样式引用的 TileJSON、瓦片、字体与图标也由样式指定，应与样式同在可信的 OpenFreeMap 部署上，并允许跨域（CORS）。
+- `VITE_VECTOR_BASEMAP_STYLE_URL`：MapLibre 样式地址，例如 `https://tiles.example.com/styles/liberty`（示例域名，换成自己部署的 OpenFreeMap Liberty 样式地址）。必须是绝对的 `http(s)` 地址，且不含账号密码、查询串（密钥）或片段，否则视为未配置。样式引用的 TileJSON、瓦片、字体与图标也由样式指定，应与样式同在可信的 OpenFreeMap 部署上，并允许跨域（CORS）。
 - `VITE_VECTOR_BASEMAP_MAX_ZOOM`：可选，1–22 的整数，默认 18（OpenFreeMap 数据到 14 级，更高层级由 MapLibre 放大已有瓦片）。
 
 **实现方式**：Leaflet 仍负责地图视图、缩放、拖动、点选、行政区叠加、路线与署名；MapLibre 只作为 Leaflet 瓦片层下的一个画布，并随 Leaflet 的视图同步（`@maplibre/maplibre-gl-leaflet`）。因此区域 ID、GCJ-02 到 WGS-84 的转换（见上节）、点选与键盘规则、数据语义都不变。叠加图层的显示效果与 PNG 底图一致，矢量图层同样经过淡化滤镜。
 
 **按需加载与请求**：启用且访客打开底图开关之前，不请求样式，也不下载 MapLibre（单独的代码块和 Worker 文件，随站点同源提供）。底图关闭时没有任何矢量或 PNG 请求。开启后浏览器只请求样式所指向的主机（样式、TileJSON、矢量瓦片、字体、图标和样式用到的栅格背景），不再请求 PNG 瓦片源；中日韩文字由浏览器本地字体绘制，不请求对应字体。MapLibre 自带的署名控件与标识关闭，改用地图左下角统一的署名。
 
-**署名**：地图左下角显示 “OpenFreeMap”（`https://openfreemap.org`）、“© OpenMapTiles”（`https://www.openmaptiles.org/`）和 “Data from OpenStreetMap”（`https://www.openstreetmap.org/copyright`），文字取自 OpenFreeMap 的 TileJSON。它们由前端固定提供，不依赖样式文件是否带署名。
+**署名**：地图左下角显示 “OpenFreeMap”（链接到其官网）、“© OpenMapTiles”（链接到 OpenMapTiles 官网）和 “Data from OpenStreetMap”（`https://www.openstreetmap.org/copyright`），文字取自 OpenFreeMap 的 TileJSON。它们由前端固定提供，不依赖样式文件是否带署名。
 
 **回退**：满足以下任一条件时，该页面会话内改用上面的 PNG 底图（`VITE_OSM_TILE_*` 的配置或默认 OSM），署名随之换成 PNG 底图的署名，并提示“矢量底图不可用，已改用 …”：
 
