@@ -20,7 +20,24 @@
 
 > **后续方案：** [OzID 与统一管理控制台规格](ozid/spec.md) 规划统一用户中心、独立管理前端、配置化域名/导航、网页用户管理、集中账号写来源及浏览器/MCP 两类 IP 白名单。其中 T1（统一登录、重新认证与安全返回）、T2（统一注册验证与密码重置邮件）、T3（账号资料、密码与设备会话页面）、T4（独立管理控制台、`ozid-admin` 与只读用户查询、管理 IP 周界）、T5/T6（账号状态与角色修改、安全与审计查询）、T7（OzID 网页注销页与失败恢复）和 T8（metro 管理功能迁入控制台、metro 管理接口与管理令牌接口进入管理周界）已实现，见[导航注册表与 `ResolveNavigation`](#导航注册表与-resolvenavigation-ozid-t1)、[管理周界与用户查询](#管理周界与用户查询ozid-t4)、[OzID 功能描述](ozid/features.md) 和[控制台功能描述](admin/features.md)；其余（集中账号写来源、MCP 的独立 IP 白名单、产品入口收敛）仍待实现，不代表这些新防护或入口已生效。
 
-一个仓库承载多个业务时，BFF（`cmd/bff`）是唯一的公网入口，统一处理跨域、客户端地址、请求生命周期和追踪脱敏。业务服务只在内网监听。当前有 tripmap（山海足迹）、metro（地铁足迹，可选）和 Timeline（个人时间线，可选）三个业务。
+一个仓库承载多个业务时，BFF（`cmd/bff`）是唯一的公网入口，统一处理跨域、客户端地址、请求生命周期和追踪脱敏。业务服务只在内网监听。当前有 tripmap（山海足迹）、metro（地铁足迹，可选）和 Timeline（个人时间线，可选）三个业务，另有默认关闭的 flight 机场目录查询。
+
+## 匿名机场目录（flight）
+
+`bff.flight.v1.AirportService` 是独立浏览器契约（`proto/bff/flight/v1/airport.proto`），由 `internal/bff/flight` 映射到签名内网 `flight.v1`，没有前端实现或航班数据。只挂载两个 Connect POST：
+
+- `/api/bff.flight.v1.AirportService/GetAirport`：`oneof code { iata_code, icao_code }`；去首尾空白、大小写不敏感，HKG/VHHH 返回同一条记录。缺代码/格式错误为 `INVALID_ARGUMENT`，合法但未收录为 `NOT_FOUND`。
+- `/api/bff.flight.v1.AirportService/ListAirports`：`query` 在名称/服务城市里做大小写不敏感、空白折叠的子串查询（最多 100 字符）；空查询列出目录，代码查询使用 GetAirport。IATA 升序；`limit=0` 默认 50，最大 100，负数非法。返回 `total_matches` / `truncated`，无匹配为空列表。
+
+两者均匿名只读，无账号、Cookie 或 CSRF 依赖；即使浏览器带会话或身份头，也不读取会话、不造 subject、不透传浏览器凭据。响应的机场字段、`CatalogInfo` 与内部契约同形；经纬度、国家/地区、IANA 时区、来源/许可/摘要/版本/日期原样映射，`unknown` 与缺失的 optional 元数据不推断。目录成员不代表航线存在。
+
+默认不配置 flight：没有公开机场路由，也不要求 flight 的配置。显式同时配置 `upstreams.flight`（flight 的 HTTP 健康端口）与 `grpc.services.flight`（内网 gRPC 地址、匹配的 transport；TLS 为默认）后启用，沿用 BFF 的签名密钥；flight 信任该公钥且受众必须为 `flight`。本地示例仅注释列出 `http://127.0.0.1:18092` / `127.0.0.1:18093`，不启用任何线上路由，也不加入账号清理列表。
+
+flight 故障只让机场查询返回脱敏 `UNAVAILABLE`，不进入全局 `/readyz` 的依赖，也不阻塞全局探针。启用后单独的 `/readyz/flight` 返回 HTTP 与签名 gRPC 状态（`flight` / `flight_grpc`），自身不健康为 503，未配置为 404；应独立监控它。其他产品的聚合就绪规则保持原样。
+
+入口沿用精确 CORS 白名单（不增加 Origin）、Connect-only、请求 ID 与最迟 10 秒的调用期限；不自动重试、不接受用户指定上游。每请求最多 4 KiB、响应最多 256 KiB；每 BFF 实例最多 16 个并发机场查询，超出为 `RESOURCE_EXHAUSTED`。配置现有 BFF Redis 时，额外沿用共享限流器，两个方法按可信客户端 IP 共用每分钟 120 次预算；Redis 错误返回脱敏 `UNAVAILABLE`。没有会话存储的 BFF 仍可查询，保留上述并发/大小/期限限制。代理客户端地址的信任规则与其他 BFF 路由相同。
+
+验证：`internal/e2e/flight_catalog_public_test.go` 始终运行真实 BFF → TLS/h2c 签名 gRPC → flight 本地目录（不需要数据库），覆盖禁用、查询语义、元数据、CORS/协议/大小与故障隔离；`internal/flight/app` 固定无签名、错误受众、不受信密钥、错方法凭证拒绝；`internal/e2e/flight_catalog_chain_test.go` 用现有 ChainHarness 的真实 PostgreSQL/Redis 与正式路由表验证 flight 停服后全局就绪和已登录 tripmap 请求仍成功。后者需要现有 `TRIPMAP_TEST_*` / `USERSRV_TEST_*` 环境，未配置会跳过。
 
 ## 当前状态
 

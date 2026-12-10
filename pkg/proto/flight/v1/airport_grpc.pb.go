@@ -33,9 +33,8 @@ const (
 // per-user data. Catalog membership says nothing about whether any route to or
 // from an airport exists.
 //
-// Both methods need a signed-in subject on the credential (the default for every
-// method that does not carry platform.v1.anonymous), so an anonymous credential
-// is refused.
+// Both methods allow credentials without a subject: the catalog has no user
+// data. A trusted BFF signature, audience and method binding are still required.
 type AirportServiceClient interface {
 	// GetAirport returns one airport by exact IATA or ICAO code. Codes are matched
 	// case-insensitively. An airport that is not in the loaded catalog is NOT_FOUND.
@@ -83,9 +82,8 @@ func (c *airportServiceClient) ListAirports(ctx context.Context, in *ListAirport
 // per-user data. Catalog membership says nothing about whether any route to or
 // from an airport exists.
 //
-// Both methods need a signed-in subject on the credential (the default for every
-// method that does not carry platform.v1.anonymous), so an anonymous credential
-// is refused.
+// Both methods allow credentials without a subject: the catalog has no user
+// data. A trusted BFF signature, audience and method binding are still required.
 type AirportServiceServer interface {
 	// GetAirport returns one airport by exact IATA or ICAO code. Codes are matched
 	// case-insensitively. An airport that is not in the loaded catalog is NOT_FOUND.

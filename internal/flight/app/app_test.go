@@ -23,6 +23,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 )
@@ -128,14 +129,14 @@ func TestEveryCallNeedsAValidBFFCredential(t *testing.T) {
 	}
 }
 
-func TestAirportMethodsRefuseAnonymousCredentials(t *testing.T) {
+func TestAirportMethodsAcceptSignedAnonymousCredentials(t *testing.T) {
 	s := start(t, pilotFixture)
 	// A validly signed credential without a signed-in subject opens anonymous methods only.
 	ctx := context.Background()
-	if _, err := s.airport.GetAirport(ctx, iata("HKG")); code(err) != codes.Unauthenticated {
+	if _, err := s.airport.GetAirport(ctx, iata("HKG")); err != nil {
 		t.Fatalf("anonymous GetAirport got %v", err)
 	}
-	if _, err := s.airport.ListAirports(ctx, &flightv1.ListAirportsRequest{}); code(err) != codes.Unauthenticated {
+	if _, err := s.airport.ListAirports(ctx, &flightv1.ListAirportsRequest{}); err != nil {
 		t.Fatalf("anonymous ListAirports got %v", err)
 	}
 	if _, err := s.system.GetStatus(ctx, &flightv1.GetStatusRequest{}); err != nil {
@@ -461,5 +462,24 @@ func TestMissingOrNullCoordinatesNeverMakeTheServiceReady(t *testing.T) {
 		if w.Code != http.StatusServiceUnavailable {
 			t.Errorf("%s: /readyz = %d, want 503", name, w.Code)
 		}
+	}
+}
+
+func TestAnonymousAirportCredentialIsStillMethodBound(t *testing.T) {
+	s := start(t, pilotFixture)
+	signer := &servicetoken.Signer{Issuer: "tripmap-bff", KID: "k1", Key: s.keys.Private}
+	token, err := signer.Sign("flight", flightv1.AirportService_GetAirport_FullMethodName, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn := dial(t, s.h.GRPCAddr(), grpc.WithUnaryInterceptor(func(ctx context.Context, method string, req, reply any, cc *grpc.ClientConn, invoke grpc.UnaryInvoker, opts ...grpc.CallOption) error {
+		return invoke(metadata.NewOutgoingContext(ctx, metadata.Pairs("authorization", "Bearer "+token)), method, req, reply, cc, opts...)
+	}))
+	client := flightv1.NewAirportServiceClient(conn)
+	if _, err := client.GetAirport(context.Background(), iata("HKG")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.ListAirports(context.Background(), &flightv1.ListAirportsRequest{}); code(err) != codes.Unauthenticated {
+		t.Fatalf("credential replayed for another method: %v", err)
 	}
 }
