@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -302,11 +303,27 @@ func TestInvalidUTF8IDsFailWithoutTouchingTheOutput(t *testing.T) {
 
 // TestUmaskChild is the child half of TestOutputPermissionsFollowTheUmask: the
 // parent starts it through a shell that has set the umask, so this process's own
-// umask is never changed or read by the code under test.
+// umask is never changed or read by the code under test. With
+// FLIGHT_UMASK_WRITE_LOG set it also records the permissions the temporary file
+// has at the moment its bytes are written.
 func TestUmaskChild(t *testing.T) {
 	out := os.Getenv("FLIGHT_UMASK_OUT")
 	if out == "" {
 		t.Skip("only runs as a child of TestOutputPermissionsFollowTheUmask")
+	}
+	if writeLog := os.Getenv("FLIGHT_UMASK_WRITE_LOG"); writeLog != "" {
+		orig := writeTemp
+		defer func() { writeTemp = orig }()
+		writeTemp = func(f *os.File, data []byte) error {
+			info, err := f.Stat()
+			if err != nil {
+				return err
+			}
+			if err := os.WriteFile(writeLog, []byte(fmt.Sprintf("%04o\n", info.Mode().Perm())), 0o600); err != nil {
+				return err
+			}
+			return orig(f, data)
+		}
 	}
 	var stdout, stderr bytes.Buffer
 	if code := run([]string{"-input", fixtures + "airports_sample.csv", "-output", out}, &stdout, &stderr); code != 0 {
@@ -326,10 +343,10 @@ func TestOutputPermissionsFollowTheUmask(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	runChild := func(t *testing.T, umask, out string) {
+	runChild := func(t *testing.T, umask, out string, env ...string) {
 		t.Helper()
 		cmd := exec.Command(sh, "-c", `umask `+umask+` && exec "$0" -test.run='^TestUmaskChild$' -test.count=1`, self)
-		cmd.Env = append(os.Environ(), "FLIGHT_UMASK_OUT="+out)
+		cmd.Env = append(append(os.Environ(), "FLIGHT_UMASK_OUT="+out), env...)
 		if b, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("child with umask %s: %v\n%s", umask, err, b)
 		}
@@ -374,6 +391,49 @@ func TestOutputPermissionsFollowTheUmask(t *testing.T) {
 			}
 			if b, _ := os.ReadFile(out); bytes.Equal(b, []byte("old\n")) {
 				t.Fatal("the file was not replaced")
+			}
+		})
+	}
+	// While a replacement is being written, the temporary file must be no more
+	// accessible than the file it replaces, whatever the umask is: a private
+	// snapshot must not sit in a group- or world-readable file and be narrowed
+	// only afterwards. The child records the temporary file's permissions at the
+	// moment its bytes are written; the result still has the original mode.
+	for _, tc := range []struct {
+		umask string
+		mode  os.FileMode
+	}{{"022", 0o600}, {"000", 0o600}, {"022", 0o640}, {"022", 0o400}} {
+		t.Run(fmt.Sprintf("temporary file while replacing %04o, umask %s", tc.mode, tc.umask), func(t *testing.T) {
+			dir := t.TempDir()
+			out := filepath.Join(dir, "airports.json")
+			if err := os.WriteFile(out, []byte("old\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chmod(out, tc.mode); err != nil {
+				t.Fatal(err)
+			}
+			writeLog := filepath.Join(t.TempDir(), "temporary-file-mode")
+			runChild(t, tc.umask, out, "FLIGHT_UMASK_WRITE_LOG="+writeLog)
+
+			raw, err := os.ReadFile(writeLog)
+			if err != nil {
+				t.Fatalf("the write stage was not observed: %v", err)
+			}
+			seen, err := strconv.ParseUint(strings.TrimSpace(string(raw)), 8, 32)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if wider := os.FileMode(seen) &^ tc.mode; wider != 0 {
+				t.Fatalf("the temporary file was %04o while it was written: %04o wider than the %04o file it replaces", seen, wider, tc.mode)
+			}
+			if got := perm(t, out); got != tc.mode {
+				t.Fatalf("mode = %v, want the existing %v", got, tc.mode)
+			}
+			if b, _ := os.ReadFile(out); bytes.Equal(b, []byte("old\n")) {
+				t.Fatal("the file was not replaced")
+			}
+			if extra := leftovers(t, dir, "airports.json"); len(extra) != 0 {
+				t.Fatalf("temporary files left behind: %v", extra)
 			}
 		})
 	}

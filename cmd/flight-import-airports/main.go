@@ -136,7 +136,15 @@ func writeFileAtomic(path string, data []byte) (err error) {
 		perm := info.Mode().Perm()
 		existing = &perm
 	}
-	tmp, err := createTemp(dir, base)
+	// A replacement is created with the permissions of the file it replaces, which
+	// the kernel filters through the umask: from the moment it exists it is no more
+	// accessible than that file, so a private snapshot is never written into a
+	// group- or world-readable temporary file. A new file is created as 0644.
+	createMode := os.FileMode(0o644)
+	if existing != nil {
+		createMode = *existing
+	}
+	tmp, err := createTemp(dir, base, createMode)
 	if err != nil {
 		return err
 	}
@@ -151,7 +159,9 @@ func writeFileAtomic(path string, data []byte) (err error) {
 		return err
 	}
 	if existing != nil {
-		// Replacing a file keeps its permissions. A new file keeps what creating it
+		// Replacing a file keeps its permissions: a restrictive umask may have made
+		// the temporary file narrower than the original, so restore the original
+		// before it takes the original's place. A new file keeps what creating it
 		// gave it (0644 filtered by the caller's umask), so a restrictive umask is
 		// never widened.
 		if err = tmp.Chmod(*existing); err != nil {
@@ -167,17 +177,18 @@ func writeFileAtomic(path string, data []byte) (err error) {
 	return renameFile(tmpName, path)
 }
 
-// createTemp exclusively creates a uniquely named file next to the target. It
-// is opened with 0644 so the kernel applies the process umask, as it would for
-// a file created directly; the process-wide umask is neither read nor changed.
-func createTemp(dir, base string) (*os.File, error) {
+// createTemp exclusively creates a uniquely named file next to the target with
+// the given permissions. The kernel applies the process umask to them, as it
+// would for a file created directly, so the file is never more accessible than
+// mode; the process-wide umask is neither read nor changed.
+func createTemp(dir, base string, mode os.FileMode) (*os.File, error) {
 	for range 100 {
 		var suffix [8]byte
 		if _, err := rand.Read(suffix[:]); err != nil {
 			return nil, err
 		}
 		name := filepath.Join(dir, "."+base+".tmp-"+hex.EncodeToString(suffix[:]))
-		f, err := os.OpenFile(name, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o644)
+		f, err := os.OpenFile(name, os.O_RDWR|os.O_CREATE|os.O_EXCL, mode)
 		if errors.Is(err, os.ErrExist) {
 			continue
 		}
