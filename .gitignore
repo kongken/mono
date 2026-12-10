@@ -30,6 +30,8 @@ config.bff.yaml
 config.metro.yaml
 config.usersrv.yaml
 config.filesrv.yaml
+config.flight.yaml
+/airports.pilot.json
 bin/
 coverage.out
 

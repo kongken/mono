@@ -183,6 +183,10 @@ filesrv 是唯一持有 S3 配置、凭据、S3 客户端、图片处理和物�
 
 本地开发：`cp config.filesrv.example.yaml config.filesrv.yaml`，`make deps-up`、`make storage-init`、`make dev-secrets`，再 `make dev`（含 `dev-filesrv`）；BFF 的 `upstreams.filesrv`、`grpc.services.filesrv` 必填，BFF 信任同一个公钥。
 
+## flight 服务（机场目录，首切片）
+
+`cmd/flight` 只读一份本地机场目录 JSON（由 `cmd/flight-import-airports` 生成），启动时严格校验并建内存索引，通过内部 gRPC `flight.v1.AirportService`（`GetAirport`、`ListAirports`）和 `SystemService.GetStatus` 回答查询；HTTP 只有 `/ping`、`/readyz`（本地示例 `PORT=18092`，gRPC 18093，见 `config.flight.example.yaml`；与其他 Butterfly 服务一样，HTTP 实际监听所有网卡，只靠网络策略限制，详见 [flight 服务](flight/service.md#http-监听范围)）。没有数据库、S3/filesrv、BFF 公开路径或前端，默认不部署（`make dev` 不包含，没有镜像）。凭证规则与其他服务相同（`aud=flight`，匿名凭证不能调用机场方法）。配置、校验规则、契约和限制见 [flight 服务](flight/service.md)。
+
 ## 前端独立运行
 
 后端是可选的。前端通过构建时环境变量 `VITE_API_BASE_URL` 决定是否连接后端：

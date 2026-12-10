@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+package flight.v1;
+
+import "platform/v1/options.proto";
+
+option go_package = "github.com/kongken/mono/pkg/proto/flight/v1;flightv1";
+
+// SystemService exposes read-only readiness, not catalog data.
+service SystemService {
+  rpc GetStatus(GetStatusRequest) returns (GetStatusResponse) {
+    option (platform.v1.anonymous) = true;
+  }
+}
+
+message GetStatusRequest {}
+
+message GetStatusResponse {
+  bool ready = 1;
+  // airport_catalog.
+  repeated DependencyStatus dependencies = 2;
+}
+
+message DependencyStatus {
+  string name = 1;
+  bool ready = 2;
+}

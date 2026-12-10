@@ -9,6 +9,8 @@ import (
 	"testing"
 )
 
+var businessTrees = []string{"bff", "tripmap", "timeline", "metro", "usersrv", "filesrv", "flight"}
+
 // Each service binary must only depend on its own business tree and platform:
 // no business tree may reach into another, and the BFF reaches products only
 // through their proto contracts.
@@ -19,6 +21,9 @@ var boundaries = forbidOtherTrees(map[string]string{
 	"usersrv":  "usersrv",
 	"timeline": "timeline",
 	"filesrv":  "filesrv",
+	// The flight service and its offline airport catalog importer share one business tree.
+	"flight":                 "flight",
+	"flight-import-airports": "flight",
 	// The operator tool is part of the usersrv image tree and has the same limits.
 	"usersrv-admin": "usersrv",
 	// The storage bootstrap tool reads filesrv's configuration and nothing else.
@@ -28,7 +33,7 @@ var boundaries = forbidOtherTrees(map[string]string{
 // forbidOtherTrees maps every cmd/<name> to the business trees it must not reach:
 // all trees but its own.
 func forbidOtherTrees(own map[string]string) map[string][]string {
-	trees := []string{"bff", "tripmap", "timeline", "metro", "usersrv", "filesrv"}
+	trees := businessTrees
 	out := map[string][]string{}
 	for cmd, tree := range own {
 		var forbidden []string
@@ -85,8 +90,6 @@ func TestServiceImportBoundaries(t *testing.T) {
 		t.Skip("no service entry point present")
 	}
 }
-
-var businessTrees = []string{"bff", "tripmap", "timeline", "metro", "usersrv", "filesrv"}
 
 // depsOf lists the import paths a package pattern depends on (tests excluded).
 func depsOf(t *testing.T, pattern string) []string {

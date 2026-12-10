@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "source": {
+    "name": "OurAirports",
+    "url": "https://ourairports.com/data/",
+    "file": "airports.csv",
+    "data_dictionary": "https://ourairports.com/help/data-dictionary.html",
+    "license": "Public Domain",
+    "license_note": "Declared on the OurAirports data page: all data is released to the Public Domain.",
+    "version": "fixture-1",
+    "snapshot_date": "2026-12-08",
+    "retrieved_at": "2026-12-08",
+    "input_sha256": "41a8fccff1c976e973981846404c8df9ac1e4070a2d708d487960f6f1e3b8b2b"
+  },
+  "timezone_source": {
+    "name": "IANA Time Zone Database",
+    "url": "https://data.iana.org/time-zones/tzdb/zone1970.tab",
+    "version": "2026f",
+    "note": "Zones are assigned per airport from a reviewed table and checked against zone1970.tab; they are never derived from a UTC offset or the country alone."
+  },
+  "requested_iata_codes": [
+    "BKK",
+    "CAN",
+    "HKG",
+    "SIN",
+    "SZX",
+    "TPE"
+  ],
+  "airports": [
+    {
+      "source_id": "28118",
+      "iata_code": "BKK",
+      "icao_code": "VTBS",
+      "name": "Suvarnabhumi Airport",
+      "service_city": "Bangkok",
+      "country_code": "TH",
+      "latitude_deg": 13.6811,
+      "longitude_deg": 100.747002,
+      "timezone": "Asia/Bangkok"
+    },
+    {
+      "source_id": "27194",
+      "iata_code": "CAN",
+      "icao_code": "ZGGG",
+      "name": "Guangzhou Baiyun International Airport",
+      "service_city": "Guangzhou (Huadu)",
+      "country_code": "CN",
+      "latitude_deg": 23.392401,
+      "longitude_deg": 113.299004,
+      "timezone": "Asia/Shanghai"
+    },
+    {
+      "source_id": "26535",
+      "iata_code": "HKG",
+      "icao_code": "VHHH",
+      "name": "Hong Kong International Airport",
+      "service_city": "Hong Kong",
+      "country_code": "HK",
+      "latitude_deg": 22.31184,
+      "longitude_deg": 113.914862,
+      "timezone": "Asia/Hong_Kong"
+    },
+    {
+      "source_id": "26887",
+      "iata_code": "SIN",
+      "icao_code": "WSSS",
+      "name": "Singapore Changi Airport",
+      "service_city": "Singapore",
+      "country_code": "SG",
+      "latitude_deg": 1.35019,
+      "longitude_deg": 103.994003,
+      "timezone": "Asia/Singapore"
+    },
+    {
+      "source_id": "27198",
+      "iata_code": "SZX",
+      "icao_code": "ZGSZ",
+      "name": "Shenzhen Bao'an International Airport",
+      "service_city": "Shenzhen",
+      "country_code": "CN",
+      "latitude_deg": 22.639474,
+      "longitude_deg": 113.803262,
+      "timezone": "Asia/Shanghai"
+    },
+    {
+      "source_id": "5528",
+      "iata_code": "TPE",
+      "icao_code": "RCTP",
+      "name": "Taiwan Taoyuan International Airport",
+      "service_city": "Taoyuan",
+      "country_code": "TW",
+      "latitude_deg": 25.0777,
+      "longitude_deg": 121.233002,
+      "timezone": "Asia/Taipei"
+    }
+  ],
+  "warnings": []
+}
