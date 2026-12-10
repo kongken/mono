@@ -141,11 +141,12 @@ S3 key 属于 filesrv，在它配置的前缀下分为 staging 与正式对象�
 | `apps/trip-map/scripts/prepare-province-neighbors.mjs` | 从本地全国地图的共享边界线段生成邻接表 |
 | `apps/trip-map/src/lib/cityMaps.ts` | 全国“按城市”着色时一次性加载全部省内地图；任一文件失败则整体失败，不显示不完整地图 |
 | `apps/trip-map/src/lib/maps.ts` | GeoJSON 多边形方向归一化，适配 d3 的球面绘制 |
-| `apps/trip-map/src/lib/tiles.ts` | 解析瓦片源环境变量、Mapbox 代理署名与开关提示文案 |
-| `apps/trip-map/src/lib/tileConfig.ts` | 把构建时环境变量解析为全站共用的瓦片源 |
+| `apps/trip-map/src/lib/tiles.ts` | 解析瓦片源与矢量底图的环境变量、Mapbox 代理与 OpenFreeMap 署名、开关提示文案 |
+| `apps/trip-map/src/lib/tileConfig.ts` | 把构建时环境变量解析为全站共用的瓦片源与矢量底图配置 |
+| `apps/trip-map/src/lib/vectorBasemap.ts` | OpenFreeMap 矢量底图：把 MapLibre GL 作为 Leaflet 底层图层，监测失败并通知回退；仅在启用且开启底图后按需加载 |
 | `apps/trip-map/src/assets/mapbox-logo.svg` | Mapbox 官方标识（取自 Mapbox 署名文档，未改动；仅代理底图模式显示） |
 | `apps/trip-map/src/lib/coords.ts` | GCJ-02 与 WGS-84 坐标转换，用于把边界叠加到 OSM 底图 |
-| `apps/trip-map/src/components/OsmProvinceMap.tsx` | 省内与全国可选 OSM 底图（Leaflet），按需加载 |
+| `apps/trip-map/src/components/OsmProvinceMap.tsx` | 省内与全国可选底图（Leaflet）：PNG 瓦片，或启用时的矢量底图，PNG 为回退；按需加载 |
 | `apps/trip-map/scripts/download-maps.mjs` | 根据现有全国地图下载省内地图并重建索引 |
 | `apps/trip-map/scripts/prepare-taiwan.mjs` | 处理补充县市边界数据的名称、ID、中心点及多边形方向 |
 | `apps/trip-map/scripts/split-fujian-regions.mjs` | 将补充边界中的金门、马祖拆入福建，并移除福州、泉州中的重复岛屿组件 |
@@ -291,6 +292,38 @@ S3 key 属于 filesrv，在它配置的前缀下分为 staging 与正式对象�
 - 瓦片请求量和费用仍受 Mapbox 条款与定价约束；256 像素瓦片的请求数是 512 像素的 4 倍（官方定价按请求计费），代理的限流只保护服务，不替代 Mapbox 账号的用量告警。
 - 浏览器缓存遵循 Mapbox 返回的 `Cache-Control`、`Expires`、`Last-Modified` 与按样式限定范围的 `ETag`，条件请求（`If-None-Match`、`If-Modified-Since`）会下传，Mapbox 确认未变化时返回 304；服务端没有瓦片缓存、持久瓦片库或预取，也不延长新鲜期。Mapbox 的样式改动最长约 12 小时才在其侧生效，这一延迟无法由代理缩短；切换到不同的样式 ID 或账号则用版本化地址（`style_version` 与 `VITE_OSM_TILE_VERSION`）让浏览器立即换用新地址。没有版本的旧地址在配置了 `style_version` 后改为每次重新验证。
 - 全国 SVG 视图、分享图片和备份不使用 Mapbox 瓦片。
+
+## OpenFreeMap 矢量底图（可选）
+
+部署者可让“联网底图”改用 [OpenFreeMap](https://openfreemap.org/) 的矢量样式（OpenMapTiles 数据，源自 OpenStreetMap），由 MapLibre GL 绘制。它与上面的 PNG 底图是两套独立配置：**默认关闭**，未配置时所有行为、请求与设置都与原来一致；启用也只是把底图开关打开后显示的底图换成矢量底图，不改默认值，不改世界 SVG 视图。
+
+**配置**（构建时，修改后需重新构建；Docker 镜像用 `--build-arg`，Cloudflare Pages 写在项目变量里；当前 CI 工作流未传递）：
+
+- `VITE_VECTOR_BASEMAP_STYLE_URL`：MapLibre 样式地址，例如 `https://tiles.lovec.at/styles/liberty`（mars 上部署的 OpenFreeMap Liberty）。必须是绝对的 `http(s)` 地址，且不含账号密码、查询串（密钥）或片段，否则视为未配置。样式引用的 TileJSON、瓦片、字体与图标也由样式指定，应与样式同在可信的 OpenFreeMap 部署上，并允许跨域（CORS）。
+- `VITE_VECTOR_BASEMAP_MAX_ZOOM`：可选，1–22 的整数，默认 18（OpenFreeMap 数据到 14 级，更高层级由 MapLibre 放大已有瓦片）。
+
+**实现方式**：Leaflet 仍负责地图视图、缩放、拖动、点选、行政区叠加、路线与署名；MapLibre 只作为 Leaflet 瓦片层下的一个画布，并随 Leaflet 的视图同步（`@maplibre/maplibre-gl-leaflet`）。因此区域 ID、GCJ-02 到 WGS-84 的转换（见上节）、点选与键盘规则、数据语义都不变。叠加图层的显示效果与 PNG 底图一致，矢量图层同样经过淡化滤镜。
+
+**按需加载与请求**：启用且访客打开底图开关之前，不请求样式，也不下载 MapLibre（单独的代码块和 Worker 文件，随站点同源提供）。底图关闭时没有任何矢量或 PNG 请求。开启后浏览器只请求样式所指向的主机（样式、TileJSON、矢量瓦片、字体、图标和样式用到的栅格背景），不再请求 PNG 瓦片源；中日韩文字由浏览器本地字体绘制，不请求对应字体。MapLibre 自带的署名控件与标识关闭，改用地图左下角统一的署名。
+
+**署名**：地图左下角显示 “OpenFreeMap”（`https://openfreemap.org`）、“© OpenMapTiles”（`https://www.openmaptiles.org/`）和 “Data from OpenStreetMap”（`https://www.openstreetmap.org/copyright`），文字取自 OpenFreeMap 的 TileJSON。它们由前端固定提供，不依赖样式文件是否带署名。
+
+**回退**：满足以下任一条件时，该页面会话内改用上面的 PNG 底图（`VITE_OSM_TILE_*` 的配置或默认 OSM），署名随之换成 PNG 底图的署名，并提示“矢量底图不可用，已改用 …”：
+
+- 浏览器没有 WebGL 2（不会请求样式），或 GL 上下文丢失；
+- 样式、TileJSON、图标或字体在首次绘制前加载失败；
+- 矢量瓦片全部失败（至少 3 次失败且一次都没成功，或所有请求结束后没有一个成功）；
+- 20 秒内没有加载完样式并取得至少一个矢量瓦片。
+
+回退只在当前页面会话内记住，刷新后会再尝试矢量底图；单个瓦片失败不会触发回退。PNG 底图也失败时，沿用原有提示“底图加载失败，可关闭底图后继续标记”，行政区叠加仍可点选；关闭底图开关即回到离线 SVG 地图，本地数据、设置与备份不受影响。底图开关偏好仍是 `shanhai-basemap-v1`，含义不变。
+
+当前限制：
+
+- 需要联网和 WebGL 2；矢量图层依赖样式的字体、图标与瓦片，离线时回退到 PNG（离线通常也失败），此时用 SVG 地图。
+- 部署站点如果加了内容安全策略（CSP），需允许样式所在主机的 `connect-src` 与 `img-src`，以及 `worker-src 'self' blob:`；站点自带的 Nginx 模板没有配置 CSP。
+- MapLibre 代码块约 1 MB（压缩后约 300 KB），Worker 约 520 KB，仅在启用并开启底图时下载；世界视图的离线外壳缓存不包含它们。
+- 样式与瓦片服务由部署者负责（OpenFreeMap 公共服务的用量与条款见其官网）；样式更新会直接改变底图外观，浏览器按样式服务的缓存头缓存。
+- 全国 SVG 视图、世界视图、分享图片和备份不使用矢量底图。
 
 ## 绘制与维护
 
