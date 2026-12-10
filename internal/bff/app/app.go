@@ -25,6 +25,7 @@ import (
 	"github.com/kongken/mono/internal/bff/config"
 	"github.com/kongken/mono/internal/bff/ent"
 	bfffilesrv "github.com/kongken/mono/internal/bff/filesrv"
+	bffflight "github.com/kongken/mono/internal/bff/flight"
 	"github.com/kongken/mono/internal/bff/gateway"
 	"github.com/kongken/mono/internal/bff/ingress"
 	bffmetro "github.com/kongken/mono/internal/bff/metro"
@@ -61,21 +62,22 @@ type Resources struct {
 }
 
 type Handlers struct {
-	cfg         *config.Config
-	services    []gateway.Service
-	gateway     atomic.Pointer[gateway.Gateway]
-	health      atomic.Pointer[health.Checker]
-	public      atomic.Pointer[http.Handler]
-	upstreams   atomic.Pointer[upstream.Clients]
-	resources   atomic.Pointer[Resources]
-	auth        atomic.Pointer[bffauth.Handler]
-	authSvc     atomic.Pointer[bffauth.Service]
-	usersClient atomic.Pointer[usersrv.Client]
-	adminGuard  atomic.Pointer[adminguard.Guard]
-	stopRunner  atomic.Pointer[context.CancelFunc]
-	files       atomic.Pointer[bfffilesrv.Client]
-	outbox      atomic.Pointer[bfffilesrv.Outbox]
-	stopOutbox  atomic.Pointer[context.CancelFunc]
+	cfg           *config.Config
+	services      []gateway.Service
+	gateway       atomic.Pointer[gateway.Gateway]
+	health        atomic.Pointer[health.Checker]
+	productHealth atomic.Pointer[health.Checker]
+	public        atomic.Pointer[http.Handler]
+	upstreams     atomic.Pointer[upstream.Clients]
+	resources     atomic.Pointer[Resources]
+	auth          atomic.Pointer[bffauth.Handler]
+	authSvc       atomic.Pointer[bffauth.Service]
+	usersClient   atomic.Pointer[usersrv.Client]
+	adminGuard    atomic.Pointer[adminguard.Guard]
+	stopRunner    atomic.Pointer[context.CancelFunc]
+	files         atomic.Pointer[bfffilesrv.Client]
+	outbox        atomic.Pointer[bfffilesrv.Outbox]
+	stopOutbox    atomic.Pointer[context.CancelFunc]
 }
 
 // OutboxInterval is how often undelivered file releases are retried.
@@ -142,7 +144,18 @@ func (h *Handlers) Bootstrap() error {
 		probes = append(probes, upstream.GRPCProbes(clients, grpcServices)...)
 	}
 	h.gateway.Store(gw)
-	h.health.Store(health.New(probes...))
+	// Only flight is isolated. Existing products retain their aggregate readiness
+	// semantics, including optional metro/timeline once configured.
+	var required, products []health.Probe
+	for _, probe := range probes {
+		if probe.Name == bffflight.Service || probe.Name == bffflight.Service+"_grpc" {
+			products = append(products, probe)
+		} else {
+			required = append(required, probe)
+		}
+	}
+	h.health.Store(health.New(required...))
+	h.productHealth.Store(health.New(products...))
 	return nil
 }
 
@@ -276,6 +289,13 @@ func (h *Handlers) publicAPI(clients *upstream.Clients) (http.Handler, error) {
 	mux := http.NewServeMux()
 	if conn != nil {
 		bfftripmap.MountStatus(mux, conn, opts)
+	}
+	if flightConn := clients.Conn(bffflight.Service); flightConn != nil {
+		var limiter bffflight.Limiter
+		if r := h.resources.Load(); r != nil && r.Redis != nil {
+			limiter = ratelimit.New(r.Redis, r.KeyPrefix)
+		}
+		bffflight.MountRPC(mux, flightConn, limiter, opts)
 	}
 	if auth := h.auth.Load(); auth != nil {
 		// Account requests are tiny (a password, a token, a nickname); a small read
@@ -521,6 +541,21 @@ func (h *Handlers) Routes(r *gin.Engine) {
 		}
 		c.JSON(code, gin.H{"ready": health.Ready(statuses), "dependencies": statuses})
 	})
+	// Probe flight only on its own endpoint: even a hung flight probe cannot
+	// delay global readiness. Disabled flight has no product health route.
+	if h.cfg.Upstreams[bffflight.Service] != "" {
+		r.GET("/readyz/flight", func(c *gin.Context) {
+			var statuses []health.Status
+			if checker := h.productHealth.Load(); checker != nil {
+				statuses = checker.Check(c.Request.Context())
+			}
+			code := http.StatusOK
+			if !health.Ready(statuses) {
+				code = http.StatusServiceUnavailable
+			}
+			c.JSON(code, gin.H{"ready": health.Ready(statuses), "dependencies": statuses})
+		})
+	}
 	h.mountPublicHTTP(r)
 	h.mountMCP(r)
 	r.NoRoute(func(c *gin.Context) {

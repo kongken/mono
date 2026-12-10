@@ -72,6 +72,12 @@ var Services = []Service{{
 	Name:     "timeline",
 	GRPC:     true,
 	Optional: true,
+}, {
+	// Flight is opt-in and its health is reported separately by the BFF app:
+	// a catalog outage must not remove other products from service.
+	Name:     "flight",
+	GRPC:     true,
+	Optional: true,
 }}
 
 // Active returns the services of the route table that take part in this

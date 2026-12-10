@@ -1,0 +1,97 @@
+syntax = "proto3";
+
+package bff.flight.v1;
+
+import "platform/v1/options.proto";
+
+option go_package = "github.com/kongken/mono/pkg/proto/bff/flight/v1;bffflightv1";
+
+// AirportService exposes anonymous, read-only pilot airport catalog queries to
+// browsers through the BFF. It has no flight data or per-user data. The shapes
+// mirror flight.v1, but are a separate browser contract mapped by the BFF.
+service AirportService {
+  // GetAirport returns one airport by exact IATA or ICAO code. Codes are matched
+  // case-insensitively. An airport that is not in the loaded catalog is NOT_FOUND.
+  rpc GetAirport(GetAirportRequest) returns (GetAirportResponse) {
+    option (platform.v1.anonymous) = true;
+  }
+
+  // ListAirports searches the loaded catalog by airport name or serving city, or
+  // lists it when the query is empty. Results are ordered by IATA code and capped.
+  rpc ListAirports(ListAirportsRequest) returns (ListAirportsResponse) {
+    option (platform.v1.anonymous) = true;
+  }
+}
+
+message GetAirportRequest {
+  // Exactly one code must be set.
+  oneof code {
+    // Three letters, for example HKG.
+    string iata_code = 1;
+    // Three or four letters or digits, for example VHHH.
+    string icao_code = 2;
+  }
+}
+
+message GetAirportResponse {
+  Airport airport = 1;
+  CatalogInfo catalog = 2;
+}
+
+message ListAirportsRequest {
+  // Case-insensitive text that must appear in the airport name or the serving
+  // city (plain substring, no accent folding). Empty lists the catalog. At most
+  // 100 characters.
+  string query = 1;
+  // Maximum airports returned: 0 means the default (50), larger values are
+  // lowered to the maximum (100). Negative is INVALID_ARGUMENT.
+  int32 limit = 2;
+}
+
+message ListAirportsResponse {
+  // Ordered by IATA code, at most the effective limit.
+  repeated Airport airports = 1;
+  // Number of airports that matched, before the limit was applied.
+  int32 total_matches = 2;
+  // True when total_matches exceeds the number returned.
+  bool truncated = 3;
+  CatalogInfo catalog = 4;
+}
+
+// Airport carries the catalog fields exactly as imported.
+message Airport {
+  // The upstream (OurAirports) airport id.
+  string source_id = 1;
+  string iata_code = 2;
+  string icao_code = 3;
+  string name = 4;
+  // The city the airport serves; empty when the source has none.
+  string service_city = 5;
+  // ISO 3166-1 alpha-2 country or region code from the source.
+  string country_code = 6;
+  double latitude_deg = 7;
+  double longitude_deg = 8;
+  // A reviewed IANA time zone name, or "unknown" when the import has no verified
+  // mapping. Unknown stays unknown; it is never derived from an offset or country.
+  string timezone = 9;
+}
+
+// CatalogInfo describes the snapshot the answer came from. Values the import was
+// not given are unset, never invented.
+message CatalogInfo {
+  int32 schema_version = 1;
+  string source_name = 2;
+  string source_url = 3;
+  string license = 4;
+  optional string source_version = 5;
+  // Date (YYYY-MM-DD) the upstream snapshot represents.
+  optional string snapshot_date = 6;
+  // Date (YYYY-MM-DD) the file was downloaded.
+  optional string retrieved_at = 7;
+  // SHA-256 (hex) of the exact airports.csv bytes the catalog was built from.
+  string input_sha256 = 8;
+  string timezone_source_name = 9;
+  string timezone_source_version = 10;
+  // Number of airports loaded.
+  int32 airport_count = 11;
+}

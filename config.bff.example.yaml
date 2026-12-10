@@ -21,6 +21,10 @@ upstreams:
   # auth.account_cleanup's metro entry to run the BFF without it.
   metro: http://127.0.0.1:18084
   timeline: http://127.0.0.1:18088
+  # flight is disabled by default. To expose anonymous airport queries, configure
+  # BOTH this HTTP probe endpoint and grpc.services.flight below. Its health is
+  # reported separately and never gates global readiness; no account cleanup.
+  # flight: http://127.0.0.1:18092
 
 grpc:
   # Local loopback uses h2c: no CA or server_name. For TLS, run
@@ -43,6 +47,9 @@ grpc:
     metro:
       address: 127.0.0.1:18085
       transport: h2c
+    # flight:
+    #   address: 127.0.0.1:18093
+    #   transport: h2c
     timeline:
       address: 127.0.0.1:18089
       transport: h2c

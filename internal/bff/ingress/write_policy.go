@@ -3,6 +3,7 @@ package ingress
 import (
 	"strings"
 
+	"github.com/kongken/mono/pkg/proto/bff/flight/v1/bffflightv1connect"
 	"github.com/kongken/mono/pkg/proto/bff/metro/v1/bffmetrov1connect"
 	bfftripmapv1connect "github.com/kongken/mono/pkg/proto/bff/tripmap/v1/bfftripmapv1connect"
 	"github.com/kongken/mono/pkg/proto/bff/v1/bffv1connect"
@@ -11,6 +12,8 @@ import (
 // readOnlyProcedures are browser RPCs that must not require CSRF/Origin checks.
 // All other bff.* procedures are state-changing or session-establishing writes.
 var readOnlyProcedures = map[string]bool{
+	bffflightv1connect.AirportServiceGetAirportProcedure:     true,
+	bffflightv1connect.AirportServiceListAirportsProcedure:   true,
 	bffv1connect.ExternalAuthServiceGetExternalFlowProcedure: true,
 	bfftripmapv1connect.StatusServiceGetStatusProcedure:      true,
 

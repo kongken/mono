@@ -7,7 +7,7 @@
 - 只读本地目录文件，不联网，不用数据库、对象存储（S3/filesrv）或供应商凭据；查询没有任何持久化副作用。
 - 启动时严格校验目录（见下），通过后在内存里建索引；之后不再读文件，也不热更新（换目录要重启）。
 - 内部 gRPC：`flight.v1.AirportService`（`GetAirport`、`ListAirports`）与 `flight.v1.SystemService`（`GetStatus`）。
-- HTTP 只有 `/ping` 与 `/readyz`（监听范围见下）、没有业务路径，也没有挂到公网 BFF（没有 `proto/bff/flight`、没有 gateway 登记、没有前端）。
+- HTTP 只有 `/ping` 与 `/readyz`（监听范围见下），没有业务路径；机场查询可经默认关闭的 BFF `bff.flight.v1` 访问（见下；没有前端）。
 - 默认不部署：`make dev` 不启动它，没有镜像或 Compose/K8s 示例。
 
 ## 运行
@@ -58,7 +58,7 @@ HTTP 由 Butterfly 框架启动（`gin` 的 `Run()`），只读环境变量 `POR
 
 ## 契约
 
-两个机场方法都需要 BFF 签发的、带登录用户（subject）的内部凭证，并且受方法绑定和 `aud=flight` 限制：无凭证、错误受众、不受信密钥、匿名凭证（无 subject）一律 `UNAUTHENTICATED`。只有 `SystemService.GetStatus` 标记为 `anonymous`，仍需有效 BFF 凭证。
+两个机场查询方法与 `SystemService.GetStatus` 均标记为 `anonymous`，允许有效 BFF 凭证不带用户 subject（目录没有用户数据），但每次仍验证受信签名、方法绑定和 `aud=flight`：无凭证、错误受众、不受信密钥、为其他方法签发的凭证一律 `UNAUTHENTICATED`。健康检查的凭证规则不变；`anonymous` 不等于无签名访问。
 
 **`GetAirport`**：`oneof code { iata_code, icao_code }`，大小写不敏感。同一机场用 IATA（`HKG`）和 ICAO（`VHHH`）查到的是同一条记录。格式不对或未指定代码是 `INVALID_ARGUMENT`；目录里没有是 `NOT_FOUND`（目录只含明确装载的试点机场，不代表全球覆盖）。
 
@@ -70,14 +70,15 @@ HTTP 由 Butterfly 框架启动（`gin` 的 `Run()`），只读环境变量 `POR
 
 - 文件读取（`internal/flight/catalog` 的 `LoadFile`/`Parse`）与内存查询（`Index`）分开，查询契约不暴露文件。以后用 filesrv 分发目录快照，只需要换“拿到 JSON 字节”这一步，不改 proto；本切片不实现存储抽象、热更新或 filesrv 调用。
 - `flight` 是独立业务目录：`cmd/flight` 与 `internal/flight` 不得 import 其他业务目录（`make check-import-boundaries` 覆盖），也不依赖 S3 客户端（现有守卫已检查所有服务入口）。
-- 将来经 BFF 暴露时，BFF 通过 `flight.v1` 内部 gRPC 调用，浏览器契约另放 `proto/bff/flight/v1`，在 `internal/bff/gateway/services.go` 登记并配置 `upstreams`；这些不在本切片内。
+- BFF 已有独立 `proto/bff/flight/v1` / `internal/bff/flight` 适配，只暴露 `GetAirport/ListAirports`。默认无配置无路由；同时配置 `upstreams.flight` 与 `grpc.services.flight` 才启用。浏览器不需要会话/CSRF，签名内网调用不伪造用户身份。字段与查询语义和内部契约一致；未知值、缺失来源版本/日期保持未知。详见 [BFF 机场目录](../bff.md#匿名机场目录flight)。
+- flight 故障时，BFF 机场查询返回脱敏 `UNAVAILABLE`；BFF `/readyz/flight` 单独报告 HTTP/签名 gRPC 健康，不影响或延迟 BFF 全局 `/readyz` 与其他产品。flight 自身 `/readyz` 仍检查已加载目录。
 
 ## 测试
 
 全部离线，不调用第三方数据 API；夹具是导入器的 golden 输出（`internal/flight/catalog/testdata/`），所以服务测的就是导入器真实写出的格式。
 
 - `go test ./cmd/flight`：启动真实二进制（Butterfly 读配置、`PORT` 上提供 HTTP）：有效目录时 `/readyz` 为 200 且没有业务路径；目录缺失或非法时进程非零退出、HTTP 端口无响应。
-- `go test ./internal/flight/...`：`catalog` 的加载校验与索引（重复代码、非法坐标/时区、未知字段、截断文件、搜索与排序）；`app` 的端到端 gRPC（凭证拒绝：无凭证、错误受众、不受信密钥、匿名凭证；`HKG`/`VHHH` 同一记录；名称/城市搜索；空结果；稳定排序；默认与最大上限；未知值保持未知；`/readyz`；HTTP 只有两条路由；缺文件、非法目录和重复代码时不就绪也不监听）；`config` 的示例配置校验。
+- `go test ./internal/flight/...`：`catalog` 的加载校验与索引（重复代码、非法坐标/时区、未知字段、截断文件、搜索与排序）；`app` 的端到端 gRPC（凭证拒绝：无凭证、错误受众、不受信密钥、错方法凭证；签名匿名查询成功；`HKG`/`VHHH` 同一记录；名称/城市搜索；空结果；稳定排序；默认与最大上限；未知值保持未知；`/readyz`；HTTP 只有两条路由；缺文件、非法目录和重复代码时不就绪也不监听）；`config` 的示例配置校验。
 - `make check-import-boundaries`、`buf lint --path proto/flight`（仓库其余 proto 的既有 lint 问题不在本切片范围）。
 
 ## 当前限制
@@ -85,4 +86,4 @@ HTTP 由 Butterfly 框架启动（`gin` 的 `Run()`），只读环境变量 `POR
 - 只服务目录文件里的机场（首批试点：HKG、SZX、CAN、SIN、BKK、TPE），不承诺全球覆盖；不能用来判断某条航线是否存在或当前有哪些直飞。
 - 目录只在启动时加载；更新目录需要重启，没有热更新、定时同步或 filesrv 分发。
 - 搜索是简单子串匹配，没有相关度排序、拼音或重音折叠；`ListAirports` 没有分页，只有上限。
-- 没有镜像、部署示例、BFF 公开路径或前端。
+- 没有镜像、部署示例或前端；BFF 公开查询默认未启用。

@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package flight.v1;
 
+import "platform/v1/options.proto";
+
 option go_package = "github.com/kongken/mono/pkg/proto/flight/v1;flightv1";
 
 // AirportService answers questions about the pilot airport catalog the flight
@@ -10,17 +12,20 @@ option go_package = "github.com/kongken/mono/pkg/proto/flight/v1;flightv1";
 // per-user data. Catalog membership says nothing about whether any route to or
 // from an airport exists.
 //
-// Both methods need a signed-in subject on the credential (the default for every
-// method that does not carry platform.v1.anonymous), so an anonymous credential
-// is refused.
+// Both methods allow credentials without a subject: the catalog has no user
+// data. A trusted BFF signature, audience and method binding are still required.
 service AirportService {
   // GetAirport returns one airport by exact IATA or ICAO code. Codes are matched
   // case-insensitively. An airport that is not in the loaded catalog is NOT_FOUND.
-  rpc GetAirport(GetAirportRequest) returns (GetAirportResponse);
+  rpc GetAirport(GetAirportRequest) returns (GetAirportResponse) {
+    option (platform.v1.anonymous) = true;
+  }
 
   // ListAirports searches the loaded catalog by airport name or serving city, or
   // lists it when the query is empty. Results are ordered by IATA code and capped.
-  rpc ListAirports(ListAirportsRequest) returns (ListAirportsResponse);
+  rpc ListAirports(ListAirportsRequest) returns (ListAirportsResponse) {
+    option (platform.v1.anonymous) = true;
+  }
 }
 
 message GetAirportRequest {
