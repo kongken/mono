@@ -32,6 +32,10 @@ config.usersrv.yaml
 config.filesrv.yaml
 config.flight.yaml
 /airports.pilot.json
+# flight preview: generated catalogue + its provenance, and the private service configuration
+/flight-preview-data/
+/deploy/flight/data/
+/deploy/flight/config.flight.yaml
 bin/
 coverage.out
 

@@ -9,8 +9,9 @@ const freePort = `fuser -k ${port}/tcp 2>/dev/null || true`;
 const baseURL = `http://${host}:${port}`;
 export default defineConfig({
   testDir: "tests",
-  // The real-stack specs have their own config and are started by internal/e2e TestFlightBrowserChain.
-  testIgnore: "real-stack/**",
+  // The real-stack and preview specs have their own configs and are started by internal/e2e
+  // (TestFlightBrowserChain, TestFlightPreviewAcceptance).
+  testIgnore: ["real-stack/**", "preview/**"],
   timeout: 30000,
   fullyParallel: false,
   workers: 1,

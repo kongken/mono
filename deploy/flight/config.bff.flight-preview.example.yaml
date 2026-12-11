@@ -1,0 +1,28 @@
+# The ONLY changes a BFF configuration needs to serve the anonymous airport lookup (docs/flight/preview.md).
+# This is an overlay, not a complete BFF configuration: merge these keys into your private config.bff.yaml
+# (copied from config.bff.example.yaml). The BFF does not enable flight by default; without BOTH `upstreams.flight`
+# and `grpc.services.flight` it mounts no airport route and /readyz/flight answers 404.
+# A test (internal/bff/app TestFlightPreviewOverlayEnablesOnlyFlight) merges this file into config.bff.example.yaml
+# and checks that exactly flight becomes active. All names are reserved examples: use your own in the private copy.
+
+upstreams:
+  # flight's HTTP probe port (/ping, /readyz), reachable on the internal network only. The BFF probes it on
+  # /readyz/flight alone: a flight outage never changes the BFF's global /readyz or any other product.
+  flight: http://flight:18092
+
+grpc:
+  # Needed because the preview uses TLS to flight; the CA must have issued flight's certificate. Omit it (and use
+  # `transport: h2c` below) only on loopback or another explicitly approved trusted network.
+  ca_file: /secrets/ca.pem
+  services:
+    flight:
+      address: flight:18093
+      transport: tls
+      # Must be a name on flight's certificate.
+      server_name: flight
+
+# The exact browser origin of the preview page, added to the list you already have (an origin, no path, no
+# wildcard). Every other origin, including a sibling sub-domain or another port of this one, still gets no
+# Access-Control-Allow-Origin. The airport methods need no Cookie, session, CSRF token or OzID account.
+cors_allowed_origins:
+  - https://flight.example.com

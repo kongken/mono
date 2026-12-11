@@ -8,7 +8,7 @@
 - 启动时严格校验目录（见下），通过后在内存里建索引；之后不再读文件，也不热更新（换目录要重启）。
 - 内部 gRPC：`flight.v1.AirportService`（`GetAirport`、`ListAirports`）与 `flight.v1.SystemService`（`GetStatus`）。
 - HTTP 只有 `/ping` 与 `/readyz`（监听范围见下），没有业务路径；机场查询可经默认关闭的 BFF `bff.flight.v1` 访问（见下）；独立前端 `apps/flight`（已接 BFF，未部署）见 [机场查询 Web](web.md)。
-- 默认不部署：`make dev` 不启动它，没有镜像或 Compose/K8s 示例。
+- 默认不部署：`make dev` 不启动它，`compose.stack.example.yaml` 与 K8s 示例也不含它。独立镜像（`deploy/flight/Dockerfile`，不含任何机场数据）、opt-in 的预览配置示例、运行说明、验收与回滚见 [机场查询预览](preview.md)。
 
 ## 运行
 
@@ -86,4 +86,4 @@ HTTP 由 Butterfly 框架启动（`gin` 的 `Run()`），只读环境变量 `POR
 - 只服务目录文件里的机场（首批试点：HKG、SZX、CAN、SIN、BKK、TPE），不承诺全球覆盖；不能用来判断某条航线是否存在或当前有哪些直飞。
 - 目录只在启动时加载；更新目录需要重启，没有热更新、定时同步或 filesrv 分发。
 - 搜索是简单子串匹配，没有相关度排序、拼音或重音折叠；`ListAirports` 没有分页，只有上限。
-- 没有镜像、部署示例；BFF 公开查询默认未启用；前端 `apps/flight` 的联调与测试见 [机场查询 Web](web.md)。
+- 没有默认启用的部署：镜像与 opt-in 预览示例见 [机场查询预览](preview.md)，没有线上环境；BFF 公开查询默认未启用；前端 `apps/flight` 的联调与测试见 [机场查询 Web](web.md)。
