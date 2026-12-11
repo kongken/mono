@@ -40,7 +40,7 @@ cmd/
   metro/              地铁足迹业务服务入口
   usersrv/            用户系统账号核心（由 BFF 经内部 gRPC 调用）
   usersrv-admin/      usersrv 的角色与账号状态运维命令
-  flight/             flight 内部服务入口（本地机场目录 → 内网 gRPC 查询，默认不部署，见 [说明](docs/flight/service.md)）
+  flight/             flight 内部服务入口（本地机场目录 → 内网 gRPC 查询，默认不部署，见 [说明](docs/flight/service.md)；独立镜像与预览验收见 [预览](docs/flight/preview.md)）
   flight-import-airports/  离线导入 OurAirports 试点机场目录（flight，见 [说明](docs/flight/airport-catalog.md)）
   flight-check-airlines/   离线校验试点航司目录种子（flight，见 [说明](docs/flight/airline-catalog.md)）
   ...                 数据迁移、存储初始化与密钥生成工具

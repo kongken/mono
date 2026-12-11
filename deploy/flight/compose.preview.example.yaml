@@ -1,0 +1,52 @@
+# Opt-in overlay: the flight airport-lookup preview on top of the example stack (docs/flight/preview.md).
+#
+#   docker compose -f deploy/compose.stack.example.yaml -f deploy/flight/compose.preview.example.yaml up -d
+#
+# Without this file the stack has no flight at all (compose.stack.example.yaml does not mention it), and the BFF
+# serves no airport route. All host names are reserved examples (example.com): use your own in a private copy and
+# never commit real ones. Paths are relative to deploy/, like compose.stack.example.yaml.
+#
+# What it adds:
+#   flight      the internal service. NO `ports:`: its HTTP probe port 18092 and its signed gRPC port 18093 are only
+#               `expose`d to the `internal` network, where the BFF (and an orchestrator probe) reach them.
+#   flight-web  the static page, built for the BFF's canonical ABSOLUTE API address (see the build args). It is not
+#               published here either: serve it on its own host through the edge proxy, as for the other front ends.
+#   bff         one extra read-only mount (the CA that issued flight's certificate). It does NOT depend on flight:
+#               flight being down must never keep the BFF or the existing products from starting.
+#
+# The BFF itself needs the overlay in deploy/flight/config.bff.flight-preview.example.yaml merged into config.bff.yaml;
+# that, and nothing else, is what switches the airport lookup on.
+services:
+  flight:
+    image: ghcr.io/kongken/mono-flight:main
+    volumes:
+      - ./flight/config.flight.yaml:/config/config.yaml:ro
+      # The catalogue is a file you generated with scripts/flight-preview-catalog.sh, read-only: it is not in the image.
+      - ./flight/data/airports.pilot.json:/catalog/airports.pilot.json:ro
+      - ./secrets/bff.pub:/secrets/bff.pub:ro
+      - ./secrets/flight.pem:/secrets/flight.pem:ro
+      - ./secrets/flight.key:/secrets/flight.key:ro
+    environment:
+      BUTTERFLY_CONFIG_TYPE: file
+      BUTTERFLY_CONFIG_FILE_PATH: /config/config.yaml
+      PORT: "18092"
+    expose: ["18092", "18093"]
+    restart: unless-stopped
+    # The image is distroless (no shell, no wget): the independent probe is the BFF's /readyz/flight, or an
+    # orchestrator HTTP probe of flight's own /readyz (Kubernetes httpGet, or a sidecar on the internal network).
+    networks: [internal]
+
+  flight-web:
+    # Built here on purpose: the page needs the real, ABSOLUTE https address of the BFF at build time and has no
+    # default. Never deploy the published ghcr.io/kongken/mono-flight-web image: it is a build check for the
+    # example address api.example.com.
+    build:
+      context: ..
+      dockerfile: deploy/flight-web/Dockerfile
+      args:
+        VITE_API_BASE_URL: https://api.example.com/api
+    networks: [edge]
+
+  bff:
+    volumes:
+      - ./secrets/ca.pem:/secrets/ca.pem:ro

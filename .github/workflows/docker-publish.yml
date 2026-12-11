@@ -50,6 +50,12 @@ jobs:
             build_args: |
               VITE_API_BASE_URL=https://api.example.com/api
               VITE_OZID_ORIGIN=https://id.example.com
+          # The internal airport-catalogue service (opt-in preview, docs/flight/preview.md). The image carries no airport
+          # data or credentials: the catalogue is mounted read-only at run time. The isolated build runs the service's
+          # own tests, so an import of another business or of the BFF fails here.
+          - image: flight
+            suffix: '-flight'
+            dockerfile: deploy/flight/Dockerfile
           # The anonymous airport lookup (first phase, not deployed): the page calls the BFF's canonical address, so
           # the build needs it and has no default. Built for a reserved example address, it is a build check, not
           # a deployable.
