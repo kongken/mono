@@ -282,6 +282,31 @@ jobs:
       # rules, 检索/筛选, the 记一笔 drawer (including the refusal of an empty title) and 回收站.
       - name: Browser acceptance for Timeline (mocked BFF, the design's screen)
         run: npm run test:e2e:timeline
+      # apps/flight (kongken/mono#141) calls the BFF's anonymous airport methods at its canonical public origin
+      # (no session, so no OzID address). A build must name a valid https API base and never falls back to
+      # synthetic airports by itself; the synthetic source exists only for the browser tests and has to be asked
+      # for by name. The bundle for the BFF must not contain it.
+      - run: npm run build:flight
+        env:
+          VITE_API_BASE_URL: https://api.example.com/api
+      - name: Flight bundle for the BFF holds no synthetic airports and no test hooks (required)
+        shell: bash
+        run: |
+          grep -q "api.example.com/api" apps/flight/dist/assets/*.js
+          if grep -rlE "Synthetic Hong Kong|__flightFake|ZZZA|合成测试数据" apps/flight/dist; then
+            echo "the BFF bundle of apps/flight contains synthetic data or test hooks"; exit 1
+          fi
+      - name: Flight build gate refuses a build without a valid BFF address (required)
+        shell: bash
+        run: |
+          for bad in "" "/api" "http://api.example.com/api" "api.example.com/api"; do
+            if env -u VITE_FLIGHT_SOURCE VITE_API_BASE_URL="$bad" npm run build:flight >/tmp/flight-gate.log 2>&1; then
+              echo "the flight build succeeded with VITE_API_BASE_URL='$bad'"; exit 1
+            fi
+            grep -q VITE_API_BASE_URL /tmp/flight-gate.log || { echo "the refusal does not name VITE_API_BASE_URL"; cat /tmp/flight-gate.log; exit 1; }
+          done
+      - name: Browser acceptance for flight (synthetic airports, not the real BFF)
+        run: npm run test:e2e:flight
 
   # OzID in a real browser against the real BFF and usersrv: HTTPS, sibling sub-domains of a
   # reserved test site, the host-only Cookie, exact CORS/CSRF/Origin checks. It builds the OzID
@@ -463,6 +488,55 @@ jobs:
           path: |
             tripmap-browser-artifacts/
             apps/trip-map/test-results/
+          if-no-files-found: warn
+          retention-days: 14
+
+  # apps/flight in a real browser against the real BFF, its signed internal gRPC and flight's local airport
+  # catalogue (the importer's golden fixture): anonymous, cross-origin, credentials omitted. No database, usersrv
+  # or OzID is involved. Nothing is deployed from it.
+  flight-browser:
+    name: flight airport lookup real-browser acceptance
+    runs-on: ubuntu-latest
+    env:
+      FLIGHT_BROWSER_E2E: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # The evidence is the run itself: -v, the test must report PASS and none may be skipped (a skipped
+      # browser scenario is not a passed one).
+      - name: Anonymous airport lookup, HKG and VHHH, official link, and flight stopped, in Chromium
+        shell: bash
+        env:
+          FLIGHT_BROWSER_ARTIFACTS: ${{ github.workspace }}/flight-browser-artifacts
+        run: |
+          set -o pipefail
+          mkdir -p "$FLIGHT_BROWSER_ARTIFACTS"
+          go test ./internal/e2e -run '^TestFlightBrowserChain$' -count=1 -v 2>&1 | tee "$FLIGHT_BROWSER_ARTIFACTS/go-test.log"
+          grep -q -- "--- PASS: TestFlightBrowserChain " "$FLIGHT_BROWSER_ARTIFACTS/go-test.log"
+          if grep -q -- "--- SKIP" "$FLIGHT_BROWSER_ARTIFACTS/go-test.log"; then echo "a skipped scenario is not evidence"; exit 1; fi
+          grep -Eq "[0-9]+ passed" "$FLIGHT_BROWSER_ARTIFACTS/go-test.log"
+          if grep -Eq "[0-9]+ (failed|skipped|flaky|interrupted|did not run)" "$FLIGHT_BROWSER_ARTIFACTS/go-test.log"; then echo "the browser report is not all green"; exit 1; fi
+      - name: Keep the traces and logs of the real-browser run
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flight-browser-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            flight-browser-artifacts/
+            apps/flight/test-results/
           if-no-files-found: warn
           retention-days: 14
 

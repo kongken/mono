@@ -24,7 +24,7 @@
 
 ## 匿名机场目录（flight）
 
-`bff.flight.v1.AirportService` 是独立浏览器契约（`proto/bff/flight/v1/airport.proto`），由 `internal/bff/flight` 映射到签名内网 `flight.v1`，没有前端实现或航班数据。只挂载两个 Connect POST：
+`bff.flight.v1.AirportService` 是独立浏览器契约（`proto/bff/flight/v1/airport.proto`），由 `internal/bff/flight` 映射到签名内网 `flight.v1`，没有航班数据；浏览器端是独立前端 [`apps/flight`](flight/web.md)（匿名、`credentials: omit`，只调这两个方法）。只挂载两个 Connect POST：
 
 - `/api/bff.flight.v1.AirportService/GetAirport`：`oneof code { iata_code, icao_code }`；去首尾空白、大小写不敏感，HKG/VHHH 返回同一条记录。缺代码/格式错误为 `INVALID_ARGUMENT`，合法但未收录为 `NOT_FOUND`。
 - `/api/bff.flight.v1.AirportService/ListAirports`：`query` 在名称/服务城市里做大小写不敏感、空白折叠的子串查询（最多 100 字符）；空查询列出目录，代码查询使用 GetAirport。IATA 升序；`limit=0` 默认 50，最大 100，负数非法。返回 `total_matches` / `truncated`，无匹配为空列表。

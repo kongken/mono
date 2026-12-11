@@ -1,0 +1,63 @@
+import { useCallback, useEffect, useState } from "react";
+
+// The app is one static page, so the state lives in the query string (no server rewrite rules are needed):
+//   /                 browse the pilot airports
+//   /?q=hong          name or city search (a code typed in the box is also kept here)
+//   /?airport=HKG     one airport's detail; `airport` is an IATA or ICAO code
+export interface Route {
+  q: string;
+  airport: string;
+}
+
+export function parseRoute(search: string): Route {
+  const params = new URLSearchParams(search);
+  return { q: params.get("q") ?? "", airport: params.get("airport") ?? "" };
+}
+
+export function routeUrl(route: Partial<Route>): string {
+  const params = new URLSearchParams();
+  if (route.airport) params.set("airport", route.airport);
+  else if (route.q) params.set("q", route.q);
+  const query = params.toString();
+  return `${window.location.pathname}${query ? `?${query}` : ""}`;
+}
+
+// What each history entry remembers about how it was reached. The browser keeps `history.state` with the entry
+// itself (it survives Back, Forward and reload, and a replaced entry keeps it), so "where did this page come from"
+// is answered per entry and never by a flag that lives longer than one entry.
+interface EntryState {
+  /** The address of the app page this entry was pushed from, which is the entry right before it in the history. */
+  from: string;
+}
+
+const currentUrl = () => `${window.location.pathname}${window.location.search}`;
+
+/**
+ * Where "back to search" can safely go with the browser's Back: only when this very entry was pushed by the app
+ * from a search or browse page, so the entry right before it is that page and Back stays inside the app. An entry
+ * that was opened directly, reloaded from outside, or reached from a detail page has no such page, and the answer is
+ * null: the caller then opens the app's own browse page instead of leaving through history.
+ */
+export function searchEntryBefore(): string | null {
+  const state = window.history.state as Partial<EntryState> | null;
+  if (typeof state?.from !== "string") return null;
+  return parseRoute(new URL(state.from, window.location.origin).search).airport === "" ? state.from : null;
+}
+
+export function useRoute() {
+  const [route, setRoute] = useState<Route>(() => parseRoute(window.location.search));
+  useEffect(() => {
+    const onPop = () => setRoute(parseRoute(window.location.search));
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  const go = useCallback((next: Partial<Route>, mode: "push" | "replace" = "push") => {
+    const url = routeUrl(next);
+    // A replacement is still the same history entry (an IATA address replacing the ICAO one the reader typed), so
+    // it keeps what the entry knew about where it came from; a push starts a new entry that remembers the page it left.
+    if (mode === "replace") window.history.replaceState(window.history.state, "", url);
+    else window.history.pushState({ from: currentUrl() } satisfies EntryState, "", url);
+    setRoute(parseRoute(window.location.search));
+  }, []);
+  return { route, go };
+}

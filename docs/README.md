@@ -13,6 +13,7 @@
 | [试点机场目录导入（flight）](flight/airport-catalog.md) | `cmd/flight-import-airports` 离线读取本地 OurAirports `airports.csv`：获取输入与运行、JSON 字段、来源/许可/输入 SHA-256、诊断与警告、已核对的 IANA 时区映射、测试和限制（仅导入；机场入选不代表有航线） | 机场导入的字段、诊断、时区映射或来源变化时 |
 | [试点航司目录种子（flight）](flight/airline-catalog.md) | `internal/flight/airlines` 与 `cmd/flight-check-airlines`：Wikidata CC0 线索字段与官方证据人工字段的区别、规范化与冲突校验、`Unknown` 规则、稳定规范输出、合成夹具、HKG 官方目录核对过的三家航司查询样本及其覆盖缺口、适用日期未知规则与维护步骤（不接服务、数据库或 BFF） | 航司种子的字段、校验规则、名单范围或来源变化时 |
 | [flight 服务（机场目录与内网查询）](flight/service.md) | `cmd/flight` 启动时校验并加载导入的机场 JSON、内存索引、内部 gRPC `GetAirport`/`ListAirports`、`/readyz`、凭证与就绪规则、运行方式、测试和限制（机场入选不代表有航线；不接 S3/filesrv、数据库、BFF 或前端） | flight 服务的契约、配置、校验或限制变化时 |
+| [机场查询 Web（apps/flight）](flight/web.md) | `apps/flight` 的搜索与详情规则、只读查询端口与 BFF 客户端（匿名、`credentials: omit`）、“不回落到合成数据”的构建门、官方出港板链接表、命令、mock 与真实链路测试、构建与发布模板（未部署） | 机场查询页面、数据源、构建门或官方链接变化时 |
 | [Docker 镜像与 Actions](docker-images.md) | 前端、BFF、tripmap、metro、usersrv 与 filesrv 镜像，构建发布触发和运行配置 | 镜像或发布流程变化时 |
 | [部署与发布](deployment.md) | 同源反代、Secret、密钥轮换、内网监听、健康探针、Legacy 导入 | 部署拓扑或运维流程变化时 |
 | [BFF（公网入口）](bff.md) | 公网 Connect、内部 gRPC 与 Ed25519 凭证、跨域与配置 | BFF 路由、配置或拓扑变化时 |

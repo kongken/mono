@@ -1,0 +1,108 @@
+// The synthetic airport service: made-up catalogue snapshot, answered in the browser with the same rules the
+// internal flight service documents (docs/flight/service.md). It exists only for the browser tests and for
+// looking at the layout, it is imported only by a build that asks for VITE_FLIGHT_SOURCE=test-fixture
+// (src/lib/source.ts), and it is never part of a build for a real service.
+//
+// The values are NOT the verified catalogue: the source says so, and the coordinates, zones and dates are test
+// data. The playwright specs steer it through `window.__flightFake` (set before the page loads).
+
+import type { Airport, CatalogInfo } from "../lib/airport.ts";
+import { AirportQueryError, type AirportQuery } from "../lib/query.ts";
+
+export interface FakeControls {
+  /** The next N calls (of any method) fail with UNAVAILABLE. */
+  failNext?: number;
+  /** Every call fails with UNAVAILABLE while this is true. */
+  down?: boolean;
+  /** Milliseconds every answer waits, to see the loading state. */
+  delayMs?: number;
+  /** Lower the result cap, to see the truncation note. */
+  maxResults?: number;
+  /** Answer without a source name, to see the "no source" display. */
+  withoutSource?: boolean;
+  /** Every call that reached the fake: `GetAirport:HKG`, `ListAirports:hong`. */
+  calls?: string[];
+}
+
+declare global {
+  interface Window {
+    __flightFake?: FakeControls;
+  }
+}
+
+const SYNTHETIC_AIRPORTS: Airport[] = [
+  { iataCode: "HKG", icaoCode: "VHHH", name: "Synthetic Hong Kong International Airport", serviceCity: "Hong Kong", countryCode: "HK", latitudeDeg: 22.308, longitudeDeg: 113.9185, timezone: "Asia/Hong_Kong" },
+  { iataCode: "SZX", icaoCode: "ZGSZ", name: "Synthetic Shenzhen Bao'an International Airport", serviceCity: "Shenzhen", countryCode: "CN", latitudeDeg: 22.6393, longitudeDeg: 113.8107, timezone: "Asia/Shanghai" },
+  { iataCode: "CAN", icaoCode: "ZGGG", name: "Synthetic Guangzhou Baiyun International Airport", serviceCity: "Guangzhou", countryCode: "CN", latitudeDeg: 23.3924, longitudeDeg: 113.2988, timezone: "Asia/Shanghai" },
+  { iataCode: "SIN", icaoCode: "WSSS", name: "Synthetic Singapore Changi Airport", serviceCity: "Singapore", countryCode: "SG", latitudeDeg: 1.3502, longitudeDeg: 103.9944, timezone: "Asia/Singapore" },
+  { iataCode: "TPE", icaoCode: "RCTP", name: "Synthetic Taiwan Taoyuan International Airport", serviceCity: "Taipei", countryCode: "TW", latitudeDeg: 25.0777, longitudeDeg: 121.2328, timezone: "Asia/Taipei" },
+  // Test data: no verified zone, no serving city, and a southern/western position for the sign handling.
+  { iataCode: "ZZA", icaoCode: "ZZZA", name: "Synthetic Unverified Zone Airfield", serviceCity: "", countryCode: "AR", latitudeDeg: -34.5592, longitudeDeg: -58.4156, timezone: "unknown" },
+];
+
+function catalog(controls: FakeControls): CatalogInfo {
+  return {
+    sourceName: controls.withoutSource ? "" : "合成测试数据（不是真实机场目录）",
+    sourceUrl: "",
+    license: controls.withoutSource ? "" : "仅用于测试",
+    sourceVersion: "synthetic-1",
+    snapshotDate: "2026-12-01",
+    retrievedAt: "2026-12-08",
+    timezoneSourceName: "合成测试数据",
+    timezoneSourceVersion: "synthetic-1",
+    airportCount: SYNTHETIC_AIRPORTS.length,
+  };
+}
+
+function withoutSnapshotDate(info: CatalogInfo): CatalogInfo {
+  const { snapshotDate: _unused, ...rest } = info;
+  return rest;
+}
+
+const fold = (text: string) => text.trim().replace(/\s+/g, " ").toLowerCase();
+
+export function createSyntheticAirportQuery(): AirportQuery {
+  const controls = (): FakeControls => (window.__flightFake ??= {});
+
+  async function gate(call: string, signal: AbortSignal | undefined): Promise<FakeControls> {
+    const c = controls();
+    (c.calls ??= []).push(call);
+    if (c.delayMs) {
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(resolve, c.delayMs);
+        signal?.addEventListener("abort", () => {
+          clearTimeout(timer);
+          reject(new DOMException("aborted", "AbortError"));
+        });
+      });
+    }
+    if (signal?.aborted) throw new DOMException("aborted", "AbortError");
+    if (c.down) throw new AirportQueryError("unavailable");
+    if (c.failNext && c.failNext > 0) {
+      c.failNext -= 1;
+      throw new AirportQueryError("unavailable");
+    }
+    return c;
+  }
+
+  return {
+    async getAirport(code, signal) {
+      const c = await gate(`GetAirport:${code.value}`, signal);
+      const airport = SYNTHETIC_AIRPORTS.find((a) => (code.type === "iata" ? a.iataCode : a.icaoCode) === code.value);
+      if (!airport) throw new AirportQueryError("not_found");
+      // The unverified airfield also has no upstream snapshot date, to see an unset date.
+      const info = catalog(c);
+      return { airport, catalog: airport.iataCode === "ZZA" ? withoutSnapshotDate(info) : info };
+    },
+    async listAirports(request, signal) {
+      const c = await gate(`ListAirports:${request.query}`, signal);
+      const needle = fold(request.query);
+      const cap = Math.min(c.maxResults ?? 100, 100);
+      const limit = Math.min(request.limit && request.limit > 0 ? request.limit : 50, cap);
+      const matches = SYNTHETIC_AIRPORTS.filter((a) => needle === "" || fold(a.name).includes(needle) || fold(a.serviceCity).includes(needle)).sort((a, b) =>
+        a.iataCode.localeCompare(b.iataCode),
+      );
+      return { airports: matches.slice(0, limit), totalMatches: matches.length, truncated: matches.length > limit, catalog: catalog(c) };
+    },
+  };
+}
