@@ -15,6 +15,7 @@
 | [flight 服务（机场目录与内网查询）](flight/service.md) | `cmd/flight` 启动时校验并加载导入的机场 JSON、内存索引、内部 gRPC `GetAirport`/`ListAirports`、`/readyz`、凭证与就绪规则、运行方式、测试和限制（机场入选不代表有航线；不接 S3/filesrv、数据库、BFF 或前端） | flight 服务的契约、配置、校验或限制变化时 |
 | [机场查询预览（flight）](flight/preview.md) | 独立 `flight` 服务镜像与发布检查、opt-in 预览配置（flight、BFF 叠加片段、Compose 叠加）、官方 OurAirports 目录的生成与来源记录、安全边界、可重复的端到端验收、换目录/重启/首次就绪检查与回滚、已验证与待人工验收的上线清单（保留示例域名，未部署） | 预览镜像、预览配置、验收脚本或回滚步骤变化时 |
 | [机场查询 Web（apps/flight）](flight/web.md) | `apps/flight` 的搜索与详情规则、只读查询端口与 BFF 客户端（匿名、`credentials: omit`）、“不回落到合成数据”的构建门、官方出港板链接表、命令、mock 与真实链路测试、构建与发布模板（未部署） | 机场查询页面、数据源、构建门或官方链接变化时 |
+| [Oz 地图功能描述（apps/maps）](maps/features.md) | 独立静态地图 Web App 的 MapLibre 全屏地图、游戏地图主题与标准地图切换、`#map=zoom/lat/lng` 视角链接、定位与点选坐标、错误状态、样式配置、命令与验证（无后端、账号或 API Key；未部署） | 地图页面、样式配置、主题或链接规则变化时 |
 | [Docker 镜像与 Actions](docker-images.md) | 前端、BFF、tripmap、metro、usersrv 与 filesrv 镜像，构建发布触发和运行配置 | 镜像或发布流程变化时 |
 | [部署与发布](deployment.md) | 同源反代、Secret、密钥轮换、内网监听、健康探针、Legacy 导入 | 部署拓扑或运维流程变化时 |
 | [BFF（公网入口）](bff.md) | 公网 Connect、内部 gRPC 与 Ed25519 凭证、跨域与配置 | BFF 路由、配置或拓扑变化时 |
