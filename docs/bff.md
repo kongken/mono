@@ -37,6 +37,8 @@ flight 故障只让机场查询返回脱敏 `UNAVAILABLE`，不进入全局 `/re
 
 入口沿用精确 CORS 白名单（不增加 Origin）、Connect-only、请求 ID 与最迟 10 秒的调用期限；不自动重试、不接受用户指定上游。每请求最多 4 KiB、响应最多 256 KiB；每 BFF 实例最多 16 个并发机场查询，超出为 `RESOURCE_EXHAUSTED`。配置现有 BFF Redis 时，额外沿用共享限流器，两个方法按可信客户端 IP 共用每分钟 120 次预算；Redis 错误返回脱敏 `UNAVAILABLE`。没有会话存储的 BFF 仍可查询，保留上述并发/大小/期限限制。代理客户端地址的信任规则与其他 BFF 路由相同。
 
+预览的启用片段（`deploy/flight/config.bff.flight-preview.example.yaml`：flight 上游、TLS gRPC、精确预览来源）、运行说明、验收与回滚见 [机场查询预览](flight/preview.md)。
+
 验证：`internal/e2e/flight_catalog_public_test.go` 始终运行真实 BFF → TLS/h2c 签名 gRPC → flight 本地目录（不需要数据库），覆盖禁用、查询语义、元数据、CORS/协议/大小与故障隔离；`internal/flight/app` 固定无签名、错误受众、不受信密钥、错方法凭证拒绝；`internal/e2e/flight_catalog_chain_test.go` 用现有 ChainHarness 的真实 PostgreSQL/Redis 与正式路由表验证 flight 停服后全局就绪和已登录 tripmap 请求仍成功。后者需要现有 `TRIPMAP_TEST_*` / `USERSRV_TEST_*` 环境，未配置会跳过。
 
 ## 当前状态
