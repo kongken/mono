@@ -36,6 +36,7 @@ config.flight.yaml
 /flight-preview-data/
 /deploy/flight/data/
 /deploy/flight/config.flight.yaml
+/deploy/secrets/
 bin/
 coverage.out
 

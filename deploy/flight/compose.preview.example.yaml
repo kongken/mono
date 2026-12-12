@@ -11,7 +11,7 @@
 #               `expose`d to the `internal` network, where the BFF (and an orchestrator probe) reach them.
 #   flight-web  the static page, built for the BFF's canonical ABSOLUTE API address (see the build args). It is not
 #               published here either: serve it on its own host through the edge proxy, as for the other front ends.
-#   bff         one extra read-only mount (the CA that issued flight's certificate). It does NOT depend on flight:
+#   bff         one extra read-only mount (a CA bundle that keeps the existing roots). It does NOT depend on flight:
 #               flight being down must never keep the BFF or the existing products from starting.
 #
 # The BFF itself needs the overlay in deploy/flight/config.bff.flight-preview.example.yaml merged into config.bff.yaml;
@@ -49,4 +49,8 @@ services:
 
   bff:
     volumes:
-      - ./secrets/ca.pem:/secrets/ca.pem:ro
+      # A NEW file next to the BFF's existing CA mount, never a replacement of it: the BFF has one trust pool for all
+      # its TLS upstreams, so this bundle must hold every existing root plus flight's CA (see the grpc.ca_file note in
+      # config.bff.flight-preview.example.yaml). If the CA you already trust issues flight's certificate, drop this
+      # mount and keep the BFF's ca_file as it is.
+      - ./secrets/ca-bundle.pem:/secrets/ca-bundle.pem:ro

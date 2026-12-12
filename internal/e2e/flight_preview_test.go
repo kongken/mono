@@ -95,13 +95,20 @@ func TestFlightPreviewAcceptance(t *testing.T) {
 	}
 
 	// flight: the real binary, the catalogue as a read-only file, TLS gRPC, the BFF's key as the only trusted caller.
-	keys, ca := testkit.NewKeys(t), testkit.NewCA(t)
-	fp := newFlightProcess(t, root, catalogBytes, keys, ca)
+	// Two certificate authorities, as in a real stack: the one that already signs the BFF's existing TLS upstreams
+	// (here tripmap) and one that signs flight. The BFF has a single trust pool for all of its TLS upstreams
+	// (grpc.ca_file), so enabling flight means a bundle that keeps the existing roots (docs/flight/preview.md).
+	keys, existingCA, flightCA := testkit.NewKeys(t), testkit.NewCA(t), testkit.NewCA(t)
+	bundle := filepath.Join(t.TempDir(), "ca-bundle.pem")
+	if err := os.WriteFile(bundle, append(mustRead(t, existingCA.CAFile), mustRead(t, flightCA.CAFile)...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	fp := newFlightProcess(t, root, catalogBytes, keys, flightCA)
 	fp.start(t)
 	fp.requireReady(t)
 
 	trip := &airportTripmap{}
-	bff := newPreviewBFF(t, keys, ca, trip, fp, webO, true)
+	bff := newPreviewBFF(t, keys, existingCA, bundle, trip, fp, webO, true)
 
 	// The page, built for the BFF's canonical absolute address, behind one HTTPS front (the stand-in gateway).
 	run(t, root, []string{"VITE_API_BASE_URL=" + apiBase}, "npm", "run", "build", "-w", "@kongken/flight")
@@ -249,8 +256,24 @@ func TestFlightPreviewAcceptance(t *testing.T) {
 			t.Fatalf("restored lookup: %v %v", b, err)
 		}
 	})
+	t.Run("a trust pool with only flight's CA would cut the existing TLS upstream off (why the bundle keeps the old roots)", func(t *testing.T) {
+		only := newPreviewBFF(t, keys, existingCA, flightCA.CAFile, trip, fp, webO, true)
+		other := bfftripmapv1connect.NewStatusServiceClient(only.Client(), only.URL+"/api")
+		if _, err := other.GetStatus(context.Background(), connect.NewRequest(&bfftripmapv1.GetStatusRequest{})); err == nil {
+			t.Fatal("the existing TLS upstream must fail when its CA is no longer trusted")
+		}
+		res, err := only.Client().Get(only.URL + "/readyz")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = res.Body.Close()
+		if res.StatusCode == http.StatusOK {
+			t.Fatal("global readiness must report the existing upstream as down, not hide it")
+		}
+	})
 	t.Run("rollback by disabling the flight upstream keeps the existing product", func(t *testing.T) {
-		off := newPreviewBFF(t, keys, ca, trip, fp, webO, false)
+		// Back to the configuration as it was before the preview: the existing CA file, no flight.
+		off := newPreviewBFF(t, keys, existingCA, existingCA.CAFile, trip, fp, webO, false)
 		for _, method := range []string{"GetAirport", "ListAirports"} {
 			res, err := off.Client().Post(off.URL+"/api/bff.flight.v1.AirportService/"+method, "application/json", strings.NewReader("{}"))
 			if err != nil {
@@ -363,6 +386,15 @@ type composeBuild struct {
 			} `yaml:"build"`
 		} `yaml:"flight-web"`
 	} `yaml:"services"`
+}
+
+func mustRead(t *testing.T, file string) []byte {
+	t.Helper()
+	b, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
 }
 
 func mustYAML(t *testing.T, file string, out any) {
@@ -558,12 +590,14 @@ func freeTCPPort(t *testing.T) int {
 // newPreviewBFF is the real BFF handler set with one existing product (a signed tripmap status stub) and, when
 // withFlight is set, the preview overlay's flight settings: its HTTP probe upstream, a TLS gRPC service verified by
 // server_name, the key id the flight example trusts, and the exact preview origin as the only CORS origin.
-func newPreviewBFF(t *testing.T, keys testkit.Keys, ca *testkit.CA, trip *airportTripmap, fp *flightProcess, origin string, withFlight bool) *httptest.Server {
+func newPreviewBFF(t *testing.T, keys testkit.Keys, tripCA *testkit.CA, caFile string, trip *airportTripmap, fp *flightProcess, origin string, withFlight bool) *httptest.Server {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	if trip.srv == nil {
 		verifier := &servicetoken.Verifier{Issuer: "tripmap-bff", Audience: "tripmap", Keys: map[string]ed25519.PublicKey{"bff-1": keys.Private.Public().(ed25519.PublicKey)}}
-		srv, err := grpcx.Start(grpcx.ServerConfig{Transport: "h2c", Listen: "127.0.0.1:0"}, func(r grpc.ServiceRegistrar) { tripmapv1.RegisterSystemServiceServer(r, trip) }, []grpc.UnaryServerInterceptor{rpcauth.UnaryServerInterceptor(verifier)}, nil)
+		// The existing product is a TLS upstream signed by the existing CA, so that a trust pool that loses it is visible.
+		cert := tripCA.Issue(t)
+		srv, err := grpcx.Start(grpcx.ServerConfig{Transport: "tls", Listen: "127.0.0.1:0", CertFile: cert.CertFile, KeyFile: cert.KeyFile}, func(r grpc.ServiceRegistrar) { tripmapv1.RegisterSystemServiceServer(r, trip) }, []grpc.UnaryServerInterceptor{rpcauth.UnaryServerInterceptor(verifier)}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -576,12 +610,11 @@ func newPreviewBFF(t *testing.T, keys testkit.Keys, ca *testkit.CA, trip *airpor
 		Upstreams:          map[string]string{"tripmap": tripHTTP.URL},
 		CORSAllowedOrigins: []string{origin},
 		InternalAuth:       bffconfig.InternalAuth{Issuer: "tripmap-bff", KID: "bff-1", PrivateKeyFile: keys.PrivateFile},
-		GRPC:               bffconfig.GRPCConfig{Services: map[string]bffconfig.GRPCService{"tripmap": {Address: trip.srv.Addr(), Transport: "h2c"}}},
+		GRPC:               bffconfig.GRPCConfig{CAFile: caFile, Services: map[string]bffconfig.GRPCService{"tripmap": {Address: trip.srv.Addr(), Transport: "tls"}}},
 	}
 	services := []gateway.Service{{Name: "tripmap", GRPC: true}, {Name: "flight", GRPC: true, Optional: true}}
 	if withFlight {
 		cfg.Upstreams["flight"] = fmt.Sprintf("http://127.0.0.1:%d", fp.httpPort)
-		cfg.GRPC.CAFile = ca.CAFile
 		cfg.GRPC.Services["flight"] = bffconfig.GRPCService{Address: fmt.Sprintf("127.0.0.1:%d", fp.grpcPort), Transport: "tls", ServerName: "flight"}
 	}
 	h := app.New(cfg)

@@ -217,6 +217,9 @@ func TestFlightPreviewBFFOverlayEnablesOnlyFlight(t *testing.T) {
 	if err := merged.ValidateInternal(gateway.GRPCNames(active)); err != nil {
 		t.Fatal(err)
 	}
+	if overlay.GRPC.CAFile != "/secrets/ca-bundle.pem" {
+		t.Errorf("the overlay's ca_file names a NEW bundle file, never the existing CA file: %q", overlay.GRPC.CAFile)
+	}
 	flight := merged.GRPC.Services["flight"]
 	if flight.Transport != "tls" || flight.ServerName == "" || merged.GRPC.CAFile == "" {
 		t.Errorf("the preview verifies flight's certificate: %+v ca=%q", flight, merged.GRPC.CAFile)
@@ -290,6 +293,16 @@ func TestFlightPreviewComposeOverlayExposesNothing(t *testing.T) {
 	}
 	if !catalog {
 		t.Error("the catalogue is a read-only mount")
+	}
+	// The BFF has ONE trust pool for all its TLS upstreams (grpc.ca_file): the overlay adds a bundle file and never
+	// writes over the stack's existing CA mount.
+	for _, v := range overlay.Services["bff"].Volumes {
+		if strings.Contains(v, ":/secrets/ca.pem") {
+			t.Errorf("the overlay must not replace the BFF's existing CA mount: %q", v)
+		}
+	}
+	if overlay.Services["bff"].Volumes == nil || !strings.HasPrefix(overlay.Services["bff"].Volumes[0], "./secrets/ca-bundle.pem:/secrets/ca-bundle.pem") {
+		t.Errorf("the BFF's extra mount is the CA bundle: %v", overlay.Services["bff"].Volumes)
 	}
 	if overlay.Services["bff"].DependsOn != nil {
 		t.Error("the BFF must not depend on flight: an outage of flight must not stop the BFF or other products")

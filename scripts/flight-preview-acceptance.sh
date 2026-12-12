@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The repeatable end-to-end acceptance of the flight airport-lookup preview (docs/flight/preview.md):
 #
-#   scripts/flight-preview-acceptance.sh [catalogue-dir]
+#   scripts/flight-preview-acceptance.sh [snapshot-dir]   # must not exist yet; default flight-preview-data/<UTC timestamp>
 #
 # 1. builds the pilot catalogue from the official, open OurAirports airports.csv (scripts/flight-preview-catalog.sh;
 #    set FLIGHT_AIRPORTS_CSV and FLIGHT_RETRIEVED_AT to repeat it offline from a kept copy), and
@@ -14,7 +14,7 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
-dir="${1:-$root/flight-preview-data}"
+dir="${1:-$root/flight-preview-data/$(date -u +%Y%m%dT%H%M%SZ)}" # a new directory per run: snapshots are never overwritten
 
 "$root/scripts/flight-preview-catalog.sh" "$dir"
 

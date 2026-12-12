@@ -11,9 +11,17 @@ upstreams:
   flight: http://flight:18092
 
 grpc:
-  # Needed because the preview uses TLS to flight; the CA must have issued flight's certificate. Omit it (and use
-  # `transport: h2c` below) only on loopback or another explicitly approved trusted network.
-  ca_file: /secrets/ca.pem
+  # ONE trust pool serves EVERY TLS upstream of the BFF (usersrv, tripmap, ...): `grpc.ca_file` is a single file and
+  # the BFF trusts exactly the roots in it. Never replace an existing `ca_file` with a CA that signs only flight's
+  # certificate: every existing TLS upstream would stop being trusted.
+  #   Preferred: have the CA you already trust issue flight's certificate, and DO NOT change `ca_file` at all (leave
+  #              this line out, and drop the BFF's extra mount in compose.preview.example.yaml).
+  #   Otherwise: build a bundle that keeps every existing root and adds flight's CA, point `ca_file` at it, and check
+  #              at least one existing TLS upstream (and /readyz) after the restart:
+  #                cat existing-ca.pem flight-ca.pem > secrets/ca-bundle.pem
+  # If every existing upstream is h2c (as in config.bff.example.yaml) there is no `ca_file` yet and this file simply
+  # holds flight's CA. A bundle is a new file: the old CA file stays where it is, which is also the rollback.
+  ca_file: /secrets/ca-bundle.pem
   services:
     flight:
       address: flight:18093
