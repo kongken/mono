@@ -307,6 +307,22 @@ jobs:
           done
       - name: Browser acceptance for flight (synthetic airports, not the real BFF)
         run: npm run test:e2e:flight
+      # apps/maps is static: no backend, account or API key. Its style address is a build-time setting with a
+      # public default; a value that cannot be used fails the build. The default build is checked here, and the
+      # browser specs build their own copy against a reserved example tile host and answer its requests
+      # themselves, so no spec reaches a real map server.
+      - run: npm run build:maps
+      - name: Maps build gate refuses an unusable style address (required)
+        shell: bash
+        run: |
+          for bad in "liberty" "ftp://tiles.example.com/s" "https://tiles.example.com/s?key=abc"; do
+            if VITE_MAPS_STYLE_URL="$bad" npm run build:maps >/tmp/maps-gate.log 2>&1; then
+              echo "the maps build succeeded with VITE_MAPS_STYLE_URL='$bad'"; exit 1
+            fi
+            grep -q VITE_MAPS_STYLE_URL /tmp/maps-gate.log || { echo "the refusal does not name VITE_MAPS_STYLE_URL"; cat /tmp/maps-gate.log; exit 1; }
+          done
+      - name: Browser acceptance for maps (reserved example tile host, no real map server)
+        run: npm run test:e2e:maps
 
   # OzID in a real browser against the real BFF and usersrv: HTTPS, sibling sub-domains of a
   # reserved test site, the host-only Cookie, exact CORS/CSRF/Origin checks. It builds the OzID

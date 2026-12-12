@@ -12,6 +12,7 @@ apps/
   ozid/                 前端应用“OzID 用户中心”：Vite + React，登录、注册、找回密码、邮件落地页（注册验证、密码重置）、概览、密码重新认证，以及资料、改密码与设备会话页面（T3）；没有同源代理，构建必须给出绝对 `VITE_API_BASE_URL`；tests/ 有模拟 BFF 的 Playwright 与真实 BFF 的 real-stack 用例（由 internal/e2e 启动）
   timeline/             前端应用“Timeline 手账”：Vite + React，按 Stitch 设计稿“Timeline WebApp UI/UX Design”（设计系统 Quiet Chrono Journal，含 `DESIGN.md`、`screen.png`、`code.html`）实现时间线与右侧“记一笔”面板；只调用 BFF 的 `bff.timeline.v1.TimelineService`，账号入口都去 OzID，没有同源代理，构建必须给出绝对 `VITE_API_BASE_URL` 与 `VITE_OZID_ORIGIN`；tests/ 有模拟 BFF 的 Playwright（含按设计稿的版式与交互用例）
   flight/               前端应用“机场查询”：Vite + React，不登录，按代码/名称/城市查机场，只依赖 `@kongken/ui` 与 `@kongken/api-client`；`AirportQuery` 端口有两个实现：默认的 BFF 实现（生成的 `bff.flight.v1.AirportService` 客户端，匿名、`credentials: omit`，构建必须给出绝对 `VITE_API_BASE_URL`，没有 OzID 依赖）与只给测试用的合成实现（必须显式 `VITE_FLIGHT_SOURCE=test-fixture`，不会进入 BFF 构建）；tests/ 有合成服务的 Playwright 与真实 BFF 的 real-stack 用例（由 internal/e2e 的 `TestFlightBrowserChain` 启动）；没有部署，见 [机场查询 Web](flight/web.md)
+  maps/                 前端应用“Oz 地图”：Vite + React + MapLibre GL 的全屏静态地图，游戏地图与标准地图主题、`#map=zoom/lat/lng` 视角链接、定位与点选坐标；没有后端、账号或 API Key，不依赖 `packages/` 里的任何包，样式入口由构建变量 `VITE_MAPS_STYLE_URL` 给出（默认 OpenFreeMap Liberty，无效值使构建失败）；tests/ 有应答保留域名的 Playwright（不连真实地图服务）；没有部署，见 [Oz 地图](maps/features.md)
   homepage/             前端应用“Oz Studio 站点”：Vite + React 多页构建（`index.html` 首页与 `extensions/index.html` 插件列表），没有账号或接口依赖，可独立部署到 Cloudflare Pages；页面与插件列表维护见 [站点功能描述](homepage/features.md)
 packages/
   ui/                   shadcn 组件与 cn()：@kongken/ui/button、dialog、input、utils

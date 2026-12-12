@@ -12,6 +12,7 @@
 | ozid（OzID 用户中心，T1、T2 已实现） | `apps/ozid/` | 独立的统一登录、注册与找回密码、邮件落地页（注册验证、密码重置）、账号概览与密码重新认证；登录后只返回服务端校验过的应用与路径（见 [OzID 功能描述](docs/ozid/features.md)） | Vite `http://localhost:5175`（需 BFF 配置 `navigation`） |
 | admin（统一管理控制台，T4–T6、T8 已实现） | `apps/admin/` | 独立的管理控制台：只在来源白名单内提供页面，匿名跳 OzID 登录，无权限不循环，按真实角色显示分区，用户查询、普通账号状态/`metro-admin` 的受限修改（T5）、账号审计（T6）与 metro 目录管理（T8，已从 metro 公开站迁入）；详见 [控制台功能描述](docs/admin/features.md) | Vite 5176（本机开发） |
 | homepage（Oz Studio 站点） | `apps/homepage/` | 独立部署的静态站点：工作室首页与 Chrome 插件列表（`/extensions/`，见 [站点功能描述](docs/homepage/features.md)），没有账号或接口依赖 | Vite `http://localhost:5177` |
+| maps（Oz 地图 MVP） | `apps/maps/` | 独立的静态地图 Web App：MapLibre GL 全屏地图、游戏地图与标准地图主题、`#map=zoom/lat/lng` 视角分享、浏览器定位、点选坐标；没有后端或 API Key，底图是 OpenFreeMap 矢量服务，样式入口由 `VITE_MAPS_STYLE_URL` 配置，未部署（见 [功能描述](docs/maps/features.md)） | Vite `http://localhost:5179` |
 | bff | `cmd/bff/`、`internal/bff/` | 唯一公网 API 入口；账号接口（经 usersrv）、Cookie 会话、CSRF、账号注销工作流和业务接口适配 | HTTP `127.0.0.1:18081` |
 | tripmap | `cmd/tripmap/`、`internal/tripmap/` | 足迹、行程、媒体、分享等旅行领域业务 | 内网 HTTP `127.0.0.1:18082`；内部 gRPC `127.0.0.1:18083`（默认 TLS，可显式选 h2c） |
 | usersrv（自建用户系统，P1–P6 已实现） | `cmd/usersrv/`、`internal/usersrv/`、`cmd/usersrv-admin/` | 邮箱＋密码账号、注册验证与找回密码流程、角色与账号安全状态、邮件发送模块（四种 adapter）；只有内部 gRPC，由 BFF 调用；登录、注册、找回密码与账号设置都在 OzID（P5 最初在 metro 实现，共用代码在 `packages/account`；T2 起新邮件统一落到 OzID，T10、T11 起 trip-map 与 metro 没有账号表单，只保留 OzID 入口和旧邮件的落地页），有镜像 `mono-usersrv` 与部署示例（[部署](docs/deployment.md#usersrv-的部署)）；真实邮件厂商没有实测，开放前须手动冒烟（见 [规格](docs/usersrv/spec.md#验证状态)） | 仅内网：HTTP `127.0.0.1:18086`、gRPC `127.0.0.1:18087`（需自己的数据库与 Redis） |
@@ -27,6 +28,7 @@ apps/metro/           地铁足迹前端应用（含管理后台）
 apps/ozid/            OzID 用户中心前端应用
 apps/admin/           统一管理控制台前端应用（受控入口，T4；T8 起含 metro 目录管理）
 apps/homepage/        Oz Studio 站点前端应用（首页与 Chrome 插件列表）
+apps/maps/            Oz 地图前端应用（静态 MapLibre 地图，无后端）
 packages/
   ui/                 共享 shadcn/ui 组件
   api-client/         Buf 生成的 TypeScript RPC 契约
@@ -116,6 +118,7 @@ Vite 将 `/api`、`/s/` 和健康检查请求代理到 BFF `http://127.0.0.1:180
 | 前端 | `npm test` | 运行所有前端应用的脚本与业务逻辑测试（`npm run test:trip-map` 只跑山海足迹） |
 | 前端 | `npm run test:e2e:trip-map` | 运行 Playwright 浏览器测试 |
 | 前端 | `npm run build:metro`、`npm run test:metro`、`npm run test:e2e:metro` | 构建（需 `VITE_API_BASE_URL` 与 `VITE_OZID_ORIGIN`）、单元测试与 Playwright 测试地铁足迹（浏览器测试使用模拟 BFF；真实跨 origin 链路 `METRO_BROWSER_E2E=1 go test ./internal/e2e -run TestMetroBrowserChain`） |
+| 前端 | `npm run dev:maps`、`npm run build:maps`、`npm run test:maps`、`npm run test:e2e:maps` | Oz 地图（`apps/maps`）：开发、构建（无必填变量，可用 `VITE_MAPS_STYLE_URL` 换样式）、单元测试与 Playwright 测试（应答保留域名，不连真实地图服务）；注意这些 `*:maps` 脚本属于 `apps/maps`，山海足迹的地图数据脚本是下一行的 `check:maps` 等 |
 | 地图与数据 | `npm run check:maps` | 检查地图、区域索引及前后端数据副本 |
 | 后端 | `make build` | 构建 BFF、tripmap、metro、usersrv、usersrv-admin、flight、flight-import-airports 与 flight-check-airlines 至 `bin/` |
 | 后端 | `make test-integration-usersrv` | 用本地 PostgreSQL 与 Redis 运行 usersrv 的全部测试（独立 schema 与 key 前缀） |
