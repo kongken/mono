@@ -1,6 +1,6 @@
 # 项目协作说明
 
-本仓库（`kongken/mono`）是多产品 monorepo：每个产品有自己的前端应用 `apps/<产品>`、业务服务 `internal/<产品>`、浏览器契约 `proto/bff/<产品>/v1` 与产品文档 `docs/<产品>/`；账号、会话与公网入口（BFF）由各产品共用。当前有两个产品：「山海足迹」（目录名 `trip-map`，后端业务服务名 `tripmap`）和「地铁足迹」（`metro`，可选）；另有跨产品的用户中心 OzID（`apps/ozid`，没有自己的业务服务，只调用 BFF，见 [OzID 功能描述](docs/ozid/features.md)）和统一管理控制台（`apps/admin`，只调用 BFF，只在来源白名单内提供页面，见 [控制台功能描述](docs/admin/features.md)）。
+本仓库（`kongken/mono`）是多产品 monorepo：每个产品有自己的前端应用 `apps/<产品>`、业务服务 `internal/<产品>`、浏览器契约 `proto/bff/<产品>/v1` 与产品文档 `docs/<产品>/`；账号、会话与公网入口（BFF）由各产品共用。当前有两个产品：「山海足迹」（目录名 `trip-map`，后端业务服务名 `tripmap`）和「地铁足迹」（`metro`，可选）；另有独立的静态地图 Web App「Oz 地图」（`apps/maps`，没有后端、账号或 API Key，见 [Oz 地图功能描述](docs/maps/features.md)），以及跨产品的用户中心 OzID（`apps/ozid`，没有自己的业务服务，只调用 BFF，见 [OzID 功能描述](docs/ozid/features.md)）和统一管理控制台（`apps/admin`，只调用 BFF，只在来源白名单内提供页面，见 [控制台功能描述](docs/admin/features.md)）。
 
 山海足迹是中国旅行地图 WebApp，前端使用 React、Vite、TypeScript 和 shadcn/ui；后端沿用 neo-box 的 Go、Butterfly、Gin、ConnectRPC、Ent，基础设施使用 PostgreSQL、Redis 和 S3（S3 只由内部文件服务 filesrv 访问，业务服务只保存不透明的 `file_ref`）。保持中文旅行手账风格，以省份探索和城市足迹记录为核心。
 
@@ -19,7 +19,7 @@
 - 地图使用随项目分发的 GeoJSON；默认保持运行时无需第三方地图请求或 API Key。联网底图是显式启用的可选能力（OSM、服务端代理的 Mapbox，或构建时配置的 OpenFreeMap 矢量底图，见 [数据与地图说明](docs/trip-map/data-and-maps.md)；矢量底图失败时回退 PNG，PNG 失败时仍可用离线 SVG），Mapbox token 只留在 tripmap 配置，不进入前端。
 - 更改存储结构或区域索引时，处理已有足迹的兼容或迁移，避免将旧数据直接当作空数据覆盖。
 
-- 前端是 npm workspaces monorepo，细节见 [前后端 monorepo 布局](docs/monorepo.md)：`apps/<应用>` 是可独立构建部署的前端应用（当前有 `apps/trip-map`、`apps/metro`、`apps/ozid`、`apps/admin` 与 `apps/homepage`，包名 `@kongken/trip-map`、`@kongken/metro`、`@kongken/ozid`、`@kongken/admin`、`@kongken/homepage`），`packages/` 放跨应用或前后端共用的代码和数据（`ui`、`api-client`、`geo-data`、`fixtures`、`account`、`metro-core`）。应用之间不互相 import，共用部分抽到 `packages/`；只被一个应用使用的代码留在该应用内，出现第二个使用方时再抽出。
+- 前端是 npm workspaces monorepo，细节见 [前后端 monorepo 布局](docs/monorepo.md)：`apps/<应用>` 是可独立构建部署的前端应用（当前有 `apps/trip-map`、`apps/metro`、`apps/ozid`、`apps/admin`、`apps/homepage` 与 `apps/maps`，包名 `@kongken/trip-map`、`@kongken/metro`、`@kongken/ozid`、`@kongken/admin`、`@kongken/homepage`、`@kongken/maps`），`packages/` 放跨应用或前后端共用的代码和数据（`ui`、`api-client`、`geo-data`、`fixtures`、`account`、`metro-core`）。应用之间不互相 import，共用部分抽到 `packages/`；只被一个应用使用的代码留在该应用内，出现第二个使用方时再抽出。
 - `packages/api-client/src/` 是 `make buf` 的生成目录，`packages/geo-data/data/` 的区域索引与 `internal/tripmap/regions/`、`internal/tripmap/itinerary/` 里的后端副本必须一致，`packages/fixtures/` 是前后端共同验证的夹具；它们的更新方式见 [数据与地图说明](docs/trip-map/data-and-maps.md)。
 
 ## 后端约定
@@ -48,6 +48,7 @@
 - 改动网关示例（`deploy/reverse-proxy/Caddyfile.example`）、Nginx 模板、来源策略或管理/MCP 周界后，运行 `GATEWAY_E2E=1 GATEWAY_NGINX=… GATEWAY_CADDY=… go test ./internal/e2e -run TestGatewayDomainSets -v`（需要 Postgres/Redis、nginx、caddy 与 Chromium；CI 的 `gateway-browser` 任务不允许跳过），见 [整体验收](docs/ozid/acceptance.md)。
 - 后端改变后运行 `make test` 和 `make build`；存储连接、模型或对象操作改变后，另在独立开发环境运行 `make test-integration`；契约变化后检查 `buf lint` 和前端构建。
 - 地图数据、区域索引、投影或归一化逻辑改变后，另运行 `npm run check:maps`；数据更新涉及的文件一起提交。
+- 修改 `apps/maps` 后运行 `npm run test:maps`、`npm run build:maps` 与 `npm run test:e2e:maps`（需要 Chromium 与 WebGL；真实 OpenFreeMap 的外观另做手动检查）。
 - 用户交互改变后，在浏览器验证对应功能场景；布局改变后检查桌面及手机尺寸，清理自行创建的测试足迹。
 - 仅文档变更时检查路径、链接和描述与实现是否一致，无需为此重新构建应用。
 - 完成时说明功能与文档的变化、验证结果及仍存在的限制。
