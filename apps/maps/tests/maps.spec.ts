@@ -230,7 +230,7 @@ test("a style that cannot be loaded is reported, and retrying works once it is b
 
 test("the standard theme reports a style that cannot be loaded too", async ({ page, context }) => {
   let failing = false;
-  await serve(context);
+  const net = await serve(context);
   await context.route(`https://${TILE_HOST}/styles/liberty`, (route) => {
     if (failing) return route.fulfill({ status: 503, headers: { "access-control-allow-origin": "*" }, body: "down" });
     return route.fallback();
@@ -243,8 +243,17 @@ test("the standard theme reports a style that cannot be loaded too", async ({ pa
   // The view is untouched, and going back to the other theme works without a reload.
   expect(await page.evaluate(() => location.hash)).toBe(EXAMPLE);
   failing = false;
+  const tilesBefore = net.tiles;
   await page.getByRole("button", { name: "游戏地图" }).click();
+  // The game theme is drawn again from the restored style: its tiles are asked for and the map settles ...
+  await expect.poll(() => net.tiles).toBeGreaterThan(tilesBefore);
+  await expect(page.getByText("地图加载中…")).toHaveCount(0);
+  // ... and nothing is left over from the failed attempt: no error, no warning (a late answer to the failed
+  // standard-style request must not be shown against the game theme).
   await expect(page.getByRole("alert")).toHaveCount(0);
+  await page.waitForTimeout(1000);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(await page.evaluate(() => location.hash)).toBe(EXAMPLE);
 });
 
 test("tiles that all fail are reported without switching to another service", async ({ page, context }) => {

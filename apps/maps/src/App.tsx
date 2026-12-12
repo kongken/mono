@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { parseStyleUrl } from "./lib/config.ts";
 import { buildGameStyle, GAME_BACKGROUND } from "./lib/gameStyle.ts";
 import { locationErrorMessage } from "./lib/geolocation.ts";
+import { classifyMapError } from "./lib/mapErrors.ts";
 import { formatLatLng, formatMapHash, MAX_ZOOM, MIN_ZOOM, sameView, viewFromHash, type MapView } from "./lib/mapHash.ts";
 import { webglAvailable } from "./lib/webgl.ts";
 
@@ -196,18 +197,21 @@ export function App() {
       setWarning((current) => (current && current.text.startsWith("地图瓦片") ? null : current));
     });
     map.on("error", (event) => {
-      const data = event as unknown as { tile?: unknown; sourceId?: string };
+      const data = event as unknown as { tile?: unknown; sourceId?: string; error?: { status?: unknown; url?: unknown } };
       if (data.tile) {
         // One missing tile is not a reason to alarm anybody; every tile failing is.
         if (vector(data.sourceId)) {
           tiles.current.failed++;
           if (tiles.current.ok === 0 && tiles.current.failed >= TILE_FAILURE_LIMIT) tilesUnavailable();
         }
-      } else if (!styleReady.current) {
-        setLoading(false);
-        setFatal({ text: "地图样式加载失败。请检查网络连接，稍后重试。", retry: true });
       } else {
-        setWarning((current) => current ?? { text: "部分地图资源（字体或图标）没有加载，文字可能不完整。", retry: true });
+        const kind = classifyMapError(data.error, { styleReady: styleReady.current, theme: themeRef.current, styleUrl: STYLE.ok ? STYLE.url : "" });
+        if (kind === "style") {
+          setLoading(false);
+          setFatal({ text: "地图样式加载失败。请检查网络连接，稍后重试。", retry: true });
+        } else if (kind === "resource") {
+          setWarning((current) => current ?? { text: "部分地图资源（字体或图标）没有加载，文字可能不完整。", retry: true });
+        }
       }
     });
     map.on("click", (event) => {

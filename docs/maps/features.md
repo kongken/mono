@@ -18,12 +18,12 @@
   - 样式地址配置无效（运行时同样检查）：整页提示；
   - 样式（或游戏主题所需的标准样式 JSON）加载失败：提示并可“重试”，视角保持；切换主题失败同样提示，可切回另一主题；
   - 矢量瓦片全部失败（至少 3 次失败，或所有请求结束后一个都没成功）：提示并可重试；单个瓦片失败不提示；
-  - 字体、图标等资源失败：提示文字可能不完整；
+  - 字体、图标等资源请求失败：提示文字可能不完整（样式加载完成后不属于请求失败的诊断，例如某个瓦片没有某个数据层，不提示；切换主题后到达的、上一次标准样式请求的迟到失败也不提示，见 `src/lib/mapErrors.ts`）；
   - 15 秒内没有加载完样式并取得至少一个矢量瓦片：提示加载很慢或服务不可用，仍继续尝试。
 
 ## 配置与运行
 
-- 样式入口：构建时变量 `VITE_MAPS_STYLE_URL`，默认 `https://tiles.lovec.at/styles/liberty`（OpenFreeMap Liberty，公开、允许跨域、无需 Key）。必须是绝对 `http(s)` 地址，不含账号密码、查询串或片段；**不可用的值会让构建失败**，不会悄悄换成默认值。样式自己指向 TileJSON（`https://tiles.lovec.at/planet`）、瓦片、字体和图标，应用不写死带日期的瓦片路径；换样式版本或主机只需改这个变量并重新构建。
+- 样式入口：构建时变量 `VITE_MAPS_STYLE_URL`，未设置时用 `apps/maps/src/lib/config.ts` 的 `DEFAULT_STYLE_URL`（mars 已部署的 OpenFreeMap Liberty 样式，公开、允许跨域、无需 Key；文档不写真实主机，示例如 `https://tiles.example.test/styles/liberty`）。必须是绝对 `http(s)` 地址，不含账号密码、查询串或片段；**不可用的值会让构建失败**，不会悄悄换成默认值。样式自己指向 TileJSON、瓦片、字体和图标（示例中的 TileJSON 是 `https://tiles.example.test/planet`），应用不写死带日期的瓦片路径；换样式版本或主机只需改这个变量并重新构建。
 - 游戏主题假定样式的数据源是 OpenMapTiles 的数据结构（图层 `water`、`boundary`、`place`、`transportation` 等）；样式中没有矢量数据源、没有 `glyphs` 或没有标签字体时，游戏主题给出“样式加载失败”，标准主题不受影响。
 - 命令（在仓库根目录）：`npm run dev:maps`（`http://localhost:5179`）、`npm run build:maps`、`npm run preview:maps`、`npm run test:maps`（`hash` 解析与格式化、样式地址、游戏主题派生、定位提示的单元测试）、`npm run test:e2e:maps`（Playwright，桌面 1280×800 与手机 390×844 两个项目）。
 - 浏览器运行时请求的主机只有样式所指向的主机（样式、TileJSON、瓦片、字体、图标、标准样式的栅格底纹）；没有其他第三方请求，也没有统计。
