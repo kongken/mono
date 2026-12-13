@@ -186,8 +186,8 @@ func TestGetAirportErrors(t *testing.T) {
 		req  *flightv1.GetAirportRequest
 		want codes.Code
 	}{
-		"unknown iata":      {iata("NRT"), codes.NotFound},
-		"unknown icao":      {icao("RJAA"), codes.NotFound},
+		"unknown iata":      {iata("CDG"), codes.NotFound},
+		"unknown icao":      {icao("LFPG"), codes.NotFound},
 		"icao used as iata": {iata("VHHH"), codes.InvalidArgument},
 		"iata used as icao": {icao("HKG"), codes.NotFound},
 		"no code":           {&flightv1.GetAirportRequest{}, codes.InvalidArgument},
@@ -307,15 +307,15 @@ func TestListAirportsLimits(t *testing.T) {
 
 func TestUnknownValuesStayUnknown(t *testing.T) {
 	s := start(t, warningsFixture)
-	nrt, err := s.airport.GetAirport(as("u1"), iata("NRT"))
+	cdg, err := s.airport.GetAirport(as("u1"), iata("CDG"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if nrt.GetAirport().GetTimezone() != "unknown" {
-		t.Fatalf("timezone = %q, want unknown", nrt.GetAirport().GetTimezone())
+	if cdg.GetAirport().GetTimezone() != "unknown" {
+		t.Fatalf("timezone = %q, want unknown", cdg.GetAirport().GetTimezone())
 	}
 	// The import carried no version or dates: they stay unset instead of being invented.
-	info := nrt.GetCatalog()
+	info := cdg.GetCatalog()
 	if info.SourceVersion != nil || info.SnapshotDate != nil || info.RetrievedAt != nil {
 		t.Fatalf("metadata was invented: %v", info)
 	}

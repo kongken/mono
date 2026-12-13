@@ -1,0 +1,36 @@
+# The ONLY changes a BFF configuration needs to serve the anonymous airport lookup (docs/flight/preview.md).
+# This is an overlay, not a complete BFF configuration: merge these keys into your private config.bff.yaml
+# (copied from config.bff.example.yaml). The BFF does not enable flight by default; without BOTH `upstreams.flight`
+# and `grpc.services.flight` it mounts no airport route and /readyz/flight answers 404.
+# A test (internal/bff/app TestFlightPreviewOverlayEnablesOnlyFlight) merges this file into config.bff.example.yaml
+# and checks that exactly flight becomes active. All names are reserved examples: use your own in the private copy.
+
+upstreams:
+  # flight's HTTP probe port (/ping, /readyz), reachable on the internal network only. The BFF probes it on
+  # /readyz/flight alone: a flight outage never changes the BFF's global /readyz or any other product.
+  flight: http://flight:18092
+
+grpc:
+  # ONE trust pool serves EVERY TLS upstream of the BFF (usersrv, tripmap, ...): `grpc.ca_file` is a single file and
+  # the BFF trusts exactly the roots in it. Never replace an existing `ca_file` with a CA that signs only flight's
+  # certificate: every existing TLS upstream would stop being trusted.
+  #   Preferred: have the CA you already trust issue flight's certificate, and DO NOT change `ca_file` at all (leave
+  #              this line out, and drop the BFF's extra mount in compose.preview.example.yaml).
+  #   Otherwise: build a bundle that keeps every existing root and adds flight's CA, point `ca_file` at it, and check
+  #              at least one existing TLS upstream (and /readyz) after the restart:
+  #                cat existing-ca.pem flight-ca.pem > secrets/ca-bundle.pem
+  # If every existing upstream is h2c (as in config.bff.example.yaml) there is no `ca_file` yet and this file simply
+  # holds flight's CA. A bundle is a new file: the old CA file stays where it is, which is also the rollback.
+  ca_file: /secrets/ca-bundle.pem
+  services:
+    flight:
+      address: flight:18093
+      transport: tls
+      # Must be a name on flight's certificate.
+      server_name: flight
+
+# The exact browser origin of the preview page, added to the list you already have (an origin, no path, no
+# wildcard). Every other origin, including a sibling sub-domain or another port of this one, still gets no
+# Access-Control-Allow-Origin. The airport methods need no Cookie, session, CSRF token or OzID account.
+cors_allowed_origins:
+  - https://flight.example.com

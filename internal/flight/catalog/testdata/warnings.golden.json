@@ -10,7 +10,7 @@
     "version": null,
     "snapshot_date": null,
     "retrieved_at": null,
-    "input_sha256": "f095b1ba1e9c0253da7446828d3d52babb41014f4fe7d82ae825dcc0504f1837"
+    "input_sha256": "dbb056532b18ef4a281648d316daf6265b800dbebaefcfc3c3e418f3c511e813"
   },
   "timezone_source": {
     "name": "IANA Time Zone Database",
@@ -19,20 +19,20 @@
     "note": "Zones are assigned per airport from a reviewed table and checked against zone1970.tab; they are never derived from a UTC offset or the country alone."
   },
   "requested_iata_codes": [
-    "NRT",
+    "CDG",
     "SIN",
     "TPE"
   ],
   "airports": [
     {
-      "source_id": "26535",
-      "iata_code": "NRT",
-      "icao_code": "RJAA",
-      "name": "Narita International Airport",
-      "service_city": "Tokyo",
-      "country_code": "JP",
-      "latitude_deg": 35.7647,
-      "longitude_deg": 140.386,
+      "source_id": "1613",
+      "iata_code": "CDG",
+      "icao_code": "LFPG",
+      "name": "Paris Charles de Gaulle Airport",
+      "service_city": "Paris",
+      "country_code": "FR",
+      "latitude_deg": 49.012798,
+      "longitude_deg": 2.55,
       "timezone": "unknown"
     },
     {
@@ -62,11 +62,11 @@
     {
       "severity": "warning",
       "code": "unknown_timezone",
-      "iata_code": "NRT",
+      "iata_code": "CDG",
       "source_ids": [
-        "26535"
+        "1613"
       ],
-      "message": "timezone is unknown: no reviewed IANA mapping for NRT"
+      "message": "timezone is unknown: no reviewed IANA mapping for CDG"
     },
     {
       "severity": "warning",

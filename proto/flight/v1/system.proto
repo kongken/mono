@@ -17,7 +17,7 @@ message GetStatusRequest {}
 
 message GetStatusResponse {
   bool ready = 1;
-  // airport_catalog.
+  // airport_catalog, plus airline_catalog when an airline catalog is configured.
   repeated DependencyStatus dependencies = 2;
 }
 

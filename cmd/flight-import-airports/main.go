@@ -19,9 +19,9 @@ import (
 )
 
 // defaultAirports is the pilot list used when no airports are selected: Hong
-// Kong, Shenzhen and Guangzhou plus a few destinations. Membership says nothing
-// about whether any route to or from these airports exists.
-var defaultAirports = []string{"HKG", "SZX", "CAN", "SIN", "BKK", "TPE"}
+// Kong, Shenzhen and Guangzhou plus a few destinations (the "pilot" preset).
+// Membership says nothing about whether any route to or from these airports exists.
+var defaultAirports, _ = catalog.PresetAirports(catalog.PresetPilot)
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
@@ -34,6 +34,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	input := fs.String("input", "", "path of the local OurAirports airports.csv (required)")
 	output := fs.String("output", "", "path of the JSON file to write (default: standard output)")
+	preset := fs.String("preset", "", "named airport range: "+strings.Join(catalog.PresetNames(), " or ")+"; combined with -airports and -airports-file (default range: pilot, only when none of the three is given)")
 	airports := fs.String("airports", "", "comma-separated IATA codes to import (default: "+strings.Join(defaultAirports, ",")+")")
 	airportsFile := fs.String("airports-file", "", "file with one IATA code per line; blank lines and # comments are ignored; combined with -airports")
 	version := fs.String("source-version", "", "upstream release identifier of the snapshot, only if there is evidence of one")
@@ -55,6 +56,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 
 	var codes []string
+	if *preset != "" {
+		presetCodes, ok := catalog.PresetAirports(*preset)
+		if !ok {
+			fmt.Fprintf(stderr, "unknown -preset %q (known: %s)\n", *preset, strings.Join(catalog.PresetNames(), ", "))
+			return 2
+		}
+		codes = append(codes, presetCodes...)
+	}
 	if *airports != "" {
 		codes = append(codes, strings.Split(*airports, ",")...)
 	}
@@ -66,7 +75,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		codes = append(codes, fromFile...)
 	}
-	if *airports == "" && *airportsFile == "" {
+	if *preset == "" && *airports == "" && *airportsFile == "" {
 		codes = defaultAirports
 	}
 

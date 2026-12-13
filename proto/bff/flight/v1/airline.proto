@@ -1,0 +1,124 @@
+syntax = "proto3";
+
+package bff.flight.v1;
+
+import "platform/v1/options.proto";
+
+option go_package = "github.com/kongken/mono/pkg/proto/bff/flight/v1;bffflightv1";
+
+// AirlineService exposes anonymous, read-only pilot airline catalog queries to
+// browsers through the BFF. It has no flight data or per-user data and says
+// nothing about current flights, route coverage or actual operating carriers. The
+// shapes mirror flight.v1, but are a separate browser contract mapped by the BFF.
+// When flight has no airline catalog configured, calls are FAILED_PRECONDITION.
+service AirlineService {
+  // GetAirline returns one airline by exact IATA (two characters) or ICAO (three
+  // letters) designator, matched case-insensitively. An airline that is not in
+  // the loaded catalog is NOT_FOUND.
+  rpc GetAirline(GetAirlineRequest) returns (GetAirlineResponse) {
+    option (platform.v1.anonymous) = true;
+  }
+
+  // ListAirlines searches the loaded catalog by airline name or by exact IATA or
+  // ICAO designator, or lists it when the query is empty. Results are ordered by
+  // IATA designator (airlines without one last) and capped.
+  rpc ListAirlines(ListAirlinesRequest) returns (ListAirlinesResponse) {
+    option (platform.v1.anonymous) = true;
+  }
+}
+
+message GetAirlineRequest {
+  // Exactly one code must be set.
+  oneof code {
+    // Two letters or digits (at least one letter), for example CX.
+    string iata_code = 1;
+    // Three letters, for example CPA.
+    string icao_code = 2;
+  }
+}
+
+message GetAirlineResponse {
+  Airline airline = 1;
+  AirlineCatalogInfo catalog = 2;
+}
+
+message ListAirlinesRequest {
+  // Case-insensitive text matched as a plain substring of the airline name
+  // (white space collapsed, no accent folding), or compared for equality with the
+  // IATA or ICAO designator. Empty lists the catalog. At most 100 characters.
+  string query = 1;
+  // Maximum airlines returned: 0 means the default (50), larger values are
+  // lowered to the maximum (100). Negative is INVALID_ARGUMENT.
+  int32 limit = 2;
+}
+
+message ListAirlinesResponse {
+  // Ordered by IATA designator, at most the effective limit.
+  repeated Airline airlines = 1;
+  // Number of airlines that matched, before the limit was applied.
+  int32 total_matches = 2;
+  // True when total_matches exceeds the number returned.
+  bool truncated = 3;
+  AirlineCatalogInfo catalog = 4;
+}
+
+// Airline is one seed entry as validated. Name and designators are leads taken
+// from Wikidata (CC0); operating model, group and hubs only carry values the
+// seed backs with an official source. Unknown stays unknown.
+message Airline {
+  // Wikidata entity id, for example Q32141.
+  string wikidata_id = 1;
+  // The Wikidata label.
+  string name = 2;
+  // Absent when Wikidata gives none; never invented.
+  optional string iata_code = 3;
+  optional string icao_code = 4;
+  // Date (YYYY-MM-DD) the Wikidata values were checked.
+  string wikidata_reviewed_at = 5;
+  // Why the airline is in the sample, with its citation.
+  Claim pilot_basis = 6;
+  // "LCC", "FSC", "Hybrid", "Other" or "Unknown". Unknown carries no evidence.
+  Claim operating_model = 7;
+  // Unset when the group is unknown.
+  optional Claim group = 8;
+  // Empty when the hubs are unknown; each hub has its own citation.
+  repeated Claim hubs = 9;
+}
+
+// Claim is a value with the official source it rests on. Evidence is unset
+// exactly when the value is "Unknown".
+message Claim {
+  string value = 1;
+  optional Evidence evidence = 2;
+}
+
+// Evidence cites a source page. as_of is only set when the source states the
+// date its statement applies to; it is never filled with the review date.
+message Evidence {
+  // airline_official, group_disclosure, regulator or airport_official.
+  string kind = 1;
+  string source_url = 2;
+  optional string as_of = 3;
+  // Date (YYYY-MM-DD) a person checked the page.
+  string reviewed_at = 4;
+}
+
+// AirlineCatalogInfo describes the seed the answer came from.
+message AirlineCatalogInfo {
+  int32 schema_version = 1;
+  string source_name = 2;
+  string source_url = 3;
+  string license = 4;
+  string license_url = 5;
+  string iata_property = 6;
+  string icao_property = 7;
+  // "explicit" (a named, checked sample) or "undetermined" (no airlines).
+  string scope_status = 8;
+  // What the sample is, and what it does not represent.
+  string scope_basis = 9;
+  string scope_reviewed_at = 10;
+  // SHA-256 (hex) of the exact seed file bytes.
+  string input_sha256 = 11;
+  // Number of airlines loaded.
+  int32 airline_count = 12;
+}

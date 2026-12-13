@@ -31,37 +31,53 @@ type Limiter interface {
 	Allow(context.Context, string, int64, time.Duration) (bool, error)
 }
 
-type Handler struct {
-	client  flightv1.AirportServiceClient
+// guard bounds the anonymous catalog queries of one BFF instance: a fixed number
+// of concurrent calls, shared by the airport and airline services, and (with
+// Redis configured) a per-client-IP budget per service.
+type guard struct {
 	limiter Limiter
 	slots   chan struct{}
 }
 
-func New(client flightv1.AirportServiceClient, limiter Limiter) *Handler {
-	return &Handler{client: client, limiter: limiter, slots: make(chan struct{}, MaxConcurrent)}
+func newGuard(limiter Limiter) *guard {
+	return &guard{limiter: limiter, slots: make(chan struct{}, MaxConcurrent)}
 }
 
 // acquire bounds concurrent work even in a BFF without session stores. When
-// Redis is configured, both methods also share the existing per-IP limiter.
-func (h *Handler) acquire(ctx context.Context) (func(), error) {
+// Redis is configured, the methods of one service also share the existing per-IP
+// limiter under rateKey.
+func (g *guard) acquire(ctx context.Context, rateKey, overloaded string) (func(), error) {
 	select {
-	case h.slots <- struct{}{}:
+	case g.slots <- struct{}{}:
 	default:
-		return nil, connect.NewError(connect.CodeResourceExhausted, errors.New("too many airport queries"))
+		return nil, connect.NewError(connect.CodeResourceExhausted, errors.New(overloaded))
 	}
-	release := func() { <-h.slots }
-	if h.limiter != nil {
-		allowed, err := h.limiter.Allow(ctx, "flight:airports:"+rpcauth.CallFrom(ctx).ClientIP, RatePerMinute, time.Minute)
+	release := func() { <-g.slots }
+	if g.limiter != nil {
+		allowed, err := g.limiter.Allow(ctx, rateKey+rpcauth.CallFrom(ctx).ClientIP, RatePerMinute, time.Minute)
 		if err != nil {
 			release()
 			return nil, connect.NewError(connect.CodeUnavailable, errors.New("service unavailable"))
 		}
 		if !allowed {
 			release()
-			return nil, connect.NewError(connect.CodeResourceExhausted, errors.New("too many airport queries"))
+			return nil, connect.NewError(connect.CodeResourceExhausted, errors.New(overloaded))
 		}
 	}
 	return release, nil
+}
+
+type Handler struct {
+	client flightv1.AirportServiceClient
+	guard  *guard
+}
+
+func New(client flightv1.AirportServiceClient, limiter Limiter) *Handler {
+	return &Handler{client: client, guard: newGuard(limiter)}
+}
+
+func (h *Handler) acquire(ctx context.Context) (func(), error) {
+	return h.guard.acquire(ctx, "flight:airports:", "too many airport queries")
 }
 
 func (h *Handler) GetAirport(ctx context.Context, req *connect.Request[bffflightv1.GetAirportRequest]) (*connect.Response[bffflightv1.GetAirportResponse], error) {
@@ -124,8 +140,13 @@ func mapCatalog(c *flightv1.CatalogInfo) *bffflightv1.CatalogInfo {
 	}
 }
 
+// MountRPC mounts the anonymous airport service and the optional-content airline
+// service on the same guard: one concurrency bound for both.
 func MountRPC(mux *http.ServeMux, conn *grpc.ClientConn, limiter Limiter, opts []connect.HandlerOption) {
 	opts = append(opts[:len(opts):len(opts)], connect.WithReadMaxBytes(ReadMaxBytes), connect.WithSendMaxBytes(SendMaxBytes))
-	route, handler := bffflightv1connect.NewAirportServiceHandler(New(flightv1.NewAirportServiceClient(conn), limiter), opts...)
+	g := newGuard(limiter)
+	route, handler := bffflightv1connect.NewAirportServiceHandler(&Handler{client: flightv1.NewAirportServiceClient(conn), guard: g}, opts...)
+	mux.Handle(route, ingress.ConnectOnly(handler))
+	route, handler = bffflightv1connect.NewAirlineServiceHandler(&AirlineHandler{client: flightv1.NewAirlineServiceClient(conn), guard: g}, opts...)
 	mux.Handle(route, ingress.ConnectOnly(handler))
 }

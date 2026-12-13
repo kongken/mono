@@ -12,6 +12,12 @@ catalog:
   # Validated at startup; a missing or invalid file stops the start (the service never reports ready).
   path: ./airports.pilot.json
 
+# Optional. Leave it out and flight serves airports only: the airline methods answer FAILED_PRECONDITION
+# ("airline catalog is not configured") and readiness does not change. When set, the seed is validated at startup with
+# the same rules as cmd/flight-check-airlines; a missing or invalid file stops the start (docs/flight/airline-catalog.md).
+# airlines:
+#   path: ./internal/flight/airlines/seed/airlines.pilot.json
+
 grpc:
   listen: 127.0.0.1:18093
   transport: h2c
