@@ -1,10 +1,8 @@
-import { MagnifyingGlass } from "@phosphor-icons/react";
-import { useState, type FormEvent } from "react";
-import { Button } from "@kongken/ui/button";
-import { Input } from "@kongken/ui/input";
+import { useState } from "react";
 import { MAX_QUERY_LENGTH, normalizeQuery } from "@/lib/search";
 import type { AirportQuery } from "@/lib/query";
 import { AirportResults } from "./AirportResults";
+import { SearchCard } from "./SearchCard";
 
 /** The search box and its answer. The box keeps what was typed; the address keeps what was searched. */
 export function SearchPage({ query, q, search, open }: { query: AirportQuery; q: string; search: (text: string) => void; open: (iata: string, replace: boolean) => void }) {
@@ -15,34 +13,20 @@ export function SearchPage({ query, q, search, open }: { query: AirportQuery; q:
     setLastQ(q);
     setText(q);
   }
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    search(normalizeQuery(text));
-  };
   return (
     <div>
-      <form onSubmit={submit} role="search" className="flex gap-2">
-        <div className="relative min-w-0 flex-1">
-          <MagnifyingGlass className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <Input
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            maxLength={MAX_QUERY_LENGTH}
-            className="h-11 pl-9"
-            placeholder="代码、机场名称或城市，例如 HKG、VHHH、Hong Kong"
-            aria-label="搜索机场"
-            enterKeyHint="search"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-          />
-        </div>
-        <Button type="submit" className="h-11 px-5">
-          查找
-        </Button>
-      </form>
-      <p className="mt-2 text-xs text-muted-foreground">支持 IATA（如 HKG）与 ICAO（如 VHHH）代码，以及英文的机场名称或服务城市。只收录少量试点机场。</p>
-      <div className="mt-5">
+      <SearchCard
+        title="查找机场"
+        description="按代码、名称或城市查找试点机场"
+        label="搜索机场"
+        placeholder="代码、机场名称或城市，例如 HKG、VHHH、Hong Kong"
+        hint="支持 IATA（如 HKG）与 ICAO（如 VHHH）代码，以及英文的机场名称或服务城市。只收录少量试点机场。"
+        text={text}
+        setText={setText}
+        maxLength={MAX_QUERY_LENGTH}
+        onSubmit={() => search(normalizeQuery(text))}
+      />
+      <div className="mt-6">
         <AirportResults query={query} q={q} open={open} onClear={() => search("")} />
       </div>
     </div>

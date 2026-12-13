@@ -1,6 +1,5 @@
 import { ArrowLeft, ArrowSquareOut, Airplane } from "@phosphor-icons/react";
 import { useEffect } from "react";
-import { Button } from "@kongken/ui/button";
 import { countryName, dateOrUnknown, formatLatitude, formatLongitude } from "@/lib/format";
 import { isUsableZone } from "@/lib/local-time";
 import { officialDeparturesFor } from "@/lib/official-links";
@@ -8,7 +7,7 @@ import { failureOf, type AirportQuery } from "@/lib/query";
 import { classifyCode, normalizeQuery } from "@/lib/search";
 import { useAsync } from "@/lib/useAsync";
 import type { AirportAnswer, CatalogInfo } from "@/lib/airport";
-import { Chip, Fact, Loading, NoMatch, Unavailable } from "./parts";
+import { Chip, Disc, Fact, LINK_CLASS, Loading, NoMatch, QuietButton, SecondaryButton, Unavailable } from "./parts";
 import { LocalClock } from "./LocalClock";
 
 /**
@@ -29,9 +28,9 @@ export function AirportPage({ query, code, back, canonical }: { query: AirportQu
 
   return (
     <div>
-      <Button variant="ghost" size="sm" className="-ml-2 mb-3" onClick={back}>
+      <QuietButton className="-ml-3 mb-3" onClick={back}>
         <ArrowLeft aria-hidden /> 返回搜索
-      </Button>
+      </QuietButton>
       <Body />
     </div>
   );
@@ -53,19 +52,21 @@ function Detail({ answer }: { answer: AirportAnswer }) {
   const zoneKnown = isUsableZone(airport.timezone);
   const link = officialDeparturesFor(airport.iataCode);
   return (
-    <article className="rounded-lg border border-border bg-card p-5 shadow-sm sm:p-6" data-testid="airport-detail" data-iata={airport.iataCode}>
+    <article className="pm-paper p-5 sm:p-6" data-testid="airport-detail" data-iata={airport.iataCode}>
       <header>
         <div className="flex flex-wrap items-center gap-2">
-          <Airplane className="size-5 text-primary" weight="fill" aria-hidden />
+          <Disc>
+            <Airplane className="size-5" weight="fill" aria-hidden />
+          </Disc>
           <Chip label="IATA 代码">{airport.iataCode}</Chip>
           <Chip label="ICAO 代码">{airport.icaoCode}</Chip>
         </div>
-        <h1 className="mt-3 text-xl font-semibold break-words sm:text-2xl" data-testid="airport-name">
+        <h1 className="mt-4 text-title font-semibold break-words text-pm-slate" data-testid="airport-name">
           {airport.name}
         </h1>
       </header>
 
-      <dl className="mt-4 divide-y divide-border">
+      <dl className="mt-4 divide-y divide-pm-hairline">
         <Fact label="服务城市" unknown={!airport.serviceCity} testId="fact-city">
           {airport.serviceCity || "未提供"}
         </Fact>
@@ -80,8 +81,8 @@ function Detail({ answer }: { answer: AirportAnswer }) {
         <Fact label="时区" unknown={!zoneKnown} testId="fact-timezone">
           {zoneKnown ? (
             <>
-              <span className="font-mono">{airport.timezone}</span>
-              <span className="block text-muted-foreground">{timezoneSource(catalog)}</span>
+              <span className="font-mono text-code">{airport.timezone}</span>
+              <span className="block text-meta text-pm-secondary">{timezoneSource(catalog)}</span>
             </>
           ) : (
             "未知。目录没有核对到这个机场的时区，不按国家或坐标推断。"
@@ -95,24 +96,21 @@ function Detail({ answer }: { answer: AirportAnswer }) {
       <Source catalog={catalog} />
 
       <section className="mt-6" aria-label="官方出港板">
-        <h2 className="text-sm font-medium">官方出港板</h2>
+        <h2 className="text-section font-medium text-pm-secondary">官方出港板</h2>
         {link ? (
           <div data-testid="official-link">
-            <a
-              href={link.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-md border border-border px-4 py-2 text-sm font-medium text-primary hover:bg-accent"
-            >
-              {link.label}
-              <ArrowSquareOut className="size-4" aria-hidden />
-            </a>
-            <p className="mt-2 text-xs text-muted-foreground">
+            <SecondaryButton asChild className="mt-3 h-auto min-h-(--pm-button-height) max-w-full py-2 text-center whitespace-normal no-underline">
+              <a href={link.url} target="_blank" rel="noopener noreferrer">
+                {link.label}
+                <ArrowSquareOut className="size-4" aria-hidden />
+              </a>
+            </SecondaryButton>
+            <p className="mt-3 text-meta text-pm-secondary">
               打开 {link.operator} 的官方网站（新窗口）。本站只提供入口，不抓取、不嵌入官网，也不显示实时航班；链接最近一次人工核对于 {link.checkedOn}。
             </p>
           </div>
         ) : (
-          <p className="mt-2 text-sm text-muted-foreground" data-testid="no-official-link">
+          <p className="mt-2 text-body text-pm-secondary" data-testid="no-official-link">
             这个机场还没有人工核对过的官方出港板链接，所以不显示。
           </p>
         )}
@@ -132,20 +130,20 @@ function Source({ catalog }: { catalog: CatalogInfo }) {
   const hasSource = catalog.sourceName !== "";
   const safeUrl = /^https:\/\//.test(catalog.sourceUrl) ? catalog.sourceUrl : "";
   return (
-    <section className="mt-6 rounded-md bg-muted/60 p-4" aria-label="资料来源" data-testid="source">
-      <h2 className="text-sm font-medium">资料来源</h2>
-      <dl className="mt-1 divide-y divide-border">
+    <section className="pm-inset mt-6" aria-label="资料来源" data-testid="source">
+      <h2 className="text-section font-medium text-pm-secondary">资料来源</h2>
+      <dl className="mt-1 divide-y divide-pm-hairline">
         <Fact label="来源" unknown={!hasSource} testId="source-name">
           {hasSource ? (
             <>
               {safeUrl ? (
-                <a href={safeUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-4">
+                <a href={safeUrl} target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>
                   {catalog.sourceName}
                 </a>
               ) : (
                 catalog.sourceName
               )}
-              {catalog.license ? <span className="block text-muted-foreground">许可：{catalog.license}</span> : null}
+              {catalog.license ? <span className="block text-meta text-pm-secondary">许可：{catalog.license}</span> : null}
             </>
           ) : (
             "未提供。这条资料没有可核对的来源，请不要当作已核对的数据。"
@@ -153,14 +151,14 @@ function Source({ catalog }: { catalog: CatalogInfo }) {
         </Fact>
         <Fact label="资料日期" unknown={!catalog.snapshotDate} testId="source-snapshot">
           <span className="num">{dateOrUnknown(catalog.snapshotDate)}</span>
-          {catalog.snapshotDate ? <span className="block text-muted-foreground">上游资料对应的日期</span> : null}
+          {catalog.snapshotDate ? <span className="block text-meta text-pm-secondary">上游资料对应的日期</span> : null}
         </Fact>
         <Fact label="版本" unknown={!catalog.sourceVersion} testId="source-version">
           {catalog.sourceVersion ?? "未提供"}
         </Fact>
         <Fact label="下载日期" unknown={!catalog.retrievedAt} testId="source-retrieved">
           <span className="num">{dateOrUnknown(catalog.retrievedAt)}</span>
-          {catalog.retrievedAt ? <span className="block text-muted-foreground">文件下载的日期，不是机场资料的生效日期</span> : null}
+          {catalog.retrievedAt ? <span className="block text-meta text-pm-secondary">文件下载的日期，不是机场资料的生效日期</span> : null}
         </Fact>
       </dl>
     </section>

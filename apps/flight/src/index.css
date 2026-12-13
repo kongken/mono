@@ -1,9 +1,47 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./styles/tokens.css";
 @source "../../../packages/ui/src";
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Tailwind theme: only maps the Pigment Mist tokens (styles/tokens.css) to utility names. No value is written
+ * here; to change the look, change a token.
+ */
 @theme inline {
+  /* Pigment Mist colours: bg-pm-surface, text-pm-slate, border-pm-hairline, ... */
+  --color-pm-canvas: var(--pm-canvas);
+  --color-pm-surface: var(--pm-surface);
+  --color-pm-tonal: var(--pm-tonal);
+  --color-pm-tonal-deep: var(--pm-tonal-deep);
+  --color-pm-outline: var(--pm-outline);
+  --color-pm-hairline: var(--pm-hairline);
+  --color-pm-slate: var(--pm-slate);
+  --color-pm-slate-deep: var(--pm-slate-deep);
+  --color-pm-ink: var(--pm-ink);
+  --color-pm-secondary: var(--pm-secondary);
+  --color-pm-tertiary: var(--pm-tertiary);
+  --color-pm-on-slate: var(--pm-on-slate);
+  --color-pm-snackbar: var(--pm-snackbar);
+  --color-pm-snackbar-action: var(--pm-snackbar-action);
+  --color-pm-accent: var(--pm-accent);
+  --color-pm-caution-surface: var(--pm-caution-surface);
+  --color-pm-caution-border: var(--pm-caution-border);
+  --color-pm-caution-ink: var(--pm-caution-ink);
+  --color-pm-danger: var(--pm-danger);
+  --color-pm-danger-surface: var(--pm-danger-surface);
+  --color-pm-danger-border: var(--pm-danger-border);
+  --color-pm-value-1: var(--pm-value-1);
+  --color-pm-value-2: var(--pm-value-2);
+  --color-pm-value-3: var(--pm-value-3);
+  --color-pm-value-4: var(--pm-value-4);
+  --color-pm-value-5: var(--pm-value-5);
+  --color-pm-value-6: var(--pm-value-6);
+  --color-pm-value-7: var(--pm-value-7);
+  --color-pm-value-8: var(--pm-value-8);
+  --color-pm-value-9: var(--pm-value-9);
+
+  /* The semantic names the shared shadcn components (packages/ui) read, pointed at the same tokens. */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -20,40 +58,113 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --radius-sm: calc(var(--radius) - 2px);
-  --radius-md: calc(var(--radius) - 1px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+
+  --font-sans: var(--pm-font-sans);
+  --font-mono: var(--pm-font-mono);
+
+  --text-display: var(--pm-fs-display);
+  --text-display--line-height: var(--pm-lh-display);
+  --text-display--letter-spacing: var(--pm-ls-display);
+  --text-title: var(--pm-fs-title);
+  --text-title--line-height: var(--pm-lh-title);
+  --text-card-title: var(--pm-fs-card-title);
+  --text-card-title--line-height: var(--pm-lh-card-title);
+  --text-figure: var(--pm-fs-figure);
+  --text-figure--line-height: var(--pm-lh-figure);
+  --text-section: var(--pm-fs-section);
+  --text-section--line-height: var(--pm-lh-section);
+  --text-card-head: var(--pm-fs-card-head);
+  --text-card-head--line-height: var(--pm-lh-card-head);
+  --text-body: var(--pm-fs-body);
+  --text-body--line-height: var(--pm-lh-body);
+  --text-meta: var(--pm-fs-meta);
+  --text-meta--line-height: var(--pm-lh-meta);
+  --text-button: var(--pm-fs-button);
+  --text-button--line-height: var(--pm-lh-button);
+  --text-chip: var(--pm-fs-chip);
+  --text-chip--line-height: var(--pm-lh-chip);
+  --text-code: var(--pm-fs-code);
+  --text-code--line-height: var(--pm-lh-code);
+  --text-tab: var(--pm-fs-tab);
+  --text-tab--line-height: var(--pm-lh-tab);
+
+  --radius-swatch: var(--pm-radius-swatch);
+  --radius-chip: var(--pm-radius-chip);
+  --radius-thumb: var(--pm-radius-thumb);
+  --radius-segment: var(--pm-radius-segment);
+  --radius-segment-item: var(--pm-radius-segment-item);
+  --radius-button: var(--pm-radius-button);
+  --radius-tile: var(--pm-radius-tile);
+  --radius-card: var(--pm-radius-card);
+
+  --shadow-snackbar: var(--pm-shadow-snackbar);
 }
 
 :root {
-  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  font-family: var(--pm-font-sans);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  --radius: 0.5rem;
-  --background: #f4f8fb;
-  --foreground: #12202b;
-  --card: #ffffff;
-  --card-foreground: #12202b;
-  --primary: #0f5f8a;
-  --primary-foreground: #ffffff;
-  --secondary: #d8ecf7;
-  --secondary-foreground: #0b4668;
-  --muted: #e8eff4;
-  --muted-foreground: #4a5c69;
-  --accent: #e1eef6;
-  --accent-foreground: #0b3b57;
-  --destructive: #b3261e;
-  --border: #d3dde5;
-  --input: #b7c5d0;
-  --ring: #0f5f8a;
+
+  /* shadcn semantic names -> Pigment Mist tokens (the shared Button and Input read these). */
+  --radius: var(--pm-radius-button);
+  --background: var(--pm-canvas);
+  --foreground: var(--pm-ink);
+  --card: var(--pm-surface);
+  --card-foreground: var(--pm-ink);
+  --primary: var(--pm-slate);
+  --primary-foreground: var(--pm-on-slate);
+  --secondary: var(--pm-tonal);
+  --secondary-foreground: var(--pm-slate);
+  --muted: var(--pm-tonal);
+  --muted-foreground: var(--pm-secondary);
+  --accent: var(--pm-tonal-deep);
+  --accent-foreground: var(--pm-slate-deep);
+  --destructive: var(--pm-danger);
+  --border: var(--pm-hairline);
+  --input: var(--pm-outline);
+  --ring: var(--pm-slate);
 }
 
 @layer base {
   * { box-sizing: border-box; }
-  body { margin: 0; min-width: 320px; background: var(--background); color: var(--foreground); }
+  body {
+    margin: 0;
+    min-width: 320px;
+    background: var(--pm-canvas);
+    color: var(--pm-ink);
+    font-size: var(--pm-fs-body);
+    line-height: var(--pm-lh-body);
+  }
   a { color: inherit; }
+  ::selection { background: var(--pm-tonal-deep); color: var(--pm-slate-deep); }
+  :focus-visible { outline: 3px solid var(--pm-focus-ring); outline-offset: 2px; }
+}
+
+/*
+ * Two surface tiers (DESIGN.md section 1). The tonal card marks the one thing to tap or fill in, once per screen;
+ * the paper card holds what you read. Neither carries a shadow.
+ */
+@layer components {
+  .pm-paper {
+    background: var(--pm-surface);
+    border: var(--pm-border-width) solid var(--pm-hairline);
+    border-radius: var(--pm-radius-card);
+    padding: var(--pm-card-padding);
+  }
+  .pm-tonal {
+    background: var(--pm-tonal);
+    border: var(--pm-border-width) solid var(--pm-outline);
+    border-radius: var(--pm-radius-card);
+    padding: var(--pm-card-padding);
+  }
+  .pm-inset {
+    background: var(--pm-canvas);
+    border: var(--pm-border-width) solid var(--pm-hairline);
+    border-radius: var(--pm-radius-tile);
+    padding: var(--pm-card-padding);
+  }
+  .pm-pressable:active { opacity: var(--pm-pressed-opacity); }
 }
 
 @layer utilities {
