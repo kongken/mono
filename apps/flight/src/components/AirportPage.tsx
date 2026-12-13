@@ -9,6 +9,7 @@ import { useAsync } from "@/lib/useAsync";
 import type { AirportAnswer, CatalogInfo } from "@/lib/airport";
 import { Chip, Disc, Fact, LINK_CLASS, Loading, NoMatch, QuietButton, SecondaryButton, Unavailable } from "./parts";
 import { LocalClock } from "./LocalClock";
+import { AirportMapSlot } from "./map/AirportMapSlot";
 
 /**
  * One airport. The code in the address may be IATA or ICAO: HKG and VHHH reach the same record, and the address
@@ -92,6 +93,8 @@ function Detail({ answer }: { answer: AirportAnswer }) {
           {zoneKnown ? <LocalClock zone={airport.timezone} /> : "未知"}
         </Fact>
       </dl>
+
+      <AirportMapSlot key={airport.iataCode} airport={airport} />
 
       <Source catalog={catalog} />
 

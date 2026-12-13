@@ -1,0 +1,23 @@
+{
+  "name": "@kongken/map-core",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "地图应用可复用的纯 TypeScript 辅助：矢量底图样式地址解析与校验、OpenFreeMap / OpenMapTiles / OpenStreetMap 署名常量、WebGL2 检测、样式与瓦片错误分类、慢加载判定、Haversine 直线距离。没有 React，也没有 maplibre-gl 运行时依赖。",
+  "scripts": {
+    "test": "node --test --experimental-strip-types src/*.test.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./attribution": "./src/attribution.ts",
+    "./distance": "./src/distance.ts",
+    "./errors": "./src/errors.ts",
+    "./style-url": "./src/style-url.ts",
+    "./webgl": "./src/webgl.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "typescript": "~6.0.2"
+  }
+}

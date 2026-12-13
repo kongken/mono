@@ -104,6 +104,7 @@
   --pm-chip-height: 32px;
   --pm-tap-height: 44px;
   --pm-content-width: 48rem;
+  --pm-map-height: 320px; /* the optional airport map (components/map): an artwork frame, clipped at the card radius */
 
   /* Radii */
   --pm-radius-swatch: 3px;
