@@ -346,14 +346,40 @@ a:focus-visible {
   color: #1a56a0;
 }
 
+/*
+ * The picked point. MapLibre places a marker by setting the transform of its element, so the drop is drawn by
+ * pseudo-elements, which are free to rotate. The marker is anchored at the bottom centre of this box, and
+ * that is where the tip of the drop is: the point named by the coordinates.
+ */
 .pin {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 26px;
+}
+
+.pin::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
   background: var(--accent, #b4412f);
   border: 3px solid #fff6dc;
   border-radius: 50% 50% 50% 0;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
-  transform: rotate(-45deg) translate(0, -2px);
+  transform: rotate(-45deg);
+}
+
+.pin::after {
+  content: "";
+  position: absolute;
+  left: 9px;
+  top: 9px;
+  width: 6px;
+  height: 6px;
+  background: #fff6dc;
+  border-radius: 50%;
 }
 
 .me {
