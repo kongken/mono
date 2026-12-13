@@ -8,39 +8,22 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { parseStyleUrl } from "./lib/config.ts";
 import { buildGameStyle, GAME_BACKGROUND } from "./lib/gameStyle.ts";
 import { locationErrorMessage } from "./lib/geolocation.ts";
+import { readTheme, saveTheme, type Theme } from "./lib/theme.ts";
 import { classifyMapError } from "./lib/mapErrors.ts";
 import { formatLatLng, formatMapHash, MAX_ZOOM, MIN_ZOOM, sameView, viewFromHash, type MapView } from "./lib/mapHash.ts";
 import { webglAvailable } from "./lib/webgl.ts";
 
 setWorkerUrl(workerUrl);
 
-type Theme = "game" | "standard";
 type Problem = { text: string; retry: boolean };
 type Picked = { lat: number; lng: number };
 
-const THEME_KEY = "oz-maps-theme-v1";
 const STYLE = parseStyleUrl(import.meta.env.VITE_MAPS_STYLE_URL);
 /** Without a loaded style and a first vector tile after this long, the visitor is told the map is slow or down. */
 const LOAD_TIMEOUT_MS = 15000;
 /** Vector tiles that fail with none ever loaded before the visitor is told the tiles are unavailable. */
 const TILE_FAILURE_LIMIT = 3;
 const LOCATE_ZOOM = 12;
-
-function readTheme(): Theme {
-  try {
-    return localStorage.getItem(THEME_KEY) === "standard" ? "standard" : "game";
-  } catch {
-    return "game";
-  }
-}
-
-function saveTheme(theme: Theme) {
-  try {
-    localStorage.setItem(THEME_KEY, theme);
-  } catch {
-    // The choice just is not remembered.
-  }
-}
 
 /** The standard style's JSON, fetched once per address; a failed fetch is forgotten so a retry asks again. */
 let baseStyle: Promise<StyleSpecification> | null = null;
@@ -124,13 +107,13 @@ export function App() {
   const [loading, setLoading] = useState(false);
   const [picked, setPicked] = useState<Picked | null>(null);
   const [locating, setLocating] = useState(false);
-  const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null);
+  const [notice, setNotice] = useState<{ text: string; error: boolean; retry?: boolean } | null>(null);
   const [share, setShare] = useState<{ url: string; copied: boolean } | null>(null);
   const [copiedPoint, setCopiedPoint] = useState(false);
 
-  const say = useCallback((text: string, error = false) => {
+  const say = useCallback((text: string, error = false, retry = false) => {
     clearTimeout(noticeTimer.current);
-    setNotice({ text, error });
+    setNotice({ text, error, retry });
     if (!error) noticeTimer.current = setTimeout(() => setNotice(null), 6000);
   }, []);
 
@@ -289,7 +272,7 @@ export function App() {
       },
       (error) => {
         setLocating(false);
-        say(locationErrorMessage(error.code, window.isSecureContext), true);
+        say(locationErrorMessage(error.code, window.isSecureContext), true, window.isSecureContext);
       },
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
     );
@@ -339,8 +322,16 @@ export function App() {
               <Minus weight="bold" />
             </button>
           </div>
-          <button type="button" className="icon-button" aria-label="定位到我的位置" aria-busy={locating} disabled={locating} onClick={locate}>
-            <Crosshair weight="bold" />
+          <button
+            type="button"
+            className="locate-button"
+            aria-label={locating ? "当前位置：正在定位" : "当前位置：定位到我的位置"}
+            aria-busy={locating}
+            disabled={locating}
+            onClick={locate}
+          >
+            <Crosshair weight="bold" aria-hidden="true" />
+            <span>{locating ? "定位中…" : "当前位置"}</span>
           </button>
           <button type="button" className="icon-button" aria-label="分享当前视角" onClick={() => void openShare()}>
             <LinkSimple weight="bold" />
@@ -370,6 +361,11 @@ export function App() {
           <p className={notice.error ? "message warn" : "message"} role={notice.error ? "alert" : "status"}>
             <span className={notice.error ? "dot peach" : "dot lime"} aria-hidden="true" />
             <span className="message-text">{notice.text}</span>
+            {notice.retry && (
+              <button type="button" className="text-button" onClick={locate}>
+                重试
+              </button>
+            )}
             <button type="button" className="text-button" aria-label="关闭提示" onClick={() => setNotice(null)}>
               关闭
             </button>

@@ -54,17 +54,23 @@ test("the chrome wears Lime Runway: sage canvas, white capsules, a pine pill wit
   const toolbar = page.locator(".toolbar");
   expect(await style(toolbar, "background-color")).toBe(WHITE);
   expect(await style(toolbar, "border-radius")).toBe("9999px");
-  const selected = page.getByRole("button", { name: "游戏地图" });
+  // A visitor with no saved choice opens the standard map.
+  const selected = page.getByRole("button", { name: "标准地图" });
   expect(await style(selected, "background-color")).toBe(PINE);
   expect(await style(selected, "color")).toBe(LIME);
   expect(await style(selected, "border-radius")).toBe("9999px");
-  const locate = page.getByRole("button", { name: "定位到我的位置" });
-  expect(await style(locate, "background-color")).toBe(WHITE);
+  const share = page.getByRole("button", { name: "分享当前视角" });
+  expect(await style(share, "background-color")).toBe(WHITE);
+  expect(await style(share, "border-radius")).toBe("9999px");
+  // "Current position" is the labelled primary action: a pine capsule with a lime label.
+  const locate = page.getByRole("button", { name: /当前位置/ });
+  expect(await style(locate, "background-color")).toBe(PINE);
+  expect(await style(locate, "color")).toBe(LIME);
   expect(await style(locate, "border-radius")).toBe("9999px");
   // The chrome is the same in both map themes.
-  await page.getByRole("button", { name: "标准地图" }).click();
+  await page.getByRole("button", { name: "游戏地图" }).click();
   await ready(page);
-  expect(await style(page.getByRole("button", { name: "标准地图" }), "background-color")).toBe(PINE);
+  expect(await style(page.getByRole("button", { name: "游戏地图" }), "background-color")).toBe(PINE);
   expect(await style(toolbar, "background-color")).toBe(WHITE);
 });
 
@@ -139,8 +145,9 @@ test("text on every surface clears WCAG AA", async ({ page, context }) => {
   const picked = page.getByLabel("所选位置");
   const share = page.getByLabel("分享视角");
   const checks: [string, number][] = [
-    ["selected theme", await contrastOf(page.getByRole("button", { name: "游戏地图" }))],
-    ["other theme", await contrastOf(page.getByRole("button", { name: "标准地图" }))],
+    ["selected theme", await contrastOf(page.getByRole("button", { name: "标准地图" }))],
+    ["other theme", await contrastOf(page.getByRole("button", { name: "游戏地图" }))],
+    ["current position", await contrastOf(page.getByRole("button", { name: /当前位置/ }))],
     ["brand", await contrastOf(page.locator(".brand"), page.locator(".toolbar"))],
     ["coordinates", await contrastOf(page.getByTestId("picked-coords"), picked)],
     ["hint on pine", await contrastOf(picked.locator(".hint"), picked, pine)],
@@ -191,7 +198,7 @@ test("a failing style is one white card on the canvas, and the theme switch stay
   const card = alert.locator(".overlay-card");
   expect(await style(card, "background-color")).toBe(WHITE);
   expect(await style(card, "border-top-width")).toBe("0px");
-  await expect(page.getByRole("button", { name: "标准地图" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "游戏地图" })).toBeVisible();
   await expect(page.getByLabel("地图署名")).toBeVisible();
   // The overlay does not dim or cover the credits.
   expect(await page.getByLabel("地图署名").evaluate((element) => {

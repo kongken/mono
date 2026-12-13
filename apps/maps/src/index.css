@@ -163,7 +163,7 @@ a:focus-visible {
   right: calc(var(--margin) + env(safe-area-inset-right));
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-end;
   gap: 10px;
 }
 
@@ -192,6 +192,41 @@ a:focus-visible {
   border: 0.5px solid var(--hairline);
   border-radius: var(--radius-pill);
   box-shadow: var(--float);
+}
+
+/* "Current position": the one labelled control, a pine capsule with a lime label (icon and word, so it is easy to find and hit). */
+.locate-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 112px;
+  min-height: 48px;
+  padding: 0 14px;
+  color: var(--lime);
+  background: var(--pine);
+  border: 0;
+  border-radius: var(--radius-pill);
+  box-shadow: var(--float);
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.locate-button svg {
+  flex: none;
+  font-size: 22px;
+}
+
+.locate-button:active:not(:disabled) {
+  background: color-mix(in srgb, var(--pine), #000 8%);
+  transform: scale(0.97);
+}
+
+.locate-button:disabled {
+  opacity: 0.4;
+  cursor: progress;
 }
 
 .icon-button.bare {
@@ -303,7 +338,8 @@ a:focus-visible {
 .messages {
   top: calc(var(--margin) + 56px + 10px + env(safe-area-inset-top));
   left: calc(var(--margin) + env(safe-area-inset-left));
-  right: calc(var(--margin) + var(--circle) + 10px + env(safe-area-inset-right));
+  /* Leaves the column of map buttons on the right free (the "current position" button is the widest). */
+  right: calc(var(--margin) + 136px + env(safe-area-inset-right));
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -636,6 +672,7 @@ a:focus-visible {
   }
 
   .icon-button:active:not(:disabled),
+  .locate-button:active:not(:disabled),
   .segmented button:active,
   .primary-button:active,
   .text-button:active {
