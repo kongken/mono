@@ -207,3 +207,26 @@ func TestAWSSDKImportedOnlyByBlobstoreAndStorageInit(t *testing.T) {
 		}
 	}
 }
+
+// The flight catalog is released by the BFF (docs/flight/catalog-release.md): filesrv stores the
+// versions and the BFF relays one into flight over flight's own signed RPC. flight therefore never
+// holds a filesrv client or contract, nor any object-store code, and filesrv never holds flight's.
+func TestFlightAndFilesrvDoNotKnowEachOthersContracts(t *testing.T) {
+	root := moduleRoot(t)
+	forbidden := map[string][]string{
+		"cmd/flight":  {"github.com/kongken/mono/pkg/proto/filesrv", "github.com/kongken/mono/internal/platform/blobstore"},
+		"cmd/filesrv": {"github.com/kongken/mono/pkg/proto/flight"},
+	}
+	for cmd, prefixes := range forbidden {
+		if _, err := os.Stat(filepath.Join(root, cmd)); err != nil {
+			continue
+		}
+		for _, dep := range depsOf(t, "./"+cmd) {
+			for _, prefix := range prefixes {
+				if dep == prefix || strings.HasPrefix(dep, prefix+"/") {
+					t.Errorf("%s must not depend on %s (found %s)", cmd, prefix, dep)
+				}
+			}
+		}
+	}
+}

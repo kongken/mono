@@ -11,6 +11,13 @@ log:
 catalog:
   # Validated at startup; a missing or invalid file stops the start (the service never reports ready).
   path: ./airports.pilot.json
+  # static (default): the file above is the catalog and a restart is needed to change it.
+  # managed: the BFF release path loads catalogs over signed gRPC (docs/flight/catalog-release.md). The file is
+  # then the atomically replaced last-known-good snapshot; with none valid the service starts NOT READY
+  # (/readyz 503, airport RPCs UNAVAILABLE) until the first release.
+  # mode: managed
+  # max_bytes: 33554432     # managed only: bound of one snapshot (32 MiB)
+  # max_age: 0s             # managed only: refuse a stored snapshot older than this at start (0 = no limit)
 
 grpc:
   listen: 127.0.0.1:18093

@@ -9,6 +9,7 @@ import (
 	"github.com/kongken/mono/internal/bff/ent/accountdeletion"
 	"github.com/kongken/mono/internal/bff/ent/browsercontext"
 	"github.com/kongken/mono/internal/bff/ent/filereleaseoutbox"
+	"github.com/kongken/mono/internal/bff/ent/flightreleaseaudit"
 	"github.com/kongken/mono/internal/bff/ent/oauthbrowserstate"
 	"github.com/kongken/mono/internal/bff/ent/schema"
 	"github.com/kongken/mono/internal/bff/ent/session"
@@ -132,6 +133,52 @@ func init() {
 	filereleaseoutboxDescID := filereleaseoutboxFields[0].Descriptor()
 	// filereleaseoutbox.DefaultID holds the default value on creation for the id field.
 	filereleaseoutbox.DefaultID = filereleaseoutboxDescID.Default.(func() string)
+	flightreleaseauditFields := schema.FlightReleaseAudit{}.Fields()
+	_ = flightreleaseauditFields
+	// flightreleaseauditDescActor is the schema descriptor for actor field.
+	flightreleaseauditDescActor := flightreleaseauditFields[1].Descriptor()
+	// flightreleaseaudit.ActorValidator is a validator for the "actor" field. It is called by the builders before save.
+	flightreleaseaudit.ActorValidator = flightreleaseauditDescActor.Validators[0].(func(string) error)
+	// flightreleaseauditDescAction is the schema descriptor for action field.
+	flightreleaseauditDescAction := flightreleaseauditFields[2].Descriptor()
+	// flightreleaseaudit.ActionValidator is a validator for the "action" field. It is called by the builders before save.
+	flightreleaseaudit.ActionValidator = flightreleaseauditDescAction.Validators[0].(func(string) error)
+	// flightreleaseauditDescResult is the schema descriptor for result field.
+	flightreleaseauditDescResult := flightreleaseauditFields[3].Descriptor()
+	// flightreleaseaudit.ResultValidator is a validator for the "result" field. It is called by the builders before save.
+	flightreleaseaudit.ResultValidator = flightreleaseauditDescResult.Validators[0].(func(string) error)
+	// flightreleaseauditDescTargetVersionID is the schema descriptor for target_version_id field.
+	flightreleaseauditDescTargetVersionID := flightreleaseauditFields[4].Descriptor()
+	// flightreleaseaudit.DefaultTargetVersionID holds the default value on creation for the target_version_id field.
+	flightreleaseaudit.DefaultTargetVersionID = flightreleaseauditDescTargetVersionID.Default.(string)
+	// flightreleaseauditDescPreviousVersionID is the schema descriptor for previous_version_id field.
+	flightreleaseauditDescPreviousVersionID := flightreleaseauditFields[5].Descriptor()
+	// flightreleaseaudit.DefaultPreviousVersionID holds the default value on creation for the previous_version_id field.
+	flightreleaseaudit.DefaultPreviousVersionID = flightreleaseauditDescPreviousVersionID.Default.(string)
+	// flightreleaseauditDescSha256 is the schema descriptor for sha256 field.
+	flightreleaseauditDescSha256 := flightreleaseauditFields[6].Descriptor()
+	// flightreleaseaudit.DefaultSha256 holds the default value on creation for the sha256 field.
+	flightreleaseaudit.DefaultSha256 = flightreleaseauditDescSha256.Default.(string)
+	// flightreleaseauditDescErrorClass is the schema descriptor for error_class field.
+	flightreleaseauditDescErrorClass := flightreleaseauditFields[7].Descriptor()
+	// flightreleaseaudit.DefaultErrorClass holds the default value on creation for the error_class field.
+	flightreleaseaudit.DefaultErrorClass = flightreleaseauditDescErrorClass.Default.(string)
+	// flightreleaseauditDescClientIP is the schema descriptor for client_ip field.
+	flightreleaseauditDescClientIP := flightreleaseauditFields[8].Descriptor()
+	// flightreleaseaudit.DefaultClientIP holds the default value on creation for the client_ip field.
+	flightreleaseaudit.DefaultClientIP = flightreleaseauditDescClientIP.Default.(string)
+	// flightreleaseauditDescRequestID is the schema descriptor for request_id field.
+	flightreleaseauditDescRequestID := flightreleaseauditFields[9].Descriptor()
+	// flightreleaseaudit.DefaultRequestID holds the default value on creation for the request_id field.
+	flightreleaseaudit.DefaultRequestID = flightreleaseauditDescRequestID.Default.(string)
+	// flightreleaseauditDescCreatedAt is the schema descriptor for created_at field.
+	flightreleaseauditDescCreatedAt := flightreleaseauditFields[10].Descriptor()
+	// flightreleaseaudit.DefaultCreatedAt holds the default value on creation for the created_at field.
+	flightreleaseaudit.DefaultCreatedAt = flightreleaseauditDescCreatedAt.Default.(func() time.Time)
+	// flightreleaseauditDescID is the schema descriptor for id field.
+	flightreleaseauditDescID := flightreleaseauditFields[0].Descriptor()
+	// flightreleaseaudit.DefaultID holds the default value on creation for the id field.
+	flightreleaseaudit.DefaultID = flightreleaseauditDescID.Default.(func() string)
 	oauthbrowserstateFields := schema.OAuthBrowserState{}.Fields()
 	_ = oauthbrowserstateFields
 	// oauthbrowserstateDescProviderConfigVersion is the schema descriptor for provider_config_version field.

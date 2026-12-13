@@ -15,6 +15,7 @@ import (
 	"github.com/kongken/mono/internal/bff/ent/accountdeletion"
 	"github.com/kongken/mono/internal/bff/ent/browsercontext"
 	"github.com/kongken/mono/internal/bff/ent/filereleaseoutbox"
+	"github.com/kongken/mono/internal/bff/ent/flightreleaseaudit"
 	"github.com/kongken/mono/internal/bff/ent/oauthbrowserstate"
 	"github.com/kongken/mono/internal/bff/ent/predicate"
 	"github.com/kongken/mono/internal/bff/ent/session"
@@ -29,12 +30,13 @@ const (
 	OpUpdateOne = ent.OpUpdateOne
 
 	// Node types.
-	TypeAccessToken       = "AccessToken"
-	TypeAccountDeletion   = "AccountDeletion"
-	TypeBrowserContext    = "BrowserContext"
-	TypeFileReleaseOutbox = "FileReleaseOutbox"
-	TypeOAuthBrowserState = "OAuthBrowserState"
-	TypeSession           = "Session"
+	TypeAccessToken        = "AccessToken"
+	TypeAccountDeletion    = "AccountDeletion"
+	TypeBrowserContext     = "BrowserContext"
+	TypeFileReleaseOutbox  = "FileReleaseOutbox"
+	TypeFlightReleaseAudit = "FlightReleaseAudit"
+	TypeOAuthBrowserState  = "OAuthBrowserState"
+	TypeSession            = "Session"
 )
 
 // AccessTokenMutation represents an operation that mutates the AccessToken nodes in the graph.
@@ -3368,6 +3370,824 @@ func (m *FileReleaseOutboxMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *FileReleaseOutboxMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown FileReleaseOutbox edge %s", name)
+}
+
+// FlightReleaseAuditMutation represents an operation that mutates the FlightReleaseAudit nodes in the graph.
+type FlightReleaseAuditMutation struct {
+	config
+	op                  Op
+	typ                 string
+	id                  *string
+	actor               *string
+	action              *string
+	result              *string
+	target_version_id   *string
+	previous_version_id *string
+	sha256              *string
+	error_class         *string
+	client_ip           *string
+	request_id          *string
+	created_at          *time.Time
+	clearedFields       map[string]struct{}
+	done                bool
+	oldValue            func(context.Context) (*FlightReleaseAudit, error)
+	predicates          []predicate.FlightReleaseAudit
+}
+
+var _ ent.Mutation = (*FlightReleaseAuditMutation)(nil)
+
+// flightreleaseauditOption allows management of the mutation configuration using functional options.
+type flightreleaseauditOption func(*FlightReleaseAuditMutation)
+
+// newFlightReleaseAuditMutation creates new mutation for the FlightReleaseAudit entity.
+func newFlightReleaseAuditMutation(c config, op Op, opts ...flightreleaseauditOption) *FlightReleaseAuditMutation {
+	m := &FlightReleaseAuditMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeFlightReleaseAudit,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withFlightReleaseAuditID sets the ID field of the mutation.
+func withFlightReleaseAuditID(id string) flightreleaseauditOption {
+	return func(m *FlightReleaseAuditMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *FlightReleaseAudit
+		)
+		m.oldValue = func(ctx context.Context) (*FlightReleaseAudit, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().FlightReleaseAudit.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withFlightReleaseAudit sets the old FlightReleaseAudit of the mutation.
+func withFlightReleaseAudit(node *FlightReleaseAudit) flightreleaseauditOption {
+	return func(m *FlightReleaseAuditMutation) {
+		m.oldValue = func(context.Context) (*FlightReleaseAudit, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m FlightReleaseAuditMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m FlightReleaseAuditMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of FlightReleaseAudit entities.
+func (m *FlightReleaseAuditMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *FlightReleaseAuditMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *FlightReleaseAuditMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().FlightReleaseAudit.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetActor sets the "actor" field.
+func (m *FlightReleaseAuditMutation) SetActor(s string) {
+	m.actor = &s
+}
+
+// Actor returns the value of the "actor" field in the mutation.
+func (m *FlightReleaseAuditMutation) Actor() (r string, exists bool) {
+	v := m.actor
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldActor returns the old "actor" field's value of the FlightReleaseAudit entity.
+// If the FlightReleaseAudit object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FlightReleaseAuditMutation) OldActor(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldActor is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldActor requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldActor: %w", err)
+	}
+	return oldValue.Actor, nil
+}
+
+// ResetActor resets all changes to the "actor" field.
+func (m *FlightReleaseAuditMutation) ResetActor() {
+	m.actor = nil
+}
+
+// SetAction sets the "action" field.
+func (m *FlightReleaseAuditMutation) SetAction(s string) {
+	m.action = &s
+}
+
+// Action returns the value of the "action" field in the mutation.
+func (m *FlightReleaseAuditMutation) Action() (r string, exists bool) {
+	v := m.action
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAction returns the old "action" field's value of the FlightReleaseAudit entity.
+// If the FlightReleaseAudit object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FlightReleaseAuditMutation) OldAction(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAction is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAction requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAction: %w", err)
+	}
+	return oldValue.Action, nil
+}
+
+// ResetAction resets all changes to the "action" field.
+func (m *FlightReleaseAuditMutation) ResetAction() {
+	m.action = nil
+}
+
+// SetResult sets the "result" field.
+func (m *FlightReleaseAuditMutation) SetResult(s string) {
+	m.result = &s
+}
+
+// Result returns the value of the "result" field in the mutation.
+func (m *FlightReleaseAuditMutation) Result() (r string, exists bool) {
+	v := m.result
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldResult returns the old "result" field's value of the FlightReleaseAudit entity.
+// If the FlightReleaseAudit object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FlightReleaseAuditMutation) OldResult(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldResult is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldResult requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldResult: %w", err)
+	}
+	return oldValue.Result, nil
+}
+
+// ResetResult resets all changes to the "result" field.
+func (m *FlightReleaseAuditMutation) ResetResult() {
+	m.result = nil
+}
+
+// SetTargetVersionID sets the "target_version_id" field.
+func (m *FlightReleaseAuditMutation) SetTargetVersionID(s string) {
+	m.target_version_id = &s
+}
+
+// TargetVersionID returns the value of the "target_version_id" field in the mutation.
+func (m *FlightReleaseAuditMutation) TargetVersionID() (r string, exists bool) {
+	v := m.target_version_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTargetVersionID returns the old "target_version_id" field's value of the FlightReleaseAudit entity.
+// If the FlightReleaseAudit object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FlightReleaseAuditMutation) OldTargetVersionID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTargetVersionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTargetVersionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTargetVersionID: %w", err)
+	}
+	return oldValue.TargetVersionID, nil
+}
+
+// ResetTargetVersionID resets all changes to the "target_version_id" field.
+func (m *FlightReleaseAuditMutation) ResetTargetVersionID() {
+	m.target_version_id = nil
+}
+
+// SetPreviousVersionID sets the "previous_version_id" field.
+func (m *FlightReleaseAuditMutation) SetPreviousVersionID(s string) {
+	m.previous_version_id = &s
+}
+
+// PreviousVersionID returns the value of the "previous_version_id" field in the mutation.
+func (m *FlightReleaseAuditMutation) PreviousVersionID() (r string, exists bool) {
+	v := m.previous_version_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPreviousVersionID returns the old "previous_version_id" field's value of the FlightReleaseAudit entity.
+// If the FlightReleaseAudit object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FlightReleaseAuditMutation) OldPreviousVersionID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPreviousVersionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPreviousVersionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPreviousVersionID: %w", err)
+	}
+	return oldValue.PreviousVersionID, nil
+}
+
+// ResetPreviousVersionID resets all changes to the "previous_version_id" field.
+func (m *FlightReleaseAuditMutation) ResetPreviousVersionID() {
+	m.previous_version_id = nil
+}
+
+// SetSha256 sets the "sha256" field.
+func (m *FlightReleaseAuditMutation) SetSha256(s string) {
+	m.sha256 = &s
+}
+
+// Sha256 returns the value of the "sha256" field in the mutation.
+func (m *FlightReleaseAuditMutation) Sha256() (r string, exists bool) {
+	v := m.sha256
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSha256 returns the old "sha256" field's value of the FlightReleaseAudit entity.
+// If the FlightReleaseAudit object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FlightReleaseAuditMutation) OldSha256(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSha256 is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSha256 requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSha256: %w", err)
+	}
+	return oldValue.Sha256, nil
+}
+
+// ResetSha256 resets all changes to the "sha256" field.
+func (m *FlightReleaseAuditMutation) ResetSha256() {
+	m.sha256 = nil
+}
+
+// SetErrorClass sets the "error_class" field.
+func (m *FlightReleaseAuditMutation) SetErrorClass(s string) {
+	m.error_class = &s
+}
+
+// ErrorClass returns the value of the "error_class" field in the mutation.
+func (m *FlightReleaseAuditMutation) ErrorClass() (r string, exists bool) {
+	v := m.error_class
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldErrorClass returns the old "error_class" field's value of the FlightReleaseAudit entity.
+// If the FlightReleaseAudit object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FlightReleaseAuditMutation) OldErrorClass(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldErrorClass is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldErrorClass requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldErrorClass: %w", err)
+	}
+	return oldValue.ErrorClass, nil
+}
+
+// ResetErrorClass resets all changes to the "error_class" field.
+func (m *FlightReleaseAuditMutation) ResetErrorClass() {
+	m.error_class = nil
+}
+
+// SetClientIP sets the "client_ip" field.
+func (m *FlightReleaseAuditMutation) SetClientIP(s string) {
+	m.client_ip = &s
+}
+
+// ClientIP returns the value of the "client_ip" field in the mutation.
+func (m *FlightReleaseAuditMutation) ClientIP() (r string, exists bool) {
+	v := m.client_ip
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldClientIP returns the old "client_ip" field's value of the FlightReleaseAudit entity.
+// If the FlightReleaseAudit object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FlightReleaseAuditMutation) OldClientIP(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldClientIP is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldClientIP requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldClientIP: %w", err)
+	}
+	return oldValue.ClientIP, nil
+}
+
+// ResetClientIP resets all changes to the "client_ip" field.
+func (m *FlightReleaseAuditMutation) ResetClientIP() {
+	m.client_ip = nil
+}
+
+// SetRequestID sets the "request_id" field.
+func (m *FlightReleaseAuditMutation) SetRequestID(s string) {
+	m.request_id = &s
+}
+
+// RequestID returns the value of the "request_id" field in the mutation.
+func (m *FlightReleaseAuditMutation) RequestID() (r string, exists bool) {
+	v := m.request_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRequestID returns the old "request_id" field's value of the FlightReleaseAudit entity.
+// If the FlightReleaseAudit object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FlightReleaseAuditMutation) OldRequestID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRequestID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRequestID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRequestID: %w", err)
+	}
+	return oldValue.RequestID, nil
+}
+
+// ResetRequestID resets all changes to the "request_id" field.
+func (m *FlightReleaseAuditMutation) ResetRequestID() {
+	m.request_id = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *FlightReleaseAuditMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *FlightReleaseAuditMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the FlightReleaseAudit entity.
+// If the FlightReleaseAudit object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FlightReleaseAuditMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *FlightReleaseAuditMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// Where appends a list predicates to the FlightReleaseAuditMutation builder.
+func (m *FlightReleaseAuditMutation) Where(ps ...predicate.FlightReleaseAudit) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the FlightReleaseAuditMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *FlightReleaseAuditMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.FlightReleaseAudit, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *FlightReleaseAuditMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *FlightReleaseAuditMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (FlightReleaseAudit).
+func (m *FlightReleaseAuditMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *FlightReleaseAuditMutation) Fields() []string {
+	fields := make([]string, 0, 10)
+	if m.actor != nil {
+		fields = append(fields, flightreleaseaudit.FieldActor)
+	}
+	if m.action != nil {
+		fields = append(fields, flightreleaseaudit.FieldAction)
+	}
+	if m.result != nil {
+		fields = append(fields, flightreleaseaudit.FieldResult)
+	}
+	if m.target_version_id != nil {
+		fields = append(fields, flightreleaseaudit.FieldTargetVersionID)
+	}
+	if m.previous_version_id != nil {
+		fields = append(fields, flightreleaseaudit.FieldPreviousVersionID)
+	}
+	if m.sha256 != nil {
+		fields = append(fields, flightreleaseaudit.FieldSha256)
+	}
+	if m.error_class != nil {
+		fields = append(fields, flightreleaseaudit.FieldErrorClass)
+	}
+	if m.client_ip != nil {
+		fields = append(fields, flightreleaseaudit.FieldClientIP)
+	}
+	if m.request_id != nil {
+		fields = append(fields, flightreleaseaudit.FieldRequestID)
+	}
+	if m.created_at != nil {
+		fields = append(fields, flightreleaseaudit.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *FlightReleaseAuditMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case flightreleaseaudit.FieldActor:
+		return m.Actor()
+	case flightreleaseaudit.FieldAction:
+		return m.Action()
+	case flightreleaseaudit.FieldResult:
+		return m.Result()
+	case flightreleaseaudit.FieldTargetVersionID:
+		return m.TargetVersionID()
+	case flightreleaseaudit.FieldPreviousVersionID:
+		return m.PreviousVersionID()
+	case flightreleaseaudit.FieldSha256:
+		return m.Sha256()
+	case flightreleaseaudit.FieldErrorClass:
+		return m.ErrorClass()
+	case flightreleaseaudit.FieldClientIP:
+		return m.ClientIP()
+	case flightreleaseaudit.FieldRequestID:
+		return m.RequestID()
+	case flightreleaseaudit.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *FlightReleaseAuditMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case flightreleaseaudit.FieldActor:
+		return m.OldActor(ctx)
+	case flightreleaseaudit.FieldAction:
+		return m.OldAction(ctx)
+	case flightreleaseaudit.FieldResult:
+		return m.OldResult(ctx)
+	case flightreleaseaudit.FieldTargetVersionID:
+		return m.OldTargetVersionID(ctx)
+	case flightreleaseaudit.FieldPreviousVersionID:
+		return m.OldPreviousVersionID(ctx)
+	case flightreleaseaudit.FieldSha256:
+		return m.OldSha256(ctx)
+	case flightreleaseaudit.FieldErrorClass:
+		return m.OldErrorClass(ctx)
+	case flightreleaseaudit.FieldClientIP:
+		return m.OldClientIP(ctx)
+	case flightreleaseaudit.FieldRequestID:
+		return m.OldRequestID(ctx)
+	case flightreleaseaudit.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown FlightReleaseAudit field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *FlightReleaseAuditMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case flightreleaseaudit.FieldActor:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetActor(v)
+		return nil
+	case flightreleaseaudit.FieldAction:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAction(v)
+		return nil
+	case flightreleaseaudit.FieldResult:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetResult(v)
+		return nil
+	case flightreleaseaudit.FieldTargetVersionID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTargetVersionID(v)
+		return nil
+	case flightreleaseaudit.FieldPreviousVersionID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPreviousVersionID(v)
+		return nil
+	case flightreleaseaudit.FieldSha256:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSha256(v)
+		return nil
+	case flightreleaseaudit.FieldErrorClass:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetErrorClass(v)
+		return nil
+	case flightreleaseaudit.FieldClientIP:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetClientIP(v)
+		return nil
+	case flightreleaseaudit.FieldRequestID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRequestID(v)
+		return nil
+	case flightreleaseaudit.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown FlightReleaseAudit field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *FlightReleaseAuditMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *FlightReleaseAuditMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *FlightReleaseAuditMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown FlightReleaseAudit numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *FlightReleaseAuditMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *FlightReleaseAuditMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *FlightReleaseAuditMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown FlightReleaseAudit nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *FlightReleaseAuditMutation) ResetField(name string) error {
+	switch name {
+	case flightreleaseaudit.FieldActor:
+		m.ResetActor()
+		return nil
+	case flightreleaseaudit.FieldAction:
+		m.ResetAction()
+		return nil
+	case flightreleaseaudit.FieldResult:
+		m.ResetResult()
+		return nil
+	case flightreleaseaudit.FieldTargetVersionID:
+		m.ResetTargetVersionID()
+		return nil
+	case flightreleaseaudit.FieldPreviousVersionID:
+		m.ResetPreviousVersionID()
+		return nil
+	case flightreleaseaudit.FieldSha256:
+		m.ResetSha256()
+		return nil
+	case flightreleaseaudit.FieldErrorClass:
+		m.ResetErrorClass()
+		return nil
+	case flightreleaseaudit.FieldClientIP:
+		m.ResetClientIP()
+		return nil
+	case flightreleaseaudit.FieldRequestID:
+		m.ResetRequestID()
+		return nil
+	case flightreleaseaudit.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown FlightReleaseAudit field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *FlightReleaseAuditMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *FlightReleaseAuditMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *FlightReleaseAuditMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *FlightReleaseAuditMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *FlightReleaseAuditMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *FlightReleaseAuditMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *FlightReleaseAuditMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown FlightReleaseAudit unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *FlightReleaseAuditMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown FlightReleaseAudit edge %s", name)
 }
 
 // OAuthBrowserStateMutation represents an operation that mutates the OAuthBrowserState nodes in the graph.

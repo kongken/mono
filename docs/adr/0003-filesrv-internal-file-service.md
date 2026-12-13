@@ -79,3 +79,7 @@
 - 公开 CDN 读取（`storage.cdn_domain`）被删除：所有读取都是短时签名地址，退出共同旅行、解除好友、撤销分享或删除照片后，已发出的地址最多还能使用到过期（默认 5 分钟）。
 - `bff.tripmap.v1` 与 `bff.timeline.v1` 的读取响应不再携带 `data` 字节，改为 `url` 与 `expires_at`；两个前端同步使用 URL 读取。
 - 增加一个服务和一个数据库的运维面，换来存储凭据只出现在一个地方、图片处理与清理只实现一次、新的业务服务以一个命名空间接入。
+
+## 补充：系统制品与用户附件隔离（kongken/mono#138）
+
+filesrv 同时保存**平台制品**（目前只有 flight 机场目录快照 `flight_airport_catalog`），但它们不是用户附件：没有所有者、`file_claims`、用户配额与清理队列，使用独立的表（`system_artifacts`、`flight_catalog_snapshots`、`system_artifact_pointers`、`system_artifact_events`）和独立对象前缀 `system-artifacts/`，用户的 claim、账号删除与图片处理路径读不到也删不到它们。只有 BFF 以发布身份（`release:<id>` + `platform-release` 角色）调用的 `SystemArtifactService` 能写入或读取；业务服务（包括 flight）仍然不持有 S3 凭证、不 import filesrv 客户端，由 BFF 把某个版本流式送到 flight 自己的受保护 RPC。详见 [目录快照的受控发布与回滚](../flight/catalog-release.md)。

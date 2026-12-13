@@ -5,17 +5,40 @@ package config
 import (
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/kongken/mono/internal/platform/grpcx"
 	"github.com/kongken/mono/internal/platform/servicetoken"
 )
 
+// Catalog modes.
+const (
+	// ModeStatic (the default) serves the file at catalog.path exactly as before: it is read at
+	// start, a missing or invalid file stops the start, and the file may be mounted read-only.
+	ModeStatic = "static"
+	// ModeManaged lets the controlled release identity replace the catalog at run time
+	// (CatalogSnapshotService). catalog.path becomes the last-known-good file, written atomically
+	// by the service, so its directory must be writable.
+	ModeManaged = "managed"
+)
+
 // CatalogConfig names the airport catalog file.
 type CatalogConfig struct {
-	// Path is the JSON written by cmd/flight-import-airports. The service loads and validates it at
-	// startup; a missing or invalid file stops the start instead of leaving a half-ready service.
+	// Path is the JSON written by cmd/flight-import-airports (static) or the last-known-good
+	// snapshot (managed). The service loads and validates it at startup.
 	Path string `yaml:"path"`
+	// Mode is "static" (default) or "managed".
+	Mode string `yaml:"mode"`
+	// MaxBytes bounds one received snapshot in managed mode (default 32 MiB).
+	MaxBytes int64 `yaml:"max_bytes"`
+	// MaxAge, managed mode only, makes a local snapshot older than this (by file modification time)
+	// count as expired at start. Zero disables the check. The check is made at start; a running
+	// service keeps serving the snapshot it has.
+	MaxAge time.Duration `yaml:"max_age"`
 }
+
+// Managed reports whether the catalog can be replaced at run time.
+func (c CatalogConfig) Managed() bool { return c.Mode == ModeManaged }
 
 // AppConfig is the flight configuration.
 type AppConfig struct {
@@ -32,6 +55,17 @@ func (c *AppConfig) Print() {}
 func (c *AppConfig) Validate() error {
 	if c.Catalog.Path == "" {
 		return errors.New("catalog.path is required")
+	}
+	switch c.Catalog.Mode {
+	case "", ModeStatic, ModeManaged:
+	default:
+		return fmt.Errorf("catalog.mode %q must be %q or %q", c.Catalog.Mode, ModeStatic, ModeManaged)
+	}
+	if c.Catalog.MaxBytes < 0 || c.Catalog.MaxAge < 0 {
+		return errors.New("catalog.max_bytes and catalog.max_age must not be negative")
+	}
+	if !c.Catalog.Managed() && (c.Catalog.MaxBytes != 0 || c.Catalog.MaxAge != 0) {
+		return errors.New("catalog.max_bytes and catalog.max_age apply to catalog.mode managed only")
 	}
 	if err := c.GRPC.Validate(); err != nil {
 		return err

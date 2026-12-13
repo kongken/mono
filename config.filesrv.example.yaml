@@ -20,6 +20,14 @@ storage:
   # staging lifecycle rule.
   key_prefix: files/
 
+# System artifacts (docs/flight/catalog-release.md): versioned, checksummed platform files such as the
+# flight airport catalog. They live under their own object prefix, are never user attachments and are
+# reachable only by the BFF's release identity. Every value is optional.
+# system_artifacts:
+#   max_bytes: 33554432     # one artifact (32 MiB)
+#   retention: 720h         # versions older than this, other than the active one, are purged
+#   keep_versions: 3        # the newest verified versions that are always kept
+
 # Optional per-namespace overrides of the built-in policies (tripmap, timeline).
 # Zero or missing values keep the defaults: 10 MiB, 60 reservations per hour
 # (timeline 120), 10 minute upload window, 5 minute download links.

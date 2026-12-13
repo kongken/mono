@@ -15,6 +15,7 @@ import (
 	"github.com/kongken/mono/internal/flight/application"
 	"github.com/kongken/mono/internal/flight/catalog"
 	"github.com/kongken/mono/internal/flight/config"
+	"github.com/kongken/mono/internal/flight/snapshot"
 	"github.com/kongken/mono/internal/platform/grpcx"
 	"github.com/kongken/mono/internal/platform/health"
 	"github.com/kongken/mono/internal/platform/rpcauth"
@@ -29,28 +30,51 @@ const CatalogProbe = "airport_catalog"
 
 // Handlers is the Butterfly application object of flight.
 type Handlers struct {
-	cfg   *config.AppConfig
-	index atomic.Pointer[catalog.Index]
-	grpc  atomic.Pointer[grpcx.Server]
+	cfg  *config.AppConfig
+	snap *snapshot.Manager
+	grpc atomic.Pointer[grpcx.Server]
 }
 
-func New(cfg *config.AppConfig) *Handlers { return &Handlers{cfg: cfg} }
+func New(cfg *config.AppConfig) *Handlers {
+	return &Handlers{cfg: cfg, snap: snapshot.NewManager(cfg.Catalog.Path, cfg.Catalog.MaxBytes)}
+}
 
 // SetIndex installs a prebuilt index; tests use it instead of loading a file.
-func (h *Handlers) SetIndex(ix *catalog.Index) { h.index.Store(ix) }
+func (h *Handlers) SetIndex(ix *catalog.Index) {
+	h.snap.Install(ix, snapshot.State{Origin: snapshot.OriginLocalFile})
+}
+
+// Snapshots exposes the snapshot manager (tests, operator tooling).
+func (h *Handlers) Snapshots() *snapshot.Manager { return h.snap }
 
 // Bootstrap validates the configuration, loads the catalog file and starts the
-// gRPC listener. A missing or invalid catalog is an error: the listener is not
+// gRPC listener.
+//
+// With catalog.mode static (default) a missing or invalid catalog is an error: the listener is not
 // started and the service never reports ready.
+//
+// With catalog.mode managed the file is the last-known-good snapshot written by this service. When
+// it is missing, damaged or expired the service still starts, so that the release identity can
+// deliver the first snapshot, but there is no catalog to answer from: /readyz is 503 and every
+// AirportService call is UNAVAILABLE until a snapshot has been loaded.
 func (h *Handlers) Bootstrap(context.Context) error {
 	if err := h.cfg.Validate(); err != nil {
 		return err
+	}
+	if h.cfg.Catalog.Managed() {
+		if err := h.snap.LoadLocal(h.cfg.Catalog.MaxAge); err != nil {
+			slog.Warn("flight has no valid local catalog snapshot: not ready until one is loaded", "path", h.cfg.Catalog.Path, "error", err)
+		} else if st := h.snap.State(); st != nil {
+			slog.Info("flight airport catalog loaded from the last-known-good snapshot", "path", h.cfg.Catalog.Path,
+				"airports", st.AirportCount, "sha256", st.SHA256, "version_id", st.VersionID)
+		}
+		return h.StartGRPC()
 	}
 	c, err := catalog.LoadFile(h.cfg.Catalog.Path)
 	if err != nil {
 		return err
 	}
-	h.index.Store(catalog.NewIndex(c))
+	h.snap.Install(catalog.NewIndex(c), snapshot.State{SHA256: c.Source.InputSHA256, AirportCount: len(c.Airports), Origin: snapshot.OriginLocalFile})
 	slog.Info("flight airport catalog loaded", "path", h.cfg.Catalog.Path, "airports", len(c.Airports),
 		"input_sha256", c.Source.InputSHA256)
 	return h.StartGRPC()
@@ -59,7 +83,7 @@ func (h *Handlers) Bootstrap(context.Context) error {
 // Check reports whether the airport catalog is loaded.
 func (h *Handlers) Check(ctx context.Context) []health.Status {
 	return health.New(health.Probe{Name: CatalogProbe, Check: func(context.Context) error {
-		if h.index.Load() == nil {
+		if h.snap.Index() == nil {
 			return fmt.Errorf("airport catalog is not loaded")
 		}
 		return nil
@@ -71,8 +95,8 @@ func (h *Handlers) Check(ctx context.Context) []health.Status {
 // trusted BFF key with aud=flight bound to the method. Without a loaded index
 // there is no listener.
 func (h *Handlers) StartGRPC() error {
-	ix := h.index.Load()
-	if ix == nil {
+	// A managed service may start without a catalog (see Bootstrap); a static one never does.
+	if h.snap.Index() == nil && !h.cfg.Catalog.Managed() {
 		return fmt.Errorf("airport catalog is not loaded")
 	}
 	verifier, err := h.cfg.InternalAuth.NewVerifier()
@@ -81,7 +105,8 @@ func (h *Handlers) StartGRPC() error {
 	}
 	srv, err := grpcx.Start(h.cfg.GRPC, func(r grpc.ServiceRegistrar) {
 		flightv1.RegisterSystemServiceServer(r, application.NewSystemService(h.Check))
-		flightv1.RegisterAirportServiceServer(r, application.NewAirportService(ix))
+		flightv1.RegisterAirportServiceServer(r, application.NewLiveAirportService(h.snap.Index))
+		flightv1.RegisterCatalogSnapshotServiceServer(r, application.NewCatalogSnapshotService(h.snap, h.cfg.Catalog.Managed()))
 	}, []grpc.UnaryServerInterceptor{rpcauth.UnaryServerInterceptor(verifier)}, []grpc.StreamServerInterceptor{rpcauth.StreamServerInterceptor(verifier)})
 	if err != nil {
 		return fmt.Errorf("start grpc: %w", err)

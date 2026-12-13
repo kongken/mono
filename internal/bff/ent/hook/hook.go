@@ -57,6 +57,18 @@ func (f FileReleaseOutboxFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.FileReleaseOutboxMutation", m)
 }
 
+// The FlightReleaseAuditFunc type is an adapter to allow the use of ordinary
+// function as FlightReleaseAudit mutator.
+type FlightReleaseAuditFunc func(context.Context, *ent.FlightReleaseAuditMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f FlightReleaseAuditFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.FlightReleaseAuditMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.FlightReleaseAuditMutation", m)
+}
+
 // The OAuthBrowserStateFunc type is an adapter to allow the use of ordinary
 // function as OAuthBrowserState mutator.
 type OAuthBrowserStateFunc func(context.Context, *ent.OAuthBrowserStateMutation) (ent.Value, error)

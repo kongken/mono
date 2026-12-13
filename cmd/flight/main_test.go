@@ -39,13 +39,13 @@ func freePort(t *testing.T) int {
 
 // start launches the binary with a config pointing at catalog and returns the
 // process, its HTTP port and a channel that reports how it exited.
-func start(t *testing.T, bin, catalog string) (*exec.Cmd, int, <-chan error) {
+func start(t *testing.T, bin, catalog string, catalogSettings ...string) (*exec.Cmd, int, <-chan error) {
 	t.Helper()
 	keys := testkit.NewKeys(t)
 	dir := t.TempDir()
 	cfg := fmt.Sprintf(`catalog:
   path: %s
-grpc:
+%sgrpc:
   listen: 127.0.0.1:0
   transport: h2c
 internal_auth:
@@ -54,7 +54,7 @@ internal_auth:
   trusted_keys:
     - kid: k1
       public_key_file: %s
-`, catalog, keys.PublicFile)
+`, catalog, strings.Join(catalogSettings, ""), keys.PublicFile)
 	cfgPath := filepath.Join(dir, "config.yaml")
 	if err := os.WriteFile(cfgPath, []byte(cfg), 0o600); err != nil {
 		t.Fatal(err)
@@ -149,5 +149,32 @@ func TestBinaryRefusesToStartWithoutAValidCatalog(t *testing.T) {
 		if code, _, err := get(port, "/readyz"); err == nil {
 			t.Errorf("%s: something answers on the HTTP port (%d) although startup failed", name, code)
 		}
+	}
+}
+
+// A managed service starts without a snapshot so that the release identity can deliver the first one:
+// it listens, but it is not ready and answers nothing.
+func TestBinaryManagedModeStartsNotReadyWithoutASnapshot(t *testing.T) {
+	bin := buildFlight(t)
+	missing := filepath.Join(t.TempDir(), "airports.json")
+	_, port, exited := start(t, bin, missing, "  mode: managed\n")
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		select {
+		case err := <-exited:
+			t.Fatalf("a managed service must stay up without a snapshot: %v", err)
+		default:
+		}
+		code, body, err := get(port, "/readyz")
+		if err == nil {
+			if code != http.StatusServiceUnavailable || !strings.Contains(body, `"ready":false`) {
+				t.Fatalf("/readyz = %d %s", code, body)
+			}
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the service never answered: %v", err)
+		}
+		time.Sleep(100 * time.Millisecond)
 	}
 }

@@ -1,0 +1,76 @@
+syntax = "proto3";
+
+package flight.v1;
+
+import "google/protobuf/timestamp.proto";
+import "platform/v1/options.proto";
+
+option go_package = "github.com/kongken/mono/pkg/proto/flight/v1;flightv1";
+
+// CatalogSnapshotService replaces the airport catalog the service answers from. It is
+// callable only by the controlled release identity the BFF vouches for (role
+// "platform-release", subject "release:<publisher>"); flight never reaches filesrv or S3:
+// the BFF relays the bytes of a version filesrv has already verified.
+service CatalogSnapshotService {
+  // LoadCatalogSnapshot receives one catalog as a stream (a header, then the bytes), checks
+  // the size, the SHA-256 and the full catalog rules, writes it to the local last-known-good
+  // file atomically and only then switches the in-memory index. Any failure leaves the
+  // previous index and file untouched. Loading the bytes that are already active is a no-op.
+  rpc LoadCatalogSnapshot(stream LoadCatalogSnapshotRequest) returns (LoadCatalogSnapshotResponse) {
+    option (platform.v1.required_role) = "platform-release";
+  }
+  // GetCatalogSnapshotStatus reports the active snapshot and the outcome of the last refresh.
+  rpc GetCatalogSnapshotStatus(GetCatalogSnapshotStatusRequest) returns (GetCatalogSnapshotStatusResponse) {
+    option (platform.v1.required_role) = "platform-release";
+  }
+}
+
+message SnapshotHeader {
+  // Identity of the filesrv version, kept for reporting; it does not take part in validation.
+  string version_id = 1;
+  int64 sequence = 2;
+  // Exact byte length and lowercase hex SHA-256 of the catalog document that follows.
+  int64 size_bytes = 3;
+  string sha256 = 4;
+}
+
+message LoadCatalogSnapshotRequest {
+  oneof payload {
+    SnapshotHeader header = 1;
+    bytes chunk = 2;
+  }
+}
+
+message LoadCatalogSnapshotResponse {
+  SnapshotState active = 1;
+  // False when the received bytes were already the active snapshot.
+  bool changed = 2;
+  // The snapshot that was active before the call; unset when none.
+  SnapshotState previous = 3;
+}
+
+message GetCatalogSnapshotStatusRequest {}
+
+message GetCatalogSnapshotStatusResponse {
+  // Whether a catalog is loaded (the service reports ready only then).
+  bool loaded = 1;
+  SnapshotState active = 2;
+  // "none" before any refresh was attempted, "ok" or "failed" for the last one.
+  string last_refresh_status = 3;
+  google.protobuf.Timestamp last_refresh_at = 4;
+  // Why the last refresh failed; empty otherwise. It never contains catalog content beyond
+  // the validation findings.
+  string last_refresh_error = 5;
+}
+
+message SnapshotState {
+  // Empty for a catalog that was placed on disk by hand and not loaded through this service.
+  string version_id = 1;
+  int64 sequence = 2;
+  string sha256 = 3;
+  int64 size_bytes = 4;
+  int32 airport_count = 5;
+  google.protobuf.Timestamp loaded_at = 6;
+  // "snapshot_rpc" (loaded through LoadCatalogSnapshot) or "local_file" (read at start).
+  string origin = 7;
+}
