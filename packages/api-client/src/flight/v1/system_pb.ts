@@ -36,7 +36,7 @@ export type GetStatusResponse = Message<"flight.v1.GetStatusResponse"> & {
   ready: boolean;
 
   /**
-   * airport_catalog.
+   * airport_catalog, plus airline_catalog when an airline catalog is configured.
    *
    * @generated from field: repeated flight.v1.DependencyStatus dependencies = 2;
    */

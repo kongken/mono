@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -74,11 +75,11 @@ func TestRunFailureWritesNothing(t *testing.T) {
 
 func TestRunWarnsAboutUnknownTimezone(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	code := run([]string{"-input", fixtures + "airports_warnings.csv", "-airports", "NRT"}, &stdout, &stderr)
+	code := run([]string{"-input", fixtures + "airports_warnings.csv", "-airports", "CDG"}, &stdout, &stderr)
 	if code != 0 {
 		t.Fatalf("exit %d: %s", code, stderr.String())
 	}
-	if !strings.Contains(stderr.String(), "warning: NRT unknown_timezone") || !strings.Contains(stdout.String(), `"timezone": "unknown"`) {
+	if !strings.Contains(stderr.String(), "warning: CDG unknown_timezone") || !strings.Contains(stdout.String(), `"timezone": "unknown"`) {
 		t.Fatalf("stderr: %s\nstdout: %s", stderr.String(), stdout.String())
 	}
 }
@@ -436,5 +437,113 @@ func TestOutputPermissionsFollowTheUmask(t *testing.T) {
 				t.Fatalf("temporary files left behind: %v", extra)
 			}
 		})
+	}
+}
+
+// asiaRows builds a synthetic OurAirports file with one row per airport of the
+// "asia" preset. The values are placeholders; only codes and countries matter.
+func asiaRows(t *testing.T) string {
+	t.Helper()
+	rows := []struct{ iata, icao, country string }{
+		{"HKG", "VHHH", "HK"}, {"SZX", "ZGSZ", "CN"}, {"CAN", "ZGGG", "CN"}, {"SIN", "WSSS", "SG"}, {"BKK", "VTBS", "TH"}, {"TPE", "RCTP", "TW"},
+		{"PEK", "ZBAA", "CN"}, {"PKX", "ZBAD", "CN"}, {"PVG", "ZSPD", "CN"}, {"SHA", "ZSSS", "CN"}, {"KUL", "WMKK", "MY"},
+		{"ICN", "RKSI", "KR"}, {"GMP", "RKSS", "KR"}, {"NRT", "RJAA", "JP"}, {"HND", "RJTT", "JP"}, {"KIX", "RJBB", "JP"},
+		{"MNL", "RPLL", "PH"}, {"SGN", "VVTS", "VN"}, {"HAN", "VVNB", "VN"}, {"MFM", "VMMC", "MO"},
+		{"LAX", "KLAX", "US"},
+	}
+	var b strings.Builder
+	b.WriteString(`"id","ident","type","name","latitude_deg","longitude_deg","elevation_ft","continent","iso_country","iso_region","municipality","scheduled_service","icao_code","iata_code","gps_code"` + "\n")
+	for i, r := range rows {
+		fmt.Fprintf(&b, "%d,%q,\"large_airport\",\"Synthetic %s Airport\",1.5,2.5,0,\"AS\",%q,\"R\",\"Synthetic City\",\"yes\",%q,%q,%q\n",
+			i+1, r.icao, r.iata, r.country, r.icao, r.iata, r.icao)
+	}
+	path := filepath.Join(t.TempDir(), "asia.csv")
+	if err := os.WriteFile(path, []byte(b.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func importedCodes(t *testing.T, args ...string) (codes []string, zones map[string]string) {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	if code := run(args, &stdout, &stderr); code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr.String())
+	}
+	var doc struct {
+		Airports []struct {
+			IATA     string `json:"iata_code"`
+			Timezone string `json:"timezone"`
+		} `json:"airports"`
+		Warnings []any `json:"warnings"`
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	zones = map[string]string{}
+	for _, a := range doc.Airports {
+		codes = append(codes, a.IATA)
+		zones[a.IATA] = a.Timezone
+	}
+	return codes, zones
+}
+
+func TestPresetAsiaImportsTwentyAirportsWithReviewedZones(t *testing.T) {
+	csv := asiaRows(t)
+	codes, zones := importedCodes(t, "-input", csv, "-preset", "asia")
+	if len(codes) != 20 {
+		t.Fatalf("preset asia imported %d airports: %v", len(codes), codes)
+	}
+	for _, c := range codes {
+		if zones[c] == "unknown" || zones[c] == "" {
+			t.Errorf("%s has no reviewed zone", c)
+		}
+	}
+	for iata, want := range map[string]string{"HAN": "Asia/Bangkok", "SGN": "Asia/Ho_Chi_Minh", "KUL": "Asia/Singapore", "MFM": "Asia/Macau", "HND": "Asia/Tokyo", "ICN": "Asia/Seoul"} {
+		if zones[iata] != want {
+			t.Errorf("%s zone = %q, want %q", iata, zones[iata], want)
+		}
+	}
+	if _, ok := zones["LAX"]; ok {
+		t.Error("an airport outside the preset was imported")
+	}
+}
+
+func TestPresetPilotIsTheDefaultAndCustomListsStillOverride(t *testing.T) {
+	csv := asiaRows(t)
+	def, _ := importedCodes(t, "-input", csv)
+	pilot, _ := importedCodes(t, "-input", csv, "-preset", "pilot")
+	if strings.Join(def, ",") != "BKK,CAN,HKG,SIN,SZX,TPE" || strings.Join(pilot, ",") != strings.Join(def, ",") {
+		t.Fatalf("default = %v, pilot preset = %v", def, pilot)
+	}
+	// Without -preset, -airports and -airports-file replace the default range.
+	custom, _ := importedCodes(t, "-input", csv, "-airports", "LAX,hnd")
+	if strings.Join(custom, ",") != "HND,LAX" {
+		t.Fatalf("custom list = %v", custom)
+	}
+	// With -preset they extend it, duplicates folded.
+	list := filepath.Join(t.TempDir(), "extra.txt")
+	if err := os.WriteFile(list, []byte("# extra\nLAX\nHKG\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	union, zones := importedCodes(t, "-input", csv, "-preset", "pilot", "-airports", "NRT", "-airports-file", list)
+	if strings.Join(union, ",") != "BKK,CAN,HKG,LAX,NRT,SIN,SZX,TPE" || zones["LAX"] != "unknown" {
+		t.Fatalf("union = %v zones %v", union, zones)
+	}
+	// Preset output is deterministic.
+	a, _ := importedCodes(t, "-input", csv, "-preset", "asia")
+	b, _ := importedCodes(t, "-preset", "asia", "-input", csv)
+	if strings.Join(a, ",") != strings.Join(b, ",") {
+		t.Fatal("preset import is not repeatable")
+	}
+}
+
+func TestUnknownPresetIsAUsageError(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"-input", asiaRows(t), "-preset", "world"}, &stdout, &stderr); code != 2 {
+		t.Fatalf("exit %d, want 2", code)
+	}
+	if !strings.Contains(stderr.String(), `unknown -preset "world"`) || stdout.Len() != 0 {
+		t.Fatalf("stderr %q stdout %q", stderr.String(), stdout.String())
 	}
 }

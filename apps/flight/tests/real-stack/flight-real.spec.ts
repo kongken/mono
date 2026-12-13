@@ -119,7 +119,121 @@ test.describe("real BFF", () => {
   });
 });
 
+async function searchAirlines(page: Page, text: string) {
+  await page.getByLabel("搜索航司").fill(text);
+  await page.getByRole("button", { name: "查找" }).click();
+}
+
+const AIRLINE_NOTICE = "样本目录，不代表完整名单或逐班实际承运";
+
+test.describe("real BFF airlines", () => {
+  test("the airline tab lists the committed sample, with the notice and no test banner", async ({ page }) => {
+    const seen = await start(page);
+    await page.getByTestId("nav-airlines").click();
+    await expect(page).toHaveURL(/\?view=airlines$/);
+    await expect(page.getByTestId("airline-card")).toHaveCount(23);
+    await expect(page.getByTestId("result-heading")).toContainText("23 家");
+    await expect(page.getByTestId("airline-sample-notice")).toContainText(AIRLINE_NOTICE);
+    await expect(page.getByTestId("airline-scope-basis")).toContainText("not current flights");
+    await expect(page.getByTestId("test-mode-banner")).toHaveCount(0);
+    const codes = await page.getByTestId("airline-card").evaluateAll((cards) => cards.map((c) => c.getAttribute("data-code")));
+    expect(codes[0]).toBe("5J");
+    expect(codes).toContain("CX");
+    expect(seen.api.map((r) => r.url())).toContain(`${stack.api}/api/bff.flight.v1.AirlineService/ListAirlines`);
+  });
+
+  for (const code of ["CX", "CPA", " cpa "]) {
+    test(`${code.trim()} opens the Cathay Pacific record the real sample holds`, async ({ page }) => {
+      const seen = await start(page, "/?view=airlines");
+      await expect(page.getByTestId("airline-card")).toHaveCount(23);
+      await searchAirlines(page, code);
+      const detail = page.getByTestId("airline-detail");
+      await expect(detail).toHaveAttribute("data-wikidata", "Q32141");
+      await expect(page).toHaveURL(/\?airline=CX$/);
+      await expect(page.getByTestId("airline-name")).toHaveText("Cathay Pacific");
+      await expect(detail.getByLabel("IATA 代码")).toHaveText("CX");
+      await expect(detail.getByLabel("ICAO 代码")).toHaveText("CPA");
+      // Nothing the sample does not know is invented.
+      await expect(page.getByTestId("fact-model")).toContainText("未知");
+      await expect(page.getByTestId("fact-group")).toContainText("未提供");
+      await expect(page.getByTestId("fact-hubs")).toContainText("未提供");
+      await expect(page.getByTestId("fact-basis").getByTestId("evidence")).toContainText("机场官方资料");
+      await expect(page.getByTestId("fact-basis").getByTestId("evidence")).toContainText("来源没有给出适用日期");
+      await expect(page.getByTestId("source-wikidata").getByRole("link")).toHaveAttribute("href", "https://www.wikidata.org/wiki/Q32141");
+      await expect(page.getByTestId("source-wikidata")).toContainText("P229");
+      await expect(page.getByTestId("airline-sample-notice")).toContainText(AIRLINE_NOTICE);
+      expect(seen.other).toEqual([]);
+    });
+  }
+
+  test("an address with the ICAO designator is rewritten to the IATA one", async ({ page }) => {
+    await start(page, "/?airline=cpa");
+    await expect(page.getByTestId("airline-detail")).toHaveAttribute("data-wikidata", "Q32141");
+    await expect(page).toHaveURL(/\?airline=CX$/);
+  });
+
+  test("name searches answer from the real sample", async ({ page }) => {
+    await start(page, "/?view=airlines");
+    await searchAirlines(page, "cathay");
+    await expect(page.getByTestId("airline-card")).toHaveCount(1);
+    await expect(page.getByTestId("airline-card")).toHaveAttribute("data-code", "CX");
+    await searchAirlines(page, "peach");
+    await expect(page.getByTestId("airline-card")).toHaveAttribute("data-code", "MM");
+    await searchAirlines(page, "Atlantis");
+    await expect(page.getByTestId("no-match")).toContainText("没有匹配“Atlantis”的航司");
+    await expect(page.getByTestId("unavailable")).toHaveCount(0);
+    await expect(page.getByTestId("airline-sample-notice")).toBeVisible();
+  });
+
+  test("a designator the sample does not hold is the real NOT_FOUND, then an empty search: no match, not unavailable", async ({ page }) => {
+    await start(page, "/?view=airlines");
+    await searchAirlines(page, "QQ");
+    await expect(page.getByTestId("no-match")).toContainText("没有匹配“QQ”的航司");
+    await expect(page.getByTestId("unavailable")).toHaveCount(0);
+    await page.goto(`${stack.flight}/?airline=ZZ`);
+    await expect(page.getByTestId("no-match")).toContainText("没有代码“ZZ”的航司");
+  });
+
+  test("a malformed designator in the address never reaches the BFF", async ({ page }) => {
+    const seen = await start(page, "/?airline=C-X");
+    await expect(page.getByTestId("no-match")).toContainText("不是航司代码");
+    expect(seen.api).toEqual([]);
+  });
+
+  test("the browser is anonymous: no Cookie, no Authorization, no CSRF or user header, only the two airline methods", async ({ page }) => {
+    const seen = await start(page, "/?view=airlines");
+    await searchAirlines(page, "cathay");
+    await expect(page.getByTestId("airline-card")).toHaveCount(1);
+    await searchAirlines(page, "SQ");
+    await expect(page.getByTestId("airline-detail")).toBeVisible();
+    expect(seen.api.length).toBeGreaterThanOrEqual(3);
+    for (const request of seen.api) {
+      expect(request.method()).toBe("POST");
+      const headers = await request.allHeaders();
+      for (const name of ["cookie", "authorization", "x-csrf-token", "x-kongken-user"]) expect(headers[name], `${request.url()} ${name}`).toBeUndefined();
+      expect(request.url()).toMatch(/\/api\/bff\.flight\.v1\.AirlineService\/(GetAirline|ListAirlines)$/);
+    }
+    expect((await page.context().cookies(stack.api)).map((c) => c.name)).toEqual(["bff_session"]);
+  });
+
+  test("the airports are unaffected next to the airlines", async ({ page }) => {
+    await start(page, "/?view=airlines");
+    await page.getByTestId("nav-airports").click();
+    await expect(page.getByTestId("airport-card")).toHaveCount(6);
+  });
+});
+
 test.describe("real BFF with flight stopped", () => {
+  test("flight stopped: the airline tab says the service is unavailable, not that nothing matches", async ({ page }) => {
+    await start(page, "/?view=airlines");
+    await expect(page.getByTestId("unavailable")).toContainText("航司服务暂时不可用");
+    await expect(page.getByTestId("no-match")).toHaveCount(0);
+    await expect(page.getByTestId("airline-card")).toHaveCount(0);
+    await page.goto(`${stack.flight}/?airline=CX`);
+    await expect(page.getByTestId("unavailable")).toBeVisible();
+    await expect(page.getByTestId("airline-detail")).toHaveCount(0);
+  });
+
   test("flight stopped: the page says the service is unavailable, which is not a no-match, and a retry stays honest", async ({ page }) => {
     await start(page);
     await expect(page.getByTestId("unavailable")).toBeVisible();

@@ -60,10 +60,10 @@ mkdir -p "$tmp/dist"
 docker cp "$cid:/usr/share/nginx/html/." "$tmp/dist"
 check "the page image ships an index page" test -s "$tmp/dist/index.html"
 check "the configured BFF address is in the bundle" contains "$API_BASE" "$tmp/dist"
-if grep -rlE "Synthetic Hong Kong|__flightFake|ZZZA" "$tmp/dist" >/dev/null 2>&1; then
-  fail "the page image contains synthetic airports or test hooks"
+if grep -rlE "Synthetic Hong Kong|Synthetic Lantern|synthetic-airlines.example|合成航司测试数据|__flightFake|ZZZA" "$tmp/dist" >/dev/null 2>&1; then
+  fail "the page image contains synthetic airports, airlines or test hooks"
 else
-  pass "the page image contains no synthetic airports or test hooks"
+  pass "the page image contains no synthetic airports, airlines or test hooks"
 fi
 
 cid="$(docker run -d -p 127.0.0.1::80 "$WEB_IMAGE")"

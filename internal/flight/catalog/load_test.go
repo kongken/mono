@@ -35,7 +35,7 @@ func TestParseAcceptsTheImporterOutput(t *testing.T) {
 	for _, a := range w.Airports {
 		zones[a.IATACode] = a.Timezone
 	}
-	if zones["NRT"] != catalog.UnknownTimezone || zones["TPE"] != catalog.UnknownTimezone || zones["SIN"] != "Asia/Singapore" {
+	if zones["CDG"] != catalog.UnknownTimezone || zones["TPE"] != catalog.UnknownTimezone || zones["SIN"] != "Asia/Singapore" {
 		t.Fatalf("zones changed on load: %v", zones)
 	}
 	if w.Source.Version != nil || w.Source.SnapshotDate != nil || w.Source.RetrievedAt != nil {
@@ -161,7 +161,7 @@ func TestIndexLooksUpTheSameRecordByIATAAndICAO(t *testing.T) {
 	if _, ok := ix.ByICAO("HKG"); ok {
 		t.Fatal("an IATA code matched the ICAO index")
 	}
-	if _, ok := ix.ByIATA("NRT"); ok {
+	if _, ok := ix.ByIATA("CDG"); ok {
 		t.Fatal("an airport that was not loaded was found")
 	}
 }

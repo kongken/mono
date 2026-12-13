@@ -235,6 +235,19 @@ test.describe("official departures link", () => {
     }
   });
 
+  test("the other hand-checked airports link to their own operator's page, and the rest still show none", async ({ page }) => {
+    for (const [iata, host] of [
+      ["SIN", "www.changiairport.com"],
+      ["TPE", "www.taoyuan-airport.com"],
+    ] as const) {
+      await open(page, `/?airport=${iata}`);
+      await expect(page.getByTestId("official-link").getByRole("link")).toHaveAttribute("href", new RegExp(`^https://${host.replaceAll(".", "\\.")}/`));
+    }
+    await open(page, "/?airport=SZX");
+    await expect(page.getByTestId("official-link")).toHaveCount(0);
+    await expect(page.getByTestId("no-official-link")).toBeVisible();
+  });
+
   test("an airport with no checked link shows none", async ({ page }) => {
     await open(page, "/?airport=SZX");
     await expect(page.getByTestId("official-link")).toHaveCount(0);

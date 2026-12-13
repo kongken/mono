@@ -17,6 +17,15 @@ type CatalogConfig struct {
 	Path string `yaml:"path"`
 }
 
+// AirlinesConfig names the optional airline catalog seed.
+type AirlinesConfig struct {
+	// Path is a seed validated by internal/flight/airlines (see cmd/flight-check-airlines).
+	// Empty means no airline catalog: the airport service is unaffected and the airline
+	// methods answer FAILED_PRECONDITION. A configured file that is missing or breaks a
+	// rule stops the start, like the airport catalog.
+	Path string `yaml:"path"`
+}
+
 // AppConfig is the flight configuration.
 type AppConfig struct {
 	// GRPC is the listener the BFF calls; every RPC is served only here.
@@ -24,6 +33,8 @@ type AppConfig struct {
 	// InternalAuth lists the BFF public keys that may call this service.
 	InternalAuth servicetoken.VerifyConfig `yaml:"internal_auth"`
 	Catalog      CatalogConfig             `yaml:"catalog"`
+	// Airlines is optional.
+	Airlines AirlinesConfig `yaml:"airlines"`
 }
 
 func (c *AppConfig) Print() {}
