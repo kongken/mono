@@ -25,6 +25,8 @@ var boundaries = forbidOtherTrees(map[string]string{
 	"flight":                 "flight",
 	"flight-import-airports": "flight",
 	"flight-check-airlines":  "flight",
+	// The offline route-resilience PoC (internal/flight/poc) is a standalone subpackage of the flight tree.
+	"flight-poc": "flight",
 	// The operator tool is part of the usersrv image tree and has the same limits.
 	"usersrv-admin": "usersrv",
 	// The storage bootstrap tool reads filesrv's configuration and nothing else.
@@ -128,6 +130,43 @@ func TestBusinessTreesDoNotImportEachOther(t *testing.T) {
 				if other != tree && hasTree(dep, other) {
 					t.Errorf("internal/%s must not import internal/%s (found %s)", tree, other, dep)
 				}
+			}
+		}
+	}
+}
+
+// The offline route-resilience PoC (docs/flight/poc.md) stays a standalone
+// leaf: internal/flight/poc and cmd/flight-poc use the standard library only
+// (plus each other), and none of the flight service's entry points links the PoC,
+// so the isolated flight image and its dependency set do not change.
+func TestFlightPOCIsStandalone(t *testing.T) {
+	root := moduleRoot(t)
+	const pocPkg = "github.com/kongken/mono/internal/flight/poc"
+	const pocCmd = "github.com/kongken/mono/cmd/flight-poc"
+	if _, err := os.Stat(filepath.Join(root, "internal", "flight", "poc")); err != nil {
+		t.Skip("no flight PoC package")
+	}
+	allowed := map[string]map[string]bool{
+		"./internal/flight/poc": {pocPkg: true},
+	}
+	if _, err := os.Stat(filepath.Join(root, "cmd", "flight-poc")); err == nil {
+		allowed["./cmd/flight-poc"] = map[string]bool{pocPkg: true, pocCmd: true}
+	}
+	for pattern, ok := range allowed {
+		for _, dep := range depsOf(t, pattern) {
+			first, _, _ := strings.Cut(dep, "/")
+			if strings.Contains(first, ".") && !ok[dep] {
+				t.Errorf("%s must use the standard library only (found %s)", pattern, dep)
+			}
+		}
+	}
+	for _, entry := range []string{"flight", "flight-import-airports", "flight-check-airlines"} {
+		if _, err := os.Stat(filepath.Join(root, "cmd", entry)); err != nil {
+			continue
+		}
+		for _, dep := range depsOf(t, "./cmd/"+entry) {
+			if dep == pocPkg {
+				t.Errorf("cmd/%s must not depend on the offline PoC (found %s)", entry, dep)
 			}
 		}
 	}
