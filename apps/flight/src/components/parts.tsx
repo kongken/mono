@@ -12,14 +12,14 @@ export function Loading({ label }: { label: string }) {
 }
 
 /** The service could not answer: told apart from "no match", and the reader can try again. */
-export function Unavailable({ onRetry }: { onRetry: () => void }) {
+export function Unavailable({ onRetry, subject = "机场", missing = "机场" }: { onRetry: () => void; subject?: string; missing?: string }) {
   return (
     <div role="alert" data-testid="unavailable" className="rounded-lg border border-destructive/40 bg-card p-6">
       <div className="flex items-center gap-2 font-medium text-destructive">
         <WarningCircle className="size-5" weight="fill" aria-hidden />
-        机场服务暂时不可用
+        {subject}服务暂时不可用
       </div>
-      <p className="mt-2 text-sm text-muted-foreground">这不代表目录里没有这个机场，只是现在没能查到。请稍后重试。</p>
+      <p className="mt-2 text-sm text-muted-foreground">这不代表目录里没有这个{missing}，只是现在没能查到。请稍后重试。</p>
       <Button className="mt-4" variant="outline" onClick={onRetry}>
         <ArrowClockwise aria-hidden /> 重试
       </Button>
@@ -28,14 +28,22 @@ export function Unavailable({ onRetry }: { onRetry: () => void }) {
 }
 
 /** The catalogue was asked and holds nothing for this: not an outage. */
-export function NoMatch({ title, children }: { title: string; children?: ReactNode }) {
+export function NoMatch({
+  title,
+  children,
+  note = "目录只收录少量试点机场，没有收录不代表这个机场不存在，也不能说明有没有航线。",
+}: {
+  title: string;
+  children?: ReactNode;
+  note?: string;
+}) {
   return (
     <div data-testid="no-match" className="rounded-lg border border-dashed border-border bg-card p-6">
       <div className="flex items-center gap-2 font-medium">
         <MagnifyingGlass className="size-5 text-muted-foreground" aria-hidden />
         {title}
       </div>
-      <p className="mt-2 text-sm text-muted-foreground">目录只收录少量试点机场，没有收录不代表这个机场不存在，也不能说明有没有航线。</p>
+      <p className="mt-2 text-sm text-muted-foreground">{note}</p>
       {children}
     </div>
   );

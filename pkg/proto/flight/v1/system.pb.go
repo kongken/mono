@@ -65,7 +65,7 @@ type GetStatusResponse struct {
 	unknownFields protoimpl.UnknownFields
 
 	Ready bool `protobuf:"varint,1,opt,name=ready,proto3" json:"ready,omitempty"`
-	// airport_catalog.
+	// airport_catalog, plus airline_catalog when an airline catalog is configured.
 	Dependencies []*DependencyStatus `protobuf:"bytes,2,rep,name=dependencies,proto3" json:"dependencies,omitempty"`
 }
 

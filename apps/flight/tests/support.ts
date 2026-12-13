@@ -7,6 +7,8 @@ export interface Fake {
   delayMs?: number;
   maxResults?: number;
   withoutSource?: boolean;
+  /** Every airline call answers "not configured": the service has no airline catalogue. */
+  airlinesNotConfigured?: boolean;
 }
 
 /** 2026-12-10 08:00 UTC: 16:00 in Hong Kong, 05:00 in Buenos Aires. */
@@ -40,4 +42,9 @@ export async function search(page: Page, text: string) {
 export async function expectNoHorizontalScroll(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
+}
+
+export async function searchAirlines(page: Page, text: string) {
+  await page.getByLabel("搜索航司").fill(text);
+  await page.getByRole("button", { name: "查找" }).click();
 }

@@ -1,23 +1,33 @@
 import { Airplane, Flask } from "@phosphor-icons/react";
 import { useCallback } from "react";
+import { AirlinePage } from "@/components/AirlinePage";
+import { AirlineSearchPage } from "@/components/AirlineSearchPage";
+import { AirlinesNotConfigured } from "@/components/AirlineParts";
+import { Loading } from "@/components/parts";
 import { AirportPage } from "@/components/AirportPage";
 import { SearchPage } from "@/components/SearchPage";
 import { searchEntryBefore, useRoute } from "@/lib/route";
 import { usesSyntheticData } from "@/lib/source";
 import { useAirportQuery } from "@/lib/useAirportQuery";
+import { useAirlineQuery } from "@/lib/useAirlineQuery";
+import type { View } from "@/lib/route";
 
 export default function App() {
   const setup = useAirportQuery();
   const { route, go } = useRoute();
+  const airlineSetup = useAirlineQuery(route.view === "airlines");
   const openAirport = useCallback((iata: string, replace: boolean) => go({ airport: iata }, replace ? "replace" : "push"), [go]);
   const search = useCallback((q: string) => go({ q }), [go]);
   const canonical = useCallback((iata: string) => go({ airport: iata }, "replace"), [go]);
+  const openAirline = useCallback((code: string, replace: boolean) => go({ airline: code }, replace ? "replace" : "push"), [go]);
+  const searchAirlines = useCallback((q: string) => go({ view: "airlines", q }), [go]);
+  const canonicalAirline = useCallback((code: string) => go({ airline: code }, "replace"), [go]);
   const back = useCallback(() => {
     // Back to the search the reader came from when this very history entry was pushed from one; otherwise (opened
     // directly, or reached some other way) open the app's own browse page rather than trust the browser history.
     if (searchEntryBefore()) window.history.back();
-    else go({});
-  }, [go]);
+    else go({ view: route.view });
+  }, [go, route.view]);
 
   return (
     <div className="min-h-dvh bg-background text-foreground">
@@ -29,17 +39,31 @@ export default function App() {
           </a>
           <span className="text-xs text-muted-foreground">只读目录 · 无需登录</span>
         </div>
+        <nav aria-label="查询类型" className="mx-auto flex max-w-3xl gap-1 px-4">
+          <NavTab view="airports" current={route.view} label="机场" go={go} />
+          <NavTab view="airlines" current={route.view} label="航司" go={go} />
+        </nav>
         {usesSyntheticData ? (
           <div role="note" data-testid="test-mode-banner" className="border-t border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-900">
             <div className="mx-auto flex max-w-3xl items-start gap-2">
               <Flask className="mt-0.5 size-4 shrink-0" aria-hidden />
-              <span>测试模式：下面的机场是合成数据，尚未接入真实机场服务，不是已核对的机场资料。</span>
+              <span>测试模式：下面的机场和航司是合成数据，尚未接入真实服务，不是已核对的资料。</span>
             </div>
           </div>
         ) : null}
       </header>
       <main className="mx-auto max-w-3xl px-4 py-6">
-        {setup.status === "loading" ? null : setup.status === "not-configured" ? (
+        {route.view === "airlines" ? (
+          airlineSetup.status === "loading" ? (
+            <Loading label="正在准备航司查询…" />
+          ) : airlineSetup.status === "not-configured" ? (
+            <AirlinesNotConfigured />
+          ) : route.airline ? (
+            <AirlinePage key={route.airline} query={airlineSetup.query} code={route.airline} back={back} canonical={canonicalAirline} />
+          ) : (
+            <AirlineSearchPage query={airlineSetup.query} q={route.q} search={searchAirlines} open={openAirline} />
+          )
+        ) : setup.status === "loading" ? null : setup.status === "not-configured" ? (
           <div role="alert" data-testid="not-configured" className="rounded-lg border border-destructive/40 bg-card p-6">
             <div className="font-medium text-destructive">这个版本没有配置机场服务</div>
             <p className="mt-2 text-sm text-muted-foreground">页面不会用其他数据代替。请使用接入了真实机场服务的构建。</p>
@@ -51,5 +75,26 @@ export default function App() {
         )}
       </main>
     </div>
+  );
+}
+
+function NavTab({ view, current, label, go }: { view: View; current: View; label: string; go: ReturnType<typeof useRoute>["go"] }) {
+  const active = view === current;
+  const href = view === "airlines" ? `${window.location.pathname}?view=airlines` : window.location.pathname;
+  return (
+    <a
+      href={href}
+      aria-current={active ? "page" : undefined}
+      data-testid={`nav-${view}`}
+      onClick={(event) => {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        // The tab you are on opens its own browse page; the other tab opens the other list.
+        go({ view });
+      }}
+      className={`min-h-11 border-b-2 px-4 py-2.5 text-sm font-medium no-underline ${active ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+    >
+      {label}
+    </a>
   );
 }

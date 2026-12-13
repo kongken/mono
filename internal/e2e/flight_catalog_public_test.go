@@ -48,6 +48,7 @@ type airportStack struct {
 	flightHTTP *httptest.Server
 	trip       *airportTripmap
 	client     bffflightv1connect.AirportServiceClient
+	airlines   bffflightv1connect.AirlineServiceClient
 }
 
 // No account stores or session layer: this always runs, including on a clean
@@ -57,9 +58,14 @@ func newAirportStack(t *testing.T, transport, fixture string, enabled bool) *air
 	return newAirportStackFor(t, transport, fixture, enabled, []string{"https://flight.example.com"})
 }
 
+// pilotAirlineSeed is the committed airline lookup sample, the file flight loads when an airline catalog is configured.
+const pilotAirlineSeed = "../flight/airlines/seed/airlines.pilot.json"
+
 // newAirportStackFor is the same stack with the browser origins the BFF's exact CORS list admits (the real
 // browser smoke serves apps/flight from one of its own).
-func newAirportStackFor(t *testing.T, transport, fixture string, enabled bool, origins []string) *airportStack {
+//
+// airlineSeed is the optional airline seed path: leave it out and flight runs without an airline catalog.
+func newAirportStackFor(t *testing.T, transport, fixture string, enabled bool, origins []string, airlineSeed ...string) *airportStack {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	keys, ca := testkit.NewKeys(t), testkit.NewCA(t)
@@ -88,7 +94,12 @@ func newAirportStackFor(t *testing.T, transport, fixture string, enabled bool, o
 	}
 	stack := &airportStack{trip: trip}
 	if enabled {
+		airlinePath := ""
+		if len(airlineSeed) > 0 {
+			airlinePath = airlineSeed[0]
+		}
 		f := flightapp.New(&flightconfig.AppConfig{Catalog: flightconfig.CatalogConfig{Path: "../flight/catalog/testdata/" + fixture}, GRPC: serverCfg(),
+			Airlines:     flightconfig.AirlinesConfig{Path: airlinePath},
 			InternalAuth: servicetoken.VerifyConfig{Issuer: "bff", Audience: "flight", TrustedKeys: []servicetoken.TrustedKey{{KID: "k1", PublicKeyFile: keys.PublicFile}}},
 		})
 		if err := f.Bootstrap(context.Background()); err != nil {
@@ -113,6 +124,7 @@ func newAirportStackFor(t *testing.T, transport, fixture string, enabled bool, o
 	stack.bff = httptest.NewServer(router)
 	t.Cleanup(stack.bff.Close)
 	stack.client = bffflightv1connect.NewAirportServiceClient(stack.bff.Client(), stack.bff.URL+"/api")
+	stack.airlines = bffflightv1connect.NewAirlineServiceClient(stack.bff.Client(), stack.bff.URL+"/api")
 	return stack
 }
 
@@ -188,7 +200,7 @@ func TestFlightAnonymousCatalogChain(t *testing.T) {
 
 func TestFlightUnknownMetadataStaysUnknown(t *testing.T) {
 	s := newAirportStack(t, "h2c", "warnings.golden.json", true)
-	res, err := s.client.GetAirport(context.Background(), connect.NewRequest(&bffflightv1.GetAirportRequest{Code: &bffflightv1.GetAirportRequest_IataCode{IataCode: "NRT"}}))
+	res, err := s.client.GetAirport(context.Background(), connect.NewRequest(&bffflightv1.GetAirportRequest{Code: &bffflightv1.GetAirportRequest_IataCode{IataCode: "CDG"}}))
 	if err != nil {
 		t.Fatal(err)
 	}

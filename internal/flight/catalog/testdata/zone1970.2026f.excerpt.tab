@@ -1,0 +1,14 @@
+# Excerpt of tzdb 2026f zone1970.tab (tab-separated: countries, coordinates, zone, comments); rows copied verbatim.
+# Pinned so the test needs no tz source files on the host; see TestVerifiedTimezonesMatchZone1970.
+CN	+3114+12128	Asia/Shanghai	Beijing Time
+CN	+4348+08735	Asia/Urumqi	Xinjiang Time
+HK	+2217+11409	Asia/Hong_Kong
+JP,AU	+353916+1394441	Asia/Tokyo	Eyre Bird Observatory
+KR	+3733+12658	Asia/Seoul
+MO	+221150+1133230	Asia/Macau
+MY,BN	+0133+11020	Asia/Kuching	Sabah, Sarawak
+PH	+143512+1205804	Asia/Manila
+SG,AQ,MY	+0117+10351	Asia/Singapore	peninsular Malaysia, Concordia
+TH,CX,KH,LA,VN	+1345+10031	Asia/Bangkok	north Vietnam
+TW	+2503+12130	Asia/Taipei
+VN	+1045+10640	Asia/Ho_Chi_Minh	south Vietnam
