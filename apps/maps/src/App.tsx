@@ -10,13 +10,16 @@ import { buildGameStyle, GAME_BACKGROUND } from "./lib/gameStyle.ts";
 import { locationErrorMessage } from "./lib/geolocation.ts";
 import { classifyMapError } from "./lib/mapErrors.ts";
 import { formatLatLng, formatMapHash, MAX_ZOOM, MIN_ZOOM, sameView, viewFromHash, type MapView } from "./lib/mapHash.ts";
+import { KIND_LABEL, placeWhere, type Place } from "./lib/places.ts";
 import { webglAvailable } from "./lib/webgl.ts";
+import { PlaceSearch } from "./PlaceSearch.tsx";
 
 setWorkerUrl(workerUrl);
 
 type Theme = "game" | "standard";
 type Problem = { text: string; retry: boolean };
-type Picked = { lat: number; lng: number };
+/** A point on the map; `place` is set when it came from the search box rather than a tap on the map. */
+type Picked = { lat: number; lng: number; place?: Place };
 
 const THEME_KEY = "oz-maps-theme-v1";
 const STYLE = parseStyleUrl(import.meta.env.VITE_MAPS_STYLE_URL);
@@ -25,6 +28,9 @@ const LOAD_TIMEOUT_MS = 15000;
 /** Vector tiles that fail with none ever loaded before the visitor is told the tiles are unavailable. */
 const TILE_FAILURE_LIMIT = 3;
 const LOCATE_ZOOM = 12;
+/** How close the map goes to a place chosen in the search box. */
+const CITY_ZOOM = 10;
+const AIRPORT_ZOOM = 13;
 
 function readTheme(): Theme {
   try {
@@ -252,6 +258,18 @@ export function App() {
     void applyTheme(next);
   };
 
+  /** A place chosen in the search box is shown as a tapped point would be: centred, marked, with its coordinates. */
+  const goToPlace = (place: Place) => {
+    const map = mapRef.current;
+    if (!map) return;
+    const lngLat: [number, number] = [place.lng, place.lat];
+    markers.current.pick ??= new Marker({ element: pinElement("pick"), anchor: "bottom" });
+    markers.current.pick.setLngLat(lngLat).addTo(map);
+    setCopiedPoint(false);
+    setPicked({ lat: place.lat, lng: place.lng, place });
+    map.flyTo({ center: lngLat, zoom: place.kind === "airport" ? AIRPORT_ZOOM : CITY_ZOOM, essential: true });
+  };
+
   const closePicked = () => {
     markers.current.pick?.remove();
     setPicked(null);
@@ -316,6 +334,8 @@ export function App() {
           </button>
         </div>
       </header>
+
+      {hasMap && <PlaceSearch onSelect={goToPlace} />}
 
       {hasMap && (
         <div className="controls">
@@ -395,6 +415,15 @@ export function App() {
               <X weight="bold" />
             </button>
           </div>
+          {picked.place && (
+            <p className="place-name" data-testid="picked-place">
+              <span className="result-kind">{KIND_LABEL[picked.place.kind]}</span> {picked.place.name}
+              {picked.place.iata && <span className="result-code">{picked.place.iata}</span>}
+              <span className="place-where">
+                {picked.place.nameEn} · {placeWhere(picked.place)}
+              </span>
+            </p>
+          )}
           <p className="coords" data-testid="picked-coords">
             {formatLatLng(picked.lat, picked.lng)}
           </p>
@@ -415,6 +444,19 @@ export function App() {
         Data from{" "}
         <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">
           OpenStreetMap
+        </a>
+        {" · "}
+        城市坐标：
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">
+          GeoNames
+        </a>{" "}
+        (
+        <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">
+          CC BY 4.0
+        </a>
+        )，机场：
+        <a href="https://ourairports.com/data/" target="_blank" rel="noopener noreferrer">
+          OurAirports
         </a>
       </footer>
     </div>
