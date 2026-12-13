@@ -315,8 +315,9 @@ func TestUnknownValuesAreAccepted(t *testing.T) {
 }
 
 // TestPilotSeed checks the committed seed: it must be valid and canonical, hold
-// exactly the three airlines checked against the HKG official directory, claim
-// nothing beyond what that evidence shows, and contain no synthetic data.
+// exactly the airlines whose names and codes were checked against the Wikidata
+// entities and the HKG official directory, claim nothing beyond what that
+// evidence shows, and contain no synthetic data.
 func TestPilotSeed(t *testing.T) {
 	data := readFile(t, "seed/airlines.pilot.json")
 	c, warnings, err := Parse(data)
@@ -326,9 +327,10 @@ func TestPilotSeed(t *testing.T) {
 	if len(warnings) > 0 {
 		t.Fatalf("seed warnings: %+v", warnings)
 	}
-	if c.Scope.Status != ScopeExplicit || !strings.Contains(c.Scope.Basis, "HKG airline lookup sample") ||
-		!strings.Contains(c.Scope.Basis, "not current flights, route coverage, a complete airline list or a list of actual operating carriers") {
-		t.Fatalf("scope = %+v, must state the HKG lookup sample and what it does not claim", c.Scope)
+	if c.Scope.Status != ScopeExplicit || !strings.Contains(c.Scope.Basis, "Pilot airline lookup sample") ||
+		!strings.Contains(c.Scope.Basis, "not current flights, route coverage, a complete airline list or a list of actual operating carriers") ||
+		!strings.Contains(c.Scope.Basis, "the selection itself is not evidence that an airline serves any pilot airport") {
+		t.Fatalf("scope = %+v, must state the lookup sample and what it does not claim", c.Scope)
 	}
 	type row struct{ id, name, iata, icao string }
 	var got []row
@@ -337,23 +339,44 @@ func TestPilotSeed(t *testing.T) {
 		if strings.Contains(strings.ToLower(a.Name), "synthetic") || strings.HasPrefix(a.WikidataID, "Q9000000") {
 			t.Fatalf("synthetic airline %s in the pilot seed", a.WikidataID)
 		}
-		// Only the airport directory is cited, and it states no applicable date.
+		// Only the airport directory is cited, and it states no applicable date. The three
+		// airlines of the first slice were reviewed on 2026-12-10, the rest on 2026-12-13.
+		reviewed := "2026-12-13"
+		if slices.Contains([]string{"Q32141", "Q1035195", "Q1365358"}, a.WikidataID) {
+			reviewed = "2026-12-10"
+		}
 		ev := a.PilotBasis.Evidence
-		if ev == nil || ev.Kind != KindAirportOfficial || ev.AsOf != nil || ev.ReviewedAt != "2026-12-10" ||
+		if ev == nil || ev.Kind != KindAirportOfficial || ev.AsOf != nil || ev.ReviewedAt != reviewed || a.WikidataReviewedAt != reviewed ||
 			ev.SourceURL != "https://www.hongkongairport.com/en/flights/airlines-information/airlines.page" {
 			t.Fatalf("%s: pilot_basis evidence = %+v", a.WikidataID, ev)
+		}
+		// The entry's own codes must be the ones the directory line states.
+		if want := ", " + *a.ICAOCode + ", " + *a.IATACode + "; a lookup sample entry only"; !strings.Contains(a.PilotBasis.Value, want) {
+			t.Fatalf("%s: pilot_basis %q does not state the codes %s", a.WikidataID, a.PilotBasis.Value, want)
 		}
 		// Nothing is inferred from the airport directory.
 		if a.OperatingModel.Value != OperatingUnknown || a.OperatingModel.Evidence != nil || a.Group != nil || len(a.Hubs) != 0 {
 			t.Fatalf("%s: classification, group or hubs filled without independent official evidence", a.WikidataID)
 		}
 	}
+	// Each row was compared with the entity's single P229/P230 value and with the HKG directory line.
 	want := []row{
+		{"Q995151", "Cebu Pacific", "5J", "CEB"},
 		{"Q32141", "Cathay Pacific", "CX", "CPA"},
-		{"Q1035195", "Hong Kong Airlines", "HX", "CRK"},
-		{"Q1365358", "HK Express", "UO", "HKE"},
+		{"Q204284", "All Nippon Airways", "NH", "ANA"},
 	}
-	if !slices.Equal(got, want) {
-		t.Fatalf("seed airlines = %v, want %v", got, want)
+	for _, w := range want {
+		if !slices.Contains(got, w) {
+			t.Errorf("seed lacks %v", w)
+		}
+	}
+	if len(got) != 23 {
+		t.Fatalf("seed has %d airlines, want the 23 reviewed ones: %v", len(got), got)
+	}
+	// Scoot is deliberately absent: its Wikidata entity carries two P229 and two P230 values.
+	for _, a := range c.Airlines {
+		if a.WikidataID == "Q1319404" {
+			t.Fatal("Scoot has ambiguous Wikidata designators and must not be in the seed")
+		}
 	}
 }

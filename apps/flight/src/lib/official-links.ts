@@ -20,6 +20,30 @@ export const OFFICIAL_DEPARTURES: Readonly<Record<string, OfficialLink>> = {
     operator: "香港机场管理局",
     checkedOn: "2026-12-10",
   },
+  SIN: {
+    label: "新加坡樟宜机场 · 出港航班",
+    url: "https://www.changiairport.com/en/fly/flight-information/departures.html",
+    operator: "樟宜机场集团",
+    checkedOn: "2026-12-13",
+  },
+  NRT: {
+    label: "成田国际机场 · 出港航班",
+    url: "https://www.narita-airport.jp/en/flight/dep-search/",
+    operator: "成田国际空港株式会社",
+    checkedOn: "2026-12-13",
+  },
+  TPE: {
+    label: "桃园国际机场 · 客机起飞（繁体中文页面）",
+    url: "https://www.taoyuan-airport.com/flight_depart",
+    operator: "桃园国际机场股份有限公司",
+    checkedOn: "2026-12-13",
+  },
+  MFM: {
+    label: "澳门国际机场 · 实时出港航班",
+    url: "https://www.macau-airport.com/en/flights/real-time/departures",
+    operator: "澳门国际机场专营股份有限公司",
+    checkedOn: "2026-12-13",
+  },
 };
 
 export function officialDeparturesFor(iataCode: string): OfficialLink | null {

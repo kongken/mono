@@ -14,6 +14,8 @@ import (
 var readOnlyProcedures = map[string]bool{
 	bffflightv1connect.AirportServiceGetAirportProcedure:     true,
 	bffflightv1connect.AirportServiceListAirportsProcedure:   true,
+	bffflightv1connect.AirlineServiceGetAirlineProcedure:     true,
+	bffflightv1connect.AirlineServiceListAirlinesProcedure:   true,
 	bffv1connect.ExternalAuthServiceGetExternalFlowProcedure: true,
 	bfftripmapv1connect.StatusServiceGetStatusProcedure:      true,
 

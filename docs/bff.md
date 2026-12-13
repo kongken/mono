@@ -20,7 +20,7 @@
 
 > **后续方案：** [OzID 与统一管理控制台规格](ozid/spec.md) 规划统一用户中心、独立管理前端、配置化域名/导航、网页用户管理、集中账号写来源及浏览器/MCP 两类 IP 白名单。其中 T1（统一登录、重新认证与安全返回）、T2（统一注册验证与密码重置邮件）、T3（账号资料、密码与设备会话页面）、T4（独立管理控制台、`ozid-admin` 与只读用户查询、管理 IP 周界）、T5/T6（账号状态与角色修改、安全与审计查询）、T7（OzID 网页注销页与失败恢复）和 T8（metro 管理功能迁入控制台、metro 管理接口与管理令牌接口进入管理周界）已实现，见[导航注册表与 `ResolveNavigation`](#导航注册表与-resolvenavigation-ozid-t1)、[管理周界与用户查询](#管理周界与用户查询ozid-t4)、[OzID 功能描述](ozid/features.md) 和[控制台功能描述](admin/features.md)；其余（集中账号写来源、MCP 的独立 IP 白名单、产品入口收敛）仍待实现，不代表这些新防护或入口已生效。
 
-一个仓库承载多个业务时，BFF（`cmd/bff`）是唯一的公网入口，统一处理跨域、客户端地址、请求生命周期和追踪脱敏。业务服务只在内网监听。当前有 tripmap（山海足迹）、metro（地铁足迹，可选）和 Timeline（个人时间线，可选）三个业务，另有默认关闭的 flight 机场目录查询。
+一个仓库承载多个业务时，BFF（`cmd/bff`）是唯一的公网入口，统一处理跨域、客户端地址、请求生命周期和追踪脱敏。业务服务只在内网监听。当前有 tripmap（山海足迹）、metro（地铁足迹，可选）和 Timeline（个人时间线，可选）三个业务，另有默认关闭的 flight 机场目录与航司查询样本。
 
 ## 匿名机场目录（flight）
 
@@ -35,11 +35,26 @@
 
 flight 故障只让机场查询返回脱敏 `UNAVAILABLE`，不进入全局 `/readyz` 的依赖，也不阻塞全局探针。启用后单独的 `/readyz/flight` 返回 HTTP 与签名 gRPC 状态（`flight` / `flight_grpc`），自身不健康为 503，未配置为 404；应独立监控它。其他产品的聚合就绪规则保持原样。
 
-入口沿用精确 CORS 白名单（不增加 Origin）、Connect-only、请求 ID 与最迟 10 秒的调用期限；不自动重试、不接受用户指定上游。每请求最多 4 KiB、响应最多 256 KiB；每 BFF 实例最多 16 个并发机场查询，超出为 `RESOURCE_EXHAUSTED`。配置现有 BFF Redis 时，额外沿用共享限流器，两个方法按可信客户端 IP 共用每分钟 120 次预算；Redis 错误返回脱敏 `UNAVAILABLE`。没有会话存储的 BFF 仍可查询，保留上述并发/大小/期限限制。代理客户端地址的信任规则与其他 BFF 路由相同。
+入口沿用精确 CORS 白名单（不增加 Origin）、Connect-only、请求 ID 与最迟 10 秒的调用期限；不自动重试、不接受用户指定上游。每请求最多 4 KiB、响应最多 256 KiB；每 BFF 实例最多 16 个并发机场（含航司）查询，超出为 `RESOURCE_EXHAUSTED`。配置现有 BFF Redis 时，额外沿用共享限流器，两个方法按可信客户端 IP 共用每分钟 120 次预算；Redis 错误返回脱敏 `UNAVAILABLE`。没有会话存储的 BFF 仍可查询，保留上述并发/大小/期限限制。代理客户端地址的信任规则与其他 BFF 路由相同。
 
 预览的启用片段（`deploy/flight/config.bff.flight-preview.example.yaml`：flight 上游、TLS gRPC、精确预览来源）、运行说明、验收与回滚见 [机场查询预览](flight/preview.md)。
 
 验证：`internal/e2e/flight_catalog_public_test.go` 始终运行真实 BFF → TLS/h2c 签名 gRPC → flight 本地目录（不需要数据库），覆盖禁用、查询语义、元数据、CORS/协议/大小与故障隔离；`internal/flight/app` 固定无签名、错误受众、不受信密钥、错方法凭证拒绝；`internal/e2e/flight_catalog_chain_test.go` 用现有 ChainHarness 的真实 PostgreSQL/Redis 与正式路由表验证 flight 停服后全局就绪和已登录 tripmap 请求仍成功。后者需要现有 `TRIPMAP_TEST_*` / `USERSRV_TEST_*` 环境，未配置会跳过。
+
+## 匿名航司查询样本（flight）
+
+`bff.flight.v1.AirlineService`（`proto/bff/flight/v1/airline.proto`）是与机场并列的独立浏览器契约，由同一个 `internal/bff/flight` 映射到签名内网 `flight.v1.AirlineService`，同样没有航班数据；浏览器端是 [`apps/flight`](flight/web.md) 的“航司”页面。只挂载两个 Connect POST，随机场路由一起启用（同时配置 `upstreams.flight` 与 `grpc.services.flight`），没有新的配置项或来源：
+
+- `/api/bff.flight.v1.AirlineService/GetAirline`：`oneof code { iata_code, icao_code }`，去首尾空白、大小写不敏感。格式错误为 `INVALID_ARGUMENT`，合法但样本里没有为 `NOT_FOUND`。
+- `/api/bff.flight.v1.AirlineService/ListAirlines`：`query` 在名称里做大小写不敏感的子串匹配并匹配完整代码（最多 100 字符）；空查询列出样本；IATA 升序；`limit=0` 默认 50，最大 100，负数非法；返回 `total_matches` / `truncated`，无匹配为空列表。
+
+两者均匿名只读，沿用机场的全部规则：不读会话、不造 subject、不透传浏览器凭据，不进入写入策略（`internal/bff/ingress/write_policy.go` 把两个过程登记为只读）。记录与 `AirlineCatalogInfo` 与内部契约同形：缺少的代码、`Unknown` 的运营模式、空的 `group`/`hubs`、来源没给的 `as_of` 都原样保持，不推断。样本不代表完整名单，也不证明任何航班由谁承运。
+
+**未配置与故障隔离**：flight 没有配置航司目录时，内部方法返回 `FAILED_PRECONDITION`，BFF 原样转成同码的 `FAILED_PRECONDITION`（“未配置”，与 `NOT_FOUND` 和 `UNAVAILABLE` 都不同，机场方法不受影响）。其余内部错误沿用机场的脱敏规则（flight 故障为脱敏 `UNAVAILABLE`），不进入全局 `/readyz`，也不影响 `/readyz/flight` 的判定方式。
+
+限制：与机场共用入口的 CORS、Connect-only、请求 ID、10 秒期限、每请求 4 KiB / 响应 256 KiB；机场与航司共用每实例 16 个并发上限（超出为 `RESOURCE_EXHAUSTED`）；配置 BFF Redis 时按可信客户端 IP 限流，航司用独立的 `flight:airlines:` 键空间，两个航司方法共用每分钟 120 次预算，不占用机场的预算。
+
+验证：`internal/bff/flight/airline_test.go`（映射、转发、`FAILED_PRECONDITION` 透传）、`internal/e2e/flight_airline_public_test.go`（真实 BFF → 签名 gRPC → flight：同一记录的 IATA/ICAO 查询、名称搜索、截断、未知值保持未知、未配置、`NOT_FOUND`、故障隔离、CORS/只读策略）与 `TestFlightBrowserChain` 的航司部分（真实浏览器匿名走完整链路）。
 
 ## 当前状态
 

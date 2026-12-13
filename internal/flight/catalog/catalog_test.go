@@ -85,7 +85,7 @@ func TestGoldenPilotCatalog(t *testing.T) {
 
 func TestGoldenWarnings(t *testing.T) {
 	// Without version or dates the metadata is explicit null, not invented.
-	got := marshal(t, readFixture(t, "airports_warnings.csv"), catalog.Options{Airports: []string{"TPE", "NRT", "SIN"}})
+	got := marshal(t, readFixture(t, "airports_warnings.csv"), catalog.Options{Airports: []string{"TPE", "CDG", "SIN"}})
 	checkGolden(t, "warnings.golden.json", got)
 }
 
@@ -271,10 +271,10 @@ func TestUnknownTimezoneIsKeptAndMarked(t *testing.T) {
 	// A mapped airport whose row disagrees with the reviewed country, and an
 	// airport without any reviewed mapping: both are kept with "unknown".
 	in := csvOf(
-		row("1", "A", "35.7", "140.4", "JP", "Tokyo", "RJAA", "NRT", "RJAA"),
+		row("1", "A", "33.9", "-118.4", "US", "Los Angeles", "KLAX", "LAX", "KLAX"),
 		row("2", "B", "25.0", "121.2", "CN", "Taoyuan", "RCTP", "TPE", "RCTP"),
 	)
-	c, err := catalog.Import(in, catalog.Options{Airports: []string{"NRT", "TPE"}})
+	c, err := catalog.Import(in, catalog.Options{Airports: []string{"LAX", "TPE"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -308,7 +308,7 @@ func TestVerifiedTimezones(t *testing.T) {
 	if len(c.Warnings) != 0 {
 		t.Fatalf("unexpected warnings: %+v", c.Warnings)
 	}
-	if got := strings.Join(catalog.VerifiedTimezoneCodes(), ","); got != "BKK,CAN,HKG,SIN,SZX,TPE" {
+	if got := strings.Join(catalog.VerifiedTimezoneCodes(), ","); got != "BKK,CAN,GMP,HAN,HKG,HND,ICN,KIX,KUL,MFM,MNL,NRT,PEK,PKX,PVG,SGN,SHA,SIN,SZX,TPE" {
 		t.Fatalf("verified codes = %s", got)
 	}
 }
@@ -410,7 +410,7 @@ func TestImportMarshalParseRoundTrip(t *testing.T) {
 		opts     catalog.Options
 	}{
 		{"airports_sample.csv", pilot, fullMeta},
-		{"airports_warnings.csv", []string{"TPE", "NRT", "SIN"}, catalog.Options{}},
+		{"airports_warnings.csv", []string{"TPE", "CDG", "SIN"}, catalog.Options{}},
 	} {
 		tc.opts.Airports = tc.airports
 		c, err := catalog.Import(readFixture(t, tc.fixture), tc.opts)
