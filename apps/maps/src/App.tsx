@@ -4,7 +4,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 // MapLibre looks for its worker next to its own chunk, which a bundler does not produce;
 // emit it as a same-origin asset and say where it is.
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { parseStyleUrl } from "./lib/config.ts";
 import { buildGameStyle, GAME_BACKGROUND } from "./lib/gameStyle.ts";
 import { locationErrorMessage } from "./lib/geolocation.ts";
@@ -77,6 +77,18 @@ function pinElement(kind: "pick" | "me"): HTMLElement {
   // A click on a marker is not a click on the map under it.
   element.addEventListener("click", (event) => event.stopPropagation());
   return element;
+}
+
+/** One coordinate with everything after the second decimal dimmed, the way Lime Runway dims cents: the first digits are the message. */
+function Coordinate({ text }: { text: string }) {
+  const match = /^(-?\d+\.\d{2})(\d*)$/.exec(text);
+  if (!match) return <>{text}</>;
+  return (
+    <>
+      {match[1]}
+      <span className="dim">{match[2]}</span>
+    </>
+  );
 }
 
 async function copyText(text: string): Promise<boolean> {
@@ -319,12 +331,14 @@ export function App() {
 
       {hasMap && (
         <div className="controls">
-          <button type="button" className="icon-button" aria-label="放大地图" onClick={() => mapRef.current?.zoomIn()}>
-            <Plus weight="bold" />
-          </button>
-          <button type="button" className="icon-button" aria-label="缩小地图" onClick={() => mapRef.current?.zoomOut()}>
-            <Minus weight="bold" />
-          </button>
+          <div className="zoom-group" role="group" aria-label="缩放">
+            <button type="button" className="icon-button bare" aria-label="放大地图" onClick={() => mapRef.current?.zoomIn()}>
+              <Plus weight="bold" />
+            </button>
+            <button type="button" className="icon-button bare" aria-label="缩小地图" onClick={() => mapRef.current?.zoomOut()}>
+              <Minus weight="bold" />
+            </button>
+          </div>
           <button type="button" className="icon-button" aria-label="定位到我的位置" aria-busy={locating} disabled={locating} onClick={locate}>
             <Crosshair weight="bold" />
           </button>
@@ -337,12 +351,14 @@ export function App() {
       <div className="messages">
         {loading && !fatal && (
           <p className="message" role="status">
+            <span className="dot lime" aria-hidden="true" />
             地图加载中…
           </p>
         )}
         {warning && !fatal && (
           <p className="message warn" role="alert">
-            {warning.text}
+            <span className="dot peach" aria-hidden="true" />
+            <span className="message-text">{warning.text}</span>
             {warning.retry && (
               <button type="button" className="text-button" onClick={retry}>
                 重试
@@ -352,7 +368,8 @@ export function App() {
         )}
         {notice && (
           <p className={notice.error ? "message warn" : "message"} role={notice.error ? "alert" : "status"}>
-            {notice.text}
+            <span className={notice.error ? "dot peach" : "dot lime"} aria-hidden="true" />
+            <span className="message-text">{notice.text}</span>
             <button type="button" className="text-button" aria-label="关闭提示" onClick={() => setNotice(null)}>
               关闭
             </button>
@@ -362,48 +379,61 @@ export function App() {
 
       {fatal && (
         <div className="overlay" role="alert">
-          <p>{fatal.text}</p>
-          {fatal.retry && (
-            <button type="button" className="primary-button" onClick={retry}>
-              重试
-            </button>
-          )}
+          <div className="overlay-card">
+            <p>{fatal.text}</p>
+            {fatal.retry && (
+              <button type="button" className="primary-button" onClick={retry}>
+                重试
+              </button>
+            )}
+          </div>
         </div>
       )}
 
-      {share && (
-        <section className="panel share" aria-label="分享视角">
-          <div className="panel-head">
-            <strong>分享当前视角</strong>
-            <button type="button" className="icon-button small" aria-label="关闭分享" onClick={() => setShare(null)}>
-              <X weight="bold" />
+      <div className="dock">
+        {picked && (
+          <section className="panel picked" aria-label="所选位置">
+            <div className="panel-head">
+              <strong className="status-pill">所选位置</strong>
+              <button type="button" className="icon-button small" aria-label="关闭坐标" onClick={closePicked}>
+                <X weight="bold" />
+              </button>
+            </div>
+            <p className="coords" data-testid="picked-coords">
+              {formatLatLng(picked.lat, picked.lng)
+                .split(", ")
+                .map((part, index) => (
+                  <Fragment key={index}>
+                    {index > 0 && ", "}
+                    <Coordinate text={part} />
+                  </Fragment>
+                ))}
+            </p>
+            <p className="hint">纬度, 经度</p>
+            <button type="button" className="primary-button" onClick={() => void copyPoint()}>
+              <Copy weight="bold" /> {copiedPoint ? "已复制" : "复制坐标"}
             </button>
-          </div>
-          <input ref={shareInput} readOnly aria-label="分享链接" value={share.url} onFocus={(event) => event.currentTarget.select()} />
-          <p role="status">{share.copied ? "链接已复制，打开它会还原这个视角。" : "无法自动复制，请手动选择上面的链接复制。"}</p>
-          <button type="button" className="primary-button" onClick={() => void openShare()}>
-            <Copy weight="bold" /> 再次复制
-          </button>
-        </section>
-      )}
+          </section>
+        )}
 
-      {picked && (
-        <section className="panel picked" aria-label="所选位置">
-          <div className="panel-head">
-            <strong>所选位置</strong>
-            <button type="button" className="icon-button small" aria-label="关闭坐标" onClick={closePicked}>
-              <X weight="bold" />
+        {share && (
+          <section className="panel share" aria-label="分享视角">
+            <div className="panel-head">
+              <strong>分享当前视角</strong>
+              <button type="button" className="icon-button small" aria-label="关闭分享" onClick={() => setShare(null)}>
+                <X weight="bold" />
+              </button>
+            </div>
+            <input ref={shareInput} readOnly aria-label="分享链接" value={share.url} onFocus={(event) => event.currentTarget.select()} />
+            <p role="status" className={share.copied ? "verdict" : "verdict over"}>
+              {share.copied ? "链接已复制，打开它会还原这个视角。" : "无法自动复制，请手动选择上面的链接复制。"}
+            </p>
+            <button type="button" className="primary-button" onClick={() => void openShare()}>
+              <Copy weight="bold" /> 再次复制
             </button>
-          </div>
-          <p className="coords" data-testid="picked-coords">
-            {formatLatLng(picked.lat, picked.lng)}
-          </p>
-          <p className="hint">纬度, 经度</p>
-          <button type="button" className="primary-button" onClick={() => void copyPoint()}>
-            <Copy weight="bold" /> {copiedPoint ? "已复制" : "复制坐标"}
-          </button>
-        </section>
-      )}
+          </section>
+        )}
+      </div>
 
       <footer className="attribution" aria-label="地图署名">
         <a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">

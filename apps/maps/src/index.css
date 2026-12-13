@@ -1,36 +1,54 @@
 /*
- * Two looks share one layout. "game" is parchment, ink-brown outlines and a hard offset shadow, to sit with the
- * game-map theme of the map; "standard" is plain white. Both use only the platform's own fonts, so nothing is
- * fetched from a third party except the map itself.
+ * Lime Runway (see DESIGN.md at the repository root), applied to the controls around the map. The map is the
+ * subject; the chrome is a handful of borderless white cards and capsules floating over it, one deep pine card
+ * (the picked point) at a time, lime for the highlight, peach (never red) for trouble.
+ *
+ * The map's own two looks ("game" and "standard") are drawn by the style and are not part of this sheet: the
+ * chrome is the same in both. Fonts are the platform's own (SF on Apple devices, system-ui elsewhere, with
+ * CJK fallbacks); no font file is fetched.
  */
 :root {
-  font-family: system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  /* Lime Runway, light. Names follow the design card. */
+  --canvas: #eef0ea;
+  --surface: #ffffff;
+  --well: #e3e7df;
+  --hairline: #dadfd6;
+  --pine: #0e3b2e;
+  --pine-soft: #1c4d3e;
+  --lime: #c6f26a;
+  --lime-soft: #e4f5be;
+  --lime-ink: #34500a;
+  --peach: #ffb38a;
+  --peach-soft: #ffe4d4;
+  --peach-ink: #8a3a10;
+  --ink: #10201a;
+  --secondary: #5c6962;
+  --tertiary: #97a19b;
+
+  /* Radii */
+  --radius-glyph: 14px;
+  --radius-tile: 26px;
+  --radius-card: 28px;
+  --radius-pill: 9999px;
+
+  /* Spacing */
+  --margin: 12px;
+  --gap: 14px;
+  --card-padding: 20px;
+  --button-height: 56px;
+  --circle: 44px;
+
+  /* The one shadow in the system: pine 10%, radius 22, y 10. It is what lifts floating chrome off the map. */
+  --float: 0 10px 22px rgb(14 59 46 / 0.1);
+
+  /* Type: rounded for anything that is a figure, plain for words. */
+  --font-text: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro", system-ui, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", Roboto, sans-serif;
+  --font-figure: ui-rounded, "SF Pro Rounded", "SF Pro Display", -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", Roboto, sans-serif;
+
+  font-family: var(--font-text);
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
-}
-
-.app[data-theme="game"] {
-  --panel: #fbf1d0;
-  --panel-text: #4a2c1c;
-  --panel-border: #8a3b2a;
-  --panel-radius: 6px;
-  --panel-shadow: 0 2px 0 #8a3b2a;
-  --accent: #b4412f;
-  --accent-text: #fff6dc;
-  --pressed: #e8d29a;
-  --warn: #f6d9a0;
-}
-
-.app[data-theme="standard"] {
-  --panel: #ffffff;
-  --panel-text: #1d2939;
-  --panel-border: #d0d5dd;
-  --panel-radius: 10px;
-  --panel-shadow: 0 1px 4px rgb(16 24 40 / 0.18);
-  --accent: #1d6fb8;
-  --accent-text: #ffffff;
-  --pressed: #e5eef8;
-  --warn: #fff1c9;
+  color-scheme: light;
 }
 
 * {
@@ -47,13 +65,15 @@ body,
 body {
   overflow: hidden;
   overscroll-behavior: none;
+  background: var(--canvas);
 }
 
 .app {
   position: fixed;
   inset: 0;
-  color: var(--panel-text);
-  font-size: 14px;
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.25;
 }
 
 .map {
@@ -64,42 +84,51 @@ body {
 button {
   font: inherit;
   color: inherit;
+  -webkit-tap-highlight-color: transparent;
 }
 
+/* Keyboard focus: a pine ring, lime inside the pine card, where pine would vanish. */
 button:focus-visible,
 input:focus-visible,
 a:focus-visible {
-  outline: 3px solid var(--accent);
+  outline: 3px solid var(--pine);
   outline-offset: 2px;
+}
+
+.picked button:focus-visible {
+  outline-color: var(--lime);
 }
 
 .toolbar,
 .controls,
 .messages,
-.panel,
+.dock,
 .attribution {
   position: absolute;
   z-index: 2;
 }
 
+/* Floating white capsule: hairline and the single shadow, like the tab capsule. */
 .toolbar {
   /* Above the error overlay, so the theme can still be switched while a style is failing. */
   z-index: 5;
-  top: calc(12px + env(safe-area-inset-top));
-  left: calc(12px + env(safe-area-inset-left));
+  top: calc(var(--margin) + env(safe-area-inset-top));
+  left: calc(var(--margin) + env(safe-area-inset-left));
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px;
-  background: var(--panel);
-  border: 2px solid var(--panel-border);
-  border-radius: var(--panel-radius);
-  box-shadow: var(--panel-shadow);
+  gap: 4px;
+  padding: 6px;
+  background: var(--surface);
+  border: 0.5px solid var(--hairline);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--float);
 }
 
 .brand {
-  padding: 0 8px;
-  font-weight: 700;
+  padding: 0 10px 0 12px;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
   white-space: nowrap;
 }
 
@@ -108,230 +137,475 @@ a:focus-visible {
   gap: 2px;
 }
 
+/* Unselected items sit in the capsule in secondary ink; the selected one is a pine pill with a lime label. */
 .segmented button {
-  min-height: 36px;
-  padding: 0 12px;
+  min-height: 44px;
+  padding: 0 16px;
+  color: var(--secondary);
   background: transparent;
   border: 0;
-  border-radius: calc(var(--panel-radius) - 2px);
+  border-radius: var(--radius-pill);
+  font-size: 14px;
+  font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
+  transition: background-color 0.15s;
 }
 
 .segmented button[aria-pressed="true"] {
-  background: var(--accent);
-  color: var(--accent-text);
+  color: var(--lime);
+  background: var(--pine);
   font-weight: 600;
 }
 
 .controls {
-  top: calc(12px + env(safe-area-inset-top));
-  right: calc(12px + env(safe-area-inset-right));
+  top: calc(var(--margin) + env(safe-area-inset-top));
+  right: calc(var(--margin) + env(safe-area-inset-right));
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  align-items: center;
+  gap: 10px;
 }
 
+/* 44pt circle: white, hairline, the floating shadow. */
 .icon-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: var(--circle);
+  height: var(--circle);
   padding: 0;
+  color: var(--ink);
   font-size: 20px;
-  background: var(--panel);
-  border: 2px solid var(--panel-border);
-  border-radius: var(--panel-radius);
-  box-shadow: var(--panel-shadow);
+  background: var(--surface);
+  border: 0.5px solid var(--hairline);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--float);
   cursor: pointer;
 }
 
-.icon-button:hover:not(:disabled) {
-  background: var(--pressed);
+/* Zoom in and out share one capsule so the column stays short. */
+.zoom-group {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 0.5px solid var(--hairline);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--float);
 }
 
-.icon-button:disabled {
-  opacity: 0.6;
-  cursor: progress;
-}
-
-.icon-button.small {
-  width: 32px;
-  height: 32px;
-  font-size: 16px;
+.icon-button.bare {
+  background: transparent;
+  border: 0;
   box-shadow: none;
 }
 
+.zoom-group .icon-button.bare + .icon-button.bare {
+  position: relative;
+}
+
+.zoom-group .icon-button.bare + .icon-button.bare::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 12px;
+  right: 12px;
+  height: 0.5px;
+  background: var(--hairline);
+}
+
+/* Closing a panel: a quiet circle, no border and no shadow. */
+.icon-button.small {
+  width: var(--circle);
+  height: var(--circle);
+  font-size: 16px;
+  background: var(--well);
+  border: 0;
+  box-shadow: none;
+}
+
+.icon-button:disabled,
+.primary-button:disabled {
+  opacity: 0.4;
+  cursor: progress;
+}
+
+/* Pressed: scale 0.97 and a fill 8% darker. */
+.icon-button:active:not(:disabled),
+.segmented button:active,
+.primary-button:active,
+.text-button:active {
+  transform: scale(0.97);
+}
+
+.icon-button:active:not(:disabled) {
+  background: color-mix(in srgb, var(--surface), #000 8%);
+}
+
+.icon-button.bare:active:not(:disabled) {
+  background: color-mix(in srgb, var(--surface), #000 8%);
+}
+
+.icon-button.small:active:not(:disabled) {
+  background: color-mix(in srgb, var(--well), #000 8%);
+}
+
+.segmented button[aria-pressed="false"]:active {
+  background: color-mix(in srgb, var(--surface), #000 8%);
+}
+
+/* Primary action: a 56pt capsule, pine with a lime label. */
 .primary-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 0 14px;
-  background: var(--accent);
-  color: var(--accent-text);
-  border: 2px solid var(--panel-border);
-  border-radius: var(--panel-radius);
+  gap: 8px;
+  min-height: var(--button-height);
+  padding: 0 24px;
+  color: var(--lime);
+  background: var(--pine);
+  border: 0;
+  border-radius: var(--radius-pill);
+  font-size: 16.5px;
   font-weight: 600;
   cursor: pointer;
 }
 
+.primary-button:active:not(:disabled) {
+  background: color-mix(in srgb, var(--pine), #000 8%);
+}
+
+/* Inside the pine card the button inverts: lime with a pine label. */
+.picked .primary-button {
+  color: var(--pine);
+  background: var(--lime);
+}
+
+.picked .primary-button:active:not(:disabled) {
+  background: color-mix(in srgb, var(--lime), #000 8%);
+}
+
+/* A small action inside a message: a pine pill with a lime label. */
 .text-button {
-  margin-left: 8px;
-  padding: 4px 6px;
-  background: transparent;
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
+  color: var(--lime);
+  background: var(--pine);
   border: 0;
-  text-decoration: underline;
+  border-radius: var(--radius-pill);
+  font-size: 13.5px;
+  font-weight: 600;
   cursor: pointer;
 }
 
+/* Messages: white tiles under the toolbar; trouble is peach and never red. */
 .messages {
-  top: calc(68px + env(safe-area-inset-top));
-  left: calc(12px + env(safe-area-inset-left));
-  right: calc(68px + env(safe-area-inset-right));
+  top: calc(var(--margin) + 56px + 10px + env(safe-area-inset-top));
+  left: calc(var(--margin) + env(safe-area-inset-left));
+  right: calc(var(--margin) + var(--circle) + 10px + env(safe-area-inset-right));
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
+  gap: 10px;
   pointer-events: none;
 }
 
 .message {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin: 0;
   max-width: 460px;
-  padding: 8px 12px;
-  background: var(--panel);
-  border: 2px solid var(--panel-border);
-  border-radius: var(--panel-radius);
-  box-shadow: var(--panel-shadow);
-  line-height: 1.5;
+  padding: 10px 12px 10px 16px;
+  color: var(--ink);
+  background: var(--surface);
+  border-radius: var(--radius-tile);
+  box-shadow: var(--float);
+  font-size: 14px;
+  line-height: 1.4;
   pointer-events: auto;
 }
 
 .message.warn {
-  background: var(--warn);
+  color: var(--peach-ink);
+  background: var(--peach-soft);
 }
 
+.message-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.message.warn .text-button {
+  color: var(--peach-soft);
+}
+
+.dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.dot.lime {
+  background: var(--lime);
+  box-shadow: 0 0 0 2px var(--pine);
+}
+
+.dot.peach {
+  background: var(--peach);
+}
+
+/* The error state: the canvas shows through, and one white card says what happened. */
 .overlay {
   position: absolute;
   inset: 0;
   z-index: 3;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 16px;
-  padding: 88px 24px 24px;
-  background: color-mix(in srgb, var(--panel) 88%, transparent);
+  padding: 96px var(--margin) 64px;
+  background: color-mix(in srgb, var(--canvas) 88%, transparent);
   text-align: center;
-  line-height: 1.6;
+}
+
+.overlay-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--gap);
+  max-width: 420px;
+  padding: var(--card-padding);
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--float);
 }
 
 .overlay p {
-  max-width: 420px;
   margin: 0;
+  text-wrap: balance;
   font-size: 16px;
+  line-height: 1.6;
+}
+
+/* Bottom cards stack from the bottom, so they never need to know each other's height. */
+.dock {
+  left: calc(var(--margin) + env(safe-area-inset-left));
+  right: calc(var(--margin) + env(safe-area-inset-right));
+  bottom: calc(52px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  max-width: 420px;
+  pointer-events: none;
 }
 
 .panel {
-  left: calc(12px + env(safe-area-inset-left));
-  right: calc(12px + env(safe-area-inset-right));
-  bottom: calc(34px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  max-width: 420px;
-  padding: 12px;
-  background: var(--panel);
-  border: 2px solid var(--panel-border);
-  border-radius: var(--panel-radius);
-  box-shadow: var(--panel-shadow);
+  gap: 12px;
+  padding: var(--card-padding);
+  color: var(--ink);
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--float);
+  pointer-events: auto;
 }
 
-.panel.share {
-  bottom: calc(34px + env(safe-area-inset-bottom));
-  z-index: 4;
-}
-
+/* The one pine card: the picked point is the figure that matters. */
 .panel.picked {
-  /* The share panel and the coordinates panel can both be open; the coordinates sit above it. */
-  bottom: calc(34px + env(safe-area-inset-bottom));
-}
-
-.panel.share ~ .panel.picked {
-  bottom: calc(230px + env(safe-area-inset-bottom));
+  gap: 10px;
+  color: #fff;
+  background: var(--pine);
+  border-radius: 34px;
+  padding: 22px;
 }
 
 .panel-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
+  min-height: var(--circle);
+}
+
+.panel-head strong {
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+}
+
+.panel.picked .icon-button.small {
+  color: #fff;
+  background: rgb(255 255 255 / 0.12);
+}
+
+.panel.picked .icon-button.small:active:not(:disabled) {
+  background: rgb(255 255 255 / 0.2);
+}
+
+/* A status pill: white 10% fill, a lime dot and the text. */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: rgb(255 255 255 / 0.1);
+  border-radius: var(--radius-pill);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.panel-head .status-pill {
+  font-size: 12.5px;
+  letter-spacing: 0;
+}
+
+.status-pill::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  background: var(--lime);
+  border-radius: 50%;
 }
 
 .panel p {
   margin: 0;
-  line-height: 1.5;
+  line-height: 1.4;
 }
 
 .panel input {
   width: 100%;
-  min-height: 40px;
-  padding: 0 10px;
-  color: inherit;
-  background: #fff;
-  border: 2px solid var(--panel-border);
-  border-radius: var(--panel-radius);
+  min-height: 48px;
+  padding: 0 16px;
+  color: var(--ink);
+  background: var(--well);
+  border: 0;
+  border-radius: var(--radius-pill);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
+  text-overflow: ellipsis;
 }
 
+/* A plain-language verdict: lime when it worked, peach when the visitor has to do it by hand. */
+.verdict {
+  padding: 10px 14px;
+  color: var(--lime-ink);
+  background: var(--lime-soft);
+  border-radius: var(--radius-glyph);
+  font-size: 13.5px;
+}
+
+.verdict.over {
+  color: var(--peach-ink);
+  background: var(--peach-soft);
+}
+
+/* The figure: rounded numerals, tabular, the first two decimals loud and the rest dimmed. */
 .coords {
-  font-size: 20px;
-  font-weight: 700;
+  font-family: var(--font-figure);
+  font-size: 28px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.8px;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
   user-select: all;
 }
 
-.hint {
-  font-size: 12px;
-  opacity: 0.75;
+.coords .dim {
+  color: rgb(255 255 255 / 0.55);
 }
 
+.hint {
+  color: rgb(255 255 255 / 0.72);
+  font-size: 13.5px;
+}
+
+.panel.picked .primary-button {
+  margin-top: 4px;
+}
+
+.panel.share .primary-button {
+  margin-top: 2px;
+}
+
+/* Credits: always readable, never under a card. */
 .attribution {
-  left: 0;
-  bottom: 0;
-  max-width: 100%;
-  padding: 3px 8px calc(3px + env(safe-area-inset-bottom));
-  background: rgb(255 255 255 / 0.82);
-  color: #333;
-  font-size: 11px;
-  line-height: 1.5;
-  border-top-right-radius: 6px;
+  /* Above the error overlay: the credits stay crisp in every state. */
+  z-index: 4;
+  left: calc(var(--margin) + env(safe-area-inset-left));
+  bottom: calc(var(--margin) + env(safe-area-inset-bottom));
+  max-width: calc(100% - 2 * var(--margin) - env(safe-area-inset-left) - env(safe-area-inset-right));
+  padding: 6px 12px;
+  color: var(--secondary);
+  background: rgb(255 255 255 / 0.92);
+  border-radius: var(--radius-glyph);
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 .attribution a {
-  color: #1a56a0;
+  color: var(--pine);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
+/* Map markers. The picked point is a pine drop with a lime pupil; "you are here" is today's bead:
+   lime with a pine pupil. */
 .pin {
-  width: 22px;
-  height: 22px;
-  background: var(--accent, #b4412f);
-  border: 3px solid #fff6dc;
+  position: relative;
+  width: 30px;
+  height: 34px;
+}
+
+.pin::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 26px;
+  height: 26px;
+  background: var(--pine);
+  border: 3px solid #fff;
   border-radius: 50% 50% 50% 0;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
-  transform: rotate(-45deg) translate(0, -2px);
+  box-shadow: var(--float);
+  transform: rotate(-45deg);
+  transform-origin: 50% 50%;
+}
+
+.pin::after {
+  content: "";
+  position: absolute;
+  top: 11px;
+  left: 11px;
+  width: 8px;
+  height: 8px;
+  background: var(--lime);
+  border-radius: 50%;
 }
 
 .me {
-  width: 18px;
-  height: 18px;
-  background: #1d6fb8;
-  border: 3px solid #fff;
+  position: relative;
+  width: 22px;
+  height: 22px;
+  background: var(--lime);
+  border: 3px solid var(--pine);
   border-radius: 50%;
-  box-shadow: 0 0 0 6px rgb(29 111 184 / 0.25);
+  box-shadow: 0 0 0 6px rgb(14 59 46 / 0.2);
+}
+
+.me::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 6px;
+  height: 6px;
+  background: var(--pine);
+  border-radius: 50%;
 }
 
 @media (max-width: 480px) {
@@ -339,12 +613,32 @@ a:focus-visible {
     display: none;
   }
 
-  .messages {
-    right: calc(12px + env(safe-area-inset-right));
-    top: calc(68px + env(safe-area-inset-top));
+  .toolbar {
+    padding: 4px;
   }
 
-  .panel {
+  .segmented button {
+    padding: 0 14px;
+  }
+
+  .dock {
     max-width: none;
+  }
+
+  .coords {
+    font-size: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .segmented button {
+    transition: none;
+  }
+
+  .icon-button:active:not(:disabled),
+  .segmented button:active,
+  .primary-button:active,
+  .text-button:active {
+    transform: none;
   }
 }
