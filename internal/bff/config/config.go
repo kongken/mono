@@ -5,6 +5,7 @@ package config
 import (
 	"fmt"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/kongken/mono/internal/bff/navigation"
 	"github.com/kongken/mono/internal/platform/grpcx"
 	"github.com/kongken/mono/internal/platform/httpx"
+	"github.com/kongken/mono/internal/platform/rpcauth"
 )
 
 type Config struct {
@@ -48,6 +50,89 @@ type Config struct {
 	// use it and which reverse proxies are trusted to report the client address.
 	// Leaving it out closes the console: every management procedure is refused.
 	Admin adminguard.Config `yaml:"admin"`
+	// FlightRelease is the controlled release path of the flight airport catalog: publishing a processed
+	// catalog to filesrv, activating or rolling back a version and relaying it to flight. It is not a
+	// browser feature and has no account behind it: only the configured publishers below, calling from the
+	// allowed networks, can use it. Leaving it out removes the routes entirely.
+	FlightRelease FlightReleaseConfig `yaml:"flight_release"`
+}
+
+// FlightPublisher is one release identity: an ID that appears in audit records and in the credential
+// subject ("release:<id>"), and the SHA-256 of its secret token. The token itself never enters the
+// configuration or the repository.
+type FlightPublisher struct {
+	ID          string `yaml:"id"`
+	TokenSHA256 string `yaml:"token_sha256"`
+}
+
+// FlightReleaseConfig configures the controlled catalog release routes (/ops/flight/catalog/...).
+type FlightReleaseConfig struct {
+	// Publishers are the only identities that may use the routes. Empty disables them.
+	Publishers []FlightPublisher `yaml:"publishers"`
+	// AllowedCIDRs are the networks the operators call from: a machine allowlist of its own, independent of
+	// admin.allowed_cidrs and mcp.allowed_cidrs. Empty refuses every request.
+	AllowedCIDRs []string `yaml:"allowed_cidrs"`
+	// TrustedProxies and ForwardedHeader work as in mcp.
+	TrustedProxies  []string `yaml:"trusted_proxies"`
+	ForwardedHeader string   `yaml:"forwarded_header"`
+	// MaxBytes bounds one catalog upload (default 32 MiB).
+	MaxBytes int64 `yaml:"max_bytes"`
+	// Timeout bounds one operation, relay included (default 2m).
+	Timeout time.Duration `yaml:"timeout"`
+}
+
+// Enabled reports whether the release routes are served.
+func (f FlightReleaseConfig) Enabled() bool { return len(f.Publishers) > 0 }
+
+// Source is the release perimeter's source-network configuration.
+func (f FlightReleaseConfig) Source() adminguard.SourceConfig {
+	return adminguard.SourceConfig{AllowedCIDRs: f.AllowedCIDRs, TrustedProxies: f.TrustedProxies, ForwardedHeader: f.ForwardedHeader}
+}
+
+// UploadLimit and OperationTimeout are the effective settings.
+func (f FlightReleaseConfig) UploadLimit() int64 {
+	if f.MaxBytes <= 0 {
+		return 32 << 20
+	}
+	return f.MaxBytes
+}
+
+func (f FlightReleaseConfig) OperationTimeout() time.Duration {
+	if f.Timeout <= 0 {
+		return 2 * time.Minute
+	}
+	return f.Timeout
+}
+
+var tokenHashPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+func (f FlightReleaseConfig) validate(upstreams map[string]string) error {
+	if !f.Enabled() {
+		if len(f.AllowedCIDRs) > 0 || len(f.TrustedProxies) > 0 || f.ForwardedHeader != "" || f.MaxBytes != 0 || f.Timeout != 0 {
+			return fmt.Errorf("flight_release has settings but no publishers: add a publisher or remove the section")
+		}
+		return nil
+	}
+	if f.MaxBytes < 0 || f.Timeout < 0 {
+		return fmt.Errorf("flight_release.max_bytes and timeout must not be negative")
+	}
+	if upstreams["flight"] == "" || upstreams["filesrv"] == "" {
+		return fmt.Errorf("flight_release needs upstreams.flight and upstreams.filesrv: the release path relays catalogs from filesrv to flight")
+	}
+	seenID, seenHash := map[string]bool{}, map[string]bool{}
+	for i, p := range f.Publishers {
+		if !rpcauth.ValidPublisherID(p.ID) {
+			return fmt.Errorf("flight_release.publishers[%d].id %q must be 3 to 32 lowercase letters, digits or hyphens, starting with a letter", i, p.ID)
+		}
+		if !tokenHashPattern.MatchString(p.TokenSHA256) {
+			return fmt.Errorf("flight_release.publishers[%d].token_sha256 must be the lowercase hex SHA-256 of the publisher's token", i)
+		}
+		if seenID[p.ID] || seenHash[p.TokenSHA256] {
+			return fmt.Errorf("flight_release.publishers[%d]: each publisher needs its own id and its own token", i)
+		}
+		seenID[p.ID], seenHash[p.TokenSHA256] = true, true
+	}
+	return f.Source().Validate("flight_release")
 }
 
 // MCPConfig controls the metro MCP endpoint.
@@ -340,6 +425,9 @@ func (c *Config) Validate(services []string) error {
 		}
 	}
 	if err := c.MCP.Source().Validate("mcp"); err != nil {
+		return err
+	}
+	if err := c.FlightRelease.validate(c.Upstreams); err != nil {
 		return err
 	}
 	if c.MCP.RateLimitPerMinute < 0 {

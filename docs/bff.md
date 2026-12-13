@@ -120,6 +120,7 @@ KON-38 仅为后续第三方登录加入 usersrv 基础模型和内部契约。`
 | `/api/bff.metro.v1.<Service>/<Method>` | `internal/bff/metro/metro.go` `MountRPC` | 地铁足迹业务 Connect RPC；仅当配置了 `upstreams.metro` 时挂载 |
 | `/api/bff.timeline.v1.<Service>/<Method>` | `internal/bff/timeline/timeline.go` | Timeline 记录与附件 Connect RPC；仅当配置了 `upstreams.timeline` 时挂载 |
 | `POST /mcp/metro` | `app.go` `mountMCP` + `internal/bff/metro/mcp`；`gateway.BFFOwnedRoutes`（`Method: "POST"`） | 地铁足迹的 MCP 端点（Bearer 管理令牌）；`bff.v1.AccessTokenService` 挂在 `/api/bff.v1.AccessTokenService/…` |
+| `/ops/flight/catalog/...` | `app/flight_release.go` + `internal/bff/flightrelease` | flight 机场目录的受控发布、激活、回滚与对账（发布者 Bearer 令牌 + `flight_release.allowed_cidrs`，拒绝浏览器请求；默认不挂载） |
 | `POST /mcp/timeline` | `app.go` `mountMCP` + `internal/bff/timeline/mcp` | Timeline 的 MCP 端点（Timeline audience PAT）；仅当配置了 `upstreams.timeline` 时挂载 |
 | `/s/…`、`/api/share/…`、`/api/notifications/unsubscribe` | `app.go` `mountPublicHTTP` + `internal/bff/publichttp` | 分享页/数据/预览图、邮件退订；凭分享或退订令牌，不用 Cookie CSRF |
 | `/api/tiles/{z}/{x}/{y}.png` | `gateway/services.go` `Routes`（`Anonymous: true`）+ `gateway.Forward` | 登记路径透明转发到 tripmap，规则与限流在 tripmap；不规范路径（`..`、`//`）404 |
@@ -210,6 +211,7 @@ BFF 启动时不要求业务服务已经可用，只在 `/readyz` 中反映。
 
 - `db_store` / `redis_store` / `key_prefix` / `auto_migrate`：BFF 认证库与 Redis 限流（见 example 内 `store` 段）。
 - `mcp.rate_limit_per_minute`（每个管理令牌每分钟的 MCP 调用数，默认 60；失败认证的按地址限流固定为每分钟 30 次）。
+- `flight_release.{publishers,allowed_cidrs,trusted_proxies,forwarded_header,max_bytes,timeout}`（flight 机场目录的受控发布：`/ops/flight/catalog/...`，仅配置的发布者令牌（只存 SHA-256）加独立来源网段可用，非浏览器入口；需要 `upstreams.flight` 与 `upstreams.filesrv`；没有 `publishers` 就没有路由；详见 [目录快照的受控发布与回滚](flight/catalog-release.md)）。
 - `mcp.allowed_cidrs`、`mcp.trusted_proxies`、`mcp.forwarded_header`（T9：`POST /mcp/metro` 自己的来源白名单与代理链，与 `admin.*` 是两份独立配置；`allowed_cidrs` 为空 = 拒绝所有 MCP 请求，详见「MCP 的独立来源白名单」）。
 - `auth.session_ttl`、`auth.admin_session_max_age`（默认 12h，声明了 `required_role` 的方法要求会话在此时间内签发）、`auth.account_cleanup`（账号注销时清理数据的产品，默认 tripmap、已配置上游的 metro 与 timeline，最后是 filesrv；已配置上游的产品与 filesrv 不能漏列）、`auth.cookie_secure`、`auth.csrf_token_ttl`。`auth.oauth_apps`、`auth.oauth_providers`、`auth.oauth_development` 已删除（不再读取）；注册开关与邮件链接来源属于 usersrv 配置（`config.usersrv.example.yaml`）。`auth.admin_session_max_age` 现在从真实的密码验证时间起算。
 - `upstreams.usersrv` 与 `grpc.services.usersrv`：必填，BFF 通过它做账号认证与每个请求的 `GetAuthState`；用户系统不可用时受保护请求返回 `unavailable` 且不转发任何业务调用。

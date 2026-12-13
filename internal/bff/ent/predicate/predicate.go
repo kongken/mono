@@ -18,6 +18,9 @@ type BrowserContext func(*sql.Selector)
 // FileReleaseOutbox is the predicate function for filereleaseoutbox builders.
 type FileReleaseOutbox func(*sql.Selector)
 
+// FlightReleaseAudit is the predicate function for flightreleaseaudit builders.
+type FlightReleaseAudit func(*sql.Selector)
+
 // OAuthBrowserState is the predicate function for oauthbrowserstate builders.
 type OAuthBrowserState func(*sql.Selector)
 
