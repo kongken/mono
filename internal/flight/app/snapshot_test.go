@@ -279,3 +279,23 @@ func TestLoadReplacesTheCatalogReportsAndSurvivesARestart(t *testing.T) {
 		t.Fatalf("restored catalog: %v %v", res, err)
 	}
 }
+
+// The airline seed is independent of how the airport catalog is delivered: a managed service that has no
+// airport snapshot yet still answers airline queries, and a broken seed stops the start in both modes.
+func TestManagedServiceLoadsTheAirlineSeedIndependently(t *testing.T) {
+	m := startManaged(t, filepath.Join(t.TempDir(), "airports.json"), func(c *config.AppConfig) { c.Airlines.Path = pilotSeed })
+	airline := flightv1.NewAirlineServiceClient(m.conn)
+	res, err := airline.ListAirlines(as("u1"), &flightv1.ListAirlinesRequest{})
+	if err != nil || len(res.GetAirlines()) == 0 {
+		t.Fatalf("ListAirlines on a managed service without an airport snapshot: %v %v", res, err)
+	}
+	if got := ready(t, m.h); got != http.StatusServiceUnavailable {
+		t.Fatalf("/readyz = %d: airports are still missing", got)
+	}
+	cfg, _ := newConfig(t, filepath.Join(t.TempDir(), "airports.json"))
+	cfg.Catalog.Mode = config.ModeManaged
+	cfg.Airlines.Path = filepath.Join(t.TempDir(), "missing.json")
+	if err := app.New(cfg).Bootstrap(context.Background()); err == nil {
+		t.Fatal("a managed service started with a missing airline seed")
+	}
+}

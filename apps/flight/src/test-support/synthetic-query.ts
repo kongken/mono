@@ -20,7 +20,9 @@ export interface FakeControls {
   maxResults?: number;
   /** Answer without a source name, to see the "no source" display. */
   withoutSource?: boolean;
-  /** Every call that reached the fake: `GetAirport:HKG`, `ListAirports:hong`. */
+  /** Every airline call answers "not configured" (the service has no airline catalogue; see synthetic-airline-query.ts). */
+  airlinesNotConfigured?: boolean;
+  /** Every call that reached the fake: `GetAirport:HKG`, `ListAirports:hong`, `GetAirline:CX`, `ListAirlines:air`. */
   calls?: string[];
 }
 

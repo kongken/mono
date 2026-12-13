@@ -80,3 +80,18 @@ func TestCatalogModeSettings(t *testing.T) {
 	bad("max_age without managed", func(c *AppConfig) { c.Catalog.MaxAge = time.Hour })
 	bad("max_bytes without managed", func(c *AppConfig) { c.Catalog.MaxBytes = 10 })
 }
+
+func TestAirlineCatalogIsOptional(t *testing.T) {
+	c := exampleConfig(t)
+	if c.Airlines.Path != "" {
+		t.Fatalf("the shipped example must not enable the airline catalog: %q", c.Airlines.Path)
+	}
+	c.Airlines.Path = "./airlines.pilot.json"
+	if err := c.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	var parsed AppConfig
+	if err := yaml.Unmarshal([]byte("airlines:\n  path: /catalog/airlines.pilot.json\n"), &parsed); err != nil || parsed.Airlines.Path != "/catalog/airlines.pilot.json" {
+		t.Fatalf("airlines.path did not parse: %+v %v", parsed, err)
+	}
+}

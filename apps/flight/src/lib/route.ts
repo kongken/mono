@@ -1,25 +1,45 @@
 import { useCallback, useEffect, useState } from "react";
 
 // The app is one static page, so the state lives in the query string (no server rewrite rules are needed):
-//   /                 browse the pilot airports
-//   /?q=hong          name or city search (a code typed in the box is also kept here)
-//   /?airport=HKG     one airport's detail; `airport` is an IATA or ICAO code
+//   /                          browse the pilot airports
+//   /?q=hong                   airport name or city search (a code typed in the box is also kept here)
+//   /?airport=HKG              one airport's detail; `airport` is an IATA or ICAO code
+//   /?view=airlines            browse the airline lookup sample
+//   /?view=airlines&q=cathay   airline name search (a designator typed in the box is also kept here)
+//   /?airline=CX               one airline's detail; `airline` is an IATA or ICAO designator
+// `airport` and `airline` are detail pages and win over everything else; `view` only chooses which list a `q` belongs to.
+export type View = "airports" | "airlines";
+
 export interface Route {
+  view: View;
   q: string;
   airport: string;
+  airline: string;
 }
 
 export function parseRoute(search: string): Route {
   const params = new URLSearchParams(search);
-  return { q: params.get("q") ?? "", airport: params.get("airport") ?? "" };
+  const airport = params.get("airport") ?? "";
+  const airline = airport ? "" : (params.get("airline") ?? "");
+  const view: View = airline || (!airport && params.get("view") === "airlines") ? "airlines" : "airports";
+  return { view, q: params.get("q") ?? "", airport, airline };
 }
 
 export function routeUrl(route: Partial<Route>): string {
   const params = new URLSearchParams();
   if (route.airport) params.set("airport", route.airport);
-  else if (route.q) params.set("q", route.q);
+  else if (route.airline) params.set("airline", route.airline);
+  else {
+    if (route.view === "airlines") params.set("view", "airlines");
+    if (route.q) params.set("q", route.q);
+  }
   const query = params.toString();
   return `${window.location.pathname}${query ? `?${query}` : ""}`;
+}
+
+/** True when the route is a detail page (an airport or an airline), not a list. */
+export function isDetail(route: Route): boolean {
+  return route.airport !== "" || route.airline !== "";
 }
 
 // What each history entry remembers about how it was reached. The browser keeps `history.state` with the entry
@@ -41,7 +61,7 @@ const currentUrl = () => `${window.location.pathname}${window.location.search}`;
 export function searchEntryBefore(): string | null {
   const state = window.history.state as Partial<EntryState> | null;
   if (typeof state?.from !== "string") return null;
-  return parseRoute(new URL(state.from, window.location.origin).search).airport === "" ? state.from : null;
+  return isDetail(parseRoute(new URL(state.from, window.location.origin).search)) ? null : state.from;
 }
 
 export function useRoute() {

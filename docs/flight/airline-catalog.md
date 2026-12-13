@@ -7,28 +7,49 @@
 - 种子格式、规范化、冲突与未知值校验、稳定排序、规范输出；全部只读传入的字节，不联网、不连数据库、不读时钟。
 - 校验工具 `flight-check-airlines`：检查种子并可输出规范形式。
 - 合成测试夹具 `internal/flight/airlines/testdata/synthetic.json`：全部是虚构航司（名称含 `Synthetic`、实体 ID 为 `Q9000000xx`、来源域名为保留的 `.example`），只用来演练规则，**不是真实数据，也不代表任何覆盖**。
-- 真实种子收录三家**已逐条核对的 HKG 航司查询样本**：国泰航空（CX/CPA）、香港航空（HX/CRK）、香港快运（UO/HKE）。范围和边界见下节。
+- 真实种子收录 23 家**已逐条核对的航司查询样本**（试点机场所在国家和地区的知名航司，范围和边界见下节）。
+- 种子由 [flight 服务](service.md)的可选 `airlines.path` 配置加载，经内网 `flight.v1.AirlineService`（`GetAirline`、`ListAirlines`）和匿名 BFF `bff.flight.v1.AirlineService` 只读提供给 [`apps/flight`](web.md) 的“航司”页面。没有配置时机场服务不受影响，航司接口返回 `FAILED_PRECONDITION`（未配置，不是“没有”也不是故障）。
 
 ## 真实种子的范围与覆盖缺口
 
-真实种子的范围是“**香港机场官方目录中核对过的航司查询样本**”。它**不是**当前航班、航线覆盖、完整航司清单，也不是实际承运名单：机场目录只证明某航司被它列出，不证明任何具体航班由谁承运。
+真实种子的范围是“**东亚与东南亚试点机场所在国家和地区的知名航司查询样本**”：由维护者挑选的 23 家航司，逐条核对 Wikidata 实体及其 P229/P230 取值，并对照香港国际机场官方航司目录。入选本身**不是**证据，不说明该航司服务任何试点机场；机场目录只证明某航司被它列出。种子**不是**当前航班、航线覆盖、完整航司清单，也不是实际承运名单：它不证明任何具体航班由谁承运。
 
-已核对（人工查看公开页面与 Wikidata 实体，不批量抓取，不拷贝机场整张目录；复核日期 2026-12-10）：
+已核对（人工查看公开页面与 Wikidata 实体，不批量抓取，不拷贝机场整张目录；Wikidata 实体取自复核日当天的版本，没有记录版本号）：
 
-| 航司 | Wikidata 实体 | P229 / P230 | HKIA 官方航司目录（[页面](https://www.hongkongairport.com/en/flights/airlines-information/airlines.page)）列出的名称与代码 |
+| 航司 | Wikidata 实体 | P229 / P230 | 复核日期 |
 | --- | --- | --- | --- |
-| Cathay Pacific（国泰航空） | `Q32141` | `CX` / `CPA` | Cathay Pacific，CPA，CX |
-| Hong Kong Airlines（香港航空） | `Q1035195` | `HX` / `CRK` | Hong Kong Airlines，CRK，HX |
-| HK Express（香港快运） | `Q1365358` | `UO` / `HKE` | HK Express，HKE，UO |
+| Cebu Pacific | `Q995151` | `5J` / `CEB` | 2026-12-13 |
+| AirAsia | `Q406643` | `AK` / `AXM` | 2026-12-13 |
+| EVA Air | `Q715113` | `BR` / `EVA` | 2026-12-13 |
+| Air China | `Q51747` | `CA` / `CCA` | 2026-12-13 |
+| China Airlines | `Q51756` | `CI` / `CAL` | 2026-12-13 |
+| Cathay Pacific | `Q32141` | `CX` / `CPA` | 2026-12-10 |
+| China Southern Airlines | `Q291090` | `CZ` / `CSN` | 2026-12-13 |
+| Hong Kong Airlines | `Q1035195` | `HX` / `CRK` | 2026-12-10 |
+| Japan Airlines | `Q213140` | `JL` / `JAL` | 2026-12-13 |
+| Korean Air | `Q213147` | `KE` / `KAL` | 2026-12-13 |
+| Malaysia Airlines | `Q308952` | `MH` / `MAS` | 2026-12-13 |
+| Peach | `Q1376634` | `MM` / `APJ` | 2026-12-13 |
+| China Eastern Airlines | `Q291796` | `MU` / `CES` | 2026-12-13 |
+| All Nippon Airways | `Q204284` | `NH` / `ANA` | 2026-12-13 |
+| Asiana Airlines | `Q211165` | `OZ` / `AAR` | 2026-12-13 |
+| Bangkok Airways | `Q806487` | `PG` / `BKP` | 2026-12-13 |
+| Philippine Airlines | `Q846910` | `PR` / `PAL` | 2026-12-13 |
+| Singapore Airlines | `Q32245` | `SQ` / `SIA` | 2026-12-13 |
+| Thai Airways | `Q188710` | `TG` / `THA` | 2026-12-13 |
+| HK Express | `Q1365358` | `UO` / `HKE` | 2026-12-10 |
+| VietJet Air | `Q853878` | `VJ` / `VJC` | 2026-12-13 |
+| Vietnam Airlines | `Q174386` | `VN` / `HVN` | 2026-12-13 |
+| Shenzhen Airlines | `Q974899` | `ZH` / `CSZ` | 2026-12-13 |
 
-三家的 Wikidata 代码与官方目录一致，没有冲突或缺失。Wikidata 实体的取值取自复核日当天的版本，没有记录版本号。
+每条都满足：Wikidata 上一个实体只有一个 P229 和一个 P230 取值，且与官方目录里的名称、代码一致，没有冲突或缺失。含歧义的实体（例如一个标签对应多个实体的 Scoot）不收录。复核日期 2026-12-10 的三家（国泰航空、香港航空、香港快运）是首批；其余在 2026-12-13 核对。官方目录页面见 [HKIA 航司目录](https://www.hongkongairport.com/en/flights/airlines-information/airlines.page)。
 
-保留的未知：该页面没有给出适用日期，所以证据的 `as_of` 为 `null`（不用复核日期顶替）；三家的 `operating_model` 为 `Unknown`、`group` 为 `null`、`hubs` 为 `[]`，因为没有独立可信的官方证据，不从机场目录推断。
+保留的未知：该页面没有给出适用日期，所以证据的 `as_of` 为 `null`（不用复核日期顶替）；23 家的 `operating_model` 都为 `Unknown`、`group` 为 `null`、`hubs` 为 `[]`，因为没有独立可信的官方证据，不从机场目录、品牌或代码共享关系推断。以后有航司官网或集团披露等证据时才逐条填写。
 
 仍然缺少（真实覆盖缺口）：
-- 试点其余机场（`SZX`、`CAN`、`SIN`、`BKK`、`TPE`）的航司。
-- 真实试点航班里实际遇到的承运航司：这依赖尚未选定、也未访问的航班计划数据源。
-- 三家航司的分类、集团、枢纽的官方证据。
+- 试点机场的完整航司：这里不是各机场的航司名单。
+- 真实航班里实际遇到的承运航司：这依赖尚未选定、也未访问的航班计划数据源。
+- 各航司的分类、集团、枢纽的官方证据。
 - 范围规则：`scope.status` 为 `undetermined` 时 `airlines` 必须为空，避免用编造的名单冒充覆盖；有航司时必须为 `explicit`，`scope.basis` 不能为空；其中名单来源与“不代表什么”的措辞靠人工维护，由测试锁定真实种子的写法。
 
 ## 字段与来源
@@ -90,10 +111,17 @@ go run ./cmd/flight-check-airlines -input airlines.json -canonical > airlines.ca
 
 ## 测试
 
-全部离线、使用固定夹具：`go test ./internal/flight/airlines/ ./cmd/flight-check-airlines/`，覆盖规范输出与重复运行一致、乱序与未规范化输入的稳定排序、重复/冲突代码、缺失代码、`Unknown` 值、证据规则、有证据但适用日期未知（`null`/空串/空白/缺省）、适用日期非法、复核日期缺失或非法、严格解码、同一集团不同航司单列；真实种子必须有效、规范，只含上表三家，范围声明写明不代表什么，没有从机场目录推断出的分类/集团/枢纽，也不含合成数据。合成夹具（`testdata/synthetic.json`）与真实种子互相独立。
+全部离线、使用固定夹具：`go test ./internal/flight/airlines/ ./cmd/flight-check-airlines/`，覆盖规范输出与重复运行一致、乱序与未规范化输入的稳定排序、重复/冲突代码、缺失代码、`Unknown` 值、证据规则、有证据但适用日期未知（`null`/空串/空白/缺省）、适用日期非法、复核日期缺失或非法、严格解码、同一集团不同航司单列；真实种子必须有效、规范，只含上表 23 家，范围声明写明不代表什么，没有从机场目录推断出的分类/集团/枢纽，也不含合成数据。服务端的索引与查询（IATA/ICAO/名称、稳定排序、上限、未配置）见 `go test ./internal/flight/airlines/ ./internal/flight/app/`，浏览器契约与匿名性见 [BFF](../bff.md#匿名航司查询样本flight)。合成夹具（`testdata/synthetic.json`）与真实种子互相独立。
+
+## 服务端查询
+
+- 加载：flight 启动时严格校验（与 `flight-check-airlines -strict` 同一套规则）并建内存索引；配置了 `airlines.path` 但文件缺失或非法时进程启动失败，不会带着坏目录对外服务。没有配置则不加载，机场目录与 `/readyz` 不受影响。
+- `GetAirline`：`oneof code { iata_code, icao_code }`，去首尾空白、大小写不敏感。IATA 为两位字母或数字且至少一个字母，ICAO 为三位字母；格式错误是 `INVALID_ARGUMENT`，合法但不在样本里是 `NOT_FOUND`，未配置目录是 `FAILED_PRECONDITION`。
+- `ListAirlines`：`query` 为空列出样本；否则对名称做大小写不敏感、空白折叠的子串匹配（最多 100 个字符），并按完整的 IATA/ICAO 代码匹配。结果按 IATA 代码升序（缺 IATA 的排最后），`limit` 缺省 50、上限 100，负数非法；返回 `total_matches` 与 `truncated`，没有匹配是空列表。
+- 响应带 `AirlineCatalogInfo`：来源、许可、P229/P230、范围状态与说明、范围复核日期、输入摘要、航司数。字段原样映射，缺少的代码、`Unknown`、`group` 为空、`hubs` 为空保持原样，没有推断。
 
 ## 当前限制
 
-- 真实种子只有三家 HKG 航司查询样本，覆盖缺口见上文；机场目录只证明被列出，不证明航线、实际承运或当前运行状态。
+- 真实种子只有 23 家航司查询样本，覆盖缺口见上文；机场目录只证明被列出，不证明航线、实际承运或当前运行状态。
 - 校验只检查证据的形态（类型、https 地址、日期），不联网验证页面内容，也不判断说法是否真实；这靠维护时的人工核对。
-- 目录不接入 [flight 服务](service.md)（没有航司 gRPC），也没有数据库、BFF、Web、定时采集、航线或航班数据、航班评分。
+- 目录只在启动时加载，没有热更新、数据库、filesrv 或 S3 分发、定时采集、航线或航班数据、航班评分。

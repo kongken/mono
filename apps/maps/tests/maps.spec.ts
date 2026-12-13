@@ -18,6 +18,8 @@ const centre = async (page: Page) => {
 };
 const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 const tiles = (page: Page) => page.locator("canvas.maplibregl-canvas");
+/** Requests to a host other than the tile host's own style, TileJSON and tiles; the standard style's sprite is the style's own. */
+const strays = (net: { other: string[] }) => net.other.filter((path) => !path.startsWith("/sprites/"));
 
 test("a missing hash opens the default view and writes it to the address; the credits are visible links", async ({ page, context }) => {
   const net = await serve(context);
@@ -33,7 +35,7 @@ test("a missing hash opens the default view and writes it to the address; the cr
   expect(net.style).toBeGreaterThan(0);
   expect(net.tilejson).toBeGreaterThan(0);
   await expect.poll(() => net.tiles).toBeGreaterThan(0);
-  expect(net.other).toEqual([]);
+  expect(strays(net)).toEqual([]);
   expect(await noOverflow(page)).toBe(true);
 });
 
@@ -87,37 +89,84 @@ test("dragging pans the map and the address follows", async ({ page, context }) 
   expect((await hashOf(page)).zoom).toBeCloseTo(before.zoom, 2);
 });
 
+test("a new visitor gets the standard map, and the game map is one tap away", async ({ page, context }) => {
+  await serve(context);
+  await page.goto(`/${EXAMPLE}`);
+  await ready(page);
+  await expect(page.locator(".app")).toHaveAttribute("data-theme", "standard");
+  await expect(page.getByRole("button", { name: "标准地图" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "游戏地图" })).toHaveAttribute("aria-pressed", "false");
+  // Looking is not choosing: nothing is saved until the visitor picks a theme.
+  expect(await page.evaluate(() => localStorage.getItem("oz-maps-theme-v1"))).toBeNull();
+});
+
 test("the theme switch keeps the view and each theme draws its own style", async ({ page, context }) => {
   const net = await serve(context);
   await page.goto("/#map=7/31.23/121.47");
   await ready(page);
   const game = page.getByRole("button", { name: "游戏地图" });
   const standard = page.getByRole("button", { name: "标准地图" });
-  await expect(game).toHaveAttribute("aria-pressed", "true");
-  const styleRequests = net.style;
-  await standard.click();
   await expect(standard).toHaveAttribute("aria-pressed", "true");
-  await ready(page);
-  await expect(page.locator(".app")).toHaveAttribute("data-theme", "standard");
-  expect(await page.evaluate(() => location.hash)).toBe("#map=7.00/31.23/121.47");
-  // The standard style is loaded by the map engine from the same configured address.
-  expect(net.style).toBeGreaterThan(styleRequests);
+  const styleRequests = net.style;
   await game.click();
+  await expect(game).toHaveAttribute("aria-pressed", "true");
   await ready(page);
   await expect(page.locator(".app")).toHaveAttribute("data-theme", "game");
   expect(await page.evaluate(() => location.hash)).toBe("#map=7.00/31.23/121.47");
+  // The game theme is derived from the standard style's JSON, which is fetched by the page itself.
+  expect(net.style).toBeGreaterThanOrEqual(styleRequests);
+  await standard.click();
+  await ready(page);
+  await expect(page.locator(".app")).toHaveAttribute("data-theme", "standard");
+  expect(await page.evaluate(() => location.hash)).toBe("#map=7.00/31.23/121.47");
   // Only the standard style asks for its sprite; every other request went to the configured tile host.
-  expect(net.other.filter((path) => !path.startsWith("/sprites/"))).toEqual([]);
+  expect(strays(net)).toEqual([]);
 });
 
-test("the theme choice is remembered for the next visit", async ({ page, context }) => {
+test("a chosen theme is remembered for the next visit, standard or game", async ({ page, context }) => {
   await serve(context);
   await page.goto(`/${EXAMPLE}`);
   await ready(page);
+  await page.getByRole("button", { name: "游戏地图" }).click();
+  await ready(page);
+  await page.reload();
+  await ready(page);
+  await expect(page.getByRole("button", { name: "游戏地图" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".app")).toHaveAttribute("data-theme", "game");
+  expect(await page.evaluate(() => location.hash)).toBe(EXAMPLE);
   await page.getByRole("button", { name: "标准地图" }).click();
+  await ready(page);
   await page.reload();
   await ready(page);
   await expect(page.getByRole("button", { name: "标准地图" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("an invalid saved theme falls back to the standard map", async ({ page, context }) => {
+  await serve(context);
+  await page.goto(`/${EXAMPLE}`);
+  await ready(page);
+  await page.evaluate(() => localStorage.setItem("oz-maps-theme-v1", "sepia"));
+  await page.reload();
+  await ready(page);
+  await expect(page.locator(".app")).toHaveAttribute("data-theme", "standard");
+});
+
+test("unusable storage still opens the standard map and both themes work", async ({ page, context }) => {
+  await serve(context);
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new DOMException("denied", "SecurityError");
+      },
+    });
+  });
+  await page.goto(`/${EXAMPLE}`);
+  await ready(page);
+  await expect(page.locator(".app")).toHaveAttribute("data-theme", "standard");
+  await page.getByRole("button", { name: "游戏地图" }).click();
+  await ready(page);
+  await expect(page.locator(".app")).toHaveAttribute("data-theme", "game");
+  expect(await page.evaluate(() => location.hash)).toBe(EXAMPLE);
 });
 
 test("tapping the map shows the coordinates of that point and can copy them", async ({ page, context }) => {
@@ -141,12 +190,32 @@ test("tapping the map shows the coordinates of that point and can copy them", as
   await expect(coords).toHaveCount(0);
 });
 
+test("the current-position button is visible with a text label and a comfortable tap size", async ({ page, context }) => {
+  await serve(context);
+  await page.goto(`/${EXAMPLE}`);
+  await ready(page);
+  const button = page.getByRole("button", { name: "当前位置" });
+  await expect(button).toBeVisible();
+  await expect(button).toHaveText("当前位置");
+  await expect(button).toBeEnabled();
+  const box = (await button.boundingBox())!;
+  expect(box.width).toBeGreaterThanOrEqual(44);
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  const viewport = page.viewportSize()!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+  // It does not sit on top of the theme switch.
+  const toolbar = (await page.locator(".toolbar").boundingBox())!;
+  expect(toolbar.x + toolbar.width <= box.x || box.y + box.height <= toolbar.y || toolbar.y + toolbar.height <= box.y).toBe(true);
+  expect(await noOverflow(page)).toBe(true);
+});
+
 test("locating is only done on request and moves the map to the position", async ({ page, context }) => {
   await serve(context);
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({ latitude: 31.2304, longitude: 121.4737, accuracy: 25 });
-  let asked = false;
-  await page.exposeFunction("__asked", () => (asked = true));
+  let asked = 0;
+  await page.exposeFunction("__asked", () => asked++);
   await page.addInitScript(() => {
     const original = navigator.geolocation.getCurrentPosition.bind(navigator.geolocation);
     navigator.geolocation.getCurrentPosition = (...args) => {
@@ -157,25 +226,88 @@ test("locating is only done on request and moves the map to the position", async
   await page.goto(`/${EXAMPLE}`);
   await ready(page);
   await page.waitForTimeout(500);
-  expect(asked).toBe(false);
-  await page.getByRole("button", { name: "定位到我的位置" }).click();
+  expect(asked).toBe(0);
+  await expect(page.locator(".me")).toHaveCount(0);
+  await page.getByRole("button", { name: "当前位置" }).click();
   await expect(page.getByText(/已定位到你的位置/)).toBeVisible();
+  expect(asked).toBe(1);
   await expect.poll(async () => (await hashOf(page)).lat, { timeout: 15000 }).toBeCloseTo(31.23, 1);
   const view = await hashOf(page);
   expect(view.lng).toBeCloseTo(121.47, 1);
   expect(view.zoom).toBeGreaterThanOrEqual(12);
   await expect(page.locator(".me")).toBeVisible();
+  // The marker is where the map was centred: the middle of the map.
+  const me = (await page.locator(".me").boundingBox())!;
+  const middle = await centre(page);
+  expect(Math.abs(me.x + me.width / 2 - middle.x)).toBeLessThan(8);
+  expect(Math.abs(me.y + me.height / 2 - middle.y)).toBeLessThan(8);
+  // Still asked only because of the tap.
+  expect(asked).toBe(1);
 });
 
-test("a refused location permission is explained and leaves the map where it was", async ({ page, context }) => {
+test("while the browser is deciding the button says so and cannot be pressed twice", async ({ page, context }) => {
+  await serve(context);
+  await page.addInitScript(() => {
+    (window as unknown as { __calls: number }).__calls = 0;
+    navigator.geolocation.getCurrentPosition = () => {
+      (window as unknown as { __calls: number }).__calls++;
+    };
+  });
+  await page.goto(`/${EXAMPLE}`);
+  await ready(page);
+  const button = page.getByRole("button", { name: /当前位置/ });
+  await button.click();
+  await expect(button).toBeDisabled();
+  await expect(button).toHaveAttribute("aria-busy", "true");
+  await expect(button).toHaveText("定位中…");
+  expect(await page.evaluate(() => (window as unknown as { __calls: number }).__calls)).toBe(1);
+});
+
+test("a refused location permission is explained, leaves the map where it was, and can be retried", async ({ page, context }) => {
   await serve(context);
   await context.clearPermissions();
   await page.goto(`/${EXAMPLE}`);
   await ready(page);
-  await page.getByRole("button", { name: "定位到我的位置" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "定位被拒绝" })).toBeVisible();
+  await page.getByRole("button", { name: "当前位置" }).click();
+  const alert = page.getByRole("alert").filter({ hasText: "定位被拒绝" });
+  await expect(alert).toBeVisible();
   expect(await page.evaluate(() => location.hash)).toBe(EXAMPLE);
   await expect(page.locator(".me")).toHaveCount(0);
+  // The button is usable again, and so is the retry in the message.
+  await expect(page.getByRole("button", { name: "当前位置" })).toBeEnabled();
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: 31.2304, longitude: 121.4737, accuracy: 25 });
+  await alert.getByRole("button", { name: "重试" }).click();
+  await expect(page.getByText(/已定位到你的位置/)).toBeVisible();
+  await expect(page.locator(".me")).toBeVisible();
+});
+
+test("a location timeout is explained and the next try can succeed", async ({ page, context }) => {
+  await serve(context);
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: 31.2304, longitude: 121.4737, accuracy: 25 });
+  await page.addInitScript(() => {
+    const original = navigator.geolocation.getCurrentPosition.bind(navigator.geolocation);
+    let calls = 0;
+    navigator.geolocation.getCurrentPosition = (success, failure, options) => {
+      if (calls++ === 0) {
+        setTimeout(() => failure?.({ code: 3, message: "timeout", PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 }), 50);
+        return;
+      }
+      original(success, failure, options);
+    };
+  });
+  await page.goto(`/${EXAMPLE}`);
+  await ready(page);
+  await page.getByRole("button", { name: "当前位置" }).click();
+  const alert = page.getByRole("alert").filter({ hasText: "定位超时" });
+  await expect(alert).toBeVisible();
+  expect(await page.evaluate(() => location.hash)).toBe(EXAMPLE);
+  await expect(page.locator(".me")).toHaveCount(0);
+  await page.getByRole("button", { name: "当前位置" }).click();
+  await expect(page.getByText(/已定位到你的位置/)).toBeVisible();
+  await expect(alert).toHaveCount(0);
+  await expect(page.locator(".me")).toBeVisible();
 });
 
 test("sharing copies the link, and opening it in a new page restores the view", async ({ page, context }) => {
@@ -218,7 +350,7 @@ test("a style that cannot be loaded is reported, and retrying works once it is b
   const alert = page.getByRole("alert").filter({ hasText: "地图样式加载失败" });
   await expect(alert).toBeVisible();
   // No other map service is asked in its place.
-  expect(net.other).toEqual([]);
+  expect(strays(net)).toEqual([]);
   expect(net.tiles).toBe(0);
   expect(await page.evaluate(() => location.hash)).toBe(EXAMPLE);
   failing = false;
@@ -231,6 +363,8 @@ test("a style that cannot be loaded is reported, and retrying works once it is b
 test("the standard theme reports a style that cannot be loaded too", async ({ page, context }) => {
   let failing = false;
   const net = await serve(context);
+  // Start on the game theme, so the standard one is the one switched to.
+  await page.addInitScript(() => localStorage.setItem("oz-maps-theme-v1", "game"));
   await context.route(`https://${TILE_HOST}/styles/liberty`, (route) => {
     if (failing) return route.fulfill({ status: 503, headers: { "access-control-allow-origin": "*" }, body: "down" });
     return route.fallback();
@@ -256,12 +390,31 @@ test("the standard theme reports a style that cannot be loaded too", async ({ pa
   expect(await page.evaluate(() => location.hash)).toBe(EXAMPLE);
 });
 
+test("the game theme reports a style that cannot be loaded, and retrying works once it is back", async ({ page, context }) => {
+  let failing = true;
+  const net = await serve(context);
+  await page.addInitScript(() => localStorage.setItem("oz-maps-theme-v1", "game"));
+  await context.route(`https://${TILE_HOST}/styles/liberty`, (route) => {
+    if (failing) return route.fulfill({ status: 503, headers: { "access-control-allow-origin": "*" }, body: "down" });
+    return route.fallback();
+  });
+  await page.goto(`/${EXAMPLE}`);
+  const alert = page.getByRole("alert").filter({ hasText: "地图样式加载失败" });
+  await expect(alert).toBeVisible();
+  expect(net.other).toEqual([]);
+  failing = false;
+  await alert.getByRole("button", { name: "重试" }).click();
+  await expect(alert).toHaveCount(0);
+  await ready(page);
+  await expect.poll(() => net.tiles).toBeGreaterThan(0);
+});
+
 test("tiles that all fail are reported without switching to another service", async ({ page, context }) => {
   const net = await serve(context, { tiles: "fail" });
   await page.goto(`/${EXAMPLE}`);
   await expect(page.getByRole("alert").filter({ hasText: "地图瓦片加载失败" })).toBeVisible();
   await expect(page.getByRole("alert").getByRole("button", { name: "重试" })).toBeVisible();
-  expect(net.other).toEqual([]);
+  expect(strays(net)).toEqual([]);
   // The credits stay on screen in the error state.
   await expect(page.getByLabel("地图署名")).toBeVisible();
 });

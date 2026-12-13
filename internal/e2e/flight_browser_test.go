@@ -20,7 +20,9 @@ import (
 // needed: the browser is anonymous, which is the point. It shows what the mocked-wire specs cannot: the real
 // cross-origin CORS exchange of the two airport methods, `credentials: omit` (a Cookie planted for the API host
 // is never sent), HKG and VHHH answered by the real catalogue with the same record, the real NOT_FOUND, and the
-// real UNAVAILABLE once flight is stopped while the BFF itself stays ready.
+// real UNAVAILABLE once flight is stopped while the BFF itself stays ready. The airline lookup sample (the
+// committed seed) runs through the same chain: list, designator and name search, the real NOT_FOUND, the sample
+// notice, the same anonymity, and the real UNAVAILABLE with flight stopped.
 //
 // It builds the front end, so it takes a while, and needs node with the workspace dependencies and Playwright's
 // Chromium: it only runs with FLIGHT_BROWSER_E2E=1. The catalogue is the importer's golden fixture; nothing here
@@ -41,7 +43,7 @@ func TestFlightBrowserChain(t *testing.T) {
 	origin := func(label string) string { return fmt.Sprintf("https://%s.%s:%d", label, ozidBrowserSite, port) }
 	flightO, apiO := origin("flight"), origin("api")
 
-	stack := newAirportStackFor(t, "h2c", "pilot.golden.json", true, []string{flightO})
+	stack := newAirportStackFor(t, "h2c", "pilot.golden.json", true, []string{flightO}, pilotAirlineSeed)
 
 	run(t, root, []string{"VITE_API_BASE_URL=" + apiO + "/api"}, "npm", "run", "build", "-w", "@kongken/flight")
 	dist := filepath.Join(root, "apps", "flight", "dist")

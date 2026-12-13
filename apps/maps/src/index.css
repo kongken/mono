@@ -129,6 +129,7 @@ a:focus-visible {
   right: calc(12px + env(safe-area-inset-right));
   display: flex;
   flex-direction: column;
+  align-items: flex-end;
   gap: 8px;
 }
 
@@ -145,6 +146,35 @@ a:focus-visible {
   border-radius: var(--panel-radius);
   box-shadow: var(--panel-shadow);
   cursor: pointer;
+}
+
+.locate-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 112px;
+  min-height: 48px;
+  padding: 0 14px;
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--accent);
+  color: var(--accent-text);
+  border: 2px solid var(--panel-border);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
+  cursor: pointer;
+}
+
+.locate-button svg {
+  flex: none;
+  font-size: 22px;
+}
+
+.locate-button:disabled {
+  opacity: 0.75;
+  cursor: progress;
 }
 
 .icon-button:hover:not(:disabled) {
@@ -190,7 +220,8 @@ a:focus-visible {
 .messages {
   top: calc(68px + env(safe-area-inset-top));
   left: calc(12px + env(safe-area-inset-left));
-  right: calc(68px + env(safe-area-inset-right));
+  /* Leaves the column of map buttons on the right free. */
+  right: calc(136px + env(safe-area-inset-right));
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -340,7 +371,6 @@ a:focus-visible {
   }
 
   .messages {
-    right: calc(12px + env(safe-area-inset-right));
     top: calc(68px + env(safe-area-inset-top));
   }
 

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/kongken/mono/internal/flight/airlines"
 	"github.com/kongken/mono/internal/flight/application"
 	"github.com/kongken/mono/internal/flight/catalog"
 	"github.com/kongken/mono/internal/flight/config"
@@ -28,11 +29,17 @@ const grpcShutdownTimeout = 10 * time.Second
 // CatalogProbe is the name of the only readiness dependency.
 const CatalogProbe = "airport_catalog"
 
+// AirlineProbe is the readiness dependency that exists only when an airline
+// catalog is configured; an unconfigured airline catalog never affects readiness.
+const AirlineProbe = "airline_catalog"
+
 // Handlers is the Butterfly application object of flight.
 type Handlers struct {
 	cfg  *config.AppConfig
 	snap *snapshot.Manager
-	grpc atomic.Pointer[grpcx.Server]
+	// airlines is nil unless an airline seed is configured and loaded.
+	airlines atomic.Pointer[airlines.Index]
+	grpc     atomic.Pointer[grpcx.Server]
 }
 
 func New(cfg *config.AppConfig) *Handlers {
@@ -46,6 +53,9 @@ func (h *Handlers) SetIndex(ix *catalog.Index) {
 
 // Snapshots exposes the snapshot manager (tests, operator tooling).
 func (h *Handlers) Snapshots() *snapshot.Manager { return h.snap }
+
+// SetAirlineIndex installs a prebuilt airline index; tests use it instead of loading a file.
+func (h *Handlers) SetAirlineIndex(ix *airlines.Index) { h.airlines.Store(ix) }
 
 // Bootstrap validates the configuration, loads the catalog file and starts the
 // gRPC listener.
@@ -68,26 +78,49 @@ func (h *Handlers) Bootstrap(context.Context) error {
 			slog.Info("flight airport catalog loaded from the last-known-good snapshot", "path", h.cfg.Catalog.Path,
 				"airports", st.AirportCount, "sha256", st.SHA256, "version_id", st.VersionID)
 		}
-		return h.StartGRPC()
+	} else {
+		c, err := catalog.LoadFile(h.cfg.Catalog.Path)
+		if err != nil {
+			return err
+		}
+		h.snap.Install(catalog.NewIndex(c), snapshot.State{SHA256: c.Source.InputSHA256, AirportCount: len(c.Airports), Origin: snapshot.OriginLocalFile})
+		slog.Info("flight airport catalog loaded", "path", h.cfg.Catalog.Path, "airports", len(c.Airports),
+			"input_sha256", c.Source.InputSHA256)
 	}
-	c, err := catalog.LoadFile(h.cfg.Catalog.Path)
-	if err != nil {
-		return err
+	// The airline seed is independent of how the airport catalog is delivered.
+	if path := h.cfg.Airlines.Path; path != "" {
+		loaded, err := airlines.LoadFile(path)
+		if err != nil {
+			return err
+		}
+		h.airlines.Store(airlines.NewIndex(loaded.Catalog, loaded.SHA256))
+		for _, w := range loaded.Warnings {
+			slog.Warn("flight airline catalog warning", "code", w.Code, "path", w.Path, "message", w.Message)
+		}
+		slog.Info("flight airline catalog loaded", "path", path, "airlines", len(loaded.Catalog.Airlines),
+			"sha256", loaded.SHA256)
 	}
-	h.snap.Install(catalog.NewIndex(c), snapshot.State{SHA256: c.Source.InputSHA256, AirportCount: len(c.Airports), Origin: snapshot.OriginLocalFile})
-	slog.Info("flight airport catalog loaded", "path", h.cfg.Catalog.Path, "airports", len(c.Airports),
-		"input_sha256", c.Source.InputSHA256)
 	return h.StartGRPC()
 }
 
-// Check reports whether the airport catalog is loaded.
+// Check reports whether the airport catalog is loaded and, only when an airline
+// catalog is configured, whether that one is loaded too.
 func (h *Handlers) Check(ctx context.Context) []health.Status {
-	return health.New(health.Probe{Name: CatalogProbe, Check: func(context.Context) error {
+	probes := []health.Probe{{Name: CatalogProbe, Check: func(context.Context) error {
 		if h.snap.Index() == nil {
 			return fmt.Errorf("airport catalog is not loaded")
 		}
 		return nil
-	}}).Check(ctx)
+	}}}
+	if h.cfg.Airlines.Path != "" {
+		probes = append(probes, health.Probe{Name: AirlineProbe, Check: func(context.Context) error {
+			if h.airlines.Load() == nil {
+				return fmt.Errorf("airline catalog is not loaded")
+			}
+			return nil
+		}})
+	}
+	return health.New(probes...).Check(ctx)
 }
 
 // StartGRPC starts the listener the BFF calls (TLS unless grpc.transport is
@@ -107,6 +140,8 @@ func (h *Handlers) StartGRPC() error {
 		flightv1.RegisterSystemServiceServer(r, application.NewSystemService(h.Check))
 		flightv1.RegisterAirportServiceServer(r, application.NewLiveAirportService(h.snap.Index))
 		flightv1.RegisterCatalogSnapshotServiceServer(r, application.NewCatalogSnapshotService(h.snap, h.cfg.Catalog.Managed()))
+		// Always registered: without a configured seed it answers FAILED_PRECONDITION.
+		flightv1.RegisterAirlineServiceServer(r, application.NewAirlineService(h.airlines.Load()))
 	}, []grpc.UnaryServerInterceptor{rpcauth.UnaryServerInterceptor(verifier)}, []grpc.StreamServerInterceptor{rpcauth.StreamServerInterceptor(verifier)})
 	if err != nil {
 		return fmt.Errorf("start grpc: %w", err)

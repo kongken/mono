@@ -25,7 +25,8 @@ go run ./cmd/flight-import-airports \
 | --- | --- |
 | `-input` | 必填，本地 `airports.csv` |
 | `-output` | 输出 JSON 路径；省略时写标准输出。只在导入成功后才写入：先写同目录的临时文件，完整写入并同步后原子替换目标文件；任何一步失败都会清理临时文件，已有文件保持原字节。替换已有的普通文件时沿用它原来的权限：临时文件以该文件的权限创建（再经 umask 过滤），从创建起就不比它更宽（例如 `umask 022` 下替换权限为 `0600` 的快照，写入阶段的临时文件也是 `0600`，不会先以 `0644` 存在再收窄），写完后恢复原权限再替换；新建文件按创建时的 umask 取 `0644` 的子集（例如 `umask 077` 下是 `0600`），不会比 umask 允许的更宽，程序不读取也不修改进程的 umask |
-| `-airports` | 逗号分隔的 IATA 代码；省略且无 `-airports-file` 时用默认试点范围 `HKG,SZX,CAN,SIN,BKK,TPE` |
+| `-preset` | 具名机场范围：`pilot`（`HKG,SZX,CAN,SIN,BKK,TPE`）或 `asia`（pilot 加上 `PEK,PKX,PVG,SHA,KUL,ICN,GMP,NRT,HND,KIX,MNL,SGN,HAN,MFM`，共 20 个）；可与 `-airports`、`-airports-file` 合用（取并集），未知名称退出码为 `2` |
+| `-airports` | 逗号分隔的 IATA 代码；三个范围参数（`-preset`、`-airports`、`-airports-file`）都省略时用默认试点范围 `pilot`，输出与以前逐字节相同 |
 | `-airports-file` | 每行一个 IATA 代码的清单，支持空行和 `#` 注释；可与 `-airports` 合用（取并集） |
 | `-source-version` | 上游版本标识；只在确有依据时填写，否则输出 `null` |
 | `-snapshot-date` | 快照所代表的日期（`YYYY-MM-DD`），不知道就不填 |
@@ -82,26 +83,34 @@ go run ./cmd/flight-import-airports \
 
 `internal/flight/catalog/timezone.go` 是人工核对过的“机场 → IANA 区域”表，对照 [tzdb `zone1970.tab`](https://data.iana.org/time-zones/tzdb/zone1970.tab)（版本 2026f）逐项确认区域存在且包含该机场所在国家/地区：
 
-| 机场 | 国家/地区 | 区域 |
-| --- | --- | --- |
-| HKG | HK | `Asia/Hong_Kong` |
-| SZX、CAN | CN | `Asia/Shanghai` |
-| SIN | SG | `Asia/Singapore` |
-| BKK | TH | `Asia/Bangkok` |
-| TPE | TW | `Asia/Taipei` |
+| 机场 | 国家/地区 | 区域 | `zone1970.tab` 对应行 |
+| --- | --- | --- | --- |
+| HKG | HK | `Asia/Hong_Kong` | `HK` |
+| SZX、CAN、PEK、PKX、PVG、SHA | CN | `Asia/Shanghai` | `CN`（Beijing Time） |
+| MFM | MO | `Asia/Macau` | `MO` |
+| SIN | SG | `Asia/Singapore` | `SG,AQ,MY` |
+| KUL | MY | `Asia/Singapore` | `SG,AQ,MY`（peninsular Malaysia；沙巴与砂拉越是 `Asia/Kuching`，这里不使用） |
+| BKK | TH | `Asia/Bangkok` | `TH,CX,KH,LA,VN` |
+| HAN | VN | `Asia/Bangkok` | `TH,CX,KH,LA,VN`（north Vietnam） |
+| SGN | VN | `Asia/Ho_Chi_Minh` | `VN`（south Vietnam）；越南分在两行，所以按机场而不是按国家分配 |
+| TPE | TW | `Asia/Taipei` | `TW` |
+| ICN、GMP | KR | `Asia/Seoul` | `KR` |
+| NRT、HND、KIX | JP | `Asia/Tokyo` | `JP,AU` |
+| MNL | PH | `Asia/Manila` | `PH` |
 
-不由 UTC 偏移或“国家 → 区域”猜测：新增机场前先对照 `zone1970.tab` 核对，再在表里加一行。输出的 `timezone_source` 记录来源和版本。
+不由 UTC 偏移或“国家 → 区域”猜测：新增机场前先对照 `zone1970.tab` 核对，再在表里加一行。`testdata/zone1970.2026f.excerpt.tab` 固定了上面用到的行，`TestVerifiedTimezonesMatchZone1970` 逐项检查每个机场的区域存在于对应行且包含该国家/地区。输出的 `timezone_source` 记录来源和版本。
 
 ## 测试
 
 全部离线，不依赖实时 CSV：
 
-- `go test ./internal/flight/... ./cmd/flight-import-airports/`：合成 CSV 与 golden JSON（`testdata/pilot.golden.json`、`warnings.golden.json`；用 `go test ./internal/flight/catalog -update` 重写），覆盖正常、行/列乱序与重复运行字节一致、无关坏行、缺机场、重复 IATA、缺 ICAO、非法坐标、未知时区和命令行行为。
+- `go test ./internal/flight/... ./cmd/flight-import-airports/`：合成 CSV 与 golden JSON（`testdata/pilot.golden.json`、`warnings.golden.json`；用 `go test ./internal/flight/catalog -update` 重写），覆盖 20 个机场与具名范围、每个映射对照 `zone1970.tab` 摘录、正常、行/列乱序与重复运行字节一致、无关坏行、缺机场、重复 IATA、缺 ICAO、非法坐标、未知时区和命令行行为。
 - `make check-import-boundaries`：`flight` 已登记为业务目录，`cmd/flight-import-airports` 与 `internal/flight` 不得 import 其他业务目录。
 
 ## 当前限制
 
 - 导入程序本身只做导入：没有定时拉取、数据库、BFF、Web、全球同步，没有航线指标（航司目录种子是单独的离线工具，见 [航司目录种子](airline-catalog.md)）；查询由 [flight 服务](service.md)提供。
 - 重复 IATA 只报告不解决；OurAirports 里已关闭机场可能与现役机场共用代码，遇到时需要使用者处理输入。
-- 时区只覆盖上表六个机场；其余机场输出 `unknown`，需要先核对再扩表。
+- 时区只覆盖上表 20 个机场；其余机场输出 `unknown`，需要先核对再扩表。机场进入 `asia` 范围不代表该机场有任何航线。
+- 上游 CSV 里这些机场的 `iso_country` 必须与核对时的国家/地区一致，否则时区为 `unknown` 并给出 `unknown_timezone` 警告。
 - 经纬度原样沿用上游数值（不做重采样或校正）。

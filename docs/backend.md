@@ -932,7 +932,7 @@ F1 代码范围已覆盖云端数据删除与增量同步；真实邮件厂商�
 
 ## flight 机场目录的匿名 BFF 查询
 
-flight 仍是默认不部署的独立业务，不依赖数据库、S3、filesrv、航司种子或登录。内部服务与目录加载见 [flight 服务](flight/service.md)，浏览器契约、配置与限流见 [BFF 机场目录](bff.md#匿名机场目录flight)。新增 `proto/bff/flight/v1` 与 `internal/bff/flight`，仅 `AirportService.GetAirport/ListAirports` 匿名只读；内部对应方法允许无 subject 的 BFF 凭证，签名、受众 `flight`、方法绑定和密钥信任检查保持。
+flight 仍是默认不部署的独立业务，不依赖数据库、S3、filesrv 或登录；航司查询样本种子是可选配置（`airlines.path`），不配置时不影响机场服务。内部服务与目录加载见 [flight 服务](flight/service.md)，浏览器契约、配置与限流见 [BFF 机场目录](bff.md#匿名机场目录flight)。新增 `proto/bff/flight/v1` 与 `internal/bff/flight`，仅 `AirportService.GetAirport/ListAirports` 与 `AirlineService.GetAirline/ListAirlines` 匿名只读（后者在 flight 没有航司目录时返回 `FAILED_PRECONDITION`，见 [BFF 航司查询样本](bff.md#匿名航司查询样本flight)）；内部对应方法允许无 subject 的 BFF 凭证，签名、受众 `flight`、方法绑定和密钥信任检查保持。
 
 BFF 默认没有 flight 配置或机场路由；启用需同时设置 `upstreams.flight` 与 `grpc.services.flight`，传输与 flight 匹配。flight 的 HTTP/gRPC 不对公网开放。BFF 不将 flight 加入账号数据清理；查询故障返回脱敏 `UNAVAILABLE`。flight 的 HTTP/签名 gRPC 健康单独由 BFF `/readyz/flight` 报告，**不影响也不延迟全局 `/readyz`**；其他 upstream 聚合规则不变。没有前端、航班列表、评分或在线启用。
 
