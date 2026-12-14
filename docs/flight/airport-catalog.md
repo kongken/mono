@@ -2,6 +2,8 @@
 
 `cmd/flight-import-airports` 把本地的 [OurAirports](https://ourairports.com/data/) `airports.csv` 转成试点机场 JSON，是 flight 业务的第一个程序（需求见 [kongken/mono#134](https://github.com/kongken/mono/issues/134)）。算法在 `internal/flight/catalog`；生成的 JSON 由 [flight 服务](service.md)加载并提供内网查询。
 
+三表全量导入另用 [OurAirports 全量离线导入](ourairports-offline.md) 的独立命令与格式，不替换本页的 pilot / asia 目录，也不被 flight 服务加载。
+
 ## 当前已实现
 
 - 只读本地文件：不联网、不连数据库、不读取当前时间；同一输入、机场范围与来源元数据重复运行，输出字节一致。

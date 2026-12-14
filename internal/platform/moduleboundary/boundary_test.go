@@ -22,9 +22,10 @@ var boundaries = forbidOtherTrees(map[string]string{
 	"timeline": "timeline",
 	"filesrv":  "filesrv",
 	// The flight service and its offline catalog tools (airport importer, airline seed checker) share one business tree.
-	"flight":                 "flight",
-	"flight-import-airports": "flight",
-	"flight-check-airlines":  "flight",
+	"flight":                    "flight",
+	"flight-import-airports":    "flight",
+	"flight-import-ourairports": "flight",
+	"flight-check-airlines":     "flight",
 	// The offline route-resilience PoC (internal/flight/poc) is a standalone subpackage of the flight tree.
 	"flight-poc": "flight",
 	// The operator tool is part of the usersrv image tree and has the same limits.
@@ -167,6 +168,41 @@ func TestFlightPOCIsStandalone(t *testing.T) {
 		for _, dep := range depsOf(t, "./cmd/"+entry) {
 			if dep == pocPkg {
 				t.Errorf("cmd/%s must not depend on the offline PoC (found %s)", entry, dep)
+			}
+		}
+	}
+}
+
+// The full OurAirports importer owns an independent offline format. Neither
+// the existing catalog tools nor flight's runtime may acquire this dependency.
+func TestOurAirportsIsStandalone(t *testing.T) {
+	root := moduleRoot(t)
+	const pkg = "github.com/kongken/mono/internal/flight/ourairports"
+	const cmd = "github.com/kongken/mono/cmd/flight-import-ourairports"
+	if _, err := os.Stat(filepath.Join(root, "internal", "flight", "ourairports")); err != nil {
+		t.Skip("no full OurAirports importer")
+	}
+	for _, pattern := range []string{"./internal/flight/ourairports", "./cmd/flight-import-ourairports"} {
+		// Service images copy only the online sources, so a pruned build
+		// context may lack the offline command (or package) directory.
+		// A full checkout has both and is still fully checked.
+		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(pattern))); err != nil {
+			continue
+		}
+		for _, dep := range depsOf(t, pattern) {
+			first, _, _ := strings.Cut(dep, "/")
+			if strings.Contains(first, ".") && dep != pkg && dep != cmd {
+				t.Errorf("%s must use only the standard library and its offline package (found %s)", pattern, dep)
+			}
+		}
+	}
+	for _, entry := range []string{"flight", "flight-import-airports", "flight-check-airlines", "flight-poc"} {
+		if _, err := os.Stat(filepath.Join(root, "cmd", entry)); err != nil {
+			continue
+		}
+		for _, dep := range depsOf(t, "./cmd/"+entry) {
+			if dep == pkg {
+				t.Errorf("cmd/%s must not link the full offline importer", entry)
 			}
 		}
 	}
