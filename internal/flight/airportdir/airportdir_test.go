@@ -1,0 +1,308 @@
+package airportdir_test
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/kongken/mono/internal/flight/airportdir"
+	"github.com/kongken/mono/internal/flight/airportdir/airportdirtest"
+)
+
+func load(t *testing.T, airports []airportdirtest.Airport) *airportdir.Directory {
+	t.Helper()
+	d, err := airportdir.Load(airportdirtest.Write(t, airports), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
+func ids(r airportdir.Result) string {
+	var out []string
+	for _, m := range r.Matches {
+		out = append(out, m.ID)
+	}
+	return strings.Join(out, ",")
+}
+
+const first, big = -1, 1000
+
+func TestLoadsTheImportersOutput(t *testing.T) {
+	files := airportdirtest.Files(t, airportdirtest.Standard())
+	d, err := airportdir.Load(airportdirtest.WriteFiles(t, files), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, passenger := airportdirtest.StandardCounts()
+	if d.Len() != all || d.DefaultScopeLen() != passenger {
+		t.Fatalf("len %d default %d, want %d %d", d.Len(), d.DefaultScopeLen(), all, passenger)
+	}
+	sum := sha256.Sum256(files["manifest.json"])
+	info := d.Info()
+	if info.SnapshotID != hex.EncodeToString(sum[:]) || info.Format != "ourairports_offline" || info.SchemaVersion != 1 {
+		t.Fatalf("info = %+v", info)
+	}
+	if len(info.Sources) != 3 || info.Sources[0].Table != "airports" || info.Sources[0].RetrievedAt != "2026-12-14" ||
+		info.Sources[0].Rows != all || info.Sources[0].License != "Public Domain" || len(info.Sources[0].InputSHA256) != 64 {
+		t.Fatalf("sources = %+v", info.Sources)
+	}
+}
+
+func TestDefaultScopeAndExplicitFullScope(t *testing.T) {
+	d := load(t, airportdirtest.Standard())
+	all, passenger := airportdirtest.StandardCounts()
+	def := d.Search(airportdir.Query{}, first, big)
+	if def.Total != passenger {
+		t.Fatalf("default scope total = %d, want %d", def.Total, passenger)
+	}
+	for _, m := range def.Matches {
+		if !m.InDefaultScope || m.ScheduledService != "yes" || m.Type == "closed" {
+			t.Fatalf("%s (%s, %s) is outside the default scope", m.ID, m.Type, m.ScheduledService)
+		}
+	}
+	full := d.Search(airportdir.Query{Scope: airportdir.ScopeAll}, first, big)
+	if full.Total != all {
+		t.Fatalf("full scope total = %d, want %d", full.Total, all)
+	}
+	// Closed, heliport and no-code records are in the snapshot and found when asked for.
+	for _, id := range []string{"3", "4", "5", "8"} {
+		if strings.Contains(","+ids(def)+",", ","+id+",") {
+			t.Errorf("%s leaked into the default scope", id)
+		}
+		m, ok := d.ByID(id)
+		if !ok || m.InDefaultScope {
+			t.Errorf("ByID(%s) = %v, %v", id, m, ok)
+		}
+		if got := d.Search(airportdir.Query{Scope: airportdir.ScopeAll, Code: m.Ident, CodeField: airportdir.CodeIdent}, first, 10); ids(got) != id {
+			t.Errorf("full scope ident %s = %s", m.Ident, ids(got))
+		}
+	}
+	// A closed airport with an IATA code is absent from the default scope but reachable in the full one.
+	if r := d.Search(airportdir.Query{Code: "CCC"}, first, 10); r.Total != 0 {
+		t.Fatalf("closed airport in the default scope: %s", ids(r))
+	}
+	if r := d.Search(airportdir.Query{Code: "CCC", Scope: airportdir.ScopeAll}, first, 10); ids(r) != "3" {
+		t.Fatalf("full scope CCC = %s", ids(r))
+	}
+	// A record without IATA/ICAO is a first-class record with empty code fields.
+	m, _ := d.ByID("5")
+	if m.IATACode != "" || m.ICAOCode != "" || m.GPSCode != "EPS1" || m.LocalCode != "EP1" || m.Municipality != "" {
+		t.Fatalf("no-code record = %+v", m.Airport)
+	}
+}
+
+func TestSourceValuesAreKeptAsText(t *testing.T) {
+	d := load(t, []airportdirtest.Airport{{ID: "1", Ident: "X", Type: "small_airport", Name: "Zero Island", Scheduled: "no", Country: "ZZ", Region: "ZZ-1", Lat: "0", Lon: "-0.000"}})
+	m, ok := d.ByID("1")
+	if !ok || m.LatitudeDeg != "0" || m.LongitudeDeg != "-0.000" || m.ElevationFt != "" || m.HomeLink != "" {
+		t.Fatalf("record = %+v", m)
+	}
+}
+
+func TestCodeAmbiguityReturnsEveryCandidate(t *testing.T) {
+	d := load(t, airportdirtest.Standard())
+	r := d.Search(airportdir.Query{Code: "dup"}, first, 10) // case-insensitive
+	if r.Total != 2 || ids(r) != "6,7" {                    // "Dup One" < "Dup Two"
+		t.Fatalf("DUP = %s (total %d), want both candidates", ids(r), r.Total)
+	}
+	// A GPS code is not an ICAO code: Alpha is the only ICAO match, the impostor only matches GPS.
+	for _, cf := range []airportdir.CodeField{airportdir.CodeICAO, airportdir.CodeAny} {
+		if got := d.Search(airportdir.Query{Scope: airportdir.ScopeAll, Code: "ZAAA", CodeField: cf}, first, 10); ids(got) != "1" {
+			t.Errorf("ZAAA via field %d = %s, want only 1", cf, ids(got))
+		}
+	}
+	if got := d.Search(airportdir.Query{Scope: airportdir.ScopeAll, Code: "ZAAA", CodeField: airportdir.CodeGPS}, first, 10); ids(got) != "1,8" {
+		t.Errorf("ZAAA as GPS = %s, want 1,8", ids(got))
+	}
+	if got := d.Search(airportdir.Query{Scope: airportdir.ScopeAll, Code: "ep1", CodeField: airportdir.CodeLocal}, first, 10); ids(got) != "5" {
+		t.Errorf("local code = %s", ids(got))
+	}
+	// An IATA code is not matched as ICAO and vice versa.
+	if got := d.Search(airportdir.Query{Code: "AAA", CodeField: airportdir.CodeICAO}, first, 10); got.Total != 0 {
+		t.Errorf("IATA as ICAO = %s", ids(got))
+	}
+	if got := d.Search(airportdir.Query{Code: "NOPE"}, first, 10); got.Total != 0 || len(got.Matches) != 0 || got.More {
+		t.Errorf("unknown code = %+v", got)
+	}
+	// Combined with another filter the candidates are narrowed, not replaced.
+	if got := d.Search(airportdir.Query{Code: "DUP", Country: "yy"}, first, 10); ids(got) != "7" {
+		t.Errorf("DUP in YY = %s", ids(got))
+	}
+}
+
+func TestFilters(t *testing.T) {
+	d := load(t, airportdirtest.Standard())
+	for _, tc := range []struct {
+		name string
+		q    airportdir.Query
+		want string
+	}{
+		{"name, white space and case folded", airportdir.Query{Text: " BETA regional"}, "2"},
+		{"municipality", airportdir.Query{Text: "alphaville"}, "1"},
+		{"municipality in full scope reaches the heliport", airportdir.Query{Text: "alphaville", Scope: airportdir.ScopeAll}, "1,4"},
+		{"accents are not folded", airportdir.Query{Text: "zurich"}, ""},
+		{"accented text matches as written", airportdir.Query{Text: "zürich"}, "9"},
+		{"country", airportdir.Query{Country: "xx"}, "10"},
+		{"region", airportdir.Query{Region: "zz-2"}, "2"},
+		{"region in full scope", airportdir.Query{Region: "ZZ-2", Scope: airportdir.ScopeAll}, "2,5,8"},
+		{"type", airportdir.Query{Types: []string{"seaplane_base"}}, "9"},
+		{"types are a set", airportdir.Query{Types: []string{"seaplane_base", "LARGE_airport"}}, "1,9"},
+		{"country and region", airportdir.Query{Country: "ZZ", Region: "ZZ-1", Scope: airportdir.ScopeAll}, "1,4,6,3"},
+		{"nothing matches", airportdir.Query{Text: "no such airport"}, ""},
+	} {
+		if got := ids(d.Search(tc.q, first, big)); got != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
+		}
+	}
+	// Reference names resolve only when the code names exactly one row.
+	m, _ := d.ByID("1")
+	if m.CountryName != "Zedland" || m.RegionName != "Zed North" {
+		t.Errorf("names = %q %q", m.CountryName, m.RegionName)
+	}
+	m, _ = d.ByID("10")
+	if m.CountryName != "" || m.RegionName != "" {
+		t.Errorf("ambiguous or unknown reference resolved to %q %q", m.CountryName, m.RegionName)
+	}
+}
+
+func TestOrderIsNameThenID(t *testing.T) {
+	d := load(t, airportdirtest.Standard())
+	r := d.Search(airportdir.Query{Text: "tie airport"}, first, 10)
+	if ids(r) != "20,21,22,23,24" {
+		t.Fatalf("ties = %s, want ascending ids", ids(r))
+	}
+	full := d.Search(airportdir.Query{Scope: airportdir.ScopeAll}, first, big)
+	ranks := make([]int, len(full.Matches))
+	for i, m := range full.Matches {
+		ranks[i] = m.Rank
+	}
+	if !slices.IsSorted(ranks) {
+		t.Fatal("ranks are not ascending")
+	}
+}
+
+// walk pages through a query with the given page size, going through page tokens.
+func walk(t *testing.T, d *airportdir.Directory, q airportdir.Query, size int) (all []string, pages int) {
+	t.Helper()
+	after := first
+	for {
+		r := d.Search(q, after, size)
+		if len(r.Matches) > size {
+			t.Fatalf("page of %d exceeds the limit %d", len(r.Matches), size)
+		}
+		pages++
+		for _, m := range r.Matches {
+			all = append(all, m.ID)
+		}
+		if !r.More {
+			return all, pages
+		}
+		var err error
+		if after, err = d.ParsePageToken(q, d.PageToken(q, r.NextAfter)); err != nil || after != r.NextAfter {
+			t.Fatalf("token round trip = %d, %v", after, err)
+		}
+		if pages > 1000 {
+			t.Fatal("paging does not terminate")
+		}
+	}
+}
+
+func TestPagingIsCompleteStableAndBounded(t *testing.T) {
+	d := load(t, airportdirtest.Standard())
+	for _, q := range []airportdir.Query{
+		{},
+		{Scope: airportdir.ScopeAll},
+		{Text: "bulk"},
+		{Country: "YY", Scope: airportdir.ScopeAll},
+		{Code: "DUP"},
+		{Text: "nothing at all"},
+	} {
+		want := d.Search(q, first, big)
+		wantIDs := strings.Split(ids(want), ",")
+		if ids(want) == "" {
+			wantIDs = nil
+		}
+		for _, size := range []int{1, 7, 50, 100, big} {
+			got, pages := walk(t, d, q, size)
+			if !slices.Equal(got, wantIDs) {
+				t.Errorf("%+v size %d: paged ids differ from the one-shot result (%d vs %d)", q, size, len(got), len(wantIDs))
+			}
+			if wantPages := max(1, (len(wantIDs)+size-1)/size); pages != wantPages {
+				t.Errorf("%+v size %d: %d pages, want %d", q, size, pages, wantPages)
+			}
+		}
+		if want.Total != len(wantIDs) {
+			t.Errorf("%+v: total %d, but %d matches", q, want.Total, len(wantIDs))
+		}
+	}
+	// The last page carries no continuation, and an exact multiple does not end in an empty page.
+	r := d.Search(airportdir.Query{Code: "DUP"}, first, 2)
+	if r.More || len(r.Matches) != 2 || r.Total != 2 {
+		t.Fatalf("exact fit = %+v", r)
+	}
+	// One request never returns the whole table.
+	if r := d.Search(airportdir.Query{Scope: airportdir.ScopeAll}, first, 100); len(r.Matches) != 100 || r.Total != d.Len() || !r.More {
+		t.Fatalf("bounded page = %d matches, total %d", len(r.Matches), r.Total)
+	}
+}
+
+func TestPageTokensAreBoundToSnapshotAndQuery(t *testing.T) {
+	d := load(t, airportdirtest.Standard())
+	q := airportdir.Query{Text: "bulk"}
+	r := d.Search(q, first, 5)
+	token := d.PageToken(q, r.NextAfter)
+	if _, err := d.ParsePageToken(q, token); err != nil {
+		t.Fatal(err)
+	}
+	// Equivalent spellings of the query are the same query.
+	if _, err := d.ParsePageToken(airportdir.Query{Text: "  BULK "}, token); err != nil {
+		t.Fatalf("normalised query rejected: %v", err)
+	}
+	// Another condition, scope or code field needs a restart.
+	for _, other := range []airportdir.Query{{Text: "bulk", Country: "YY"}, {Text: "bulk", Scope: airportdir.ScopeAll}, {Text: "bulks"}, {}} {
+		if _, err := d.ParsePageToken(other, token); !errors.Is(err, airportdir.ErrStaleToken) {
+			t.Errorf("token reused for %+v: %v", other, err)
+		}
+	}
+	// Another snapshot (different data and so a different manifest) rejects it too.
+	changed := append(airportdirtest.Standard(), airportdirtest.Airport{ID: "999", Ident: "NEW", Type: "small_airport", Name: "Bulk New", Scheduled: "yes", Country: "YY", Region: "YY-1"})
+	d2 := load(t, changed)
+	if d2.Info().SnapshotID == d.Info().SnapshotID {
+		t.Fatal("fixtures should differ")
+	}
+	if _, err := d2.ParsePageToken(q, token); !errors.Is(err, airportdir.ErrStaleToken) {
+		t.Errorf("token from another snapshot: %v", err)
+	}
+	// Garbage is malformed, not stale.
+	for _, bad := range []string{"%%%", "e30", "not a token", "eyJzIjoiIiwicSI6IiIsImEiOi01fQ", d.PageToken(q, 1<<20)} {
+		if _, err := d.ParsePageToken(q, bad); !errors.Is(err, airportdir.ErrBadToken) {
+			t.Errorf("token %q: %v", bad, err)
+		}
+	}
+}
+
+func TestByIDNeedsTheCanonicalSourceID(t *testing.T) {
+	d := load(t, airportdirtest.Standard())
+	for _, id := range []string{"", "0", "01", "+6", "6 ", "abc", "99999", "18446744073709551616"} {
+		if m, ok := d.ByID(id); ok {
+			t.Errorf("ByID(%q) found %s", id, m.ID)
+		}
+	}
+	if m, ok := d.ByID("6"); !ok || m.Name != "Dup One" || m.IATACode != "DUP" {
+		t.Fatalf("ByID(6) = %v %v", m, ok)
+	}
+}
+
+func TestSearchRanksAreConsistentWithLookups(t *testing.T) {
+	d := load(t, airportdirtest.Standard())
+	r := d.Search(airportdir.Query{Scope: airportdir.ScopeAll}, first, big)
+	for _, m := range r.Matches {
+		if again, ok := d.ByID(m.ID); !ok || again.Rank != m.Rank {
+			t.Fatalf("rank of %s differs between search and lookup", m.ID)
+		}
+	}
+}

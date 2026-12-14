@@ -1,0 +1,176 @@
+syntax = "proto3";
+
+package flight.v1;
+
+import "platform/v1/options.proto";
+
+option go_package = "github.com/kongken/mono/pkg/proto/flight/v1;flightv1";
+
+// AirportDirectoryService is a read-only, internal query over the global
+// OurAirports directory: a version directory written by the offline importer
+// (cmd/flight-import-ourairports) that the flight service verified against its
+// manifest at start. It is independent of AirportService (the 20-airport pilot
+// catalog) and never changes its answers.
+//
+// Every call needs a trusted BFF signature, audience and method binding; none needs
+// a user subject (the directory holds no user data). A record's presence, or its
+// scheduled-service flag, says nothing about whether any route or flight exists.
+service AirportDirectoryService {
+  // GetDirectoryInfo reports whether the directory is usable and, when it is, which
+  // snapshot is loaded. It works in every state.
+  rpc GetDirectoryInfo(GetDirectoryInfoRequest) returns (GetDirectoryInfoResponse) {
+    option (platform.v1.anonymous) = true;
+  }
+
+  // SearchDirectoryAirports filters and pages the directory. Order is the folded
+  // name, then the source id, so it is total and stable within a snapshot.
+  // FAILED_PRECONDITION: the directory is not configured, or the page token belongs
+  // to another snapshot or query. UNAVAILABLE: the configured version failed
+  // verification.
+  rpc SearchDirectoryAirports(SearchDirectoryAirportsRequest) returns (SearchDirectoryAirportsResponse) {
+    option (platform.v1.anonymous) = true;
+  }
+
+  // GetDirectoryAirport returns one record by source id in any scope. NOT_FOUND when
+  // the snapshot has no such id.
+  rpc GetDirectoryAirport(GetDirectoryAirportRequest) returns (GetDirectoryAirportResponse) {
+    option (platform.v1.anonymous) = true;
+  }
+}
+
+enum DirectoryState {
+  DIRECTORY_STATE_UNSPECIFIED = 0;
+  // No directory version is configured.
+  DIRECTORY_STATE_NOT_CONFIGURED = 1;
+  // A version is configured but failed verification; nothing from it is served.
+  DIRECTORY_STATE_UNAVAILABLE = 2;
+  DIRECTORY_STATE_READY = 3;
+}
+
+enum DirectoryScope {
+  // Same as PASSENGER.
+  DIRECTORY_SCOPE_UNSPECIFIED = 0;
+  // Records the source marks with scheduled service whose type is not "closed".
+  // The flag is the upstream claim about the airport, not proof of any flight.
+  DIRECTORY_SCOPE_PASSENGER = 1;
+  // Every record of the snapshot, including closed and non-passenger types and
+  // records without IATA/ICAO codes.
+  DIRECTORY_SCOPE_ALL = 2;
+}
+
+enum DirectoryCodeField {
+  // IATA, ICAO or the source ident. GPS and local codes are never matched implicitly.
+  DIRECTORY_CODE_FIELD_UNSPECIFIED = 0;
+  DIRECTORY_CODE_FIELD_IATA = 1;
+  DIRECTORY_CODE_FIELD_ICAO = 2;
+  DIRECTORY_CODE_FIELD_IDENT = 3;
+  DIRECTORY_CODE_FIELD_GPS = 4;
+  DIRECTORY_CODE_FIELD_LOCAL = 5;
+}
+
+message GetDirectoryInfoRequest {}
+
+message GetDirectoryInfoResponse {
+  DirectoryState state = 1;
+  // Set only when state is READY.
+  DirectoryInfo info = 2;
+}
+
+message SearchDirectoryAirportsRequest {
+  DirectoryScope scope = 1;
+  // Case-insensitive text that must appear in the name or the municipality (plain
+  // substring, no accent folding). At most 100 characters.
+  string query = 2;
+  // Exact ISO 3166-1 alpha-2 code (source iso_country), case-insensitive.
+  string country_code = 3;
+  // Exact source iso_region, for example US-CA.
+  string region_code = 4;
+  // Keeps only these source types (for example large_airport). At most 10.
+  repeated string airport_types = 5;
+  // Exact code, compared with code_field. Several airports can share a code: all of
+  // them are returned, none is preferred. At most 20 characters.
+  string code = 6;
+  DirectoryCodeField code_field = 7;
+  // 0 means 50; larger values are lowered to 100; negative is INVALID_ARGUMENT.
+  int32 page_size = 8;
+  // The next_page_token of the previous response of the same query. Empty starts.
+  string page_token = 9;
+}
+
+message SearchDirectoryAirportsResponse {
+  repeated DirectoryAirport airports = 1;
+  // Matches of the whole query, not of this page.
+  int32 total_matches = 2;
+  // Empty when this is the last page.
+  string next_page_token = 3;
+  DirectoryInfo info = 4;
+}
+
+message GetDirectoryAirportRequest {
+  // The OurAirports id, a canonical decimal string.
+  string source_id = 1;
+}
+
+message GetDirectoryAirportResponse {
+  DirectoryAirport airport = 1;
+  DirectoryInfo info = 2;
+}
+
+// DirectoryAirport carries the source fields as strings exactly as published:
+// numbers stay text and "" means the source has no value (never a default).
+// codes are separate fields; a GPS or local code is not an ICAO code.
+message DirectoryAirport {
+  // Stable identity.
+  string source_id = 1;
+  string ident = 2;
+  string type = 3;
+  string name = 4;
+  string latitude_deg = 5;
+  string longitude_deg = 6;
+  string elevation_ft = 7;
+  string continent = 8;
+  string iso_country = 9;
+  string iso_region = 10;
+  string municipality = 11;
+  // The upstream "yes"/"no" flag, unverified.
+  string scheduled_service = 12;
+  string icao_code = 13;
+  string iata_code = 14;
+  string gps_code = 15;
+  string local_code = 16;
+  // Source values, not verified.
+  string home_link = 17;
+  string wikipedia_link = 18;
+  string keywords = 19;
+  // True when the record belongs to the default passenger scope.
+  bool in_default_scope = 20;
+  // Names from the countries/regions tables when the code resolves to exactly one row.
+  string country_name = 21;
+  string region_name = 22;
+}
+
+// DirectoryInfo identifies the snapshot an answer came from.
+message DirectoryInfo {
+  string format = 1;
+  int32 schema_version = 2;
+  // SHA-256 (hex) of the version's manifest.json, which in turn pins every data file.
+  string snapshot_id = 3;
+  string data_dictionary_url = 4;
+  int32 airport_count = 5;
+  // Airports in the default passenger scope of this snapshot.
+  int32 default_scope_airport_count = 6;
+  repeated DirectorySource sources = 7;
+}
+
+message DirectorySource {
+  // airports, countries or regions.
+  string table = 1;
+  string url = 2;
+  string license = 3;
+  string license_url = 4;
+  // The explicit download date (YYYY-MM-DD) recorded by the importer.
+  string retrieved_at = 5;
+  string input_sha256 = 6;
+  string output_sha256 = 7;
+  int32 rows = 8;
+}

@@ -25,6 +25,14 @@ catalog:
 # airlines:
 #   path: ./internal/flight/airlines/seed/airlines.pilot.json
 
+# Optional global OurAirports directory (docs/flight/airport-directory.md): one version directory written by
+# cmd/flight-import-ourairports, never the 20-airport pilot catalog above. Leave it out and the directory methods
+# answer FAILED_PRECONDITION. A configured version that fails verification does NOT stop the start: it is logged, the
+# directory answers UNAVAILABLE, and the pilot catalog and airlines are unaffected. Loaded once at start.
+# airport_directory:
+#   path: ~/data/ourairports-versions/2026-12-14-v1
+#   max_bytes: 268435456    # bound of the bytes read from the version (256 MiB; unrelated to catalog.max_bytes)
+
 grpc:
   listen: 127.0.0.1:18093
   transport: h2c

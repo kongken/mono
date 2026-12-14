@@ -49,6 +49,18 @@ type AirlinesConfig struct {
 	Path string `yaml:"path"`
 }
 
+// AirportDirectoryConfig names the optional global airport directory.
+type AirportDirectoryConfig struct {
+	// Path is one version directory written by cmd/flight-import-ourairports. Empty means no
+	// global directory: its methods answer FAILED_PRECONDITION. Unlike the pilot catalog, a
+	// configured version that fails verification does not stop the start: it is logged, the
+	// directory methods answer UNAVAILABLE, and the pilot catalog and airlines are unaffected.
+	Path string `yaml:"path"`
+	// MaxBytes bounds the bytes read from one version (default 256 MiB). It is unrelated to
+	// the 32 MiB pilot-snapshot limit of catalog.max_bytes.
+	MaxBytes int64 `yaml:"max_bytes"`
+}
+
 // AppConfig is the flight configuration.
 type AppConfig struct {
 	// GRPC is the listener the BFF calls; every RPC is served only here.
@@ -58,6 +70,8 @@ type AppConfig struct {
 	Catalog      CatalogConfig             `yaml:"catalog"`
 	// Airlines is optional.
 	Airlines AirlinesConfig `yaml:"airlines"`
+	// AirportDirectory is optional.
+	AirportDirectory AirportDirectoryConfig `yaml:"airport_directory"`
 }
 
 func (c *AppConfig) Print() {}
@@ -77,6 +91,12 @@ func (c *AppConfig) Validate() error {
 	}
 	if !c.Catalog.Managed() && (c.Catalog.MaxBytes != 0 || c.Catalog.MaxAge != 0) {
 		return errors.New("catalog.max_bytes and catalog.max_age apply to catalog.mode managed only")
+	}
+	if c.AirportDirectory.MaxBytes < 0 {
+		return errors.New("airport_directory.max_bytes must not be negative")
+	}
+	if c.AirportDirectory.Path == "" && c.AirportDirectory.MaxBytes != 0 {
+		return errors.New("airport_directory.max_bytes needs airport_directory.path")
 	}
 	if err := c.GRPC.Validate(); err != nil {
 		return err

@@ -8,11 +8,13 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"runtime/debug"
 	"sync/atomic"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/kongken/mono/internal/flight/airlines"
+	"github.com/kongken/mono/internal/flight/airportdir"
 	"github.com/kongken/mono/internal/flight/application"
 	"github.com/kongken/mono/internal/flight/catalog"
 	"github.com/kongken/mono/internal/flight/config"
@@ -39,7 +41,10 @@ type Handlers struct {
 	snap *snapshot.Manager
 	// airlines is nil unless an airline seed is configured and loaded.
 	airlines atomic.Pointer[airlines.Index]
-	grpc     atomic.Pointer[grpcx.Server]
+	// directory is nil unless the configured global airport directory verified and loaded. A
+	// failure to load it never affects the pilot catalog, airlines or readiness.
+	directory atomic.Pointer[airportdir.Directory]
+	grpc      atomic.Pointer[grpcx.Server]
 }
 
 func New(cfg *config.AppConfig) *Handlers {
@@ -56,6 +61,35 @@ func (h *Handlers) Snapshots() *snapshot.Manager { return h.snap }
 
 // SetAirlineIndex installs a prebuilt airline index; tests use it instead of loading a file.
 func (h *Handlers) SetAirlineIndex(ix *airlines.Index) { h.airlines.Store(ix) }
+
+// SetDirectory installs a prebuilt global directory; tests use it instead of loading a version.
+func (h *Handlers) SetDirectory(d *airportdir.Directory) { h.directory.Store(d) }
+
+func (h *Handlers) directoryState() application.DirectoryState {
+	return application.DirectoryState{Directory: h.directory.Load(), Configured: h.cfg.AirportDirectory.Path != ""}
+}
+
+// loadDirectory verifies and loads the optional global directory. It never fails the start:
+// a damaged version is logged and then simply not served.
+func (h *Handlers) loadDirectory() {
+	path := h.cfg.AirportDirectory.Path
+	if path == "" {
+		return
+	}
+	start := time.Now()
+	d, err := airportdir.Load(path, h.cfg.AirportDirectory.MaxBytes)
+	if err != nil {
+		slog.Error("flight global airport directory failed verification and is not served; the pilot catalog is unaffected",
+			"path", path, "error", err)
+		return
+	}
+	h.directory.Store(d)
+	// The verified file buffers and decoder garbage of this one-off load are about as large as
+	// the index itself; hand them back instead of keeping them as resident memory.
+	debug.FreeOSMemory()
+	slog.Info("flight global airport directory loaded", "path", path, "airports", d.Len(),
+		"default_scope_airports", d.DefaultScopeLen(), "snapshot_id", d.Info().SnapshotID, "elapsed", time.Since(start).String())
+}
 
 // Bootstrap validates the configuration, loads the catalog file and starts the
 // gRPC listener.
@@ -100,6 +134,7 @@ func (h *Handlers) Bootstrap(context.Context) error {
 		slog.Info("flight airline catalog loaded", "path", path, "airlines", len(loaded.Catalog.Airlines),
 			"sha256", loaded.SHA256)
 	}
+	h.loadDirectory()
 	return h.StartGRPC()
 }
 
@@ -142,6 +177,9 @@ func (h *Handlers) StartGRPC() error {
 		flightv1.RegisterCatalogSnapshotServiceServer(r, application.NewCatalogSnapshotService(h.snap, h.cfg.Catalog.Managed()))
 		// Always registered: without a configured seed it answers FAILED_PRECONDITION.
 		flightv1.RegisterAirlineServiceServer(r, application.NewAirlineService(h.airlines.Load()))
+		// Always registered, like the airline service: not configured is FAILED_PRECONDITION,
+		// a version that failed verification is UNAVAILABLE.
+		flightv1.RegisterAirportDirectoryServiceServer(r, application.NewAirportDirectoryService(h.directoryState))
 	}, []grpc.UnaryServerInterceptor{rpcauth.UnaryServerInterceptor(verifier)}, []grpc.StreamServerInterceptor{rpcauth.StreamServerInterceptor(verifier)})
 	if err != nil {
 		return fmt.Errorf("start grpc: %w", err)

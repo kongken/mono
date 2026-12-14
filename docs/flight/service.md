@@ -7,6 +7,7 @@
 - 只读本地目录文件，不联网，不用数据库、对象存储（S3/filesrv）或供应商凭据；查询没有任何持久化副作用。
 - 启动时严格校验目录（见下），通过后在内存里建索引；默认（`catalog.mode: static`）之后不再读文件，也不热更新（换目录要重启）。`catalog.mode: managed` 时可经受保护的 `CatalogSnapshotService` 原子替换快照，见 [目录快照的受控发布与回滚](catalog-release.md)。
 - 内部 gRPC：`flight.v1.AirportService`（`GetAirport`、`ListAirports`）、`flight.v1.AirlineService`（`GetAirline`、`ListAirlines`，可选）与 `flight.v1.SystemService`（`GetStatus`）。
+- 可选的全球机场目录：`flight.v1.AirportDirectoryService`（`GetDirectoryInfo`、`SearchDirectoryAirports`、`GetDirectoryAirport`）只读 [#159 的 OurAirports 全量离线版本](ourairports-offline.md)，提供范围/代码/国家过滤、有界稳定分页与按源 ID 详情；独立于上面的 20 站目录，未配置或版本损坏都不影响它，见 [全球机场目录索引](airport-directory.md)。
 - HTTP 只有 `/ping` 与 `/readyz`（监听范围见下），没有业务路径；机场查询可经默认关闭的 BFF `bff.flight.v1` 访问（见下）；独立前端 `apps/flight`（已接 BFF，未部署）见 [机场查询 Web](web.md)。
 - 默认不部署：`make dev` 不启动它，`compose.stack.example.yaml` 与 K8s 示例也不含它。独立镜像（`deploy/flight/Dockerfile`，不含任何机场数据）、opt-in 的预览配置示例、运行说明、验收与回滚见 [机场查询预览](preview.md)。
 
@@ -32,6 +33,7 @@ curl -s http://127.0.0.1:18092/readyz
 | `catalog.mode`、`catalog.max_bytes`、`catalog.max_age` | `static`（默认，行为不变）或 `managed`（允许 BFF 受控发布加载快照；没有有效本地快照时启动但不就绪）；后两项仅 managed，见 [受控发布](catalog-release.md) |
 | `grpc.listen`、`grpc.transport` | 内网监听地址；默认 TLS（需 `cert_file`/`key_file`），本地示例显式用 `h2c`，与其他服务相同 |
 | `airlines.path` | **可选**：航司查询样本 JSON（[航司目录种子](airline-catalog.md)，示例为 `internal/flight/airlines/seed/airlines.pilot.json`）。省略则不加载，机场服务完全不受影响 |
+| `airport_directory.path`、`airport_directory.max_bytes` | **可选**：一个 `ourairports_offline` 版本目录与读取上限（默认 256 MiB，与 `catalog.max_bytes` 无关）。省略则目录方法 `FAILED_PRECONDITION`；已配置但校验失败不会阻止启动，目录方法 `UNAVAILABLE`，`/readyz` 与机场/航司不变。见 [全球机场目录索引](airport-directory.md) |
 | `internal_auth` | 受信 BFF 公钥：`issuer`（`tripmap-bff`）、`audience`（`flight`）、`trusted_keys`；必填 |
 
 ### HTTP 监听范围
@@ -96,6 +98,7 @@ HTTP 由 Butterfly 框架启动（`gin` 的 `Run()`），只读环境变量 `POR
 
 ## 当前限制
 
+- 全球机场目录的限制（启动时加载一次、默认范围含定期航班标记的直升机场/水上机场、简单子串搜索等）见 [全球机场目录索引](airport-directory.md#当前限制与后续)；它不改变本节下面各条对 `AirportService` 的描述。
 - 只服务目录文件里的机场（默认试点：HKG、SZX、CAN、SIN、BKK、TPE；`-preset asia` 另含 14 个，见[机场目录](airport-catalog.md)），不承诺全球覆盖；不能用来判断某条航线是否存在或当前有哪些直飞。
 - static 模式下目录只在启动时加载，更新需要重启；managed 模式下只能经 BFF 受控发布替换，没有定时同步、供应商实时数据或浏览器管理页。
 - 搜索是简单子串匹配，没有相关度排序、拼音或重音折叠；`ListAirports` 没有分页，只有上限。
