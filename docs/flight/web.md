@@ -14,6 +14,14 @@
 - 三种结果分开处理：目录没有（无匹配或代码未收录，文案强调“没收录不代表机场不存在、不代表有航线”）、服务暂不可用（可重试，不当作“没有”）、这个构建没有配置机场服务（不用别的数据代替）。
 - 详情：IATA/ICAO、名称、服务城市、国家或地区、经纬度（符号决定南北/东西）、IANA 时区与时区来源、按该时区换算并持续更新的当地时间（含 UTC 偏移）、资料来源（名称、许可）、**资料日期**（上游资料对应的日期）、版本、**下载日期**（单独标注“不是机场资料的生效日期”）。时区为 `unknown` 或浏览器不认识时，时区和当地时间都写“未知”，不按国家或坐标推断；其他缺失值写“未提供”；没有来源名称时明确写出，不装作已核对。
 - 官方出港板：`src/lib/official-links.ts` 里一张按 IATA 码索引的小表，目前有 HKG、SIN、NRT、TPE、MFM 五条（各机场运营方官网的出港页，人工在浏览器里打开核对过，日期与地址见该文件；TPE 的页面是繁体中文）。PEK、PKX、PVG、SHA、CAN、SZX、KUL、ICN、GMP、HND、KIX、BKK、MNL、SGN、HAN 没有能核对的出港页，所以不显示链接。有链接才显示，新窗口打开且带 `noopener noreferrer`；页面只导航，不抓取、不嵌入（没有 iframe）、不显示实时航班。没有核对过的机场不显示链接。新增条目前要人工打开页面确认是机场自己的出港页，并更新核对日期；链接地址只写在源码里，不写进文档（文档里的网址受仓库的保留名称检查约束）。
+- 同城 / 区域机场（KON-254，LIO-40 A3 第一阶段，[kongken/mono#157](https://github.com/kongken/mono/issues/157)）：机场详情页在“位置”和“资料来源”之间有一个“同城 / 区域机场”区块，**纯文字列表，不需要地图**（没有配置地图、地图被降级或加载失败时都完整可用）。
+  - **分组表是人工维护的**：`src/lib/peer-airports.ts` 里的 `PEER_GROUPS`，每组带 `reviewedAt` 核对日期，**不按距离阈值、城市名或国家自动推断**。目前五组：粤港澳大湾区 `HKG / SZX / CAN / MFM`、北京 `PEK / PKX`、上海 `PVG / SHA`、东京 `NRT / HND`、首尔 `ICN / GMP`；一个机场只属于一组，新增或调整分组时先人工确认并更新核对日期，同时更新 `peer-airports.test.ts`。表里只写 IATA 码，名称、坐标和距离永远来自目录实际返回的记录。
+  - **只显示目录里确实有的成员**：对同组的每个其他成员各发一次 `GetAirport`（IATA，最多 3 次；不走 `ListAirports`，所以不受列表上限影响），`NOT_FOUND` 的成员不显示、不猜测坐标（例如只有 6 站的试点目录没有 `MFM`，HKG 页只列 `SZX`、`CAN`，并在说明里写“同组另有 N 个机场不在当前目录，不显示”，不点名未收录的机场）。当前机场自己不会出现在列表里。没有分组的机场（`SIN`、`BKK`、`KUL`、`TPE` 等）不发额外请求，区块写明“本站没有为这个机场维护同城 / 区域机场的分组，不代表附近没有其他机场”；有分组但其他成员都不在目录里时写“同组的其他机场目前都不在这个目录里”。
+  - **直线距离**：用 `packages/map-core` 的 `haversineKm`（`@kongken/map-core/distance`，不引入地图脚本）按目录里两个机场的坐标计算，10 km 以下保留一位小数，其余取整公里。排序固定：距离近的在前，距离相同按 IATA 码；任一方坐标不是有限数或超出范围（纬度 ±90、经度 ±180）时不算距离，该项写“直线距离未知（目录里的坐标不可用）”并排在最后（按 IATA 码），**不用别的数据补坐标**。区块里固定说明：“直线距离（非路程或行程时间）；同城 / 区域参考不代表存在直飞航线、可免费改签，也不代表地面交通实时可用”，并显示分组的核对日期。
+  - **跳转与历史**：每一项是真正的链接（`?airport=SZX`），普通点击是应用内 `pushState`（浏览器 Back 回到上一个机场，Forward 再前进；Ctrl/⌘ 点击保持浏览器默认行为）。候选页上的“返回搜索”按钮沿用原有规则：该历史条目不是从搜索页压入时，回到应用自己的浏览页，不依赖浏览器历史。
+  - **失败**：某个成员读不到（`UNAVAILABLE`、网络、不是契约的应答）时，区块显示“同城 / 区域机场暂时读不到”和“重试”，**不会写成“没有其他机场”**，机场自己的详情、时区、来源与官方链接不受影响。
+  - 样式只用令牌（`pm-inset` 区块、白色细边框列表项、`IATA/ICAO` 代码芯片），1280 与 390 宽度都不出现横向滚动。不访问任何新的第三方地址，也不要求新的 CORS 或账号配置。
+  - **不在本阶段**：同组机场的多点地图、点击地图标注切换、`fitBounds`（后续阶段，会复用 `AirportMap`）；大圆航线连线；OSM 设施或轨道数据。
 - 航司查询样本（`/?view=airlines`）：
   - 路由：`/?view=airlines` 浏览样本；`/?view=airlines&q=…` 搜索；`/?airline=CX` 航司详情（IATA 或 ICAO 代码，IATA 优先，没有 IATA 的用 ICAO）。`airport` 与 `airline` 详情优先于列表。
   - 搜索：两位字母或数字（至少一个字母）按 IATA、三位字母按 ICAO，走 `GetAirline`，命中直接进详情并把地址改写为 IATA 码（CX 与 CPA 落在同一页）；样本里没有时再按名称 `ListAirlines`。其余输入直接按名称/代码搜索，空输入列出样本；超过 100 个字符、格式不对的地址代码都不发请求。
@@ -84,7 +92,7 @@
 
 ```sh
 npm run dev:flight                      # 开发服务器（5176；默认经 /api 代理连本地 BFF）
-npm run test:flight                     # 单元测试：搜索分类、路由、当地时间、官方链接表、构建门、机场与航司 BFF 客户端（假 fetch）
+npm run test:flight                     # 单元测试：搜索分类、路由、当地时间、官方链接表、同城/区域分组与直线距离、构建门、机场与航司 BFF 客户端（假 fetch）
 VITE_API_BASE_URL=https://api.example.com/api npm run build:flight   # BFF 构建（示例地址；缺地址会失败）
 VITE_FLIGHT_SOURCE=test-fixture npm run build:flight                 # 测试模式构建（合成机场）
 VITE_FLIGHT_MAP_STYLE_URL=https://tiles.example.test/styles/liberty VITE_API_BASE_URL=https://api.example.com/api npm run build:flight   # 启用机场地图的构建（保留名样式主机；非法地址使构建失败）
@@ -104,6 +112,7 @@ FLIGHT_BROWSER_E2E=1 go test ./internal/e2e -run '^TestFlightBrowserChain$' -cou
   - 未启用（`nomap.spec.ts`）：机场页没有地图区块、没有 canvas，所有请求只在页面自己的 origin，没有 MapLibre chunk；构建出的文件里没有 `maplibre`、署名或样式地址。
   - 启用（`map.spec.ts`）：地图渲染且以机场所在瓦片为中心、署名三个链接与文案、MapLibre 默认署名控件关闭、“机场参考点”说明、`aria-label` 与键盘说明；键盘放大到 13 级为止，请求的瓦片层级最大 13；触屏启用 `cooperativeGestures`、鼠标不启用；样式主机上预置了 Cookie，规格证明没有任何请求带 Cookie/Authorization（并用 `credentials: include` 的对照请求证明检测有效），且除页面 origin 与样式主机外没有第三个主机；无 WebGL 2（注入 `getContext("webgl2") → null`）显示说明、零样式/瓦片请求、不下载地图脚本、署名与文字详情仍在、无横向滚动；WebGL 上下文丢失、样式失败（503 与连接中断）、TileJSON 失败、全部瓦片失败都显示错误与重试，重试后恢复；样式始终不应答时 15 秒后显示“加载得比较慢”（Playwright 时钟快进）；框的描边、底色、圆角与标记颜色取自令牌并随浅/深色变化；两种宽度下加载中与已绘制状态都没有横向滚动；搜索页与航司页不请求样式主机、不加载地图。
   - 真实 OpenFreeMap 样式的外观不在自动化范围内，需要手动在浏览器里检查（与 `apps/maps` 相同）。
+- **同城 / 区域机场 E2E**（离线，`tests/peers.spec.ts`，无地图构建，1280 与 390 各一遍；`map.spec.ts` 另在“无 WebGL 2”和“样式失败”两种降级下断言列表仍完整）：合成服务有 6 个机场，`window.__flightFake` 新增 `moreAirports`（再提供 MFM、PEK、PKX、PVG、SHA、NRT、HND、ICN、GMP）、`badCoordinates`（某些机场的纬度越界）、`hideCodes`（目录里没有某些机场）与 `failCodes`（某些机场的 `GetAirport` 不可用）。覆盖：6 站目录下 HKG 只列 SZX、CAN 且不出现 MFM、请求恰为 `GetAirport` HKG/SZX/CAN/MFM；完整目录下 HKG 列 MFM、SZX、CAN 并带距离与免责说明；北京、上海、东京、首尔与大湾区各成员互为候选且顺序固定；ICAO 地址；同组成员全部缺席；无分组机场（SIN、TPE、ZZA）无候选、无额外请求；候选或自身坐标无效时“距离未知”；点击候选、Back/Forward 与从搜索进入的历史链、修饰键点击；成员读取失败显示重试且不当作“没有”，重试后恢复；加载态；只有同源请求且没有地图块。
 - **真实链路冒烟**（`TestFlightBrowserChain`，`apps/flight/tests/real-stack/`）：Go 起真实 BFF → 签名内网 gRPC（h2c）→ flight 的本地目录（导入器的 golden 夹具，不需要数据库、usersrv 或 OzID），用保留测试域名在 HTTPS 前端后面提供用 `VITE_API_BASE_URL` 构建的页面；Chromium 匿名访问：浏览器带一个预置给 API 主机的 Cookie，验证它从未被发送；HKG、`vhhh`、`VHHH` 落在同一记录（名称、坐标、`Asia/Hong_Kong`、OurAirports 来源、版本、资料日期与下载日期）、官方链接出现且页面不请求官网，真实 `NOT_FOUND` 显示为无匹配，名称/城市搜索，非法地址不发请求；航司部分用仓库里提交的真实种子（23 家）走同一链路：切换、CX/CPA/带空白的 `cpa` 落在同一条国泰航空记录且未知字段诚实、名称搜索、真实 `NOT_FOUND` 显示为无匹配、样本提示、匿名且只调两个航司方法。随后停掉 flight，BFF 的 `/readyz` 仍为 200，机场与航司页面都显示“暂不可用”而不是“没有”，重试仍诚实。桌面与手机各一遍。需要 node、工作区依赖与 Playwright 的 Chromium，只在 `FLIGHT_BROWSER_E2E=1` 时运行；CI 的 `flight-browser` 任务要求它通过且不允许跳过。
 - 不在范围内：本仓库没有为它跑真实网关（Nginx/Caddy）检查，也没有线上域名；官方出港页只验证链接本身，不请求官网。
 
@@ -117,6 +126,6 @@ FLIGHT_BROWSER_E2E=1 go test ./internal/e2e -run '^TestFlightBrowserChain$' -cou
 
 - 只有 BFF 提供的试点机场目录，不承诺全球覆盖；搜索是英文子串匹配，没有拼音、重音折叠或相关度排序；结果没有分页，只有上限。
 - 官方出港板链接只有 HKG、SIN、NRT、TPE、MFM 五条，靠人工核对维护。
-- 机场地图只有一个参考点，没有航站楼、跑道、轨道或同城替代机场（后者另有工单，会复用 `packages/map-core` 的 `haversineKm`）；没有离线或备用底图，样式主机不可用时只显示错误与重试；`apps/maps`、`apps/trip-map` 尚未迁移到 `packages/map-core`；真实样式主机的外观、CORS 与瓦片可用性只能在部署方自己的环境里验证，本仓库没有真实瓦片域名。
+- 机场地图只有一个参考点，没有航站楼、跑道、轨道，也没有同城 / 区域机场的多点展示（列表与直线距离已有，见上；地图多点、点击标注切换与 `fitBounds` 是下一阶段）；同城 / 区域分组只有人工维护的五组，其他机场没有对照，分组不代表航线、改签或地面交通；没有离线或备用底图，样式主机不可用时只显示错误与重试；`apps/maps`、`apps/trip-map` 尚未迁移到 `packages/map-core`；真实样式主机的外观、CORS 与瓦片可用性只能在部署方自己的环境里验证，本仓库没有真实瓦片域名。
 - 航司只有 23 家的查询样本，运营模式、集团、枢纽目前全部未知；不含航班号、票价或评分。
 - 没有真实网关（Nginx/Caddy）与线上域名的验证，没有部署，页面保持 `noindex`；预览验收（[机场查询预览](preview.md)）用保留示例域名在本机完成，其中的 HTTPS 前端是 Go 编写的替身。

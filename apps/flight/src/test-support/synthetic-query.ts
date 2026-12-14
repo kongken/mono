@@ -20,6 +20,14 @@ export interface FakeControls {
   maxResults?: number;
   /** Answer without a source name, to see the "no source" display. */
   withoutSource?: boolean;
+  /** Also serve the other pilot airports of the same-city / regional groups (MFM, PEK, PKX, PVG, SHA, NRT, HND, ICN, GMP). */
+  moreAirports?: boolean;
+  /** IATA codes whose coordinates are answered out of range (latitude 999), to see "distance unknown". */
+  badCoordinates?: string[];
+  /** IATA codes the catalogue does not hold at all (answered NOT_FOUND, and left out of lists). */
+  hideCodes?: string[];
+  /** `GetAirport` for these IATA codes fails with UNAVAILABLE (the airport's own page loads, a peer cannot). */
+  failCodes?: string[];
   /** Every airline call answers "not configured" (the service has no airline catalogue; see synthetic-airline-query.ts). */
   airlinesNotConfigured?: boolean;
   /** Every call that reached the fake: `GetAirport:HKG`, `ListAirports:hong`, `GetAirline:CX`, `ListAirlines:air`. */
@@ -42,6 +50,28 @@ const SYNTHETIC_AIRPORTS: Airport[] = [
   { iataCode: "ZZA", icaoCode: "ZZZA", name: "Synthetic Unverified Zone Airfield", serviceCity: "", countryCode: "AR", latitudeDeg: -34.5592, longitudeDeg: -58.4156, timezone: "unknown" },
 ];
 
+// Test data for the same-city / regional groups (docs/flight/web.md), served only when a spec asks for them so the
+// six-airport catalogue the other specs count stays as it is.
+const MORE_AIRPORTS: Airport[] = [
+  { iataCode: "MFM", icaoCode: "VMMC", name: "Synthetic Macau International Airport", serviceCity: "Macau", countryCode: "MO", latitudeDeg: 22.1496, longitudeDeg: 113.5916, timezone: "Asia/Macau" },
+  { iataCode: "PEK", icaoCode: "ZBAA", name: "Synthetic Beijing Capital International Airport", serviceCity: "Beijing", countryCode: "CN", latitudeDeg: 40.0801, longitudeDeg: 116.5846, timezone: "Asia/Shanghai" },
+  { iataCode: "PKX", icaoCode: "ZBAD", name: "Synthetic Beijing Daxing International Airport", serviceCity: "Beijing", countryCode: "CN", latitudeDeg: 39.5098, longitudeDeg: 116.4105, timezone: "Asia/Shanghai" },
+  { iataCode: "PVG", icaoCode: "ZSPD", name: "Synthetic Shanghai Pudong International Airport", serviceCity: "Shanghai", countryCode: "CN", latitudeDeg: 31.1434, longitudeDeg: 121.8052, timezone: "Asia/Shanghai" },
+  { iataCode: "SHA", icaoCode: "ZSSS", name: "Synthetic Shanghai Hongqiao International Airport", serviceCity: "Shanghai", countryCode: "CN", latitudeDeg: 31.1979, longitudeDeg: 121.3363, timezone: "Asia/Shanghai" },
+  { iataCode: "NRT", icaoCode: "RJAA", name: "Synthetic Narita International Airport", serviceCity: "Tokyo", countryCode: "JP", latitudeDeg: 35.772, longitudeDeg: 140.3929, timezone: "Asia/Tokyo" },
+  { iataCode: "HND", icaoCode: "RJTT", name: "Synthetic Tokyo Haneda Airport", serviceCity: "Tokyo", countryCode: "JP", latitudeDeg: 35.5494, longitudeDeg: 139.7798, timezone: "Asia/Tokyo" },
+  { iataCode: "ICN", icaoCode: "RKSI", name: "Synthetic Incheon International Airport", serviceCity: "Seoul", countryCode: "KR", latitudeDeg: 37.4602, longitudeDeg: 126.4407, timezone: "Asia/Seoul" },
+  { iataCode: "GMP", icaoCode: "RKSS", name: "Synthetic Gimpo International Airport", serviceCity: "Seoul", countryCode: "KR", latitudeDeg: 37.5583, longitudeDeg: 126.7906, timezone: "Asia/Seoul" },
+];
+
+/** The airports this call can see: the six, plus the group members when asked, with out-of-range positions when asked. */
+function airportsFor(controls: FakeControls): Airport[] {
+  const all = controls.moreAirports ? [...SYNTHETIC_AIRPORTS, ...MORE_AIRPORTS] : SYNTHETIC_AIRPORTS;
+  const bad = new Set(controls.badCoordinates ?? []);
+  const hidden = new Set(controls.hideCodes ?? []);
+  return all.filter((a) => !hidden.has(a.iataCode)).map((a) => (bad.has(a.iataCode) ? { ...a, latitudeDeg: 999 } : a));
+}
+
 function catalog(controls: FakeControls): CatalogInfo {
   return {
     sourceName: controls.withoutSource ? "" : "合成测试数据（不是真实机场目录）",
@@ -52,7 +82,7 @@ function catalog(controls: FakeControls): CatalogInfo {
     retrievedAt: "2026-12-08",
     timezoneSourceName: "合成测试数据",
     timezoneSourceVersion: "synthetic-1",
-    airportCount: SYNTHETIC_AIRPORTS.length,
+    airportCount: airportsFor(controls).length,
   };
 }
 
@@ -90,7 +120,8 @@ export function createSyntheticAirportQuery(): AirportQuery {
   return {
     async getAirport(code, signal) {
       const c = await gate(`GetAirport:${code.value}`, signal);
-      const airport = SYNTHETIC_AIRPORTS.find((a) => (code.type === "iata" ? a.iataCode : a.icaoCode) === code.value);
+      if (c.failCodes?.includes(code.value)) throw new AirportQueryError("unavailable");
+      const airport = airportsFor(c).find((a) => (code.type === "iata" ? a.iataCode : a.icaoCode) === code.value);
       if (!airport) throw new AirportQueryError("not_found");
       // The unverified airfield also has no upstream snapshot date, to see an unset date.
       const info = catalog(c);
@@ -101,7 +132,7 @@ export function createSyntheticAirportQuery(): AirportQuery {
       const needle = fold(request.query);
       const cap = Math.min(c.maxResults ?? 100, 100);
       const limit = Math.min(request.limit && request.limit > 0 ? request.limit : 50, cap);
-      const matches = SYNTHETIC_AIRPORTS.filter((a) => needle === "" || fold(a.name).includes(needle) || fold(a.serviceCity).includes(needle)).sort((a, b) =>
+      const matches = airportsFor(c).filter((a) => needle === "" || fold(a.name).includes(needle) || fold(a.serviceCity).includes(needle)).sort((a, b) =>
         a.iataCode.localeCompare(b.iataCode),
       );
       return { airports: matches.slice(0, limit), totalMatches: matches.length, truncated: matches.length > limit, catalog: catalog(c) };

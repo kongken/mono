@@ -17,6 +17,7 @@ export default function App() {
   const { route, go } = useRoute();
   const airlineSetup = useAirlineQuery(route.view === "airlines");
   const openAirport = useCallback((iata: string, replace: boolean) => go({ airport: iata }, replace ? "replace" : "push"), [go]);
+  const openPeer = useCallback((iata: string) => go({ airport: iata }), [go]);
   const search = useCallback((q: string) => go({ q }), [go]);
   const canonical = useCallback((iata: string) => go({ airport: iata }, "replace"), [go]);
   const openAirline = useCallback((code: string, replace: boolean) => go({ airline: code }, replace ? "replace" : "push"), [go]);
@@ -85,7 +86,7 @@ export default function App() {
             <p className="mt-2 text-body text-pm-secondary">页面不会用其他数据代替。请使用接入了真实机场服务的构建。</p>
           </div>
         ) : route.airport ? (
-          <AirportPage key={route.airport} query={setup.query} code={route.airport} back={back} canonical={canonical} />
+          <AirportPage key={route.airport} query={setup.query} code={route.airport} back={back} canonical={canonical} open={openPeer} />
         ) : (
           <SearchPage query={setup.query} q={route.q} search={search} open={openAirport} />
         )}
