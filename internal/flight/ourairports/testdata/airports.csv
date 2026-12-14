@@ -1,0 +1,7 @@
+id,ident,type,name,latitude_deg,longitude_deg,elevation_ft,continent,iso_country,iso_region,municipality,scheduled_service,icao_code,iata_code,gps_code,local_code,home_link,wikipedia_link,keywords
+30,ZZ-0030,closed,Former Synthetic Field,1.500,2.000,,AS,ZZ,ZZ-1,,no,ZZCC,ZZC,GPSC,LC,,,
+2,ZZ-0002,heliport,Synthetic Helipad,0,0,-10,AS,ZZ,ZZ-1,,no,,,GPSH,LH,,,"test, synthetic"
+10,ZZAA,large_airport,Synthetic Main,12.123,-40.200,50,AS,ZZ,ZZ-1,Example City,yes,ZZAA,ZZA,GPSA,LA,https://airport.example.test,https://wiki.example.test,synthetic
+40,ZZ-0040,seaplane_base,Synthetic Water,1,2,,EU,YY,YY-U-A,,no,,ZZB,GPSW,LW,,,
+50,ZZ-0050,balloonport,Synthetic Balloon,1,2,,AS,ZZ,ZZ-1,,no,ZZBB,,GPSB,LB,,,
+60,ZZ-0060,small_airport,Synthetic Regional,1,2,,EU,YY,ZZ-1,,no,,,,,,,
