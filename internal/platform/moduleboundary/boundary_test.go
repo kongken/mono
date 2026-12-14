@@ -183,6 +183,12 @@ func TestOurAirportsIsStandalone(t *testing.T) {
 		t.Skip("no full OurAirports importer")
 	}
 	for _, pattern := range []string{"./internal/flight/ourairports", "./cmd/flight-import-ourairports"} {
+		// Service images copy only the online sources, so a pruned build
+		// context may lack the offline command (or package) directory.
+		// A full checkout has both and is still fully checked.
+		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(pattern))); err != nil {
+			continue
+		}
 		for _, dep := range depsOf(t, pattern) {
 			first, _, _ := strings.Cut(dep, "/")
 			if strings.Contains(first, ".") && dep != pkg && dep != cmd {
