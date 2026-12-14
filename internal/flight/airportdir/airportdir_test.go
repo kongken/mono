@@ -69,7 +69,7 @@ func TestDefaultScopeAndExplicitFullScope(t *testing.T) {
 		t.Fatalf("full scope total = %d, want %d", full.Total, all)
 	}
 	// Closed, heliport and no-code records are in the snapshot and found when asked for.
-	for _, id := range []string{"3", "4", "5", "8"} {
+	for _, id := range []string{"3", "4", "5", "8", "9", "11"} {
 		if strings.Contains(","+ids(def)+",", ","+id+",") {
 			t.Errorf("%s leaked into the default scope", id)
 		}
@@ -145,12 +145,17 @@ func TestFilters(t *testing.T) {
 		{"municipality", airportdir.Query{Text: "alphaville"}, "1"},
 		{"municipality in full scope reaches the heliport", airportdir.Query{Text: "alphaville", Scope: airportdir.ScopeAll}, "1,4"},
 		{"accents are not folded", airportdir.Query{Text: "zurich"}, ""},
-		{"accented text matches as written", airportdir.Query{Text: "zürich"}, "9"},
+		{"accented text matches as written (seaplane base: full scope only)", airportdir.Query{Text: "zürich", Scope: airportdir.ScopeAll}, "9"},
+		{"seaplane bases are outside the default scope", airportdir.Query{Text: "zürich"}, ""},
+		{"scheduled heliports are outside the default scope", airportdir.Query{Text: "hotel"}, ""},
+		{"scheduled heliports are reachable in full scope", airportdir.Query{Text: "hotel", Scope: airportdir.ScopeAll}, "11"},
 		{"country", airportdir.Query{Country: "xx"}, "10"},
 		{"region", airportdir.Query{Region: "zz-2"}, "2"},
-		{"region in full scope", airportdir.Query{Region: "ZZ-2", Scope: airportdir.ScopeAll}, "2,5,8"},
-		{"type", airportdir.Query{Types: []string{"seaplane_base"}}, "9"},
-		{"types are a set", airportdir.Query{Types: []string{"seaplane_base", "LARGE_airport"}}, "1,9"},
+		{"region in full scope", airportdir.Query{Region: "ZZ-2", Scope: airportdir.ScopeAll}, "2,5,8,11"},
+		{"type", airportdir.Query{Types: []string{"seaplane_base"}, Scope: airportdir.ScopeAll}, "9"},
+		{"a type outside the default scope intersects to nothing", airportdir.Query{Types: []string{"seaplane_base"}}, ""},
+		{"types are a set", airportdir.Query{Types: []string{"seaplane_base", "LARGE_airport"}, Scope: airportdir.ScopeAll}, "1,9"},
+		{"types are a set, default scope", airportdir.Query{Types: []string{"seaplane_base", "LARGE_airport"}}, "1"},
 		{"country and region", airportdir.Query{Country: "ZZ", Region: "ZZ-1", Scope: airportdir.ScopeAll}, "1,4,6,3"},
 		{"nothing matches", airportdir.Query{Text: "no such airport"}, ""},
 	} {
@@ -304,5 +309,80 @@ func TestSearchRanksAreConsistentWithLookups(t *testing.T) {
 		if again, ok := d.ByID(m.ID); !ok || again.Rank != m.Rank {
 			t.Fatalf("rank of %s differs between search and lookup", m.ID)
 		}
+	}
+}
+
+// Every condition has to hold: a short country/region posting list narrows the scan but never
+// stands in for the code check, and the other way round.
+func TestCombinedFiltersAreIntersections(t *testing.T) {
+	d := load(t, airportdirtest.Standard())
+	all := airportdir.ScopeAll
+	for _, tc := range []struct {
+		name string
+		q    airportdir.Query
+		want string
+	}{
+		// DUP is on two airports (ZZ and YY); XX holds one airport with another IATA code (XLS),
+		// so the country list (1) is shorter than the code list (2).
+		{"code not in the shorter country list", airportdir.Query{Code: "DUP", Country: "XX"}, ""},
+		{"code not in the shorter country list, IATA", airportdir.Query{Code: "DUP", Country: "XX", CodeField: airportdir.CodeIATA}, ""},
+		{"code not in the shorter country list, full scope", airportdir.Query{Code: "DUP", Country: "XX", Scope: all}, ""},
+		{"other code field of the same airport", airportdir.Query{Code: "XLS", Country: "XX", CodeField: airportdir.CodeICAO}, ""},
+		{"positive: code and country agree", airportdir.Query{Code: "XLS", Country: "XX"}, "10"},
+		{"positive: explicit field", airportdir.Query{Code: "XLS", Country: "XX", CodeField: airportdir.CodeIATA}, "10"},
+		{"code list shorter than the country list", airportdir.Query{Code: "DUP", Country: "ZZ"}, "6"},
+		{"code and region", airportdir.Query{Code: "DUP", Region: "YY-1"}, "7"},
+		{"code and region that has none", airportdir.Query{Code: "DUP", Region: "ZZ-2"}, ""},
+		{"code, country and region disagree", airportdir.Query{Code: "DUP", Country: "ZZ", Region: "YY-1"}, ""},
+		{"code, country and region agree", airportdir.Query{Code: "DUP", Country: "YY", Region: "YY-1"}, "7"},
+		{"GPS code with a short country list", airportdir.Query{Code: "EPS1", Country: "XX", CodeField: airportdir.CodeGPS, Scope: all}, ""},
+		{"local code with its country", airportdir.Query{Code: "EP1", Country: "ZZ", CodeField: airportdir.CodeLocal, Scope: all}, "5"},
+		{"ident with a wrong region", airportdir.Query{Code: "XONE", Region: "ZZ-1", CodeField: airportdir.CodeIdent}, ""},
+		{"code and text", airportdir.Query{Code: "DUP", Text: "two"}, "7"},
+		{"code and a text that excludes", airportdir.Query{Code: "DUP", Text: "bulk"}, ""},
+		{"code and type", airportdir.Query{Code: "DUP", Types: []string{"large_airport"}}, ""},
+		{"country and region", airportdir.Query{Country: "XX", Region: "ZZ-1"}, ""},
+	} {
+		if got := ids(d.Search(tc.q, first, big)); got != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
+		}
+	}
+	// The reported reproduction: totals agree, and paging combined filters stays complete.
+	if r := d.Search(airportdir.Query{Code: "DUP", Country: "XX"}, first, 10); r.Total != 0 || len(r.Matches) != 0 || r.More {
+		t.Fatalf("DUP in XX = %+v", r)
+	}
+	for _, q := range []airportdir.Query{
+		{Code: "DUP", Country: "YY"},
+		{Code: "DUP", Country: "ZZ", Scope: all},
+		{Code: "DUP", Country: "XX", Scope: all},
+		{Code: "DUP", Region: "ZZ-1", CodeField: airportdir.CodeIATA},
+		{Code: "BULK", Country: "YY", CodeField: airportdir.CodeIdent},
+		{Code: "B010", Country: "YY", CodeField: airportdir.CodeIdent},
+	} {
+		want := d.Search(q, first, big)
+		wantIDs := strings.Split(ids(want), ",")
+		if ids(want) == "" {
+			wantIDs = nil
+		}
+		for _, size := range []int{1, 2, 5} {
+			if got, _ := walk(t, d, q, size); !slices.Equal(got, wantIDs) {
+				t.Errorf("%+v size %d: paged %v, want %v", q, size, got, wantIDs)
+			}
+		}
+		if want.Total != len(wantIDs) {
+			t.Errorf("%+v: total %d for %d matches", q, want.Total, len(wantIDs))
+		}
+	}
+	// Paging across a combined filter whose pages straddle non-matching candidates.
+	multi := load(t, append(airportdirtest.Standard(),
+		airportdirtest.Airport{ID: "300", Ident: "M1", Type: "small_airport", Name: "Multi A", Scheduled: "yes", IATA: "MUL", Country: "ZZ", Region: "ZZ-1"},
+		airportdirtest.Airport{ID: "301", Ident: "M2", Type: "small_airport", Name: "Multi B", Scheduled: "yes", IATA: "MUL", Country: "YY", Region: "YY-1"},
+		airportdirtest.Airport{ID: "302", Ident: "M3", Type: "small_airport", Name: "Multi C", Scheduled: "yes", IATA: "MUL", Country: "ZZ", Region: "ZZ-1"},
+		airportdirtest.Airport{ID: "303", Ident: "M4", Type: "small_airport", Name: "Multi D", Scheduled: "yes", IATA: "MUL", Country: "ZZ", Region: "ZZ-2"},
+		airportdirtest.Airport{ID: "304", Ident: "M5", Type: "small_airport", Name: "Multi E", Scheduled: "yes", IATA: "MUL", Country: "ZZ", Region: "ZZ-1"}))
+	q := airportdir.Query{Code: "MUL", Country: "ZZ", Region: "ZZ-1", CodeField: airportdir.CodeIATA}
+	got, pages := walk(t, multi, q, 1)
+	if strings.Join(got, ",") != "300,302,304" || pages != 3 {
+		t.Fatalf("paged intersection = %v in %d pages", got, pages)
 	}
 }

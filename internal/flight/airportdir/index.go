@@ -18,11 +18,12 @@ type Scope int
 
 const (
 	// ScopePassenger is the default traveller scope: the source marks the airport as
-	// having scheduled service and its type is not "closed". The flag is the upstream
-	// claim about the airport; it does not mean any flight operates on a given day.
+	// having scheduled service and its type is large_airport, medium_airport or
+	// small_airport. The flag is the upstream claim about the airport; it does not
+	// mean any flight operates on a given day.
 	ScopePassenger Scope = iota
-	// ScopeAll is every record of the snapshot (closed fields, heliports, seaplane
-	// bases, airports without codes, ...).
+	// ScopeAll is every record of the snapshot (closed airports, heliports, seaplane
+	// bases, balloonports, airports without codes, ...).
 	ScopeAll
 )
 
@@ -90,7 +91,7 @@ func (q Query) Fingerprint() string {
 // index and must not be modified.
 type Match struct {
 	*Airport
-	// InDefaultScope is true for scheduled-service, non-closed records.
+	// InDefaultScope is true for scheduled-service large/medium/small airports.
 	InDefaultScope bool
 	// CountryName and RegionName come from the countries and regions tables when the code
 	// resolves to exactly one row; they are empty otherwise.
@@ -137,6 +138,20 @@ type Directory struct {
 	defaultN    int
 }
 
+// inDefaultScope is the default traveller scope (#161 clarification): the source marks scheduled
+// service and the type is a fixed-wing airport class. Closed fields, heliports, seaplane bases,
+// balloonports and every other type stay in the snapshot and are reachable with ScopeAll.
+func inDefaultScope(a *Airport) bool {
+	if a.ScheduledService != "yes" {
+		return false
+	}
+	switch a.Type {
+	case "large_airport", "medium_airport", "small_airport":
+		return true
+	}
+	return false
+}
+
 func (d *Directory) build(airports []Airport, countries []Country, regions []Region) {
 	n := len(airports)
 	d.airports = airports
@@ -147,7 +162,7 @@ func (d *Directory) build(airports []Airport, countries []Country, regions []Reg
 	for i := range airports {
 		a := &airports[i]
 		d.ids[i], _ = strconv.ParseUint(a.ID, 10, 64) // validated while decoding
-		if a.ScheduledService == "yes" && a.Type != "closed" {
+		if inDefaultScope(a) {
 			d.flags[i] |= flagDefault
 			d.defaultN++
 		}
@@ -276,6 +291,26 @@ func (d *Directory) Search(q Query, after, limit int) Result {
 	return res
 }
 
+// hasCode reports whether a carries q.Code in the selected field(s). The posting lists only narrow
+// the scan; every condition is verified here, so they can be combined freely.
+func (d *Directory) hasCode(a *Airport, q *Query) bool {
+	is := func(v string) bool { return v != "" && strings.EqualFold(v, q.Code) }
+	switch q.CodeField {
+	case CodeIATA:
+		return is(a.IATACode)
+	case CodeICAO:
+		return is(a.ICAOCode)
+	case CodeIdent:
+		return is(a.Ident)
+	case CodeGPS:
+		return is(a.GPSCode)
+	case CodeLocal:
+		return is(a.LocalCode)
+	default: // CodeAny: the three identifying codes only
+		return is(a.IATACode) || is(a.ICAOCode) || is(a.Ident)
+	}
+}
+
 // candidates picks the smallest posting list implied by the exact-match filters.
 func (d *Directory) candidates(q Query) (ranks []int32, restricted bool) {
 	pick := func(list []int32) {
@@ -316,6 +351,9 @@ func (d *Directory) matches(i int32, q *Query) bool {
 		return false
 	}
 	if len(q.Types) > 0 && !slices.Contains(q.Types, a.Type) {
+		return false
+	}
+	if q.Code != "" && !d.hasCode(a, q) {
 		return false
 	}
 	if q.Text != "" && !strings.Contains(d.nameFold[i], q.Text) && !strings.Contains(d.cityFold[i], q.Text) {

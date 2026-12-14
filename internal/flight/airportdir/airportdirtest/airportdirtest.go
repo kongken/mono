@@ -100,7 +100,7 @@ func Write(t testing.TB, airports []Airport) string {
 }
 
 // Standard is the shared synthetic fixture: default-scope airports, a closed airport
-// with codes, a heliport and a field without any code, two airports sharing one IATA
+// with codes, heliports (one with scheduled service), a seaplane base and a field without any code, two airports sharing one IATA
 // code, a GPS code equal to another airport's ICAO code, name ties and a bulk of
 // default-scope rows for paging.
 func Standard() []Airport {
@@ -116,6 +116,8 @@ func Standard() []Airport {
 		// A GPS code equal to Alpha's ICAO code, on an airport that has no ICAO code.
 		{ID: "8", Ident: "ZZ-0008", Type: "small_airport", Name: "Gps Impostor", Scheduled: "no", GPS: "ZAAA", Country: "ZZ", Region: "ZZ-2"},
 		{ID: "9", Ident: "ZSEA", Type: "seaplane_base", Name: "Zürich Waters", Municipality: "Zürich", Scheduled: "yes", Country: "YY", Region: "YY-1"},
+		// Scheduled-service heliport: in the snapshot, but not in the default scope.
+		{ID: "11", Ident: "ZHEL", Type: "heliport", Name: "Hotel Heliport", Municipality: "Hoteltown", Scheduled: "yes", IATA: "HHH", Country: "ZZ", Region: "ZZ-2"},
 		{ID: "10", Ident: "XONE", Type: "small_airport", Name: "Xland Strip", Scheduled: "yes", IATA: "XLS", Country: "XX", Region: "XX-1"},
 	}
 	for i := 0; i < 5; i++ { // identical names: the id breaks the tie
@@ -131,7 +133,7 @@ func Standard() []Airport {
 func StandardCounts() (all, passenger int) {
 	all = len(Standard())
 	for _, a := range Standard() {
-		if a.Scheduled == "yes" && a.Type != "closed" {
+		if a.Scheduled == "yes" && (a.Type == "large_airport" || a.Type == "medium_airport" || a.Type == "small_airport") {
 			passenger++
 		}
 	}

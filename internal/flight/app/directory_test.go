@@ -146,7 +146,7 @@ func TestSearchOverTheWire(t *testing.T) {
 	}
 
 	// Explicit full scope reaches the closed airport, the heliport and the airport without codes.
-	for _, tc := range []struct{ query, want string }{{"gamma", "3"}, {"delta", "4"}, {"epsilon", "5"}} {
+	for _, tc := range []struct{ query, want string }{{"gamma", "3"}, {"delta", "4"}, {"epsilon", "5"}, {"hotel", "11"}, {"zürich", "9"}} {
 		if r, _ := s.dir.SearchDirectoryAirports(ctx, &flightv1.SearchDirectoryAirportsRequest{Query: tc.query}); r.GetTotalMatches() != 0 {
 			t.Errorf("%q leaked into the default scope", tc.query)
 		}
@@ -154,6 +154,14 @@ func TestSearchOverTheWire(t *testing.T) {
 		if err != nil || ids(r.GetAirports()) != tc.want || r.GetAirports()[0].GetInDefaultScope() {
 			t.Errorf("%q in full scope = %v %v", tc.query, ids(r.GetAirports()), err)
 		}
+	}
+
+	// A combined filter is an intersection, not the shorter posting list alone.
+	if r, err := s.dir.SearchDirectoryAirports(ctx, &flightv1.SearchDirectoryAirportsRequest{Code: "DUP", CountryCode: "XX"}); err != nil || r.GetTotalMatches() != 0 || len(r.GetAirports()) != 0 {
+		t.Fatalf("DUP in XX = %v %v", ids(r.GetAirports()), err)
+	}
+	if r, err := s.dir.SearchDirectoryAirports(ctx, &flightv1.SearchDirectoryAirportsRequest{Code: "dup", CountryCode: "yy"}); err != nil || ids(r.GetAirports()) != "7" {
+		t.Fatalf("DUP in YY = %v %v", ids(r.GetAirports()), err)
 	}
 
 	// One code on two airports: both candidates come back, in a stable order.
@@ -310,7 +318,10 @@ func TestSearchValidatesInput(t *testing.T) {
 	if r, _ := s.dir.SearchDirectoryAirports(ctx, &flightv1.SearchDirectoryAirportsRequest{}); len(r.GetAirports()) != 50 {
 		t.Fatalf("default page size = %d", len(r.GetAirports()))
 	}
-	if r, _ := s.dir.SearchDirectoryAirports(ctx, &flightv1.SearchDirectoryAirportsRequest{AirportTypes: []string{"seaplane_base"}, Query: "zürich"}); ids(r.GetAirports()) != "9" {
+	if r, _ := s.dir.SearchDirectoryAirports(ctx, &flightv1.SearchDirectoryAirportsRequest{AirportTypes: []string{"seaplane_base"}, Query: "zürich"}); len(r.GetAirports()) != 0 {
+		t.Fatalf("a seaplane base in the default scope: %v", ids(r.GetAirports()))
+	}
+	if r, _ := s.dir.SearchDirectoryAirports(ctx, &flightv1.SearchDirectoryAirportsRequest{AirportTypes: []string{"seaplane_base"}, Query: "zürich", Scope: flightv1.DirectoryScope_DIRECTORY_SCOPE_ALL}); ids(r.GetAirports()) != "9" {
 		t.Fatalf("type filter = %v", ids(r.GetAirports()))
 	}
 }

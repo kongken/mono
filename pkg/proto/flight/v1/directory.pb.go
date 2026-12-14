@@ -80,11 +80,13 @@ type DirectoryScope int32
 const (
 	// Same as PASSENGER.
 	DirectoryScope_DIRECTORY_SCOPE_UNSPECIFIED DirectoryScope = 0
-	// Records the source marks with scheduled service whose type is not "closed".
-	// The flag is the upstream claim about the airport, not proof of any flight.
+	// Records the source marks with scheduled service (scheduled_service = "yes")
+	// whose type is large_airport, medium_airport or small_airport. Closed fields,
+	// heliports, seaplane bases, balloonports and any other type are not in this
+	// scope. The flag is the upstream claim about the airport, not proof of any flight.
 	DirectoryScope_DIRECTORY_SCOPE_PASSENGER DirectoryScope = 1
-	// Every record of the snapshot, including closed and non-passenger types and
-	// records without IATA/ICAO codes.
+	// Every record of the snapshot, including closed airports, heliports, seaplane
+	// bases and other types, and records without IATA/ICAO codes.
 	DirectoryScope_DIRECTORY_SCOPE_ALL DirectoryScope = 2
 )
 
