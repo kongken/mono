@@ -112,6 +112,25 @@ test.describe("real BFF", () => {
     await expect(page.getByTestId("unavailable")).toHaveCount(0);
   });
 
+  test("same-city candidates come from the real catalogue: SZX and CAN for HKG, the real NOT_FOUND hides MFM, SIN has none", async ({ page }) => {
+    const seen = await start(page, "/?airport=HKG");
+    await expect(page.getByTestId("peer-card")).toHaveCount(2);
+    const codes = await page.getByTestId("peer-card").evaluateAll((cards) => cards.map((c) => c.getAttribute("data-peer-iata")));
+    expect(codes).toEqual(["SZX", "CAN"]);
+    for (const km of await page.getByTestId("peer-distance").evaluateAll((els) => els.map((e) => e.getAttribute("data-km")))) expect(km).not.toBe("unknown");
+    await expect(page.getByTestId("peer-airports")).not.toContainText("MFM");
+    await expect(page.getByTestId("peer-note")).toContainText("另有 1 个机场不在当前目录");
+    await expect(page.getByTestId("unavailable")).toHaveCount(0);
+    await page.locator('[data-peer-iata="SZX"]').click();
+    await expect(page.getByTestId("airport-detail")).toHaveAttribute("data-iata", "SZX");
+    await page.goBack();
+    await expect(page.getByTestId("airport-detail")).toHaveAttribute("data-iata", "HKG");
+    expect(seen.other).toEqual([]);
+    await page.goto(`${stack.flight}/?airport=SIN`);
+    await expect(page.getByTestId("peer-none")).toBeVisible();
+    await expect(page.getByTestId("peer-card")).toHaveCount(0);
+  });
+
   test("an airport without a checked official link shows none", async ({ page }) => {
     await start(page, "/?airport=SZX");
     await expect(page.getByTestId("airport-detail")).toHaveAttribute("data-iata", "SZX");

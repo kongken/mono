@@ -124,6 +124,9 @@ test("without WebGL 2 the block explains itself and neither the style nor a tile
   await expect(page.getByLabel("地图署名")).toHaveText("OpenFreeMap · © OpenMapTiles · Data from OpenStreetMap");
   await expect(page.getByTestId("fact-position")).toContainText("22.3080° 北纬");
   await expect(page.getByTestId("source")).toBeVisible();
+  // The same-city / regional list does not depend on the map: it is complete without WebGL.
+  await expect(page.getByTestId("peer-card")).toHaveCount(2);
+  await expect(page.getByTestId("peer-card").first()).toContainText("直线距离");
   await expectNoHorizontalScroll(page);
   await page.waitForTimeout(500);
   expect(host.counts).toEqual({ style: 0, tilejson: 0, tiles: 0, control: 0 });
@@ -153,8 +156,10 @@ test("a style that fails shows an error with a retry, and the retry works; no ot
   await expect(page.getByTestId("map-notice")).toContainText("地图样式没有加载成功");
   await expect(page.getByTestId("map-notice")).toContainText("没有切换到任何其他地图");
   await expect(page.getByLabel("地图署名")).toHaveText("OpenFreeMap · © OpenMapTiles · Data from OpenStreetMap");
-  // The details are still there.
+  // The details are still there, and so is the same-city / regional list with its distances.
   await expect(page.getByTestId("fact-position")).toContainText("22.3080° 北纬");
+  await expect(page.getByTestId("peer-card")).toHaveCount(2);
+  await expect(page.getByTestId("peer-card").first()).toContainText("直线距离");
   await expectNoHorizontalScroll(page);
   const asked = host.counts.style;
   host.mode.style = "ok";

@@ -10,12 +10,25 @@ import type { AirportAnswer, CatalogInfo } from "@/lib/airport";
 import { Chip, Disc, Fact, LINK_CLASS, Loading, NoMatch, QuietButton, SecondaryButton, Unavailable } from "./parts";
 import { LocalClock } from "./LocalClock";
 import { AirportMapSlot } from "./map/AirportMapSlot";
+import { PeerAirports } from "./PeerAirports";
 
 /**
  * One airport. The code in the address may be IATA or ICAO: HKG and VHHH reach the same record, and the address
  * is then rewritten to the IATA code so both spellings end on the same page.
  */
-export function AirportPage({ query, code, back, canonical }: { query: AirportQuery; code: string; back: () => void; canonical: (iata: string) => void }) {
+export function AirportPage({
+  query,
+  code,
+  back,
+  canonical,
+  open,
+}: {
+  query: AirportQuery;
+  code: string;
+  back: () => void;
+  canonical: (iata: string) => void;
+  open: (iata: string) => void;
+}) {
   const typed = classifyCode(normalizeQuery(code));
   const { state, retry } = useAsync<AirportAnswer | "invalid">(`airport:${code}`, async (signal) => {
     if (!typed) return "invalid";
@@ -44,11 +57,11 @@ export function AirportPage({ query, code, back, canonical }: { query: AirportQu
       return <Unavailable onRetry={retry} />;
     }
     if (state.value === "invalid") return <NoMatch title={`“${code}”不是机场代码（IATA 是 3 个字母，ICAO 是 3 到 4 位字母或数字）`} />;
-    return <Detail answer={state.value} />;
+    return <Detail answer={state.value} query={query} open={open} />;
   }
 }
 
-function Detail({ answer }: { answer: AirportAnswer }) {
+function Detail({ answer, query, open }: { answer: AirportAnswer; query: AirportQuery; open: (iata: string) => void }) {
   const { airport, catalog } = answer;
   const zoneKnown = isUsableZone(airport.timezone);
   const link = officialDeparturesFor(airport.iataCode);
@@ -95,6 +108,8 @@ function Detail({ answer }: { answer: AirportAnswer }) {
       </dl>
 
       <AirportMapSlot key={airport.iataCode} airport={airport} />
+
+      <PeerAirports query={query} airport={airport} open={open} />
 
       <Source catalog={catalog} />
 
