@@ -2,12 +2,15 @@ package app_test
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/kongken/mono/internal/flight/airportdir/airportdirtest"
@@ -410,4 +413,103 @@ func TestOfficialSampleOverTheWire(t *testing.T) {
 		t.Fatalf("paged %d of %d records", len(seen), info.GetInfo().GetAirportCount())
 	}
 	t.Logf("full scope exhausted in %d pages of 100: %d unique records", pages, len(seen))
+}
+
+// bootstrapBounded starts the service and fails (instead of hanging) when the start does not
+// finish: a directory problem must never block the synchronous start of the old service.
+func startWithDirectoryBounded(t *testing.T, path string) *dirStack {
+	t.Helper()
+	done := make(chan *dirStack, 1)
+	go func() { done <- startWithDirectory(t, path) }()
+	select {
+	case s := <-done:
+		return s
+	case <-time.After(15 * time.Second):
+		t.Fatal("the service start hangs on the directory")
+		return nil
+	}
+}
+
+func TestSpecialFilesInTheVersionNeverBlockOrReplaceTheOldService(t *testing.T) {
+	// report.json replaced by a link to the original bytes kept elsewhere.
+	linked := airportdirtest.Write(t, airportdirtest.Standard())
+	original := filepath.Join(t.TempDir(), "report.json")
+	if err := os.Rename(filepath.Join(linked, "report.json"), original); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(original, filepath.Join(linked, "report.json")); err != nil {
+		t.Skipf("symlinks are not available: %v", err)
+	}
+	cases := map[string]string{"symlinked report.json": linked}
+	if fifo := fifoVersion(t); fifo != "" {
+		cases["report.json is a FIFO without a writer"] = fifo
+	}
+	for name, path := range cases {
+		t.Run(name, func(t *testing.T) {
+			s := startWithDirectoryBounded(t, path)
+			ctx := context.Background()
+			info, err := s.dir.GetDirectoryInfo(ctx, &flightv1.GetDirectoryInfoRequest{})
+			if err != nil || info.GetState() != flightv1.DirectoryState_DIRECTORY_STATE_UNAVAILABLE {
+				t.Fatalf("info = %v %v", info, err)
+			}
+			if _, err := s.dir.SearchDirectoryAirports(ctx, &flightv1.SearchDirectoryAirportsRequest{}); code(err) != codes.Unavailable {
+				t.Fatalf("search = %v", err)
+			}
+			s.pilotStillWorks(t)
+		})
+	}
+}
+
+func TestPageTokenErrorsOverTheWire(t *testing.T) {
+	big := startWithDirectory(t, airportdirtest.Write(t, airportdirtest.Standard()))
+	tiny := startWithDirectory(t, airportdirtest.Write(t, airportdirtest.Standard()[:2]))
+	ctx := context.Background()
+	req := &flightv1.SearchDirectoryAirportsRequest{Scope: flightv1.DirectoryScope_DIRECTORY_SCOPE_ALL, PageSize: 13}
+	r, err := big.dir.SearchDirectoryAirports(ctx, req)
+	if err != nil || r.GetNextPageToken() == "" {
+		t.Fatal(r, err)
+	}
+	// The token continues after rank 12, which a two-row snapshot does not have: still a stale
+	// token (start again), not a malformed one.
+	req.PageToken = r.GetNextPageToken()
+	if _, err := tiny.dir.SearchDirectoryAirports(ctx, req); code(err) != codes.FailedPrecondition {
+		t.Fatalf("token of another snapshot = %v, want FAILED_PRECONDITION", err)
+	}
+	raw, _ := base64.RawURLEncoding.DecodeString(r.GetNextPageToken())
+	var parts map[string]any
+	if err := json.Unmarshal(raw, &parts); err != nil {
+		t.Fatal(err)
+	}
+	encode := func(mutate func(map[string]any)) string {
+		m := map[string]any{}
+		for k, v := range parts {
+			m[k] = v
+		}
+		mutate(m)
+		b, _ := json.Marshal(m)
+		return base64.RawURLEncoding.EncodeToString(b)
+	}
+	for name, tok := range map[string]string{
+		"missing position": encode(func(m map[string]any) { delete(m, "a") }),
+		"null position":    encode(func(m map[string]any) { m["a"] = nil }),
+	} {
+		req.PageToken = tok
+		if _, err := big.dir.SearchDirectoryAirports(ctx, req); code(err) != codes.InvalidArgument {
+			t.Errorf("%s = %v, want INVALID_ARGUMENT", name, err)
+		}
+		if _, err := tiny.dir.SearchDirectoryAirports(ctx, req); code(err) != codes.InvalidArgument {
+			t.Errorf("%s on another snapshot = %v, want INVALID_ARGUMENT", name, err)
+		}
+	}
+	// An explicit position 0 is legal: the page after the first record.
+	req.PageToken = encode(func(m map[string]any) { m["a"] = 0 })
+	zero, err := big.dir.SearchDirectoryAirports(ctx, req)
+	if err != nil || len(zero.GetAirports()) != 13 {
+		t.Fatalf("explicit 0 = %v %v", zero, err)
+	}
+	req.PageToken = ""
+	first, _ := big.dir.SearchDirectoryAirports(ctx, req)
+	if zero.GetAirports()[0].GetSourceId() != first.GetAirports()[1].GetSourceId() {
+		t.Fatal("position 0 must continue after the first record")
+	}
 }

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/kongken/mono/internal/flight/airportdir"
 	"github.com/kongken/mono/internal/flight/airportdir/airportdirtest"
@@ -198,5 +199,38 @@ func TestSnapshotIdentityFollowsContent(t *testing.T) {
 	c := load(t, changed)
 	if c.Info().SnapshotID == a.Info().SnapshotID {
 		t.Fatal("different content must give a different snapshot id")
+	}
+}
+
+// A link in place of a data file is refused even when it points at the original bytes elsewhere.
+func TestLoadRefusesSymlinkedFiles(t *testing.T) {
+	for _, name := range []string{"report.json", "manifest.json", "airports.ndjson", "countries.ndjson", "regions.ndjson"} {
+		t.Run(name, func(t *testing.T) {
+			dir := airportdirtest.Write(t, small())
+			elsewhere := filepath.Join(t.TempDir(), name)
+			if err := os.Rename(filepath.Join(dir, name), elsewhere); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(elsewhere, filepath.Join(dir, name)); err != nil {
+				t.Skipf("symlinks are not available: %v", err)
+			}
+			d, err := airportdir.Load(dir, 0)
+			if err == nil || d != nil || !strings.Contains(err.Error(), "not a regular file") {
+				t.Fatalf("Load = %v, %v", d, err)
+			}
+		})
+	}
+}
+
+func TestLoadIsBoundedInTime(t *testing.T) {
+	dir := airportdirtest.Write(t, small())
+	release := make(chan struct{})
+	defer close(release)
+	defer airportdir.SetBeforeOpenHook(func(string) { <-release })()
+	defer airportdir.SetOpenTimeout(50 * time.Millisecond)()
+	start := time.Now()
+	d, err := airportdir.Load(dir, 0)
+	if err == nil || d != nil || !strings.Contains(err.Error(), "not readable within") || time.Since(start) > 5*time.Second {
+		t.Fatalf("Load = %v, %v after %s", d, err, time.Since(start))
 	}
 }

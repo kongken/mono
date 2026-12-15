@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -372,31 +373,41 @@ var (
 type pageToken struct {
 	Snapshot string `json:"s"`
 	Query    string `json:"q"`
-	After    int    `json:"a"`
+	// After is a pointer so that a missing or null key is told apart from the legal value 0.
+	After *int `json:"a"`
 }
 
 // PageToken makes the token that continues query q after the given rank. It binds
 // the snapshot identity and the normalised query.
 func (d *Directory) PageToken(q Query, after int) string {
-	b, _ := json.Marshal(pageToken{Snapshot: d.info.SnapshotID[:32], Query: q.Fingerprint(), After: after})
+	b, _ := json.Marshal(pageToken{Snapshot: d.info.SnapshotID[:32], Query: q.Fingerprint(), After: &after})
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
-// ParsePageToken returns the rank a page token continues after.
+// ParsePageToken returns the rank a page token continues after. The checks run in this order:
+// the token must be well formed (ErrBadToken: undecodable, a missing or null key, a negative
+// position); then it must belong to this snapshot and query (ErrStaleToken, whatever its position
+// was in the other snapshot); only then is the position checked against this snapshot (ErrBadToken).
 func (d *Directory) ParsePageToken(q Query, token string) (int, error) {
 	b, err := base64.RawURLEncoding.DecodeString(token)
 	if err != nil {
 		return 0, ErrBadToken
 	}
 	var t pageToken
-	if err := json.Unmarshal(b, &t); err != nil || t.Snapshot == "" || t.Query == "" || t.After < 0 || t.After >= len(d.order) {
+	if err := json.Unmarshal(b, &t); err != nil || !hex32.MatchString(t.Snapshot) || !hex32.MatchString(t.Query) ||
+		t.After == nil || *t.After < 0 {
 		return 0, ErrBadToken
 	}
 	if t.Snapshot != d.info.SnapshotID[:32] || t.Query != q.Fingerprint() {
 		return 0, ErrStaleToken
 	}
-	return t.After, nil
+	if *t.After >= len(d.order) {
+		return 0, ErrBadToken
+	}
+	return *t.After, nil
 }
+
+var hex32 = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
 // fold lower-cases text and collapses runs of white space. It does not fold accents.
 func fold(s string) string {

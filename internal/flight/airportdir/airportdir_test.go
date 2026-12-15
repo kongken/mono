@@ -2,7 +2,9 @@ package airportdir_test
 
 import (
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -384,5 +386,80 @@ func TestCombinedFiltersAreIntersections(t *testing.T) {
 	got, pages := walk(t, multi, q, 1)
 	if strings.Join(got, ",") != "300,302,304" || pages != 3 {
 		t.Fatalf("paged intersection = %v in %d pages", got, pages)
+	}
+}
+
+func tokenParts(t *testing.T, token string) map[string]any {
+	t.Helper()
+	b, err := base64.RawURLEncoding.DecodeString(token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+func makeToken(t *testing.T, m map[string]any) string {
+	t.Helper()
+	b, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return base64.RawURLEncoding.EncodeToString(b)
+}
+
+func TestPageTokenStructureIsCheckedBeforeVersion(t *testing.T) {
+	d := load(t, airportdirtest.Standard())
+	q := airportdir.Query{Scope: airportdir.ScopeAll}
+	good := tokenParts(t, d.PageToken(q, 12))
+	with := func(mutate func(m map[string]any)) string {
+		m := map[string]any{}
+		for k, v := range good {
+			m[k] = v
+		}
+		mutate(m)
+		return makeToken(t, m)
+	}
+	// Missing or null position is malformed, not rank 0; an explicit 0 is legal.
+	for name, tok := range map[string]string{
+		"missing a":     with(func(m map[string]any) { delete(m, "a") }),
+		"null a":        with(func(m map[string]any) { m["a"] = nil }),
+		"string a":      with(func(m map[string]any) { m["a"] = "12" }),
+		"fractional a":  with(func(m map[string]any) { m["a"] = 1.5 }),
+		"negative a":    with(func(m map[string]any) { m["a"] = -1 }),
+		"missing s":     with(func(m map[string]any) { delete(m, "s") }),
+		"missing q":     with(func(m map[string]any) { delete(m, "q") }),
+		"s not a hash":  with(func(m map[string]any) { m["s"] = "x" }),
+		"q not a hash":  with(func(m map[string]any) { m["q"] = nil }),
+		"a beyond here": with(func(m map[string]any) { m["a"] = d.Len() }),
+	} {
+		if _, err := d.ParsePageToken(q, tok); !errors.Is(err, airportdir.ErrBadToken) {
+			t.Errorf("%s: %v, want ErrBadToken", name, err)
+		}
+	}
+	if after, err := d.ParsePageToken(q, with(func(m map[string]any) { m["a"] = 0 })); err != nil || after != 0 {
+		t.Errorf("explicit 0 = %d, %v", after, err)
+	}
+	// A structurally valid token of another snapshot is stale whatever its position: rank 12 does not
+	// exist in a two-row snapshot, yet the answer is "start again", not "malformed".
+	tiny := load(t, small())
+	for _, after := range []int{0, 1, 12, 5000} {
+		if _, err := tiny.ParsePageToken(q, d.PageToken(q, after)); !errors.Is(err, airportdir.ErrStaleToken) {
+			t.Errorf("rank %d from another snapshot: %v, want ErrStaleToken", after, err)
+		}
+	}
+	// A broken token of another snapshot is still malformed, and a stale query is stale before position.
+	if _, err := tiny.ParsePageToken(q, with(func(m map[string]any) { delete(m, "a") })); !errors.Is(err, airportdir.ErrBadToken) {
+		t.Errorf("broken foreign token: %v", err)
+	}
+	if _, err := d.ParsePageToken(airportdir.Query{Text: "other"}, d.PageToken(q, d.Len()+50)); !errors.Is(err, airportdir.ErrStaleToken) {
+		t.Errorf("other query with an out-of-range position: %v", err)
+	}
+	// Same snapshot and query, position beyond the table: malformed.
+	if _, err := d.ParsePageToken(q, with(func(m map[string]any) { m["a"] = 100000 })); !errors.Is(err, airportdir.ErrBadToken) {
+		t.Errorf("same-version out of range: %v", err)
 	}
 }

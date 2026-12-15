@@ -22,11 +22,11 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -214,9 +214,15 @@ func Load(dir string, maxBytes int64) (*Directory, error) {
 	} else if !st.IsDir() {
 		return nil, fmt.Errorf("airport directory %s is not a directory", dir)
 	}
+	// The directory itself may be a symlink the operator chose; the files inside may not.
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, fmt.Errorf("airport directory: %w", err)
+	}
+	defer root.Close()
 	budget := maxBytes
 
-	manifestBytes, err := readRegular(dir, "manifest.json", min(budget, maxManifestBytes))
+	manifestBytes, err := readRegular(root, "manifest.json", min(budget, maxManifestBytes))
 	if err != nil {
 		return nil, err
 	}
@@ -231,7 +237,7 @@ func Load(dir string, maxBytes int64) (*Directory, error) {
 
 	files := map[string][]byte{}
 	for _, name := range append(slices.Clone(tableFiles()), "report.json") {
-		data, err := readRegular(dir, name, budget)
+		data, err := readRegular(root, name, budget)
 		if err != nil {
 			return nil, err
 		}
@@ -343,11 +349,52 @@ func (m *manifest) validate() error {
 	return nil
 }
 
-// readRegular reads dir/name, which must be a regular file (not a symlink to
-// elsewhere) of at most limit bytes.
-func readRegular(dir, name string, limit int64) ([]byte, error) {
-	path := filepath.Join(dir, name)
-	f, err := os.Open(path)
+// openTimeout bounds how long one file may take to open and read. It is a variable for tests only.
+var openTimeout = 30 * time.Second
+
+// readRegular reads name inside the version directory root. The entry must be a regular file: a
+// symlink (even one to a regular file elsewhere), FIFO, socket, device or directory is refused
+// before it is opened, and again on the opened handle, so a swap between the two cannot be used.
+// The open itself never blocks on a FIFO (non-blocking where the platform has it) and the whole
+// read is bounded by openTimeout. The root also keeps every access inside the version directory.
+func readRegular(root *os.Root, name string, limit int64) ([]byte, error) {
+	before, err := root.Lstat(name)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", name, err)
+	}
+	if !before.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s is not a regular file (a link, pipe, device or directory is refused)", name)
+	}
+	if limit < 0 || before.Size() > limit {
+		return nil, fmt.Errorf("%s: %d bytes exceeds the remaining %d-byte load limit", name, before.Size(), max(limit, 0))
+	}
+	type result struct {
+		data []byte
+		err  error
+	}
+	done := make(chan result, 1)
+	go func() {
+		data, err := readOpened(root, name, before, limit)
+		done <- result{data, err}
+	}()
+	timer := time.NewTimer(openTimeout)
+	defer timer.Stop()
+	select {
+	case r := <-done:
+		return r.data, r.err
+	case <-timer.C:
+		return nil, fmt.Errorf("%s: not readable within %s", name, openTimeout)
+	}
+}
+
+// testHookBeforeOpen, when set by a test, runs between the pre-open type check and the open.
+var testHookBeforeOpen atomic.Pointer[func(name string)]
+
+func readOpened(root *os.Root, name string, before os.FileInfo, limit int64) ([]byte, error) {
+	if hook := testHookBeforeOpen.Load(); hook != nil {
+		(*hook)(name)
+	}
+	f, err := root.OpenFile(name, os.O_RDONLY|openFlags, 0)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}
@@ -356,11 +403,11 @@ func readRegular(dir, name string, limit int64) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}
-	if !st.Mode().IsRegular() {
-		return nil, fmt.Errorf("%s is not a regular file", name)
+	if !st.Mode().IsRegular() || !os.SameFile(before, st) {
+		return nil, fmt.Errorf("%s changed while it was being opened or is not a regular file", name)
 	}
-	if limit < 0 || st.Size() > limit {
-		return nil, fmt.Errorf("%s: %d bytes exceeds the remaining %d-byte load limit", name, st.Size(), max(limit, 0))
+	if st.Size() > limit {
+		return nil, fmt.Errorf("%s: %d bytes exceeds the remaining %d-byte load limit", name, st.Size(), limit)
 	}
 	data, err := io.ReadAll(io.LimitReader(f, limit+1))
 	if err != nil {

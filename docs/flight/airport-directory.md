@@ -11,7 +11,7 @@
 加载（一次，启动时）要求全部通过，否则整个版本不使用：
 
 - manifest 是 `ourairports_offline` 版本 1，没有未知字段，三张表与输出文件名完全对应，输出摘要是 64 位小写十六进制，下载日期是 `YYYY-MM-DD`；
-- 四个数据文件（三表加 `report.json`）都是普通文件（不跟随到别处的符号链接），读取总量不超过 `airport_directory.max_bytes`（默认 256 MiB，与试点快照的 32 MiB 上限无关），每个文件的实际 SHA-256 等于 manifest 的记录；
+- manifest 与四个数据文件（三表加 `report.json`）都必须是目录内的普通文件：符号链接（即使指向同样字节的原件）、FIFO、套接字、设备、目录在**打开前**按 `Lstat` 拒绝，打开后再核对同一文件（防止检查后被替换）；访问限定在版本目录内（`os.Root`，目录本身可以是符号链接）。Unix 上以非阻塞方式打开，所以没有写者的 FIFO 不会挂住启动；所有平台上单个文件的打开与读取另有 30 秒上限（超时只使该版本不可用）。读取总量不超过 `airport_directory.max_bytes`（默认 256 MiB，与试点快照的 32 MiB 上限无关），每个文件的实际 SHA-256 等于 manifest 的记录；
 - `report.json` 是同格式、`status: ok`，每表 `complete`、无坏行，且行数等于实际解析的记录数；
 - 每行是恰好带全部登记字段的单个 JSON 对象（缺键、`null`、未知键、同一行多个值都拒绝），`id` 是规范正十进制 uint64，严格升序、无重复，每表非空。
 
@@ -43,7 +43,7 @@ airport_directory:
 - `scope`：缺省或 `PASSENGER` 是**默认旅客范围**——源 `scheduled_service` 为 `yes` 且 `type` 是 `large_airport`、`medium_airport` 或 `small_airport`（[#161 澄清](https://github.com/kongken/mono/issues/161#issuecomment-7709224656)）；`ALL` 是快照的每一条记录（关闭机场、直升机场、水上机场、气球机场及其他类型、无 IATA/ICAO 的记录都在，不删除）。默认范围条数随快照变化，不是固定值；官方 2026-12-14 样本观测为 4,138 条（脚本独立重算一致；此前“有定期航班且未关闭”的宽口径为 4,332，其中多出的 105 个直升机场与 89 个水上机场现在只在 `ALL` 里）。
 - 过滤（可组合，都是精确或有界匹配）：`query`（名称或 `municipality` 的大小写不敏感子串，折叠空白，不做重音折叠，≤100 字符）、`country_code`（`iso_country`）、`region_code`（`iso_region`，如 `US-CA`）、`airport_types`（源 `type` 集合，≤10 个）、`code` 加 `code_field`（缺省比较 IATA、ICAO 与源 `ident`；也可单选 IATA、ICAO、IDENT、GPS、LOCAL，大小写不敏感）。**GPS 与本地代码不会被当作 ICAO**：只有显式选择 `GPS`/`LOCAL` 才比较它们。同一代码对应多个机场时，**全部**作为候选按同一顺序返回，不选第一条。
 - 排序是（折叠名称，源 ID 数值）——全序且在一个快照内稳定。`page_size` 缺省 50、上限 100（更大被调低），负数 `INVALID_ARGUMENT`；单次响应绝不回传整表。`total_matches` 是整个查询的匹配数。
-- `page_token` 编码快照 ID、规范化后的查询指纹和续读位置：格式错误是 `INVALID_ARGUMENT`；来自另一个快照，或查询条件（含范围）变了，是 `FAILED_PRECONDITION`，要求不带令牌重新开始，所以不会漏项或重复。`page_size` 可以在翻页时更改。最后一页没有 `next_page_token`（刚好整除时不会多一页空页）。
+- `page_token` 编码快照 ID、规范化后的查询指纹和续读位置。判定顺序固定：先看结构（无法解码、缺少或为 `null` 的键、负位置）——不合法是 `INVALID_ARGUMENT`（缺失的位置不会被当成 0，显式 `0` 合法）；结构合法后看快照与查询——来自另一个快照，或查询条件（含范围）变了，是 `FAILED_PRECONDITION`，要求不带令牌重新开始（不论该令牌的位置在新快照里是否存在）；同一快照与查询下位置超出范围才是 `INVALID_ARGUMENT`。所以不会漏项或重复。`page_size` 可以在翻页时更改。最后一页没有 `next_page_token`（刚好整除时不会多一页空页）。
 
 **`GetDirectoryAirport`**：按规范十进制 `source_id` 取一条，任意范围；非规范 ID 是 `INVALID_ARGUMENT`，快照里没有是 `NOT_FOUND`。
 
@@ -86,7 +86,7 @@ go test ./internal/flight/app -run TestOfficialSampleOverTheWire -v # 经 gRPC �
 
 自动化全部离线、使用合成夹具（真实导入器生成）：
 
-- `go test ./internal/flight/airportdir/...`：默认/全量范围（默认只含大/中/小型且源标定期航班；关闭、直升机、水上基地、无代码记录可被显式查到）、国家/行政区/代码/类型/文本组合条件取交集（含候选少于代码候选的负例、正例与分页）、同码不同 ID 返回多个候选、GPS/本地代码不冒充 ICAO、各过滤项与折叠规则、名称并列按 ID 排序、不同页大小下分页完整且与一次性结果一致、令牌绑定快照与查询（过期/格式错误）、规范 ID 查询、损坏版本（改字节、截断、缺文件、坏 manifest、未知/缺失字段、`null`、非规范/重复/乱序 ID、坏报告、行数不符、超出读取上限、非普通文件）、快照 ID 随内容变化。
+- `go test ./internal/flight/airportdir/...`：默认/全量范围（默认只含大/中/小型且源标定期航班；关闭、直升机、水上基地、无代码记录可被显式查到）、国家/行政区/代码/类型/文本组合条件取交集（含候选少于代码候选的负例、正例与分页）、同码不同 ID 返回多个候选、GPS/本地代码不冒充 ICAO、各过滤项与折叠规则、名称并列按 ID 排序、不同页大小下分页完整且与一次性结果一致、令牌绑定快照与查询（过期/格式错误；缺失或 null 的位置、跨快照的任意位置、判定顺序）、规范 ID 查询、损坏版本（改字节、截断、缺文件、坏 manifest、符号链接与 FIFO（含检查后被替换）、打开超时、未知/缺失字段、`null`、非规范/重复/乱序 ID、坏报告、行数不符、超出读取上限、非普通文件）、快照 ID 随内容变化。
 - `go test ./internal/flight/app`：未配置时目录方法 `FAILED_PRECONDITION` 而试点查询/就绪/航司不变；摘要损坏、缺失、空目录时目录 `UNAVAILABLE` 而老服务照常（启动不失败）；经 gRPC 的范围、候选、详情、分页走完、跨快照与跨查询令牌、输入校验、页大小上限、凭证规则、HTTP 仍只有两条路由。
 - `go test ./internal/flight/config`、`make check-import-boundaries`、`buf lint --path proto/flight`。
 
