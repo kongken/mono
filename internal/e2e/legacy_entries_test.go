@@ -313,6 +313,10 @@ var thirdParty = map[string]bool{
 	// The same doc cites the official Hong Kong International Airport airline directory page it checked
 	// the HKG sample against (www.hongkongairport.com exactly; no other hongkongairport.com host).
 	"www.hongkongairport.com": true,
+	// The Oz maps search catalogue (docs/maps/search-catalog.md) cites its two open data sources: GeoNames
+	// (CC BY 4.0, the site and its download host) and the OurAirports CSV mirror it is fetched from by hand.
+	// They are public datasets, not deployments.
+	"www.geonames.org": true, "download.geonames.org": true, "davidmegginson.github.io": true,
 }
 
 // publicFile is the set the T12 rule covers: documentation, examples, deployment files, scripts and workflows.
