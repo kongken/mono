@@ -7,6 +7,14 @@ export interface Fake {
   delayMs?: number;
   maxResults?: number;
   withoutSource?: boolean;
+  /** Also serve MFM, PEK, PKX, PVG, SHA, NRT, HND, ICN, GMP (the same-city / regional groups). */
+  moreAirports?: boolean;
+  /** IATA codes whose latitude is answered out of range. */
+  badCoordinates?: string[];
+  /** IATA codes the catalogue does not hold. */
+  hideCodes?: string[];
+  /** GetAirport for these IATA codes fails as unavailable. */
+  failCodes?: string[];
   /** Every airline call answers "not configured": the service has no airline catalogue. */
   airlinesNotConfigured?: boolean;
 }

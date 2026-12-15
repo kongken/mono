@@ -14,10 +14,10 @@ export function LocalClock({ zone }: { zone: string }) {
   if (!now) return <span>未知</span>;
   return (
     <span>
-      <span className="font-mono text-lg font-semibold num" data-testid="local-time">
+      <span className="text-figure font-semibold text-pm-ink num" data-testid="local-time">
         {now.time}
       </span>
-      <span className="ml-2 text-muted-foreground num" data-testid="local-date">
+      <span className="ml-2 text-meta text-pm-secondary num" data-testid="local-date">
         {now.date} · {now.offset}
       </span>
     </span>

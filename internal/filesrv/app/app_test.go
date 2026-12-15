@@ -8,6 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/kongken/mono/internal/filesrv/app"
+	"github.com/kongken/mono/internal/filesrv/artifacts"
 	"github.com/kongken/mono/internal/filesrv/config"
 	"github.com/kongken/mono/internal/filesrv/files"
 	"github.com/kongken/mono/internal/filesrv/testutil"
@@ -32,6 +33,7 @@ type stack struct {
 	file   filesrvv1.FileServiceClient
 	system filesrvv1.SystemServiceClient
 	clean  filesrvv1.AccountCleanupServiceClient
+	arts   filesrvv1.SystemArtifactServiceClient
 }
 
 type fakeStore struct {
@@ -61,8 +63,9 @@ func start(t *testing.T) *stack {
 	if err != nil {
 		t.Fatal(err)
 	}
+	svcCfg2 := cfg.SystemArtifacts.Service()
 	h := app.New(cfg)
-	h.SetResources(&app.Resources{DB: db, Blobs: store, Files: files.New(db, store, svcCfg),
+	h.SetResources(&app.Resources{DB: db, Blobs: store, Files: files.New(db, store, svcCfg), Artifacts: artifacts.New(db, store, svcCfg2),
 		Health: health.New(health.Probe{Name: "postgres", Check: func(ctx context.Context) error { _, err := db.File.Query().Exist(ctx); return err }}, health.Probe{Name: "s3", Check: store.Check})})
 	if err = h.StartGRPC(); err != nil {
 		t.Fatal(err)
@@ -70,12 +73,13 @@ func start(t *testing.T) *stack {
 	t.Cleanup(func() { _ = h.Shutdown() })
 	signer := &servicetoken.Signer{Issuer: "tripmap-bff", KID: "k1", Key: keys.Private}
 	conn, err := grpc.NewClient("passthrough:///"+h.GRPCAddr(), grpc.WithTransportCredentials(insecure.NewCredentials()),
-		grpc.WithUnaryInterceptor(rpcauth.UnaryClientInterceptor(signer, "filesrv")))
+		grpc.WithUnaryInterceptor(rpcauth.UnaryClientInterceptor(signer, "filesrv")),
+		grpc.WithStreamInterceptor(rpcauth.StreamClientInterceptor(signer, "filesrv")))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = conn.Close() })
-	return &stack{h: h, blobs: mem, keys: keys, conn: conn,
+	return &stack{arts: filesrvv1.NewSystemArtifactServiceClient(conn), h: h, blobs: mem, keys: keys, conn: conn,
 		file: filesrvv1.NewFileServiceClient(conn), system: filesrvv1.NewSystemServiceClient(conn), clean: filesrvv1.NewAccountCleanupServiceClient(conn)}
 }
 

@@ -3,7 +3,7 @@ import { useCallback } from "react";
 import { AirlinePage } from "@/components/AirlinePage";
 import { AirlineSearchPage } from "@/components/AirlineSearchPage";
 import { AirlinesNotConfigured } from "@/components/AirlineParts";
-import { Loading } from "@/components/parts";
+import { Disc, Loading, ValueStrip } from "@/components/parts";
 import { AirportPage } from "@/components/AirportPage";
 import { SearchPage } from "@/components/SearchPage";
 import { searchEntryBefore, useRoute } from "@/lib/route";
@@ -17,6 +17,7 @@ export default function App() {
   const { route, go } = useRoute();
   const airlineSetup = useAirlineQuery(route.view === "airlines");
   const openAirport = useCallback((iata: string, replace: boolean) => go({ airport: iata }, replace ? "replace" : "push"), [go]);
+  const openPeer = useCallback((iata: string) => go({ airport: iata }), [go]);
   const search = useCallback((q: string) => go({ q }), [go]);
   const canonical = useCallback((iata: string) => go({ airport: iata }, "replace"), [go]);
   const openAirline = useCallback((code: string, replace: boolean) => go({ airline: code }, replace ? "replace" : "push"), [go]);
@@ -30,29 +31,45 @@ export default function App() {
   }, [go, route.view]);
 
   return (
-    <div className="min-h-dvh bg-background text-foreground">
-      <header className="border-b border-border bg-card">
-        <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
-          <a href={window.location.pathname} onClick={(e) => { e.preventDefault(); go({}); }} className="flex items-center gap-2 font-semibold no-underline">
-            <Airplane className="size-6 text-primary" weight="fill" aria-hidden />
-            机场查询
-          </a>
-          <span className="text-xs text-muted-foreground">只读目录 · 无需登录</span>
+    <div className="min-h-dvh bg-pm-canvas text-pm-ink">
+      <header className="mx-auto max-w-(--pm-content-width) px-(--pm-margin) pt-8">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <a
+              href={window.location.pathname}
+              onClick={(e) => {
+                e.preventDefault();
+                go({});
+              }}
+              className="block rounded-chip text-display font-semibold text-pm-slate no-underline"
+            >
+              机场查询
+            </a>
+            <p className="mt-1 text-meta text-pm-secondary">只读目录 · 无需登录</p>
+          </div>
+          <Disc className="mt-1">
+            <Airplane className="size-5" weight="fill" aria-hidden />
+          </Disc>
         </div>
-        <nav aria-label="查询类型" className="mx-auto flex max-w-3xl gap-1 px-4">
+        <div className="mt-4">
+          <ValueStrip />
+        </div>
+        <nav aria-label="查询类型" className="mt-4 flex gap-1 rounded-segment border border-pm-hairline bg-pm-surface p-1">
           <NavTab view="airports" current={route.view} label="机场" go={go} />
           <NavTab view="airlines" current={route.view} label="航司" go={go} />
         </nav>
         {usesSyntheticData ? (
-          <div role="note" data-testid="test-mode-banner" className="border-t border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-900">
-            <div className="mx-auto flex max-w-3xl items-start gap-2">
-              <Flask className="mt-0.5 size-4 shrink-0" aria-hidden />
-              <span>测试模式：下面的机场和航司是合成数据，尚未接入真实服务，不是已核对的资料。</span>
-            </div>
+          <div
+            role="note"
+            data-testid="test-mode-banner"
+            className="mt-4 flex items-start gap-2 rounded-tile border border-pm-caution-border bg-pm-caution-surface px-4 py-3 text-meta text-pm-caution-ink"
+          >
+            <Flask className="mt-0.5 size-4 shrink-0" aria-hidden />
+            <span>测试模式：下面的机场和航司是合成数据，尚未接入真实服务，不是已核对的资料。</span>
           </div>
         ) : null}
       </header>
-      <main className="mx-auto max-w-3xl px-4 py-6">
+      <main className="mx-auto max-w-(--pm-content-width) px-(--pm-margin) pt-6 pb-12">
         {route.view === "airlines" ? (
           airlineSetup.status === "loading" ? (
             <Loading label="正在准备航司查询…" />
@@ -64,12 +81,12 @@ export default function App() {
             <AirlineSearchPage query={airlineSetup.query} q={route.q} search={searchAirlines} open={openAirline} />
           )
         ) : setup.status === "loading" ? null : setup.status === "not-configured" ? (
-          <div role="alert" data-testid="not-configured" className="rounded-lg border border-destructive/40 bg-card p-6">
-            <div className="font-medium text-destructive">这个版本没有配置机场服务</div>
-            <p className="mt-2 text-sm text-muted-foreground">页面不会用其他数据代替。请使用接入了真实机场服务的构建。</p>
+          <div role="alert" data-testid="not-configured" className="pm-paper border-pm-danger-border bg-pm-danger-surface">
+            <div className="text-card-title font-semibold text-pm-danger">这个版本没有配置机场服务</div>
+            <p className="mt-2 text-body text-pm-secondary">页面不会用其他数据代替。请使用接入了真实机场服务的构建。</p>
           </div>
         ) : route.airport ? (
-          <AirportPage key={route.airport} query={setup.query} code={route.airport} back={back} canonical={canonical} />
+          <AirportPage key={route.airport} query={setup.query} code={route.airport} back={back} canonical={canonical} open={openPeer} />
         ) : (
           <SearchPage query={setup.query} q={route.q} search={search} open={openAirport} />
         )}
@@ -92,7 +109,7 @@ function NavTab({ view, current, label, go }: { view: View; current: View; label
         // The tab you are on opens its own browse page; the other tab opens the other list.
         go({ view });
       }}
-      className={`min-h-11 border-b-2 px-4 py-2.5 text-sm font-medium no-underline ${active ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+      className={`flex min-h-11 flex-1 items-center justify-center rounded-segment-item px-4 text-tab font-medium no-underline ${active ? "bg-pm-tonal-deep text-pm-slate-deep" : "text-pm-secondary hover:bg-pm-tonal hover:text-pm-slate-deep"}`}
     >
       {label}
     </a>

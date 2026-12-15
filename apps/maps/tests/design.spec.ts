@@ -238,3 +238,25 @@ test("nothing covers the credits or the map controls, with every panel and messa
   expect(overlap(message, picked)).toBe(false);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+test("the coordinate form, the picked point and the share link fit together, with the longest reason showing", async ({ page, context }) => {
+  await serve(context);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto(`/${EXAMPLE}`);
+  await ready(page);
+  const box = (await page.locator(".map").boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.getByRole("button", { name: "分享当前视角" }).click();
+  await page.getByRole("button", { name: "输入坐标跳转" }).click();
+  await page.getByLabel("纬度, 经度").fill("119.296494,26.074508");
+  await page.getByLabel("纬度, 经度").press("Enter");
+  const form = page.getByRole("form", { name: "坐标跳转" });
+  await expect(form.getByRole("alert")).toBeVisible();
+  const rect = async (locator: Locator) => (await locator.boundingBox())!;
+  const others = [await rect(page.locator(".controls")), await rect(page.getByLabel("所选位置")), await rect(page.getByLabel("分享视角")), await rect(page.getByLabel("地图署名"))];
+  const mine = await rect(form);
+  for (const other of others) expect(overlap(mine, other)).toBe(false);
+  // The reason is the peach tile of the card, not a red line.
+  expect(await style(form.getByRole("alert"), "background-color")).toBe("rgb(255, 228, 212)");
+  expect(await contrastOf(form.getByRole("alert"))).toBeGreaterThanOrEqual(4.5);
+});

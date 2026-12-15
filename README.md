@@ -34,6 +34,7 @@ packages/
   api-client/         Buf 生成的 TypeScript RPC 契约
   geo-data/           区域索引、坐标与地图辅助数据
   fixtures/           前后端共同验证的测试夹具
+  map-core/           地图辅助纯函数（样式地址校验、署名常量、WebGL2 检测、错误分类、Haversine；目前由机场查询的可选地图使用）
   metro-core/         metro 公开站与统一控制台共用的纯函数（线路状态、里程格式）
   account/            trip-map、metro 与 OzID 共用的邮箱账号流程（RPC 客户端、表单、CSRF 重放与返回确认；表单只由 OzID 使用，trip-map 与 metro 对旧邮件链接只有向 OzID 的交接页，没有表单）
 cmd/
@@ -44,6 +45,7 @@ cmd/
   usersrv-admin/      usersrv 的角色与账号状态运维命令
   flight/             flight 内部服务入口（本地机场目录 → 内网 gRPC 查询，默认不部署，见 [说明](docs/flight/service.md)；独立镜像与预览验收见 [预览](docs/flight/preview.md)）
   flight-import-airports/  离线导入 OurAirports 试点机场目录（flight，见 [说明](docs/flight/airport-catalog.md)）
+  flight-import-ourairports/  离线全量导入 OurAirports 三表并生成质量报告（独立格式，见 [说明](docs/flight/ourairports-offline.md)）
   flight-check-airlines/   离线校验试点航司目录种子（flight，见 [说明](docs/flight/airline-catalog.md)）
   ...                 数据迁移、存储初始化与密钥生成工具
 internal/
@@ -120,7 +122,7 @@ Vite 将 `/api`、`/s/` 和健康检查请求代理到 BFF `http://127.0.0.1:180
 | 前端 | `npm run build:metro`、`npm run test:metro`、`npm run test:e2e:metro` | 构建（需 `VITE_API_BASE_URL` 与 `VITE_OZID_ORIGIN`）、单元测试与 Playwright 测试地铁足迹（浏览器测试使用模拟 BFF；真实跨 origin 链路 `METRO_BROWSER_E2E=1 go test ./internal/e2e -run TestMetroBrowserChain`） |
 | 前端 | `npm run dev:maps`、`npm run build:maps`、`npm run test:maps`、`npm run test:e2e:maps` | Oz 地图（`apps/maps`）：开发、构建（无必填变量，可用 `VITE_MAPS_STYLE_URL` 换样式）、单元测试与 Playwright 测试（应答保留域名，不连真实地图服务）；注意这些 `*:maps` 脚本属于 `apps/maps`，山海足迹的地图数据脚本是下一行的 `check:maps` 等 |
 | 地图与数据 | `npm run check:maps` | 检查地图、区域索引及前后端数据副本 |
-| 后端 | `make build` | 构建 BFF、tripmap、metro、usersrv、usersrv-admin、flight、flight-import-airports 与 flight-check-airlines 至 `bin/` |
+| 后端 | `make build` | 构建 BFF、tripmap、metro、usersrv、usersrv-admin、flight、flight-import-airports、flight-import-ourairports 与 flight-check-airlines 至 `bin/` |
 | 后端 | `make test-integration-usersrv` | 用本地 PostgreSQL 与 Redis 运行 usersrv 的全部测试（独立 schema 与 key 前缀） |
 | 后端 | `make test` | 运行 Go 测试，未配置存储连接时相关集成测试跳过 |
 | 后端 | `make test-integration` | 在独立的 Compose 开发依赖上验证存储与服务链路 |

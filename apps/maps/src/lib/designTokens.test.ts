@@ -5,6 +5,8 @@ import { test } from "node:test";
 /** The design card is the root DESIGN.md; the stylesheet's variables must keep saying what it says. */
 const card = readFileSync(new URL("../../../../DESIGN.md", import.meta.url), "utf8");
 const css = readFileSync(new URL("../index.css", import.meta.url), "utf8");
+/** Every stylesheet of the app: the form for coordinates has its own. */
+const allCss = [css, readFileSync(new URL("../CoordinateForm.css", import.meta.url), "utf8")];
 
 const front = /^---\n([\s\S]*?)\n---\n/.exec(card)?.[1] ?? "";
 const block = (name: string, indent: number): string => {
@@ -51,7 +53,11 @@ test("radii and spacing follow the card", () => {
 });
 
 test("the stylesheet fetches no font and uses no red", () => {
-  const code = css.replace(/\/\*[\s\S]*?\*\//g, "");
-  assert.doesNotMatch(code, /@font-face|@import|url\(/);
-  assert.doesNotMatch(code, /\bred\b|#f00\b|#ff0000/i);
+  for (const sheet of allCss) {
+    const code = sheet.replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.doesNotMatch(code, /@font-face|@import|url\(/);
+    assert.doesNotMatch(code, /\bred\b|#f00\b|#ff0000|#b42318/i);
+    // The old per-theme variables are gone: every colour comes from the Lime Runway variables.
+    assert.doesNotMatch(code, /var\(--(panel|panel-text|panel-border|panel-radius|panel-shadow|accent|accent-text|pressed|warn)\)/);
+  }
 });

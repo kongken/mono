@@ -101,9 +101,7 @@ a:focus-visible {
 
 .toolbar,
 .controls,
-.messages,
-.dock,
-.attribution {
+.messages {
   position: absolute;
   z-index: 2;
 }
@@ -425,23 +423,39 @@ a:focus-visible {
   line-height: 1.6;
 }
 
-/* Bottom cards stack from the bottom, so they never need to know each other's height. */
-.dock {
+/*
+ * The bottom of the screen is one column that grows upwards: the cards, then the credits under them. They are in
+ * flow, so the cards can never reach the credits however many lines the credits wrap to, or however tall a card
+ * is. The column itself has no stacking context, so the credits can still sit above the error overlay.
+ */
+.bottom {
+  position: absolute;
   left: calc(var(--margin) + env(safe-area-inset-left));
   right: calc(var(--margin) + env(safe-area-inset-right));
-  bottom: calc(52px + env(safe-area-inset-bottom));
+  bottom: calc(var(--margin) + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.dock {
+  position: relative;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   gap: var(--gap);
+  width: 100%;
   max-width: 420px;
-  pointer-events: none;
 }
 
 .panel {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: var(--card-padding);
+  gap: 10px;
+  /* The design card's 20px is for a screen of cards; these float over a map that has to stay visible. */
+  padding: 16px;
   color: var(--ink);
   background: var(--surface);
   border-radius: var(--radius-card);
@@ -451,11 +465,70 @@ a:focus-visible {
 
 /* The one pine card: the picked point is the figure that matters. */
 .panel.picked {
-  gap: 10px;
+  gap: 8px;
   color: #fff;
   background: var(--pine);
   border-radius: 34px;
-  padding: 22px;
+  padding: 18px;
+}
+
+/*
+ * Compact layouts: the card's action sits beside the text it belongs to rather than under it, so that the coordinate
+ * form, the picked point and the share link can all be open at once on a phone without covering one another.
+ */
+.panel.picked {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "head head"
+    "coords coords"
+    "hint action";
+  align-items: center;
+  column-gap: 12px;
+}
+
+.panel.picked .panel-head {
+  grid-area: head;
+}
+
+.panel.picked .coords {
+  grid-area: coords;
+}
+
+.panel.picked .hint {
+  grid-area: hint;
+}
+
+.panel.picked .primary-button {
+  grid-area: action;
+}
+
+.panel.share {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "head head"
+    "link action"
+    "verdict verdict";
+  align-items: center;
+  column-gap: 10px;
+}
+
+.panel.share .panel-head {
+  grid-area: head;
+}
+
+.panel.share input {
+  grid-area: link;
+}
+
+.panel.share .primary-button {
+  grid-area: action;
+  padding: 0 18px;
+}
+
+.panel.share .verdict {
+  grid-area: verdict;
 }
 
 .panel-head {
@@ -560,21 +633,13 @@ a:focus-visible {
   font-size: 13.5px;
 }
 
-.panel.picked .primary-button {
-  margin-top: 4px;
-}
-
-.panel.share .primary-button {
-  margin-top: 2px;
-}
-
 /* Credits: always readable, never under a card. */
 .attribution {
+  position: relative;
   /* Above the error overlay: the credits stay crisp in every state. */
   z-index: 4;
-  left: calc(var(--margin) + env(safe-area-inset-left));
-  bottom: calc(var(--margin) + env(safe-area-inset-bottom));
-  max-width: calc(100% - 2 * var(--margin) - env(safe-area-inset-left) - env(safe-area-inset-right));
+  max-width: 100%;
+  pointer-events: auto;
   padding: 6px 12px;
   color: var(--secondary);
   background: rgb(255 255 255 / 0.92);
@@ -589,8 +654,12 @@ a:focus-visible {
   text-underline-offset: 2px;
 }
 
-/* Map markers. The picked point is a pine drop with a lime pupil; "you are here" is today's bead:
-   lime with a pine pupil. */
+/*
+ * Map markers. The picked point is a pine drop with a lime pupil; "you are here" is today's bead: lime with a
+ * pine pupil. MapLibre places a marker by setting the transform of its element, so the drop is drawn by
+ * pseudo-elements, which are free to rotate. The marker is anchored at the bottom centre of this box, and that is
+ * where the tip of the drop is: the point named by the coordinates.
+ */
 .pin {
   position: relative;
   width: 30px;
@@ -659,6 +728,21 @@ a:focus-visible {
 
   .dock {
     max-width: none;
+    gap: 10px;
+  }
+
+  .panel {
+    gap: 8px;
+    padding: 12px 14px;
+  }
+
+  .panel.picked {
+    gap: 6px;
+    padding: 14px 16px;
+  }
+
+  .verdict {
+    padding: 6px 12px;
   }
 
   .coords {

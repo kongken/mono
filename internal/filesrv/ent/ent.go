@@ -15,6 +15,10 @@ import (
 	"github.com/kongken/mono/internal/filesrv/ent/file"
 	"github.com/kongken/mono/internal/filesrv/ent/fileclaim"
 	"github.com/kongken/mono/internal/filesrv/ent/filecleanupobject"
+	"github.com/kongken/mono/internal/filesrv/ent/flightcatalogsnapshot"
+	"github.com/kongken/mono/internal/filesrv/ent/systemartifact"
+	"github.com/kongken/mono/internal/filesrv/ent/systemartifactevent"
+	"github.com/kongken/mono/internal/filesrv/ent/systemartifactpointer"
 )
 
 // ent aliases to avoid import conflicts in user's code.
@@ -75,9 +79,13 @@ var (
 func checkColumn(t, c string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
-			file.Table:              file.ValidColumn,
-			fileclaim.Table:         fileclaim.ValidColumn,
-			filecleanupobject.Table: filecleanupobject.ValidColumn,
+			file.Table:                  file.ValidColumn,
+			fileclaim.Table:             fileclaim.ValidColumn,
+			filecleanupobject.Table:     filecleanupobject.ValidColumn,
+			flightcatalogsnapshot.Table: flightcatalogsnapshot.ValidColumn,
+			systemartifact.Table:        systemartifact.ValidColumn,
+			systemartifactevent.Table:   systemartifactevent.ValidColumn,
+			systemartifactpointer.Table: systemartifactpointer.ValidColumn,
 		})
 	})
 	return columnCheck(t, c)

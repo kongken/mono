@@ -17,6 +17,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/kongken/mono/internal/filesrv/application"
+	"github.com/kongken/mono/internal/filesrv/artifacts"
 	"github.com/kongken/mono/internal/filesrv/config"
 	"github.com/kongken/mono/internal/filesrv/ent"
 	"github.com/kongken/mono/internal/filesrv/files"
@@ -36,10 +37,12 @@ const grpcShutdownTimeout = 10 * time.Second
 
 // Resources are the live dependencies of the service.
 type Resources struct {
-	DB     *ent.Client
-	Blobs  files.Store
-	Files  *files.Service
-	Health *health.Checker
+	DB    *ent.Client
+	Blobs files.Store
+	Files *files.Service
+	// Artifacts is the system artifact store (flight airport catalog). It is independent of Files.
+	Artifacts *artifacts.Service
+	Health    *health.Checker
 }
 
 // Handlers is the Butterfly application object of filesrv.
@@ -105,7 +108,7 @@ func (h *Handlers) Bootstrap(ctx context.Context) error {
 		return err
 	}
 	h.resources.Store(&Resources{
-		DB: client, Blobs: blobs, Files: files.New(client, blobs, svcCfg),
+		DB: client, Blobs: blobs, Files: files.New(client, blobs, svcCfg), Artifacts: artifacts.New(client, blobs, h.cfg.SystemArtifacts.Service()),
 		Health: health.New(health.Probe{Name: "postgres", Check: db.PingContext}, health.Probe{Name: "s3", Check: blobs.Check}),
 	})
 	if err := h.StartGRPC(); err != nil {
@@ -136,6 +139,9 @@ func (h *Handlers) StartGRPC() error {
 		if res := h.resources.Load(); res != nil && res.Files != nil {
 			filesrvv1.RegisterFileServiceServer(r, application.NewFileService(res.Files))
 			filesrvv1.RegisterAccountCleanupServiceServer(r, application.NewAccountCleanupService(res.Files))
+		}
+		if res := h.resources.Load(); res != nil && res.Artifacts != nil {
+			filesrvv1.RegisterSystemArtifactServiceServer(r, application.NewSystemArtifactService(res.Artifacts))
 		}
 	}, append([]grpc.UnaryServerInterceptor{rpcauth.UnaryServerInterceptor(verifier)}, h.grpcUnaryExtra...), []grpc.StreamServerInterceptor{rpcauth.StreamServerInterceptor(verifier)})
 	if err != nil {
@@ -175,6 +181,11 @@ func (h *Handlers) StartMaintenance() {
 			}
 			if err := res.Files.Drain(ctx); err != nil && ctx.Err() == nil {
 				slog.Warn("filesrv cleanup queue: some objects are still pending", "error", err)
+			}
+			if res.Artifacts != nil {
+				if err := res.Artifacts.Maintain(ctx); err != nil && ctx.Err() == nil {
+					slog.Warn("filesrv system artifacts: expired versions are still pending removal", "error", err)
+				}
 			}
 			select {
 			case <-ctx.Done():

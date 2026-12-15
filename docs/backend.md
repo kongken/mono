@@ -101,7 +101,8 @@ Redis 客户端已接入，后续用于会话、缓存或限流；本次没有�
 | `internal/tripmap/testutil/` | 带独立 schema 和 Redis key 前缀的集成测试辅助 |
 | `internal/platform/blobstore/` | S3 Put/Get/Delete、预签名上传/下载与 bucket 检查，不依赖具体供应方；只有 `cmd/filesrv` 与 `cmd/storage-init` 可以依赖它和 AWS SDK（由模块边界测试保证） |
 | `cmd/filesrv/`、`internal/filesrv/`（`app`、`application`、`config`、`files`、`imaging`、`ent`、`testutil`、`integration`） | 内部文件服务：预留与签名上传、内容校验与图片处理、认领、签名读取、物理清理队列、账号清理；见下文“内部文件服务 filesrv” |
-| `proto/filesrv/v1/`、`migrations/filesrv/` | filesrv 的内部契约与版本化迁移 |
+| `proto/filesrv/v1/`、`migrations/filesrv/` | filesrv 的内部契约（含 `system_artifact.proto`）与版本化迁移 |
+| `internal/bff/flightrelease/` | flight 机场目录的受控发布编排与 HTTP 处理（`/ops/flight/catalog/...`）、审计（`bff_flight_release_audit`）；见 [目录快照的受控发布与回滚](flight/catalog-release.md) |
 | `internal/bff/filesrv/` | BFF 的 filesrv 客户端、释放 outbox（`file_release_outbox`）、账号清理器与编排辅助 |
 | `internal/tripmap/ent/schema/` | 数据库 schema 源文件 |
 | `internal/tripmap/ent/` | 生成的 Ent 客户端与迁移结构 |
@@ -179,13 +180,17 @@ filesrv 是唯一持有 S3 配置、凭据、S3 客户端、图片处理和物�
 | `grpc`、`internal_auth` | 与其他内部服务相同 |
 | `auto_migrate` | 本地用 Ent 建表；生产设为 `false` 并先应用 `migrations/filesrv/` |
 
+**系统制品（flight 机场目录快照）**：filesrv 另有 `filesrv.v1.SystemArtifactService`（`Publish`/`Activate`/`Rollback`/`ListVersions`/`Download`），只接受 BFF 以发布身份（subject `release:<id>` + 角色 `platform-release`）签发的凭证，制品类型只有 `flight_airport_catalog`。它有自己的表（`system_artifacts` 等）与对象前缀 `system-artifacts/`，没有 owner、认领、配额或清理队列，用户 claim 和账号删除路径读不到也删不到；配置 `system_artifacts.{max_bytes,retention,keep_versions}`（默认 32 MiB、30 天、最新 3 个已验证版本，当前版本永不清理）。完整流程见 [目录快照的受控发布与回滚](flight/catalog-release.md)。
+
 数据模型：`files`（状态 `pending`/`ready`/`deleting`、三个 key：staging、规范文件、缩略图）、`file_claims`（`file_id` + `consumer` + `consumer_ref` 唯一）、`file_cleanup_objects`（只含不透明 key）。维护循环每分钟回收放弃的 pending 预留（上传窗口加 1 小时宽限）、清理 30 天前已删除的文件行并处理清理队列。新增命名空间只需在配置里增加一项，不需要新的存储代码。
 
 本地开发：`cp config.filesrv.example.yaml config.filesrv.yaml`，`make deps-up`、`make storage-init`、`make dev-secrets`，再 `make dev`（含 `dev-filesrv`）；BFF 的 `upstreams.filesrv`、`grpc.services.filesrv` 必填，BFF 信任同一个公钥。
 
 ## flight 服务（机场目录，首切片）
 
-`cmd/flight` 只读一份本地机场目录 JSON（由 `cmd/flight-import-airports` 生成），启动时严格校验并建内存索引，通过内部 gRPC `flight.v1.AirportService`（`GetAirport`、`ListAirports`）和 `SystemService.GetStatus` 回答查询；HTTP 只有 `/ping`、`/readyz`（本地示例 `PORT=18092`，gRPC 18093，见 `config.flight.example.yaml`；与其他 Butterfly 服务一样，HTTP 实际监听所有网卡，只靠网络策略限制，详见 [flight 服务](flight/service.md#http-监听范围)）。没有数据库、S3/filesrv、BFF 公开路径或前端，默认不部署（`make dev` 不包含，没有镜像）。凭证规则与其他服务相同（`aud=flight`，匿名凭证不能调用机场方法）。配置、校验规则、契约和限制见 [flight 服务](flight/service.md)。
+独立的 [OurAirports 全量离线导入](flight/ourairports-offline.md) 只生成三表离线版本与质量报告，不接入本节服务或任何存储；服务仍只加载原来的试点目录格式。
+
+`cmd/flight` 只读一份本地机场目录 JSON（由 `cmd/flight-import-airports` 生成），启动时严格校验并建内存索引，通过内部 gRPC `flight.v1.AirportService`（`GetAirport`、`ListAirports`）和 `SystemService.GetStatus` 回答查询；HTTP 只有 `/ping`、`/readyz`（本地示例 `PORT=18092`，gRPC 18093，见 `config.flight.example.yaml`；与其他 Butterfly 服务一样，HTTP 实际监听所有网卡，只靠网络策略限制，详见 [flight 服务](flight/service.md#http-监听范围)）。没有数据库、S3 凭证、BFF 公开路径或前端，默认不部署（`make dev` 不包含，没有镜像）。凭证规则与其他服务相同（`aud=flight`，匿名凭证不能调用机场方法）。配置、校验规则、契约和限制见 [flight 服务](flight/service.md)。 目录快照可在 `catalog.mode: managed` 下经 BFF 受控发布（filesrv 保存版本、BFF 编排、flight 受保护加载与原子切换，可回滚；flight 仍不持有 S3 凭证也不 import filesrv 客户端），见 [目录快照的受控发布与回滚](flight/catalog-release.md)。
 
 ## 前端独立运行
 

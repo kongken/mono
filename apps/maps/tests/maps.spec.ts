@@ -5,7 +5,8 @@ const EXAMPLE = "#map=3.53/26.35/119.96";
 
 type Hash = { zoom: number; lat: number; lng: number };
 const hashOf = async (page: Page): Promise<Hash> => {
-  const [zoom, lat, lng] = (await page.evaluate(() => location.hash)).replace("#map=", "").split("/").map(Number);
+  // The view only: a pin may follow it as another parameter.
+  const [zoom, lat, lng] = (await page.evaluate(() => location.hash)).replace("#map=", "").split("&")[0]!.split("/").map(Number);
   return { zoom, lat, lng };
 };
 const ready = async (page: Page) => {

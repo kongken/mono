@@ -1,3 +1,4 @@
+import { parseOptionalStyleUrl } from "@kongken/map-core/style-url";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath, URL } from "node:url";
@@ -18,10 +19,17 @@ export default defineConfig(({ command, mode }) => {
     apiBase: process.env.VITE_API_BASE_URL ?? env.VITE_API_BASE_URL,
   });
   if (!decision.ok) throw new Error(`@kongken/flight cannot be built: ${decision.error}.`);
+  // The airport map is opt-in: with no style address the page has no map block and the build holds no MapLibre
+  // code; an address that cannot be used fails the build instead of shipping a map that can never draw.
+  const map = parseOptionalStyleUrl(process.env.VITE_FLIGHT_MAP_STYLE_URL ?? env.VITE_FLIGHT_MAP_STYLE_URL, { name: "VITE_FLIGHT_MAP_STYLE_URL" });
+  if (!map.ok) throw new Error(`@kongken/flight cannot be built: ${map.error}.`);
   return {
     server: { port: 5176, strictPort: true, proxy: { "/api": backend } },
     plugins: [react(), tailwindcss()],
+    // The browser tests build a second copy next to the first (FLIGHT_OUT_DIR), one with the map and one without.
+    build: { outDir: process.env.FLIGHT_OUT_DIR ?? "dist" },
     define: {
+      __FLIGHT_MAP_STYLE_URL__: JSON.stringify(map.url ?? ""),
       __FLIGHT_SOURCE__: JSON.stringify(decision.source),
       __FLIGHT_API_BASE__: JSON.stringify(decision.source === "bff" ? decision.apiBase : ""),
     },

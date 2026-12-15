@@ -463,3 +463,52 @@ func TestFileServiceIsCleanedLast(t *testing.T) {
 		t.Fatalf("a deployed filesrv left out of the cleanup was accepted: %v", err)
 	}
 }
+
+func TestValidateFlightRelease(t *testing.T) {
+	services := []string{"tripmap", "filesrv", "flight"}
+	hash := strings.Repeat("ab", 32)
+	ok := func() Config {
+		return Config{
+			Upstreams:          map[string]string{"tripmap": "http://tripmap:18081", "filesrv": "http://filesrv:18082", "flight": "http://flight:18083"},
+			CORSAllowedOrigins: []string{"https://trip.example.com"},
+			FlightRelease: FlightReleaseConfig{
+				Publishers:   []FlightPublisher{{ID: "release-bot", TokenSHA256: hash}},
+				AllowedCIDRs: []string{"192.0.2.0/24"},
+			},
+		}
+	}
+	if c := ok(); c.Validate(services) != nil {
+		t.Fatal(c.Validate(services))
+	}
+	for name, mutate := range map[string]func(*Config){
+		"id too short":      func(c *Config) { c.FlightRelease.Publishers[0].ID = "ab" },
+		"id with a colon":   func(c *Config) { c.FlightRelease.Publishers[0].ID = "release:bot" },
+		"id upper case":     func(c *Config) { c.FlightRelease.Publishers[0].ID = "Release-Bot" },
+		"hash is the token": func(c *Config) { c.FlightRelease.Publishers[0].TokenSHA256 = "plain-token" },
+		"hash upper case":   func(c *Config) { c.FlightRelease.Publishers[0].TokenSHA256 = strings.ToUpper(hash) },
+		"duplicate id": func(c *Config) {
+			c.FlightRelease.Publishers = append(c.FlightRelease.Publishers, FlightPublisher{ID: "release-bot", TokenSHA256: strings.Repeat("cd", 32)})
+		},
+		"shared token": func(c *Config) {
+			c.FlightRelease.Publishers = append(c.FlightRelease.Publishers, FlightPublisher{ID: "release-two", TokenSHA256: hash})
+		},
+		"open network":            func(c *Config) { c.FlightRelease.AllowedCIDRs = []string{"0.0.0.0/0"} },
+		"proxy inside allowlist":  func(c *Config) { c.FlightRelease.TrustedProxies = []string{"192.0.2.10/32"} },
+		"no flight upstream":      func(c *Config) { delete(c.Upstreams, "flight") },
+		"no filesrv upstream":     func(c *Config) { delete(c.Upstreams, "filesrv") },
+		"negative limit":          func(c *Config) { c.FlightRelease.MaxBytes = -1 },
+		"settings without people": func(c *Config) { c.FlightRelease.Publishers = nil },
+	} {
+		c := ok()
+		mutate(&c)
+		if c.Validate(services) == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	// Without the section nothing is required and nothing is served.
+	c := ok()
+	c.FlightRelease = FlightReleaseConfig{}
+	if err := c.Validate(services); err != nil || c.FlightRelease.Enabled() {
+		t.Fatalf("a configuration without flight_release: %v", err)
+	}
+}

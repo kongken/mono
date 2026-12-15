@@ -1,0 +1,152 @@
+/*
+ * Pigment Mist design tokens for apps/flight. The source of truth is ../../DESIGN.md (the style card).
+ *
+ * Every colour, type size, spacing, radius, border and shadow the pages use is defined here and nowhere else:
+ * components and index.css reference these variables (directly or through the Tailwind theme in index.css) and
+ * never write a colour value of their own. Chrome stays inside the slate / blue-grey family; the amber accent
+ * is the only warm voice and is used for caution notes, never for buttons or tabs.
+ *
+ * Two deliberate deviations from the card, both for reading contrast:
+ *  - --pm-secondary is darker than the card's #6F7885 (that value is about 4.3:1 on the canvas and about 3.6:1
+ *    on the tonal fill; this one stays above 4.5:1 on both).
+ *  - --pm-tertiary is only used for decoration, never for text that carries information.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces */
+  --pm-canvas: #f7f9fe;
+  --pm-surface: #ffffff;
+  --pm-tonal: #e2e9f2;
+  --pm-tonal-deep: #cfdae7;
+
+  /* Lines */
+  --pm-outline: #b7c5d6;
+  --pm-hairline: #dfe5ee;
+
+  /* Voice: slate is the app, ink is the data, grey explains */
+  --pm-slate: #33608c;
+  --pm-slate-deep: #1f3f5f;
+  --pm-ink: #1c2530;
+  --pm-secondary: #5b6572;
+  --pm-tertiary: #9aa3b0;
+  --pm-on-slate: #ffffff;
+
+  /* Transient surface (snackbar-style) */
+  --pm-snackbar: #2c3238;
+  --pm-snackbar-action: #a9c7e6;
+
+  /* Semantic states. Caution uses the card's amber accent as a tint; danger is a muted brick, not a pigment. */
+  --pm-accent: #c98f3c;
+  --pm-caution-surface: #fbf4e6;
+  --pm-caution-border: #e6cfa3;
+  --pm-caution-ink: #5e3d0e;
+  --pm-danger: #9c3f33;
+  --pm-danger-surface: #fbf1ef;
+  --pm-danger-border: #e3bdb6;
+
+  /* Nine-step value scale, dark to light. Steps 8 and 9 carry an outline so they hold their shape on white. */
+  --pm-value-1: #161b22;
+  --pm-value-2: #2b333d;
+  --pm-value-3: #434d59;
+  --pm-value-4: #5d6875;
+  --pm-value-5: #7a8592;
+  --pm-value-6: #98a2ae;
+  --pm-value-7: #b6bec8;
+  --pm-value-8: #d3d9e0;
+  --pm-value-9: #eef1f5;
+
+  /* Focus */
+  --pm-focus-ring: color-mix(in srgb, var(--pm-slate) 40%, transparent);
+
+  /* Typography: one sans family with a local fallback stack (SF Pro is used where the OS has it; no web font is
+     loaded, so there is no third-party request and nothing to fail offline). Monospace is for codes only. */
+  --pm-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, "Helvetica Neue", Arial, sans-serif;
+  --pm-font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+  --pm-fs-display: 30px;
+  --pm-lh-display: 1.15;
+  --pm-ls-display: -0.4px;
+  --pm-fs-title: 24px; /* the page title of a detail card; between display and card-title */
+  --pm-lh-title: 1.2;
+  --pm-fs-nav-title: 18px;
+  --pm-lh-nav-title: 1.2;
+  --pm-fs-card-title: 17px;
+  --pm-lh-card-title: 1.25;
+  --pm-fs-figure: 21px;
+  --pm-lh-figure: 1.1;
+  --pm-fs-section: 15px;
+  --pm-lh-section: 1.2;
+  --pm-fs-card-head: 15px;
+  --pm-lh-card-head: 1.2;
+  --pm-fs-body: 14.5px;
+  --pm-lh-body: 1.5;
+  --pm-fs-meta: 13.5px;
+  --pm-lh-meta: 1.4;
+  --pm-fs-button: 15.5px;
+  --pm-lh-button: 1;
+  --pm-fs-chip: 13.5px;
+  --pm-lh-chip: 1;
+  --pm-fs-code: 12px;
+  --pm-lh-code: 1;
+  --pm-fs-tab: 14.5px;
+  --pm-lh-tab: 1;
+
+  /* Spacing */
+  --pm-margin: 20px;
+  --pm-card-padding: 16px;
+  --pm-card-gap: 12px;
+  --pm-section-gap: 24px;
+  --pm-swatch-gap: 2px;
+  --pm-swatch-height: 12px;
+  --pm-button-height: 50px;
+  --pm-chip-height: 32px;
+  --pm-tap-height: 44px;
+  --pm-content-width: 48rem;
+  --pm-map-height: 320px; /* the optional airport map (components/map): an artwork frame, clipped at the card radius */
+
+  /* Radii */
+  --pm-radius-swatch: 3px;
+  --pm-radius-snackbar: 6px;
+  --pm-radius-chip: 9px;
+  --pm-radius-thumb: 10px;
+  --pm-radius-segment: 11px;
+  --pm-radius-segment-item: 8px;
+  --pm-radius-button: 14px;
+  --pm-radius-tile: 16px;
+  --pm-radius-card: 18px;
+  --pm-radius-round: 9999px;
+
+  /* Borders: 1pt hairline on paper, 1pt outline on tonal surfaces. Cards carry no shadow; only the transient
+     snackbar floats. */
+  --pm-border-width: 1px;
+  --pm-shadow-snackbar: 0 4px 8px rgb(0 0 0 / 0.18);
+  --pm-pressed-opacity: 0.85;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --pm-canvas: #11161c;
+    --pm-surface: #1a2129;
+    --pm-tonal: #222d3a;
+    --pm-tonal-deep: #2d3b4c;
+    --pm-outline: #3d4e62;
+    --pm-hairline: #28323e;
+    --pm-slate: #9dc0e4;
+    --pm-slate-deep: #cfe1f3;
+    --pm-ink: #e8edf3;
+    --pm-secondary: #98a2af;
+    --pm-tertiary: #667180;
+    --pm-on-slate: #11161c;
+    --pm-snackbar: #e3e8ee;
+    --pm-snackbar-action: #33608c;
+    --pm-caution-surface: #2b2416;
+    --pm-caution-border: #5a4624;
+    --pm-caution-ink: #e8cf9f;
+    --pm-danger: #e59b90;
+    --pm-danger-surface: #2e1d1b;
+    --pm-danger-border: #5c3530;
+  }
+}

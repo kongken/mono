@@ -14,7 +14,11 @@ import (
 	"github.com/kongken/mono/internal/filesrv/ent/file"
 	"github.com/kongken/mono/internal/filesrv/ent/fileclaim"
 	"github.com/kongken/mono/internal/filesrv/ent/filecleanupobject"
+	"github.com/kongken/mono/internal/filesrv/ent/flightcatalogsnapshot"
 	"github.com/kongken/mono/internal/filesrv/ent/predicate"
+	"github.com/kongken/mono/internal/filesrv/ent/systemartifact"
+	"github.com/kongken/mono/internal/filesrv/ent/systemartifactevent"
+	"github.com/kongken/mono/internal/filesrv/ent/systemartifactpointer"
 )
 
 const (
@@ -26,9 +30,13 @@ const (
 	OpUpdateOne = ent.OpUpdateOne
 
 	// Node types.
-	TypeFile              = "File"
-	TypeFileClaim         = "FileClaim"
-	TypeFileCleanupObject = "FileCleanupObject"
+	TypeFile                  = "File"
+	TypeFileClaim             = "FileClaim"
+	TypeFileCleanupObject     = "FileCleanupObject"
+	TypeFlightCatalogSnapshot = "FlightCatalogSnapshot"
+	TypeSystemArtifact        = "SystemArtifact"
+	TypeSystemArtifactEvent   = "SystemArtifactEvent"
+	TypeSystemArtifactPointer = "SystemArtifactPointer"
 )
 
 // FileMutation represents an operation that mutates the File nodes in the graph.
@@ -2552,4 +2560,3345 @@ func (m *FileCleanupObjectMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *FileCleanupObjectMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown FileCleanupObject edge %s", name)
+}
+
+// FlightCatalogSnapshotMutation represents an operation that mutates the FlightCatalogSnapshot nodes in the graph.
+type FlightCatalogSnapshotMutation struct {
+	config
+	op                        Op
+	typ                       string
+	id                        *string
+	catalog_schema_version    *int
+	addcatalog_schema_version *int
+	source_name               *string
+	source_url                *string
+	source_version            *string
+	snapshot_date             *string
+	retrieved_at              *string
+	license                   *string
+	license_note              *string
+	input_sha256              *string
+	airport_count             *int
+	addairport_count          *int
+	clearedFields             map[string]struct{}
+	artifact                  *string
+	clearedartifact           bool
+	done                      bool
+	oldValue                  func(context.Context) (*FlightCatalogSnapshot, error)
+	predicates                []predicate.FlightCatalogSnapshot
+}
+
+var _ ent.Mutation = (*FlightCatalogSnapshotMutation)(nil)
+
+// flightcatalogsnapshotOption allows management of the mutation configuration using functional options.
+type flightcatalogsnapshotOption func(*FlightCatalogSnapshotMutation)
+
+// newFlightCatalogSnapshotMutation creates new mutation for the FlightCatalogSnapshot entity.
+func newFlightCatalogSnapshotMutation(c config, op Op, opts ...flightcatalogsnapshotOption) *FlightCatalogSnapshotMutation {
+	m := &FlightCatalogSnapshotMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeFlightCatalogSnapshot,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withFlightCatalogSnapshotID sets the ID field of the mutation.
+func withFlightCatalogSnapshotID(id string) flightcatalogsnapshotOption {
+	return func(m *FlightCatalogSnapshotMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *FlightCatalogSnapshot
+		)
+		m.oldValue = func(ctx context.Context) (*FlightCatalogSnapshot, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().FlightCatalogSnapshot.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withFlightCatalogSnapshot sets the old FlightCatalogSnapshot of the mutation.
+func withFlightCatalogSnapshot(node *FlightCatalogSnapshot) flightcatalogsnapshotOption {
+	return func(m *FlightCatalogSnapshotMutation) {
+		m.oldValue = func(context.Context) (*FlightCatalogSnapshot, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m FlightCatalogSnapshotMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m FlightCatalogSnapshotMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of FlightCatalogSnapshot entities.
+func (m *FlightCatalogSnapshotMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *FlightCatalogSnapshotMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *FlightCatalogSnapshotMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().FlightCatalogSnapshot.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetArtifactID sets the "artifact_id" field.
+func (m *FlightCatalogSnapshotMutation) SetArtifactID(s string) {
+	m.artifact = &s
+}
+
+// ArtifactID returns the value of the "artifact_id" field in the mutation.
+func (m *FlightCatalogSnapshotMutation) ArtifactID() (r string, exists bool) {
+	v := m.artifact
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldArtifactID returns the old "artifact_id" field's value of the FlightCatalogSnapshot entity.
+// If the FlightCatalogSnapshot object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FlightCatalogSnapshotMutation) OldArtifactID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldArtifactID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldArtifactID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldArtifactID: %w", err)
+	}
+	return oldValue.ArtifactID, nil
+}
+
+// ResetArtifactID resets all changes to the "artifact_id" field.
+func (m *FlightCatalogSnapshotMutation) ResetArtifactID() {
+	m.artifact = nil
+}
+
+// SetCatalogSchemaVersion sets the "catalog_schema_version" field.
+func (m *FlightCatalogSnapshotMutation) SetCatalogSchemaVersion(i int) {
+	m.catalog_schema_version = &i
+	m.addcatalog_schema_version = nil
+}
+
+// CatalogSchemaVersion returns the value of the "catalog_schema_version" field in the mutation.
+func (m *FlightCatalogSnapshotMutation) CatalogSchemaVersion() (r int, exists bool) {
+	v := m.catalog_schema_version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCatalogSchemaVersion returns the old "catalog_schema_version" field's value of the FlightCatalogSnapshot entity.
+// If the FlightCatalogSnapshot object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FlightCatalogSnapshotMutation) OldCatalogSchemaVersion(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCatalogSchemaVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCatalogSchemaVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCatalogSchemaVersion: %w", err)
+	}
+	return oldValue.CatalogSchemaVersion, nil
+}
+
+// AddCatalogSchemaVersion adds i to the "catalog_schema_version" field.
+func (m *FlightCatalogSnapshotMutation) AddCatalogSchemaVersion(i int) {
+	if m.addcatalog_schema_version != nil {
+		*m.addcatalog_schema_version += i
+	} else {
+		m.addcatalog_schema_version = &i
+	}
+}
+
+// AddedCatalogSchemaVersion returns the value that was added to the "catalog_schema_version" field in this mutation.
+func (m *FlightCatalogSnapshotMutation) AddedCatalogSchemaVersion() (r int, exists bool) {
+	v := m.addcatalog_schema_version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCatalogSchemaVersion resets all changes to the "catalog_schema_version" field.
+func (m *FlightCatalogSnapshotMutation) ResetCatalogSchemaVersion() {
+	m.catalog_schema_version = nil
+	m.addcatalog_schema_version = nil
+}
+
+// SetSourceName sets the "source_name" field.
+func (m *FlightCatalogSnapshotMutation) SetSourceName(s string) {
+	m.source_name = &s
+}
+
+// SourceName returns the value of the "source_name" field in the mutation.
+func (m *FlightCatalogSnapshotMutation) SourceName() (r string, exists bool) {
+	v := m.source_name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSourceName returns the old "source_name" field's value of the FlightCatalogSnapshot entity.
+// If the FlightCatalogSnapshot object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FlightCatalogSnapshotMutation) OldSourceName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSourceName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSourceName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSourceName: %w", err)
+	}
+	return oldValue.SourceName, nil
+}
+
+// ResetSourceName resets all changes to the "source_name" field.
+func (m *FlightCatalogSnapshotMutation) ResetSourceName() {
+	m.source_name = nil
+}
+
+// SetSourceURL sets the "source_url" field.
+func (m *FlightCatalogSnapshotMutation) SetSourceURL(s string) {
+	m.source_url = &s
+}
+
+// SourceURL returns the value of the "source_url" field in the mutation.
+func (m *FlightCatalogSnapshotMutation) SourceURL() (r string, exists bool) {
+	v := m.source_url
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSourceURL returns the old "source_url" field's value of the FlightCatalogSnapshot entity.
+// If the FlightCatalogSnapshot object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FlightCatalogSnapshotMutation) OldSourceURL(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSourceURL is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSourceURL requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSourceURL: %w", err)
+	}
+	return oldValue.SourceURL, nil
+}
+
+// ClearSourceURL clears the value of the "source_url" field.
+func (m *FlightCatalogSnapshotMutation) ClearSourceURL() {
+	m.source_url = nil
+	m.clearedFields[flightcatalogsnapshot.FieldSourceURL] = struct{}{}
+}
+
+// SourceURLCleared returns if the "source_url" field was cleared in this mutation.
+func (m *FlightCatalogSnapshotMutation) SourceURLCleared() bool {
+	_, ok := m.clearedFields[flightcatalogsnapshot.FieldSourceURL]
+	return ok
+}
+
+// ResetSourceURL resets all changes to the "source_url" field.
+func (m *FlightCatalogSnapshotMutation) ResetSourceURL() {
+	m.source_url = nil
+	delete(m.clearedFields, flightcatalogsnapshot.FieldSourceURL)
+}
+
+// SetSourceVersion sets the "source_version" field.
+func (m *FlightCatalogSnapshotMutation) SetSourceVersion(s string) {
+	m.source_version = &s
+}
+
+// SourceVersion returns the value of the "source_version" field in the mutation.
+func (m *FlightCatalogSnapshotMutation) SourceVersion() (r string, exists bool) {
+	v := m.source_version
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSourceVersion returns the old "source_version" field's value of the FlightCatalogSnapshot entity.
+// If the FlightCatalogSnapshot object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FlightCatalogSnapshotMutation) OldSourceVersion(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSourceVersion is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSourceVersion requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSourceVersion: %w", err)
+	}
+	return oldValue.SourceVersion, nil
+}
+
+// ClearSourceVersion clears the value of the "source_version" field.
+func (m *FlightCatalogSnapshotMutation) ClearSourceVersion() {
+	m.source_version = nil
+	m.clearedFields[flightcatalogsnapshot.FieldSourceVersion] = struct{}{}
+}
+
+// SourceVersionCleared returns if the "source_version" field was cleared in this mutation.
+func (m *FlightCatalogSnapshotMutation) SourceVersionCleared() bool {
+	_, ok := m.clearedFields[flightcatalogsnapshot.FieldSourceVersion]
+	return ok
+}
+
+// ResetSourceVersion resets all changes to the "source_version" field.
+func (m *FlightCatalogSnapshotMutation) ResetSourceVersion() {
+	m.source_version = nil
+	delete(m.clearedFields, flightcatalogsnapshot.FieldSourceVersion)
+}
+
+// SetSnapshotDate sets the "snapshot_date" field.
+func (m *FlightCatalogSnapshotMutation) SetSnapshotDate(s string) {
+	m.snapshot_date = &s
+}
+
+// SnapshotDate returns the value of the "snapshot_date" field in the mutation.
+func (m *FlightCatalogSnapshotMutation) SnapshotDate() (r string, exists bool) {
+	v := m.snapshot_date
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSnapshotDate returns the old "snapshot_date" field's value of the FlightCatalogSnapshot entity.
+// If the FlightCatalogSnapshot object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FlightCatalogSnapshotMutation) OldSnapshotDate(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSnapshotDate is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSnapshotDate requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSnapshotDate: %w", err)
+	}
+	return oldValue.SnapshotDate, nil
+}
+
+// ClearSnapshotDate clears the value of the "snapshot_date" field.
+func (m *FlightCatalogSnapshotMutation) ClearSnapshotDate() {
+	m.snapshot_date = nil
+	m.clearedFields[flightcatalogsnapshot.FieldSnapshotDate] = struct{}{}
+}
+
+// SnapshotDateCleared returns if the "snapshot_date" field was cleared in this mutation.
+func (m *FlightCatalogSnapshotMutation) SnapshotDateCleared() bool {
+	_, ok := m.clearedFields[flightcatalogsnapshot.FieldSnapshotDate]
+	return ok
+}
+
+// ResetSnapshotDate resets all changes to the "snapshot_date" field.
+func (m *FlightCatalogSnapshotMutation) ResetSnapshotDate() {
+	m.snapshot_date = nil
+	delete(m.clearedFields, flightcatalogsnapshot.FieldSnapshotDate)
+}
+
+// SetRetrievedAt sets the "retrieved_at" field.
+func (m *FlightCatalogSnapshotMutation) SetRetrievedAt(s string) {
+	m.retrieved_at = &s
+}
+
+// RetrievedAt returns the value of the "retrieved_at" field in the mutation.
+func (m *FlightCatalogSnapshotMutation) RetrievedAt() (r string, exists bool) {
+	v := m.retrieved_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRetrievedAt returns the old "retrieved_at" field's value of the FlightCatalogSnapshot entity.
+// If the FlightCatalogSnapshot object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FlightCatalogSnapshotMutation) OldRetrievedAt(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRetrievedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRetrievedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRetrievedAt: %w", err)
+	}
+	return oldValue.RetrievedAt, nil
+}
+
+// ClearRetrievedAt clears the value of the "retrieved_at" field.
+func (m *FlightCatalogSnapshotMutation) ClearRetrievedAt() {
+	m.retrieved_at = nil
+	m.clearedFields[flightcatalogsnapshot.FieldRetrievedAt] = struct{}{}
+}
+
+// RetrievedAtCleared returns if the "retrieved_at" field was cleared in this mutation.
+func (m *FlightCatalogSnapshotMutation) RetrievedAtCleared() bool {
+	_, ok := m.clearedFields[flightcatalogsnapshot.FieldRetrievedAt]
+	return ok
+}
+
+// ResetRetrievedAt resets all changes to the "retrieved_at" field.
+func (m *FlightCatalogSnapshotMutation) ResetRetrievedAt() {
+	m.retrieved_at = nil
+	delete(m.clearedFields, flightcatalogsnapshot.FieldRetrievedAt)
+}
+
+// SetLicense sets the "license" field.
+func (m *FlightCatalogSnapshotMutation) SetLicense(s string) {
+	m.license = &s
+}
+
+// License returns the value of the "license" field in the mutation.
+func (m *FlightCatalogSnapshotMutation) License() (r string, exists bool) {
+	v := m.license
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLicense returns the old "license" field's value of the FlightCatalogSnapshot entity.
+// If the FlightCatalogSnapshot object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FlightCatalogSnapshotMutation) OldLicense(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLicense is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLicense requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLicense: %w", err)
+	}
+	return oldValue.License, nil
+}
+
+// ResetLicense resets all changes to the "license" field.
+func (m *FlightCatalogSnapshotMutation) ResetLicense() {
+	m.license = nil
+}
+
+// SetLicenseNote sets the "license_note" field.
+func (m *FlightCatalogSnapshotMutation) SetLicenseNote(s string) {
+	m.license_note = &s
+}
+
+// LicenseNote returns the value of the "license_note" field in the mutation.
+func (m *FlightCatalogSnapshotMutation) LicenseNote() (r string, exists bool) {
+	v := m.license_note
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLicenseNote returns the old "license_note" field's value of the FlightCatalogSnapshot entity.
+// If the FlightCatalogSnapshot object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FlightCatalogSnapshotMutation) OldLicenseNote(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLicenseNote is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLicenseNote requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLicenseNote: %w", err)
+	}
+	return oldValue.LicenseNote, nil
+}
+
+// ClearLicenseNote clears the value of the "license_note" field.
+func (m *FlightCatalogSnapshotMutation) ClearLicenseNote() {
+	m.license_note = nil
+	m.clearedFields[flightcatalogsnapshot.FieldLicenseNote] = struct{}{}
+}
+
+// LicenseNoteCleared returns if the "license_note" field was cleared in this mutation.
+func (m *FlightCatalogSnapshotMutation) LicenseNoteCleared() bool {
+	_, ok := m.clearedFields[flightcatalogsnapshot.FieldLicenseNote]
+	return ok
+}
+
+// ResetLicenseNote resets all changes to the "license_note" field.
+func (m *FlightCatalogSnapshotMutation) ResetLicenseNote() {
+	m.license_note = nil
+	delete(m.clearedFields, flightcatalogsnapshot.FieldLicenseNote)
+}
+
+// SetInputSha256 sets the "input_sha256" field.
+func (m *FlightCatalogSnapshotMutation) SetInputSha256(s string) {
+	m.input_sha256 = &s
+}
+
+// InputSha256 returns the value of the "input_sha256" field in the mutation.
+func (m *FlightCatalogSnapshotMutation) InputSha256() (r string, exists bool) {
+	v := m.input_sha256
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldInputSha256 returns the old "input_sha256" field's value of the FlightCatalogSnapshot entity.
+// If the FlightCatalogSnapshot object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FlightCatalogSnapshotMutation) OldInputSha256(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldInputSha256 is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldInputSha256 requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldInputSha256: %w", err)
+	}
+	return oldValue.InputSha256, nil
+}
+
+// ResetInputSha256 resets all changes to the "input_sha256" field.
+func (m *FlightCatalogSnapshotMutation) ResetInputSha256() {
+	m.input_sha256 = nil
+}
+
+// SetAirportCount sets the "airport_count" field.
+func (m *FlightCatalogSnapshotMutation) SetAirportCount(i int) {
+	m.airport_count = &i
+	m.addairport_count = nil
+}
+
+// AirportCount returns the value of the "airport_count" field in the mutation.
+func (m *FlightCatalogSnapshotMutation) AirportCount() (r int, exists bool) {
+	v := m.airport_count
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAirportCount returns the old "airport_count" field's value of the FlightCatalogSnapshot entity.
+// If the FlightCatalogSnapshot object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FlightCatalogSnapshotMutation) OldAirportCount(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAirportCount is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAirportCount requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAirportCount: %w", err)
+	}
+	return oldValue.AirportCount, nil
+}
+
+// AddAirportCount adds i to the "airport_count" field.
+func (m *FlightCatalogSnapshotMutation) AddAirportCount(i int) {
+	if m.addairport_count != nil {
+		*m.addairport_count += i
+	} else {
+		m.addairport_count = &i
+	}
+}
+
+// AddedAirportCount returns the value that was added to the "airport_count" field in this mutation.
+func (m *FlightCatalogSnapshotMutation) AddedAirportCount() (r int, exists bool) {
+	v := m.addairport_count
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAirportCount resets all changes to the "airport_count" field.
+func (m *FlightCatalogSnapshotMutation) ResetAirportCount() {
+	m.airport_count = nil
+	m.addairport_count = nil
+}
+
+// ClearArtifact clears the "artifact" edge to the SystemArtifact entity.
+func (m *FlightCatalogSnapshotMutation) ClearArtifact() {
+	m.clearedartifact = true
+	m.clearedFields[flightcatalogsnapshot.FieldArtifactID] = struct{}{}
+}
+
+// ArtifactCleared reports if the "artifact" edge to the SystemArtifact entity was cleared.
+func (m *FlightCatalogSnapshotMutation) ArtifactCleared() bool {
+	return m.clearedartifact
+}
+
+// ArtifactIDs returns the "artifact" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ArtifactID instead. It exists only for internal usage by the builders.
+func (m *FlightCatalogSnapshotMutation) ArtifactIDs() (ids []string) {
+	if id := m.artifact; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetArtifact resets all changes to the "artifact" edge.
+func (m *FlightCatalogSnapshotMutation) ResetArtifact() {
+	m.artifact = nil
+	m.clearedartifact = false
+}
+
+// Where appends a list predicates to the FlightCatalogSnapshotMutation builder.
+func (m *FlightCatalogSnapshotMutation) Where(ps ...predicate.FlightCatalogSnapshot) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the FlightCatalogSnapshotMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *FlightCatalogSnapshotMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.FlightCatalogSnapshot, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *FlightCatalogSnapshotMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *FlightCatalogSnapshotMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (FlightCatalogSnapshot).
+func (m *FlightCatalogSnapshotMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *FlightCatalogSnapshotMutation) Fields() []string {
+	fields := make([]string, 0, 11)
+	if m.artifact != nil {
+		fields = append(fields, flightcatalogsnapshot.FieldArtifactID)
+	}
+	if m.catalog_schema_version != nil {
+		fields = append(fields, flightcatalogsnapshot.FieldCatalogSchemaVersion)
+	}
+	if m.source_name != nil {
+		fields = append(fields, flightcatalogsnapshot.FieldSourceName)
+	}
+	if m.source_url != nil {
+		fields = append(fields, flightcatalogsnapshot.FieldSourceURL)
+	}
+	if m.source_version != nil {
+		fields = append(fields, flightcatalogsnapshot.FieldSourceVersion)
+	}
+	if m.snapshot_date != nil {
+		fields = append(fields, flightcatalogsnapshot.FieldSnapshotDate)
+	}
+	if m.retrieved_at != nil {
+		fields = append(fields, flightcatalogsnapshot.FieldRetrievedAt)
+	}
+	if m.license != nil {
+		fields = append(fields, flightcatalogsnapshot.FieldLicense)
+	}
+	if m.license_note != nil {
+		fields = append(fields, flightcatalogsnapshot.FieldLicenseNote)
+	}
+	if m.input_sha256 != nil {
+		fields = append(fields, flightcatalogsnapshot.FieldInputSha256)
+	}
+	if m.airport_count != nil {
+		fields = append(fields, flightcatalogsnapshot.FieldAirportCount)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *FlightCatalogSnapshotMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case flightcatalogsnapshot.FieldArtifactID:
+		return m.ArtifactID()
+	case flightcatalogsnapshot.FieldCatalogSchemaVersion:
+		return m.CatalogSchemaVersion()
+	case flightcatalogsnapshot.FieldSourceName:
+		return m.SourceName()
+	case flightcatalogsnapshot.FieldSourceURL:
+		return m.SourceURL()
+	case flightcatalogsnapshot.FieldSourceVersion:
+		return m.SourceVersion()
+	case flightcatalogsnapshot.FieldSnapshotDate:
+		return m.SnapshotDate()
+	case flightcatalogsnapshot.FieldRetrievedAt:
+		return m.RetrievedAt()
+	case flightcatalogsnapshot.FieldLicense:
+		return m.License()
+	case flightcatalogsnapshot.FieldLicenseNote:
+		return m.LicenseNote()
+	case flightcatalogsnapshot.FieldInputSha256:
+		return m.InputSha256()
+	case flightcatalogsnapshot.FieldAirportCount:
+		return m.AirportCount()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *FlightCatalogSnapshotMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case flightcatalogsnapshot.FieldArtifactID:
+		return m.OldArtifactID(ctx)
+	case flightcatalogsnapshot.FieldCatalogSchemaVersion:
+		return m.OldCatalogSchemaVersion(ctx)
+	case flightcatalogsnapshot.FieldSourceName:
+		return m.OldSourceName(ctx)
+	case flightcatalogsnapshot.FieldSourceURL:
+		return m.OldSourceURL(ctx)
+	case flightcatalogsnapshot.FieldSourceVersion:
+		return m.OldSourceVersion(ctx)
+	case flightcatalogsnapshot.FieldSnapshotDate:
+		return m.OldSnapshotDate(ctx)
+	case flightcatalogsnapshot.FieldRetrievedAt:
+		return m.OldRetrievedAt(ctx)
+	case flightcatalogsnapshot.FieldLicense:
+		return m.OldLicense(ctx)
+	case flightcatalogsnapshot.FieldLicenseNote:
+		return m.OldLicenseNote(ctx)
+	case flightcatalogsnapshot.FieldInputSha256:
+		return m.OldInputSha256(ctx)
+	case flightcatalogsnapshot.FieldAirportCount:
+		return m.OldAirportCount(ctx)
+	}
+	return nil, fmt.Errorf("unknown FlightCatalogSnapshot field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *FlightCatalogSnapshotMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case flightcatalogsnapshot.FieldArtifactID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetArtifactID(v)
+		return nil
+	case flightcatalogsnapshot.FieldCatalogSchemaVersion:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCatalogSchemaVersion(v)
+		return nil
+	case flightcatalogsnapshot.FieldSourceName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSourceName(v)
+		return nil
+	case flightcatalogsnapshot.FieldSourceURL:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSourceURL(v)
+		return nil
+	case flightcatalogsnapshot.FieldSourceVersion:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSourceVersion(v)
+		return nil
+	case flightcatalogsnapshot.FieldSnapshotDate:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSnapshotDate(v)
+		return nil
+	case flightcatalogsnapshot.FieldRetrievedAt:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRetrievedAt(v)
+		return nil
+	case flightcatalogsnapshot.FieldLicense:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLicense(v)
+		return nil
+	case flightcatalogsnapshot.FieldLicenseNote:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLicenseNote(v)
+		return nil
+	case flightcatalogsnapshot.FieldInputSha256:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetInputSha256(v)
+		return nil
+	case flightcatalogsnapshot.FieldAirportCount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAirportCount(v)
+		return nil
+	}
+	return fmt.Errorf("unknown FlightCatalogSnapshot field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *FlightCatalogSnapshotMutation) AddedFields() []string {
+	var fields []string
+	if m.addcatalog_schema_version != nil {
+		fields = append(fields, flightcatalogsnapshot.FieldCatalogSchemaVersion)
+	}
+	if m.addairport_count != nil {
+		fields = append(fields, flightcatalogsnapshot.FieldAirportCount)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *FlightCatalogSnapshotMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case flightcatalogsnapshot.FieldCatalogSchemaVersion:
+		return m.AddedCatalogSchemaVersion()
+	case flightcatalogsnapshot.FieldAirportCount:
+		return m.AddedAirportCount()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *FlightCatalogSnapshotMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case flightcatalogsnapshot.FieldCatalogSchemaVersion:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCatalogSchemaVersion(v)
+		return nil
+	case flightcatalogsnapshot.FieldAirportCount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAirportCount(v)
+		return nil
+	}
+	return fmt.Errorf("unknown FlightCatalogSnapshot numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *FlightCatalogSnapshotMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(flightcatalogsnapshot.FieldSourceURL) {
+		fields = append(fields, flightcatalogsnapshot.FieldSourceURL)
+	}
+	if m.FieldCleared(flightcatalogsnapshot.FieldSourceVersion) {
+		fields = append(fields, flightcatalogsnapshot.FieldSourceVersion)
+	}
+	if m.FieldCleared(flightcatalogsnapshot.FieldSnapshotDate) {
+		fields = append(fields, flightcatalogsnapshot.FieldSnapshotDate)
+	}
+	if m.FieldCleared(flightcatalogsnapshot.FieldRetrievedAt) {
+		fields = append(fields, flightcatalogsnapshot.FieldRetrievedAt)
+	}
+	if m.FieldCleared(flightcatalogsnapshot.FieldLicenseNote) {
+		fields = append(fields, flightcatalogsnapshot.FieldLicenseNote)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *FlightCatalogSnapshotMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *FlightCatalogSnapshotMutation) ClearField(name string) error {
+	switch name {
+	case flightcatalogsnapshot.FieldSourceURL:
+		m.ClearSourceURL()
+		return nil
+	case flightcatalogsnapshot.FieldSourceVersion:
+		m.ClearSourceVersion()
+		return nil
+	case flightcatalogsnapshot.FieldSnapshotDate:
+		m.ClearSnapshotDate()
+		return nil
+	case flightcatalogsnapshot.FieldRetrievedAt:
+		m.ClearRetrievedAt()
+		return nil
+	case flightcatalogsnapshot.FieldLicenseNote:
+		m.ClearLicenseNote()
+		return nil
+	}
+	return fmt.Errorf("unknown FlightCatalogSnapshot nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *FlightCatalogSnapshotMutation) ResetField(name string) error {
+	switch name {
+	case flightcatalogsnapshot.FieldArtifactID:
+		m.ResetArtifactID()
+		return nil
+	case flightcatalogsnapshot.FieldCatalogSchemaVersion:
+		m.ResetCatalogSchemaVersion()
+		return nil
+	case flightcatalogsnapshot.FieldSourceName:
+		m.ResetSourceName()
+		return nil
+	case flightcatalogsnapshot.FieldSourceURL:
+		m.ResetSourceURL()
+		return nil
+	case flightcatalogsnapshot.FieldSourceVersion:
+		m.ResetSourceVersion()
+		return nil
+	case flightcatalogsnapshot.FieldSnapshotDate:
+		m.ResetSnapshotDate()
+		return nil
+	case flightcatalogsnapshot.FieldRetrievedAt:
+		m.ResetRetrievedAt()
+		return nil
+	case flightcatalogsnapshot.FieldLicense:
+		m.ResetLicense()
+		return nil
+	case flightcatalogsnapshot.FieldLicenseNote:
+		m.ResetLicenseNote()
+		return nil
+	case flightcatalogsnapshot.FieldInputSha256:
+		m.ResetInputSha256()
+		return nil
+	case flightcatalogsnapshot.FieldAirportCount:
+		m.ResetAirportCount()
+		return nil
+	}
+	return fmt.Errorf("unknown FlightCatalogSnapshot field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *FlightCatalogSnapshotMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.artifact != nil {
+		edges = append(edges, flightcatalogsnapshot.EdgeArtifact)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *FlightCatalogSnapshotMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case flightcatalogsnapshot.EdgeArtifact:
+		if id := m.artifact; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *FlightCatalogSnapshotMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *FlightCatalogSnapshotMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *FlightCatalogSnapshotMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedartifact {
+		edges = append(edges, flightcatalogsnapshot.EdgeArtifact)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *FlightCatalogSnapshotMutation) EdgeCleared(name string) bool {
+	switch name {
+	case flightcatalogsnapshot.EdgeArtifact:
+		return m.clearedartifact
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *FlightCatalogSnapshotMutation) ClearEdge(name string) error {
+	switch name {
+	case flightcatalogsnapshot.EdgeArtifact:
+		m.ClearArtifact()
+		return nil
+	}
+	return fmt.Errorf("unknown FlightCatalogSnapshot unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *FlightCatalogSnapshotMutation) ResetEdge(name string) error {
+	switch name {
+	case flightcatalogsnapshot.EdgeArtifact:
+		m.ResetArtifact()
+		return nil
+	}
+	return fmt.Errorf("unknown FlightCatalogSnapshot edge %s", name)
+}
+
+// SystemArtifactMutation represents an operation that mutates the SystemArtifact nodes in the graph.
+type SystemArtifactMutation struct {
+	config
+	op                    Op
+	typ                   string
+	id                    *string
+	version_id            *string
+	artifact_type         *string
+	sequence              *int64
+	addsequence           *int64
+	object_key            *string
+	size_bytes            *int64
+	addsize_bytes         *int64
+	sha256                *string
+	state                 *systemartifact.State
+	publisher             *string
+	published_at          *time.Time
+	retain_until          *time.Time
+	clearedFields         map[string]struct{}
+	flight_catalog        *string
+	clearedflight_catalog bool
+	done                  bool
+	oldValue              func(context.Context) (*SystemArtifact, error)
+	predicates            []predicate.SystemArtifact
+}
+
+var _ ent.Mutation = (*SystemArtifactMutation)(nil)
+
+// systemartifactOption allows management of the mutation configuration using functional options.
+type systemartifactOption func(*SystemArtifactMutation)
+
+// newSystemArtifactMutation creates new mutation for the SystemArtifact entity.
+func newSystemArtifactMutation(c config, op Op, opts ...systemartifactOption) *SystemArtifactMutation {
+	m := &SystemArtifactMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeSystemArtifact,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withSystemArtifactID sets the ID field of the mutation.
+func withSystemArtifactID(id string) systemartifactOption {
+	return func(m *SystemArtifactMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *SystemArtifact
+		)
+		m.oldValue = func(ctx context.Context) (*SystemArtifact, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().SystemArtifact.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withSystemArtifact sets the old SystemArtifact of the mutation.
+func withSystemArtifact(node *SystemArtifact) systemartifactOption {
+	return func(m *SystemArtifactMutation) {
+		m.oldValue = func(context.Context) (*SystemArtifact, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m SystemArtifactMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m SystemArtifactMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of SystemArtifact entities.
+func (m *SystemArtifactMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *SystemArtifactMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *SystemArtifactMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().SystemArtifact.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetVersionID sets the "version_id" field.
+func (m *SystemArtifactMutation) SetVersionID(s string) {
+	m.version_id = &s
+}
+
+// VersionID returns the value of the "version_id" field in the mutation.
+func (m *SystemArtifactMutation) VersionID() (r string, exists bool) {
+	v := m.version_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVersionID returns the old "version_id" field's value of the SystemArtifact entity.
+// If the SystemArtifact object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SystemArtifactMutation) OldVersionID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVersionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVersionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVersionID: %w", err)
+	}
+	return oldValue.VersionID, nil
+}
+
+// ResetVersionID resets all changes to the "version_id" field.
+func (m *SystemArtifactMutation) ResetVersionID() {
+	m.version_id = nil
+}
+
+// SetArtifactType sets the "artifact_type" field.
+func (m *SystemArtifactMutation) SetArtifactType(s string) {
+	m.artifact_type = &s
+}
+
+// ArtifactType returns the value of the "artifact_type" field in the mutation.
+func (m *SystemArtifactMutation) ArtifactType() (r string, exists bool) {
+	v := m.artifact_type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldArtifactType returns the old "artifact_type" field's value of the SystemArtifact entity.
+// If the SystemArtifact object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SystemArtifactMutation) OldArtifactType(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldArtifactType is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldArtifactType requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldArtifactType: %w", err)
+	}
+	return oldValue.ArtifactType, nil
+}
+
+// ResetArtifactType resets all changes to the "artifact_type" field.
+func (m *SystemArtifactMutation) ResetArtifactType() {
+	m.artifact_type = nil
+}
+
+// SetSequence sets the "sequence" field.
+func (m *SystemArtifactMutation) SetSequence(i int64) {
+	m.sequence = &i
+	m.addsequence = nil
+}
+
+// Sequence returns the value of the "sequence" field in the mutation.
+func (m *SystemArtifactMutation) Sequence() (r int64, exists bool) {
+	v := m.sequence
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSequence returns the old "sequence" field's value of the SystemArtifact entity.
+// If the SystemArtifact object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SystemArtifactMutation) OldSequence(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSequence is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSequence requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSequence: %w", err)
+	}
+	return oldValue.Sequence, nil
+}
+
+// AddSequence adds i to the "sequence" field.
+func (m *SystemArtifactMutation) AddSequence(i int64) {
+	if m.addsequence != nil {
+		*m.addsequence += i
+	} else {
+		m.addsequence = &i
+	}
+}
+
+// AddedSequence returns the value that was added to the "sequence" field in this mutation.
+func (m *SystemArtifactMutation) AddedSequence() (r int64, exists bool) {
+	v := m.addsequence
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSequence resets all changes to the "sequence" field.
+func (m *SystemArtifactMutation) ResetSequence() {
+	m.sequence = nil
+	m.addsequence = nil
+}
+
+// SetObjectKey sets the "object_key" field.
+func (m *SystemArtifactMutation) SetObjectKey(s string) {
+	m.object_key = &s
+}
+
+// ObjectKey returns the value of the "object_key" field in the mutation.
+func (m *SystemArtifactMutation) ObjectKey() (r string, exists bool) {
+	v := m.object_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldObjectKey returns the old "object_key" field's value of the SystemArtifact entity.
+// If the SystemArtifact object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SystemArtifactMutation) OldObjectKey(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldObjectKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldObjectKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldObjectKey: %w", err)
+	}
+	return oldValue.ObjectKey, nil
+}
+
+// ResetObjectKey resets all changes to the "object_key" field.
+func (m *SystemArtifactMutation) ResetObjectKey() {
+	m.object_key = nil
+}
+
+// SetSizeBytes sets the "size_bytes" field.
+func (m *SystemArtifactMutation) SetSizeBytes(i int64) {
+	m.size_bytes = &i
+	m.addsize_bytes = nil
+}
+
+// SizeBytes returns the value of the "size_bytes" field in the mutation.
+func (m *SystemArtifactMutation) SizeBytes() (r int64, exists bool) {
+	v := m.size_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSizeBytes returns the old "size_bytes" field's value of the SystemArtifact entity.
+// If the SystemArtifact object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SystemArtifactMutation) OldSizeBytes(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSizeBytes is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSizeBytes requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSizeBytes: %w", err)
+	}
+	return oldValue.SizeBytes, nil
+}
+
+// AddSizeBytes adds i to the "size_bytes" field.
+func (m *SystemArtifactMutation) AddSizeBytes(i int64) {
+	if m.addsize_bytes != nil {
+		*m.addsize_bytes += i
+	} else {
+		m.addsize_bytes = &i
+	}
+}
+
+// AddedSizeBytes returns the value that was added to the "size_bytes" field in this mutation.
+func (m *SystemArtifactMutation) AddedSizeBytes() (r int64, exists bool) {
+	v := m.addsize_bytes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetSizeBytes resets all changes to the "size_bytes" field.
+func (m *SystemArtifactMutation) ResetSizeBytes() {
+	m.size_bytes = nil
+	m.addsize_bytes = nil
+}
+
+// SetSha256 sets the "sha256" field.
+func (m *SystemArtifactMutation) SetSha256(s string) {
+	m.sha256 = &s
+}
+
+// Sha256 returns the value of the "sha256" field in the mutation.
+func (m *SystemArtifactMutation) Sha256() (r string, exists bool) {
+	v := m.sha256
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSha256 returns the old "sha256" field's value of the SystemArtifact entity.
+// If the SystemArtifact object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SystemArtifactMutation) OldSha256(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSha256 is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSha256 requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSha256: %w", err)
+	}
+	return oldValue.Sha256, nil
+}
+
+// ResetSha256 resets all changes to the "sha256" field.
+func (m *SystemArtifactMutation) ResetSha256() {
+	m.sha256 = nil
+}
+
+// SetState sets the "state" field.
+func (m *SystemArtifactMutation) SetState(s systemartifact.State) {
+	m.state = &s
+}
+
+// State returns the value of the "state" field in the mutation.
+func (m *SystemArtifactMutation) State() (r systemartifact.State, exists bool) {
+	v := m.state
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldState returns the old "state" field's value of the SystemArtifact entity.
+// If the SystemArtifact object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SystemArtifactMutation) OldState(ctx context.Context) (v systemartifact.State, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldState is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldState requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldState: %w", err)
+	}
+	return oldValue.State, nil
+}
+
+// ResetState resets all changes to the "state" field.
+func (m *SystemArtifactMutation) ResetState() {
+	m.state = nil
+}
+
+// SetPublisher sets the "publisher" field.
+func (m *SystemArtifactMutation) SetPublisher(s string) {
+	m.publisher = &s
+}
+
+// Publisher returns the value of the "publisher" field in the mutation.
+func (m *SystemArtifactMutation) Publisher() (r string, exists bool) {
+	v := m.publisher
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPublisher returns the old "publisher" field's value of the SystemArtifact entity.
+// If the SystemArtifact object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SystemArtifactMutation) OldPublisher(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPublisher is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPublisher requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPublisher: %w", err)
+	}
+	return oldValue.Publisher, nil
+}
+
+// ResetPublisher resets all changes to the "publisher" field.
+func (m *SystemArtifactMutation) ResetPublisher() {
+	m.publisher = nil
+}
+
+// SetPublishedAt sets the "published_at" field.
+func (m *SystemArtifactMutation) SetPublishedAt(t time.Time) {
+	m.published_at = &t
+}
+
+// PublishedAt returns the value of the "published_at" field in the mutation.
+func (m *SystemArtifactMutation) PublishedAt() (r time.Time, exists bool) {
+	v := m.published_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPublishedAt returns the old "published_at" field's value of the SystemArtifact entity.
+// If the SystemArtifact object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SystemArtifactMutation) OldPublishedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPublishedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPublishedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPublishedAt: %w", err)
+	}
+	return oldValue.PublishedAt, nil
+}
+
+// ResetPublishedAt resets all changes to the "published_at" field.
+func (m *SystemArtifactMutation) ResetPublishedAt() {
+	m.published_at = nil
+}
+
+// SetRetainUntil sets the "retain_until" field.
+func (m *SystemArtifactMutation) SetRetainUntil(t time.Time) {
+	m.retain_until = &t
+}
+
+// RetainUntil returns the value of the "retain_until" field in the mutation.
+func (m *SystemArtifactMutation) RetainUntil() (r time.Time, exists bool) {
+	v := m.retain_until
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRetainUntil returns the old "retain_until" field's value of the SystemArtifact entity.
+// If the SystemArtifact object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SystemArtifactMutation) OldRetainUntil(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRetainUntil is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRetainUntil requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRetainUntil: %w", err)
+	}
+	return oldValue.RetainUntil, nil
+}
+
+// ResetRetainUntil resets all changes to the "retain_until" field.
+func (m *SystemArtifactMutation) ResetRetainUntil() {
+	m.retain_until = nil
+}
+
+// SetFlightCatalogID sets the "flight_catalog" edge to the FlightCatalogSnapshot entity by id.
+func (m *SystemArtifactMutation) SetFlightCatalogID(id string) {
+	m.flight_catalog = &id
+}
+
+// ClearFlightCatalog clears the "flight_catalog" edge to the FlightCatalogSnapshot entity.
+func (m *SystemArtifactMutation) ClearFlightCatalog() {
+	m.clearedflight_catalog = true
+}
+
+// FlightCatalogCleared reports if the "flight_catalog" edge to the FlightCatalogSnapshot entity was cleared.
+func (m *SystemArtifactMutation) FlightCatalogCleared() bool {
+	return m.clearedflight_catalog
+}
+
+// FlightCatalogID returns the "flight_catalog" edge ID in the mutation.
+func (m *SystemArtifactMutation) FlightCatalogID() (id string, exists bool) {
+	if m.flight_catalog != nil {
+		return *m.flight_catalog, true
+	}
+	return
+}
+
+// FlightCatalogIDs returns the "flight_catalog" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// FlightCatalogID instead. It exists only for internal usage by the builders.
+func (m *SystemArtifactMutation) FlightCatalogIDs() (ids []string) {
+	if id := m.flight_catalog; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetFlightCatalog resets all changes to the "flight_catalog" edge.
+func (m *SystemArtifactMutation) ResetFlightCatalog() {
+	m.flight_catalog = nil
+	m.clearedflight_catalog = false
+}
+
+// Where appends a list predicates to the SystemArtifactMutation builder.
+func (m *SystemArtifactMutation) Where(ps ...predicate.SystemArtifact) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the SystemArtifactMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *SystemArtifactMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.SystemArtifact, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *SystemArtifactMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *SystemArtifactMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (SystemArtifact).
+func (m *SystemArtifactMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *SystemArtifactMutation) Fields() []string {
+	fields := make([]string, 0, 10)
+	if m.version_id != nil {
+		fields = append(fields, systemartifact.FieldVersionID)
+	}
+	if m.artifact_type != nil {
+		fields = append(fields, systemartifact.FieldArtifactType)
+	}
+	if m.sequence != nil {
+		fields = append(fields, systemartifact.FieldSequence)
+	}
+	if m.object_key != nil {
+		fields = append(fields, systemartifact.FieldObjectKey)
+	}
+	if m.size_bytes != nil {
+		fields = append(fields, systemartifact.FieldSizeBytes)
+	}
+	if m.sha256 != nil {
+		fields = append(fields, systemartifact.FieldSha256)
+	}
+	if m.state != nil {
+		fields = append(fields, systemartifact.FieldState)
+	}
+	if m.publisher != nil {
+		fields = append(fields, systemartifact.FieldPublisher)
+	}
+	if m.published_at != nil {
+		fields = append(fields, systemartifact.FieldPublishedAt)
+	}
+	if m.retain_until != nil {
+		fields = append(fields, systemartifact.FieldRetainUntil)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *SystemArtifactMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case systemartifact.FieldVersionID:
+		return m.VersionID()
+	case systemartifact.FieldArtifactType:
+		return m.ArtifactType()
+	case systemartifact.FieldSequence:
+		return m.Sequence()
+	case systemartifact.FieldObjectKey:
+		return m.ObjectKey()
+	case systemartifact.FieldSizeBytes:
+		return m.SizeBytes()
+	case systemartifact.FieldSha256:
+		return m.Sha256()
+	case systemartifact.FieldState:
+		return m.State()
+	case systemartifact.FieldPublisher:
+		return m.Publisher()
+	case systemartifact.FieldPublishedAt:
+		return m.PublishedAt()
+	case systemartifact.FieldRetainUntil:
+		return m.RetainUntil()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *SystemArtifactMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case systemartifact.FieldVersionID:
+		return m.OldVersionID(ctx)
+	case systemartifact.FieldArtifactType:
+		return m.OldArtifactType(ctx)
+	case systemartifact.FieldSequence:
+		return m.OldSequence(ctx)
+	case systemartifact.FieldObjectKey:
+		return m.OldObjectKey(ctx)
+	case systemartifact.FieldSizeBytes:
+		return m.OldSizeBytes(ctx)
+	case systemartifact.FieldSha256:
+		return m.OldSha256(ctx)
+	case systemartifact.FieldState:
+		return m.OldState(ctx)
+	case systemartifact.FieldPublisher:
+		return m.OldPublisher(ctx)
+	case systemartifact.FieldPublishedAt:
+		return m.OldPublishedAt(ctx)
+	case systemartifact.FieldRetainUntil:
+		return m.OldRetainUntil(ctx)
+	}
+	return nil, fmt.Errorf("unknown SystemArtifact field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SystemArtifactMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case systemartifact.FieldVersionID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVersionID(v)
+		return nil
+	case systemartifact.FieldArtifactType:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetArtifactType(v)
+		return nil
+	case systemartifact.FieldSequence:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSequence(v)
+		return nil
+	case systemartifact.FieldObjectKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetObjectKey(v)
+		return nil
+	case systemartifact.FieldSizeBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSizeBytes(v)
+		return nil
+	case systemartifact.FieldSha256:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSha256(v)
+		return nil
+	case systemartifact.FieldState:
+		v, ok := value.(systemartifact.State)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetState(v)
+		return nil
+	case systemartifact.FieldPublisher:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPublisher(v)
+		return nil
+	case systemartifact.FieldPublishedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPublishedAt(v)
+		return nil
+	case systemartifact.FieldRetainUntil:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRetainUntil(v)
+		return nil
+	}
+	return fmt.Errorf("unknown SystemArtifact field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *SystemArtifactMutation) AddedFields() []string {
+	var fields []string
+	if m.addsequence != nil {
+		fields = append(fields, systemartifact.FieldSequence)
+	}
+	if m.addsize_bytes != nil {
+		fields = append(fields, systemartifact.FieldSizeBytes)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *SystemArtifactMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case systemartifact.FieldSequence:
+		return m.AddedSequence()
+	case systemartifact.FieldSizeBytes:
+		return m.AddedSizeBytes()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SystemArtifactMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case systemartifact.FieldSequence:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSequence(v)
+		return nil
+	case systemartifact.FieldSizeBytes:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSizeBytes(v)
+		return nil
+	}
+	return fmt.Errorf("unknown SystemArtifact numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *SystemArtifactMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *SystemArtifactMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *SystemArtifactMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown SystemArtifact nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *SystemArtifactMutation) ResetField(name string) error {
+	switch name {
+	case systemartifact.FieldVersionID:
+		m.ResetVersionID()
+		return nil
+	case systemartifact.FieldArtifactType:
+		m.ResetArtifactType()
+		return nil
+	case systemartifact.FieldSequence:
+		m.ResetSequence()
+		return nil
+	case systemartifact.FieldObjectKey:
+		m.ResetObjectKey()
+		return nil
+	case systemartifact.FieldSizeBytes:
+		m.ResetSizeBytes()
+		return nil
+	case systemartifact.FieldSha256:
+		m.ResetSha256()
+		return nil
+	case systemartifact.FieldState:
+		m.ResetState()
+		return nil
+	case systemartifact.FieldPublisher:
+		m.ResetPublisher()
+		return nil
+	case systemartifact.FieldPublishedAt:
+		m.ResetPublishedAt()
+		return nil
+	case systemartifact.FieldRetainUntil:
+		m.ResetRetainUntil()
+		return nil
+	}
+	return fmt.Errorf("unknown SystemArtifact field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *SystemArtifactMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.flight_catalog != nil {
+		edges = append(edges, systemartifact.EdgeFlightCatalog)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *SystemArtifactMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case systemartifact.EdgeFlightCatalog:
+		if id := m.flight_catalog; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *SystemArtifactMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *SystemArtifactMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *SystemArtifactMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.clearedflight_catalog {
+		edges = append(edges, systemartifact.EdgeFlightCatalog)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *SystemArtifactMutation) EdgeCleared(name string) bool {
+	switch name {
+	case systemartifact.EdgeFlightCatalog:
+		return m.clearedflight_catalog
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *SystemArtifactMutation) ClearEdge(name string) error {
+	switch name {
+	case systemartifact.EdgeFlightCatalog:
+		m.ClearFlightCatalog()
+		return nil
+	}
+	return fmt.Errorf("unknown SystemArtifact unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *SystemArtifactMutation) ResetEdge(name string) error {
+	switch name {
+	case systemartifact.EdgeFlightCatalog:
+		m.ResetFlightCatalog()
+		return nil
+	}
+	return fmt.Errorf("unknown SystemArtifact edge %s", name)
+}
+
+// SystemArtifactEventMutation represents an operation that mutates the SystemArtifactEvent nodes in the graph.
+type SystemArtifactEventMutation struct {
+	config
+	op              Op
+	typ             string
+	id              *string
+	artifact_type   *string
+	action          *string
+	version_id      *string
+	from_version_id *string
+	sha256          *string
+	actor           *string
+	created_at      *time.Time
+	clearedFields   map[string]struct{}
+	done            bool
+	oldValue        func(context.Context) (*SystemArtifactEvent, error)
+	predicates      []predicate.SystemArtifactEvent
+}
+
+var _ ent.Mutation = (*SystemArtifactEventMutation)(nil)
+
+// systemartifacteventOption allows management of the mutation configuration using functional options.
+type systemartifacteventOption func(*SystemArtifactEventMutation)
+
+// newSystemArtifactEventMutation creates new mutation for the SystemArtifactEvent entity.
+func newSystemArtifactEventMutation(c config, op Op, opts ...systemartifacteventOption) *SystemArtifactEventMutation {
+	m := &SystemArtifactEventMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeSystemArtifactEvent,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withSystemArtifactEventID sets the ID field of the mutation.
+func withSystemArtifactEventID(id string) systemartifacteventOption {
+	return func(m *SystemArtifactEventMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *SystemArtifactEvent
+		)
+		m.oldValue = func(ctx context.Context) (*SystemArtifactEvent, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().SystemArtifactEvent.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withSystemArtifactEvent sets the old SystemArtifactEvent of the mutation.
+func withSystemArtifactEvent(node *SystemArtifactEvent) systemartifacteventOption {
+	return func(m *SystemArtifactEventMutation) {
+		m.oldValue = func(context.Context) (*SystemArtifactEvent, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m SystemArtifactEventMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m SystemArtifactEventMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of SystemArtifactEvent entities.
+func (m *SystemArtifactEventMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *SystemArtifactEventMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *SystemArtifactEventMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().SystemArtifactEvent.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetArtifactType sets the "artifact_type" field.
+func (m *SystemArtifactEventMutation) SetArtifactType(s string) {
+	m.artifact_type = &s
+}
+
+// ArtifactType returns the value of the "artifact_type" field in the mutation.
+func (m *SystemArtifactEventMutation) ArtifactType() (r string, exists bool) {
+	v := m.artifact_type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldArtifactType returns the old "artifact_type" field's value of the SystemArtifactEvent entity.
+// If the SystemArtifactEvent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SystemArtifactEventMutation) OldArtifactType(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldArtifactType is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldArtifactType requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldArtifactType: %w", err)
+	}
+	return oldValue.ArtifactType, nil
+}
+
+// ResetArtifactType resets all changes to the "artifact_type" field.
+func (m *SystemArtifactEventMutation) ResetArtifactType() {
+	m.artifact_type = nil
+}
+
+// SetAction sets the "action" field.
+func (m *SystemArtifactEventMutation) SetAction(s string) {
+	m.action = &s
+}
+
+// Action returns the value of the "action" field in the mutation.
+func (m *SystemArtifactEventMutation) Action() (r string, exists bool) {
+	v := m.action
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAction returns the old "action" field's value of the SystemArtifactEvent entity.
+// If the SystemArtifactEvent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SystemArtifactEventMutation) OldAction(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAction is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAction requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAction: %w", err)
+	}
+	return oldValue.Action, nil
+}
+
+// ResetAction resets all changes to the "action" field.
+func (m *SystemArtifactEventMutation) ResetAction() {
+	m.action = nil
+}
+
+// SetVersionID sets the "version_id" field.
+func (m *SystemArtifactEventMutation) SetVersionID(s string) {
+	m.version_id = &s
+}
+
+// VersionID returns the value of the "version_id" field in the mutation.
+func (m *SystemArtifactEventMutation) VersionID() (r string, exists bool) {
+	v := m.version_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVersionID returns the old "version_id" field's value of the SystemArtifactEvent entity.
+// If the SystemArtifactEvent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SystemArtifactEventMutation) OldVersionID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVersionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVersionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVersionID: %w", err)
+	}
+	return oldValue.VersionID, nil
+}
+
+// ResetVersionID resets all changes to the "version_id" field.
+func (m *SystemArtifactEventMutation) ResetVersionID() {
+	m.version_id = nil
+}
+
+// SetFromVersionID sets the "from_version_id" field.
+func (m *SystemArtifactEventMutation) SetFromVersionID(s string) {
+	m.from_version_id = &s
+}
+
+// FromVersionID returns the value of the "from_version_id" field in the mutation.
+func (m *SystemArtifactEventMutation) FromVersionID() (r string, exists bool) {
+	v := m.from_version_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFromVersionID returns the old "from_version_id" field's value of the SystemArtifactEvent entity.
+// If the SystemArtifactEvent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SystemArtifactEventMutation) OldFromVersionID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFromVersionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFromVersionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFromVersionID: %w", err)
+	}
+	return oldValue.FromVersionID, nil
+}
+
+// ResetFromVersionID resets all changes to the "from_version_id" field.
+func (m *SystemArtifactEventMutation) ResetFromVersionID() {
+	m.from_version_id = nil
+}
+
+// SetSha256 sets the "sha256" field.
+func (m *SystemArtifactEventMutation) SetSha256(s string) {
+	m.sha256 = &s
+}
+
+// Sha256 returns the value of the "sha256" field in the mutation.
+func (m *SystemArtifactEventMutation) Sha256() (r string, exists bool) {
+	v := m.sha256
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSha256 returns the old "sha256" field's value of the SystemArtifactEvent entity.
+// If the SystemArtifactEvent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SystemArtifactEventMutation) OldSha256(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSha256 is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSha256 requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSha256: %w", err)
+	}
+	return oldValue.Sha256, nil
+}
+
+// ResetSha256 resets all changes to the "sha256" field.
+func (m *SystemArtifactEventMutation) ResetSha256() {
+	m.sha256 = nil
+}
+
+// SetActor sets the "actor" field.
+func (m *SystemArtifactEventMutation) SetActor(s string) {
+	m.actor = &s
+}
+
+// Actor returns the value of the "actor" field in the mutation.
+func (m *SystemArtifactEventMutation) Actor() (r string, exists bool) {
+	v := m.actor
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldActor returns the old "actor" field's value of the SystemArtifactEvent entity.
+// If the SystemArtifactEvent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SystemArtifactEventMutation) OldActor(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldActor is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldActor requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldActor: %w", err)
+	}
+	return oldValue.Actor, nil
+}
+
+// ResetActor resets all changes to the "actor" field.
+func (m *SystemArtifactEventMutation) ResetActor() {
+	m.actor = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *SystemArtifactEventMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *SystemArtifactEventMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the SystemArtifactEvent entity.
+// If the SystemArtifactEvent object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SystemArtifactEventMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *SystemArtifactEventMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// Where appends a list predicates to the SystemArtifactEventMutation builder.
+func (m *SystemArtifactEventMutation) Where(ps ...predicate.SystemArtifactEvent) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the SystemArtifactEventMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *SystemArtifactEventMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.SystemArtifactEvent, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *SystemArtifactEventMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *SystemArtifactEventMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (SystemArtifactEvent).
+func (m *SystemArtifactEventMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *SystemArtifactEventMutation) Fields() []string {
+	fields := make([]string, 0, 7)
+	if m.artifact_type != nil {
+		fields = append(fields, systemartifactevent.FieldArtifactType)
+	}
+	if m.action != nil {
+		fields = append(fields, systemartifactevent.FieldAction)
+	}
+	if m.version_id != nil {
+		fields = append(fields, systemartifactevent.FieldVersionID)
+	}
+	if m.from_version_id != nil {
+		fields = append(fields, systemartifactevent.FieldFromVersionID)
+	}
+	if m.sha256 != nil {
+		fields = append(fields, systemartifactevent.FieldSha256)
+	}
+	if m.actor != nil {
+		fields = append(fields, systemartifactevent.FieldActor)
+	}
+	if m.created_at != nil {
+		fields = append(fields, systemartifactevent.FieldCreatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *SystemArtifactEventMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case systemartifactevent.FieldArtifactType:
+		return m.ArtifactType()
+	case systemartifactevent.FieldAction:
+		return m.Action()
+	case systemartifactevent.FieldVersionID:
+		return m.VersionID()
+	case systemartifactevent.FieldFromVersionID:
+		return m.FromVersionID()
+	case systemartifactevent.FieldSha256:
+		return m.Sha256()
+	case systemartifactevent.FieldActor:
+		return m.Actor()
+	case systemartifactevent.FieldCreatedAt:
+		return m.CreatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *SystemArtifactEventMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case systemartifactevent.FieldArtifactType:
+		return m.OldArtifactType(ctx)
+	case systemartifactevent.FieldAction:
+		return m.OldAction(ctx)
+	case systemartifactevent.FieldVersionID:
+		return m.OldVersionID(ctx)
+	case systemartifactevent.FieldFromVersionID:
+		return m.OldFromVersionID(ctx)
+	case systemartifactevent.FieldSha256:
+		return m.OldSha256(ctx)
+	case systemartifactevent.FieldActor:
+		return m.OldActor(ctx)
+	case systemartifactevent.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown SystemArtifactEvent field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SystemArtifactEventMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case systemartifactevent.FieldArtifactType:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetArtifactType(v)
+		return nil
+	case systemartifactevent.FieldAction:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAction(v)
+		return nil
+	case systemartifactevent.FieldVersionID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVersionID(v)
+		return nil
+	case systemartifactevent.FieldFromVersionID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFromVersionID(v)
+		return nil
+	case systemartifactevent.FieldSha256:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSha256(v)
+		return nil
+	case systemartifactevent.FieldActor:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetActor(v)
+		return nil
+	case systemartifactevent.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown SystemArtifactEvent field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *SystemArtifactEventMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *SystemArtifactEventMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SystemArtifactEventMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown SystemArtifactEvent numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *SystemArtifactEventMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *SystemArtifactEventMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *SystemArtifactEventMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown SystemArtifactEvent nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *SystemArtifactEventMutation) ResetField(name string) error {
+	switch name {
+	case systemartifactevent.FieldArtifactType:
+		m.ResetArtifactType()
+		return nil
+	case systemartifactevent.FieldAction:
+		m.ResetAction()
+		return nil
+	case systemartifactevent.FieldVersionID:
+		m.ResetVersionID()
+		return nil
+	case systemartifactevent.FieldFromVersionID:
+		m.ResetFromVersionID()
+		return nil
+	case systemartifactevent.FieldSha256:
+		m.ResetSha256()
+		return nil
+	case systemartifactevent.FieldActor:
+		m.ResetActor()
+		return nil
+	case systemartifactevent.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown SystemArtifactEvent field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *SystemArtifactEventMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *SystemArtifactEventMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *SystemArtifactEventMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *SystemArtifactEventMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *SystemArtifactEventMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *SystemArtifactEventMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *SystemArtifactEventMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown SystemArtifactEvent unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *SystemArtifactEventMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown SystemArtifactEvent edge %s", name)
+}
+
+// SystemArtifactPointerMutation represents an operation that mutates the SystemArtifactPointer nodes in the graph.
+type SystemArtifactPointerMutation struct {
+	config
+	op                  Op
+	typ                 string
+	id                  *string
+	artifact_type       *string
+	last_sequence       *int64
+	addlast_sequence    *int64
+	active_version_id   *string
+	previous_version_id *string
+	updated_by          *string
+	updated_at          *time.Time
+	clearedFields       map[string]struct{}
+	done                bool
+	oldValue            func(context.Context) (*SystemArtifactPointer, error)
+	predicates          []predicate.SystemArtifactPointer
+}
+
+var _ ent.Mutation = (*SystemArtifactPointerMutation)(nil)
+
+// systemartifactpointerOption allows management of the mutation configuration using functional options.
+type systemartifactpointerOption func(*SystemArtifactPointerMutation)
+
+// newSystemArtifactPointerMutation creates new mutation for the SystemArtifactPointer entity.
+func newSystemArtifactPointerMutation(c config, op Op, opts ...systemartifactpointerOption) *SystemArtifactPointerMutation {
+	m := &SystemArtifactPointerMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeSystemArtifactPointer,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withSystemArtifactPointerID sets the ID field of the mutation.
+func withSystemArtifactPointerID(id string) systemartifactpointerOption {
+	return func(m *SystemArtifactPointerMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *SystemArtifactPointer
+		)
+		m.oldValue = func(ctx context.Context) (*SystemArtifactPointer, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().SystemArtifactPointer.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withSystemArtifactPointer sets the old SystemArtifactPointer of the mutation.
+func withSystemArtifactPointer(node *SystemArtifactPointer) systemartifactpointerOption {
+	return func(m *SystemArtifactPointerMutation) {
+		m.oldValue = func(context.Context) (*SystemArtifactPointer, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m SystemArtifactPointerMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m SystemArtifactPointerMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of SystemArtifactPointer entities.
+func (m *SystemArtifactPointerMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *SystemArtifactPointerMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *SystemArtifactPointerMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().SystemArtifactPointer.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetArtifactType sets the "artifact_type" field.
+func (m *SystemArtifactPointerMutation) SetArtifactType(s string) {
+	m.artifact_type = &s
+}
+
+// ArtifactType returns the value of the "artifact_type" field in the mutation.
+func (m *SystemArtifactPointerMutation) ArtifactType() (r string, exists bool) {
+	v := m.artifact_type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldArtifactType returns the old "artifact_type" field's value of the SystemArtifactPointer entity.
+// If the SystemArtifactPointer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SystemArtifactPointerMutation) OldArtifactType(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldArtifactType is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldArtifactType requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldArtifactType: %w", err)
+	}
+	return oldValue.ArtifactType, nil
+}
+
+// ResetArtifactType resets all changes to the "artifact_type" field.
+func (m *SystemArtifactPointerMutation) ResetArtifactType() {
+	m.artifact_type = nil
+}
+
+// SetLastSequence sets the "last_sequence" field.
+func (m *SystemArtifactPointerMutation) SetLastSequence(i int64) {
+	m.last_sequence = &i
+	m.addlast_sequence = nil
+}
+
+// LastSequence returns the value of the "last_sequence" field in the mutation.
+func (m *SystemArtifactPointerMutation) LastSequence() (r int64, exists bool) {
+	v := m.last_sequence
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastSequence returns the old "last_sequence" field's value of the SystemArtifactPointer entity.
+// If the SystemArtifactPointer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SystemArtifactPointerMutation) OldLastSequence(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastSequence is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastSequence requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastSequence: %w", err)
+	}
+	return oldValue.LastSequence, nil
+}
+
+// AddLastSequence adds i to the "last_sequence" field.
+func (m *SystemArtifactPointerMutation) AddLastSequence(i int64) {
+	if m.addlast_sequence != nil {
+		*m.addlast_sequence += i
+	} else {
+		m.addlast_sequence = &i
+	}
+}
+
+// AddedLastSequence returns the value that was added to the "last_sequence" field in this mutation.
+func (m *SystemArtifactPointerMutation) AddedLastSequence() (r int64, exists bool) {
+	v := m.addlast_sequence
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetLastSequence resets all changes to the "last_sequence" field.
+func (m *SystemArtifactPointerMutation) ResetLastSequence() {
+	m.last_sequence = nil
+	m.addlast_sequence = nil
+}
+
+// SetActiveVersionID sets the "active_version_id" field.
+func (m *SystemArtifactPointerMutation) SetActiveVersionID(s string) {
+	m.active_version_id = &s
+}
+
+// ActiveVersionID returns the value of the "active_version_id" field in the mutation.
+func (m *SystemArtifactPointerMutation) ActiveVersionID() (r string, exists bool) {
+	v := m.active_version_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldActiveVersionID returns the old "active_version_id" field's value of the SystemArtifactPointer entity.
+// If the SystemArtifactPointer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SystemArtifactPointerMutation) OldActiveVersionID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldActiveVersionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldActiveVersionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldActiveVersionID: %w", err)
+	}
+	return oldValue.ActiveVersionID, nil
+}
+
+// ResetActiveVersionID resets all changes to the "active_version_id" field.
+func (m *SystemArtifactPointerMutation) ResetActiveVersionID() {
+	m.active_version_id = nil
+}
+
+// SetPreviousVersionID sets the "previous_version_id" field.
+func (m *SystemArtifactPointerMutation) SetPreviousVersionID(s string) {
+	m.previous_version_id = &s
+}
+
+// PreviousVersionID returns the value of the "previous_version_id" field in the mutation.
+func (m *SystemArtifactPointerMutation) PreviousVersionID() (r string, exists bool) {
+	v := m.previous_version_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPreviousVersionID returns the old "previous_version_id" field's value of the SystemArtifactPointer entity.
+// If the SystemArtifactPointer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SystemArtifactPointerMutation) OldPreviousVersionID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPreviousVersionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPreviousVersionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPreviousVersionID: %w", err)
+	}
+	return oldValue.PreviousVersionID, nil
+}
+
+// ResetPreviousVersionID resets all changes to the "previous_version_id" field.
+func (m *SystemArtifactPointerMutation) ResetPreviousVersionID() {
+	m.previous_version_id = nil
+}
+
+// SetUpdatedBy sets the "updated_by" field.
+func (m *SystemArtifactPointerMutation) SetUpdatedBy(s string) {
+	m.updated_by = &s
+}
+
+// UpdatedBy returns the value of the "updated_by" field in the mutation.
+func (m *SystemArtifactPointerMutation) UpdatedBy() (r string, exists bool) {
+	v := m.updated_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedBy returns the old "updated_by" field's value of the SystemArtifactPointer entity.
+// If the SystemArtifactPointer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SystemArtifactPointerMutation) OldUpdatedBy(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedBy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedBy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedBy: %w", err)
+	}
+	return oldValue.UpdatedBy, nil
+}
+
+// ResetUpdatedBy resets all changes to the "updated_by" field.
+func (m *SystemArtifactPointerMutation) ResetUpdatedBy() {
+	m.updated_by = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *SystemArtifactPointerMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *SystemArtifactPointerMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the SystemArtifactPointer entity.
+// If the SystemArtifactPointer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SystemArtifactPointerMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *SystemArtifactPointerMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// Where appends a list predicates to the SystemArtifactPointerMutation builder.
+func (m *SystemArtifactPointerMutation) Where(ps ...predicate.SystemArtifactPointer) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the SystemArtifactPointerMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *SystemArtifactPointerMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.SystemArtifactPointer, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *SystemArtifactPointerMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *SystemArtifactPointerMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (SystemArtifactPointer).
+func (m *SystemArtifactPointerMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *SystemArtifactPointerMutation) Fields() []string {
+	fields := make([]string, 0, 6)
+	if m.artifact_type != nil {
+		fields = append(fields, systemartifactpointer.FieldArtifactType)
+	}
+	if m.last_sequence != nil {
+		fields = append(fields, systemartifactpointer.FieldLastSequence)
+	}
+	if m.active_version_id != nil {
+		fields = append(fields, systemartifactpointer.FieldActiveVersionID)
+	}
+	if m.previous_version_id != nil {
+		fields = append(fields, systemartifactpointer.FieldPreviousVersionID)
+	}
+	if m.updated_by != nil {
+		fields = append(fields, systemartifactpointer.FieldUpdatedBy)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, systemartifactpointer.FieldUpdatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *SystemArtifactPointerMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case systemartifactpointer.FieldArtifactType:
+		return m.ArtifactType()
+	case systemartifactpointer.FieldLastSequence:
+		return m.LastSequence()
+	case systemartifactpointer.FieldActiveVersionID:
+		return m.ActiveVersionID()
+	case systemartifactpointer.FieldPreviousVersionID:
+		return m.PreviousVersionID()
+	case systemartifactpointer.FieldUpdatedBy:
+		return m.UpdatedBy()
+	case systemartifactpointer.FieldUpdatedAt:
+		return m.UpdatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *SystemArtifactPointerMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case systemartifactpointer.FieldArtifactType:
+		return m.OldArtifactType(ctx)
+	case systemartifactpointer.FieldLastSequence:
+		return m.OldLastSequence(ctx)
+	case systemartifactpointer.FieldActiveVersionID:
+		return m.OldActiveVersionID(ctx)
+	case systemartifactpointer.FieldPreviousVersionID:
+		return m.OldPreviousVersionID(ctx)
+	case systemartifactpointer.FieldUpdatedBy:
+		return m.OldUpdatedBy(ctx)
+	case systemartifactpointer.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown SystemArtifactPointer field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SystemArtifactPointerMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case systemartifactpointer.FieldArtifactType:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetArtifactType(v)
+		return nil
+	case systemartifactpointer.FieldLastSequence:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastSequence(v)
+		return nil
+	case systemartifactpointer.FieldActiveVersionID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetActiveVersionID(v)
+		return nil
+	case systemartifactpointer.FieldPreviousVersionID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPreviousVersionID(v)
+		return nil
+	case systemartifactpointer.FieldUpdatedBy:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedBy(v)
+		return nil
+	case systemartifactpointer.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown SystemArtifactPointer field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *SystemArtifactPointerMutation) AddedFields() []string {
+	var fields []string
+	if m.addlast_sequence != nil {
+		fields = append(fields, systemartifactpointer.FieldLastSequence)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *SystemArtifactPointerMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case systemartifactpointer.FieldLastSequence:
+		return m.AddedLastSequence()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SystemArtifactPointerMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case systemartifactpointer.FieldLastSequence:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddLastSequence(v)
+		return nil
+	}
+	return fmt.Errorf("unknown SystemArtifactPointer numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *SystemArtifactPointerMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *SystemArtifactPointerMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *SystemArtifactPointerMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown SystemArtifactPointer nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *SystemArtifactPointerMutation) ResetField(name string) error {
+	switch name {
+	case systemartifactpointer.FieldArtifactType:
+		m.ResetArtifactType()
+		return nil
+	case systemartifactpointer.FieldLastSequence:
+		m.ResetLastSequence()
+		return nil
+	case systemartifactpointer.FieldActiveVersionID:
+		m.ResetActiveVersionID()
+		return nil
+	case systemartifactpointer.FieldPreviousVersionID:
+		m.ResetPreviousVersionID()
+		return nil
+	case systemartifactpointer.FieldUpdatedBy:
+		m.ResetUpdatedBy()
+		return nil
+	case systemartifactpointer.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown SystemArtifactPointer field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *SystemArtifactPointerMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *SystemArtifactPointerMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *SystemArtifactPointerMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *SystemArtifactPointerMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *SystemArtifactPointerMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *SystemArtifactPointerMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *SystemArtifactPointerMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown SystemArtifactPointer unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *SystemArtifactPointerMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown SystemArtifactPointer edge %s", name)
 }

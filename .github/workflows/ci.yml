@@ -221,6 +221,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # packages/map-core is plain TypeScript with no build of its own: its types are checked here.
+      - name: map-core types
+        run: npm run typecheck:map-core
       - run: npm run check:maps
       # metro (like trip-map) calls the BFF at its canonical public origin and sends every account page to
       # OzID, so the build needs both addresses and has no same-origin /api proxy (reserved example names).
@@ -305,7 +308,35 @@ jobs:
             fi
             grep -q VITE_API_BASE_URL /tmp/flight-gate.log || { echo "the refusal does not name VITE_API_BASE_URL"; cat /tmp/flight-gate.log; exit 1; }
           done
-      - name: Browser acceptance for flight (synthetic airports, not the real BFF)
+      # The airport map of apps/flight (packages/map-core + MapLibre) is opt-in: VITE_FLIGHT_MAP_STYLE_URL has no
+      # default. Without it the bundle holds no map code and no style address; with an unusable value the build
+      # fails. Only the reserved example tile host is ever written down.
+      - name: Flight bundle without VITE_FLIGHT_MAP_STYLE_URL holds no map code (required)
+        shell: bash
+        run: |
+          env -u VITE_FLIGHT_MAP_STYLE_URL VITE_API_BASE_URL=https://api.example.com/api npm run build:flight
+          if grep -rliE "maplibre|openfreemap|openmaptiles|webgl2|tiles\.example\.test" apps/flight/dist; then
+            echo "the default bundle of apps/flight contains map code or a style address"; exit 1
+          fi
+      - name: Flight build with a valid map style address (required)
+        shell: bash
+        run: |
+          FLIGHT_OUT_DIR=dist-map VITE_FLIGHT_MAP_STYLE_URL=https://tiles.example.test/styles/liberty VITE_API_BASE_URL=https://api.example.com/api npm run build:flight
+          ls apps/flight/dist-map/assets/AirportMap-*.js
+          # The style address lives only in the lazily loaded map chunk, never in the page's own entry bundle.
+          if grep -lE "tiles\.example\.test" apps/flight/dist-map/assets/index-*.js; then
+            echo "the entry bundle names the style address"; exit 1
+          fi
+      - name: Flight build gate refuses an unusable map style address (required)
+        shell: bash
+        run: |
+          for bad in "liberty" "ftp://tiles.example.test/s" "https://tiles.example.test/s?key=abc" "https://user:pass@tiles.example.test/s"; do
+            if FLIGHT_OUT_DIR=dist-map VITE_FLIGHT_MAP_STYLE_URL="$bad" VITE_API_BASE_URL=https://api.example.com/api npm run build:flight >/tmp/flight-map-gate.log 2>&1; then
+              echo "the flight build succeeded with VITE_FLIGHT_MAP_STYLE_URL='$bad'"; exit 1
+            fi
+            grep -q VITE_FLIGHT_MAP_STYLE_URL /tmp/flight-map-gate.log || { echo "the refusal does not name VITE_FLIGHT_MAP_STYLE_URL"; cat /tmp/flight-map-gate.log; exit 1; }
+          done
+      - name: Browser acceptance for flight (synthetic airports, not the real BFF; with and without the mocked map)
         run: npm run test:e2e:flight
       # apps/maps is static: no backend, account or API key. Its style address is a build-time setting with a
       # public default; a value that cannot be used fails the build. The default build is checked here, and the

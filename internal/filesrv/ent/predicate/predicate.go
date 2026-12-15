@@ -14,3 +14,15 @@ type FileClaim func(*sql.Selector)
 
 // FileCleanupObject is the predicate function for filecleanupobject builders.
 type FileCleanupObject func(*sql.Selector)
+
+// FlightCatalogSnapshot is the predicate function for flightcatalogsnapshot builders.
+type FlightCatalogSnapshot func(*sql.Selector)
+
+// SystemArtifact is the predicate function for systemartifact builders.
+type SystemArtifact func(*sql.Selector)
+
+// SystemArtifactEvent is the predicate function for systemartifactevent builders.
+type SystemArtifactEvent func(*sql.Selector)
+
+// SystemArtifactPointer is the predicate function for systemartifactpointer builders.
+type SystemArtifactPointer func(*sql.Selector)

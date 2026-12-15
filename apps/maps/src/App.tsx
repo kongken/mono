@@ -1,22 +1,23 @@
-import { Copy, Crosshair, LinkSimple, Minus, Plus, X } from "@phosphor-icons/react";
+import { Copy, Crosshair, LinkSimple, MapPinLine, Minus, Plus, X } from "@phosphor-icons/react";
 import { Map as GlMap, Marker, setWorkerUrl, type StyleSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 // MapLibre looks for its worker next to its own chunk, which a bundler does not produce;
 // emit it as a same-origin asset and say where it is.
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { CoordinateForm } from "./CoordinateForm.tsx";
 import { parseStyleUrl } from "./lib/config.ts";
 import { buildGameStyle, GAME_BACKGROUND } from "./lib/gameStyle.ts";
 import { locationErrorMessage } from "./lib/geolocation.ts";
 import { readTheme, saveTheme, type Theme } from "./lib/theme.ts";
 import { classifyMapError } from "./lib/mapErrors.ts";
-import { formatLatLng, formatMapHash, MAX_ZOOM, MIN_ZOOM, sameView, viewFromHash, type MapView } from "./lib/mapHash.ts";
+import { formatLatLng, MAX_ZOOM, MIN_ZOOM, sameView, viewFromHash, type MapView } from "./lib/mapHash.ts";
+import { formatShareHash, parsePinHash, snapPin, type Pin } from "./lib/pinHash.ts";
 import { webglAvailable } from "./lib/webgl.ts";
 
 setWorkerUrl(workerUrl);
 
 type Problem = { text: string; retry: boolean };
-type Picked = { lat: number; lng: number };
 
 const STYLE = parseStyleUrl(import.meta.env.VITE_MAPS_STYLE_URL);
 /** Without a loaded style and a first vector tile after this long, the visitor is told the map is slow or down. */
@@ -24,6 +25,8 @@ const LOAD_TIMEOUT_MS = 15000;
 /** Vector tiles that fail with none ever loaded before the visitor is told the tiles are unavailable. */
 const TILE_FAILURE_LIMIT = 3;
 const LOCATE_ZOOM = 12;
+/** A place named by coordinates is shown at least this close: street level, where a single point can be told apart. */
+const PIN_ZOOM = 14;
 
 /** The standard style's JSON, fetched once per address; a failed fetch is forgotten so a retry asks again. */
 let baseStyle: Promise<StyleSpecification> | null = null;
@@ -47,9 +50,12 @@ function currentView(map: GlMap): MapView {
   return { zoom: map.getZoom(), lat: center.lat, lng: center.lng };
 }
 
-/** Keep the address bar naming the current view, without adding history entries. */
-function writeHash(map: GlMap) {
-  const hash = formatMapHash(currentView(map));
+/**
+ * Keep the address bar naming the current view and the pin the visitor picked, if any, without adding history
+ * entries. Only a pin the visitor placed is written: the location marker (the blue dot) never is.
+ */
+function writeHash(map: GlMap, pin: Pin | null) {
+  const hash = formatShareHash(currentView(map), pin);
   if (window.location.hash !== hash) history.replaceState(history.state, "", `${window.location.pathname}${window.location.search}${hash}`);
 }
 
@@ -93,6 +99,9 @@ export function App() {
   const loadTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const shareInput = useRef<HTMLInputElement>(null);
+  const gotoButton = useRef<HTMLButtonElement>(null);
+  /** The pin the visitor placed (by tapping, by coordinates or by a link), for the handlers that outlive a render. */
+  const pickedRef = useRef<Pin | null>(null);
 
   const [theme, setTheme] = useState<Theme>(readTheme);
   const themeRef = useRef(theme);
@@ -105,16 +114,39 @@ export function App() {
   const [fatal, setFatal] = useState<Problem | null>(blocked);
   const [warning, setWarning] = useState<Problem | null>(null);
   const [loading, setLoading] = useState(false);
-  const [picked, setPicked] = useState<Picked | null>(null);
+  const [picked, setPicked] = useState<Pin | null>(null);
   const [locating, setLocating] = useState(false);
   const [notice, setNotice] = useState<{ text: string; error: boolean; retry?: boolean } | null>(null);
-  const [share, setShare] = useState<{ url: string; copied: boolean } | null>(null);
+  const [share, setShare] = useState<{ url: string; copied: boolean; pinned: boolean } | null>(null);
   const [copiedPoint, setCopiedPoint] = useState(false);
+  const [gotoOpen, setGotoOpen] = useState(false);
+  /** Said to a screen reader after a jump; the map, the pin and the coordinates panel are the answer for everyone else. */
+  const [jumpNote, setJumpNote] = useState("");
 
   const say = useCallback((text: string, error = false, retry = false) => {
     clearTimeout(noticeTimer.current);
     setNotice({ text, error, retry });
     if (!error) noticeTimer.current = setTimeout(() => setNotice(null), 6000);
+  }, []);
+
+  /**
+   * The one place the pin is shown, replaced or removed: the marker, the coordinates panel and the address bar
+   * all follow it, so a refresh or a copied address brings the same pin back. Only a pin the visitor placed
+   * gets here; the location marker does not.
+   */
+  const showPin = useCallback((pin: Pin | null) => {
+    const map = mapRef.current;
+    pickedRef.current = pin;
+    setCopiedPoint(false);
+    setPicked(pin);
+    if (!map) return;
+    if (pin) {
+      markers.current.pick ??= new Marker({ element: pinElement("pick"), anchor: "bottom" });
+      markers.current.pick.setLngLat([pin.lng, pin.lat]).addTo(map);
+    } else {
+      markers.current.pick?.remove();
+    }
+    writeHash(map, pin);
   }, []);
 
   /** Draw the standard style, or the game theme derived from it. The camera is never touched. */
@@ -172,10 +204,11 @@ export function App() {
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
     map.keyboard.disableRotation();
-    writeHash(map);
+    // A pin the link carries is shown at once. This also writes the address, in its canonical form.
+    showPin(parsePinHash(window.location.hash));
 
     const vector = (id?: string) => Boolean(id && (map.getSource(id) as { type?: string } | undefined)?.type === "vector");
-    map.on("moveend", () => writeHash(map));
+    map.on("moveend", () => writeHash(map, pickedRef.current));
     map.on("style.load", () => {
       styleReady.current = true;
     });
@@ -209,18 +242,15 @@ export function App() {
         }
       }
     });
-    map.on("click", (event) => {
-      const point = { lat: event.lngLat.lat, lng: event.lngLat.wrap().lng };
-      markers.current.pick ??= new Marker({ element: pinElement("pick"), anchor: "bottom" });
-      markers.current.pick.setLngLat(event.lngLat).addTo(map);
-      setCopiedPoint(false);
-      setPicked(point);
-    });
+    map.on("click", (event) => showPin(snapPin({ lat: event.lngLat.lat, lng: event.lngLat.wrap().lng })));
     const onHashChange = () => {
+      // Read the pin before the map moves: moving it rewrites the address.
       const view = viewFromHash(window.location.hash);
+      const pin = parsePinHash(window.location.hash);
       if (!sameView(view, currentView(map))) map.jumpTo({ center: [view.lng, view.lat], zoom: view.zoom });
-      // An invalid hash is replaced by the view the map now shows.
-      writeHash(map);
+      // The address says what is shown: the pin it names is placed, none removes the pin, and an invalid
+      // address is replaced by the view and pin that are shown now.
+      showPin(pin);
     };
     window.addEventListener("hashchange", onHashChange);
     void applyTheme(themeRef.current);
@@ -237,7 +267,7 @@ export function App() {
       mapRef.current = null;
     };
     // The map is created once; theme changes go through applyTheme.
-  }, [applyTheme, blocked]);
+  }, [applyTheme, blocked, showPin]);
 
   const chooseTheme = (next: Theme) => {
     if (next === theme) return;
@@ -248,8 +278,25 @@ export function App() {
   };
 
   const closePicked = () => {
-    markers.current.pick?.remove();
-    setPicked(null);
+    showPin(null);
+    setJumpNote("");
+  };
+
+  const closeGoto = () => {
+    setGotoOpen(false);
+    gotoButton.current?.focus();
+  };
+
+  /** Move to coordinates the visitor typed (already checked) and drop the pin there. */
+  const goTo = (lat: number, lng: number) => {
+    const map = mapRef.current;
+    if (!map) return;
+    const pin = snapPin({ lat, lng });
+    // A jump, not a flight: the view and the pin are in the address at once, so a link copied right now is already right.
+    map.jumpTo({ center: [pin.lng, pin.lat], zoom: Math.max(map.getZoom(), PIN_ZOOM) });
+    showPin(pin);
+    closeGoto();
+    setJumpNote(`已跳转到 ${formatLatLng(pin.lat, pin.lng)}，并放置了图钉。`);
   };
 
   const locate = () => {
@@ -280,11 +327,14 @@ export function App() {
 
   const openShare = async () => {
     const map = mapRef.current;
-    if (map) writeHash(map);
+    const pin = pickedRef.current;
+    if (map) writeHash(map, pin);
+    // The link is the address as it is now: the view and, only if the visitor placed one, that pin. Never the location marker.
     const url = window.location.href;
-    setShare({ url, copied: false });
+    const pinned = pin !== null;
+    setShare({ url, copied: false, pinned });
     const copied = await copyText(url);
-    setShare({ url, copied });
+    setShare({ url, copied, pinned });
     if (!copied) requestAnimationFrame(() => shareInput.current?.select());
   };
 
@@ -336,10 +386,26 @@ export function App() {
           <button type="button" className="icon-button" aria-label="分享当前视角" onClick={() => void openShare()}>
             <LinkSimple weight="bold" />
           </button>
+          <button
+            ref={gotoButton}
+            type="button"
+            className="icon-button"
+            aria-label="输入坐标跳转"
+            title="输入坐标跳转"
+            aria-expanded={gotoOpen}
+            onClick={() => (gotoOpen ? closeGoto() : setGotoOpen(true))}
+          >
+            <MapPinLine weight="bold" />
+          </button>
         </div>
       )}
 
+      <p className="visually-hidden" role="status">
+        {jumpNote}
+      </p>
+
       <div className="messages">
+        {hasMap && gotoOpen && <CoordinateForm onGo={goTo} onClose={closeGoto} />}
         {loading && !fatal && (
           <p className="message" role="status">
             <span className="dot lime" aria-hidden="true" />
@@ -386,63 +452,65 @@ export function App() {
         </div>
       )}
 
-      <div className="dock">
-        {picked && (
-          <section className="panel picked" aria-label="所选位置">
-            <div className="panel-head">
-              <strong className="status-pill">所选位置</strong>
-              <button type="button" className="icon-button small" aria-label="关闭坐标" onClick={closePicked}>
-                <X weight="bold" />
+      <div className="bottom">
+        <div className="dock">
+          {picked && (
+            <section className="panel picked" aria-label="所选位置">
+              <div className="panel-head">
+                <strong className="status-pill">所选位置</strong>
+                <button type="button" className="icon-button small" aria-label="关闭坐标" onClick={closePicked}>
+                  <X weight="bold" />
+                </button>
+              </div>
+              <p className="coords" data-testid="picked-coords">
+                {formatLatLng(picked.lat, picked.lng)
+                  .split(", ")
+                  .map((part, index) => (
+                    <Fragment key={index}>
+                      {index > 0 && ", "}
+                      <Coordinate text={part} />
+                    </Fragment>
+                  ))}
+              </p>
+              <p className="hint">纬度, 经度。分享当前视角时会带上这个图钉。</p>
+              <button type="button" className="primary-button" onClick={() => void copyPoint()}>
+                <Copy weight="bold" /> {copiedPoint ? "已复制" : "复制坐标"}
               </button>
-            </div>
-            <p className="coords" data-testid="picked-coords">
-              {formatLatLng(picked.lat, picked.lng)
-                .split(", ")
-                .map((part, index) => (
-                  <Fragment key={index}>
-                    {index > 0 && ", "}
-                    <Coordinate text={part} />
-                  </Fragment>
-                ))}
-            </p>
-            <p className="hint">纬度, 经度</p>
-            <button type="button" className="primary-button" onClick={() => void copyPoint()}>
-              <Copy weight="bold" /> {copiedPoint ? "已复制" : "复制坐标"}
-            </button>
-          </section>
-        )}
+            </section>
+          )}
 
-        {share && (
-          <section className="panel share" aria-label="分享视角">
-            <div className="panel-head">
-              <strong>分享当前视角</strong>
-              <button type="button" className="icon-button small" aria-label="关闭分享" onClick={() => setShare(null)}>
-                <X weight="bold" />
+          {share && (
+            <section className="panel share" aria-label="分享视角">
+              <div className="panel-head">
+                <strong>{share.pinned ? "分享当前视角和图钉" : "分享当前视角"}</strong>
+                <button type="button" className="icon-button small" aria-label="关闭分享" onClick={() => setShare(null)}>
+                  <X weight="bold" />
+                </button>
+              </div>
+              <input ref={shareInput} readOnly aria-label="分享链接" value={share.url} onFocus={(event) => event.currentTarget.select()} />
+              <p role="status" className={share.copied ? "verdict" : "verdict over"}>
+                {share.copied ? `链接已复制，打开它会还原这个视角${share.pinned ? "和图钉" : ""}。` : "无法自动复制，请手动选择上面的链接复制。"}
+              </p>
+              <button type="button" className="primary-button" onClick={() => void openShare()}>
+                <Copy weight="bold" /> 再次复制
               </button>
-            </div>
-            <input ref={shareInput} readOnly aria-label="分享链接" value={share.url} onFocus={(event) => event.currentTarget.select()} />
-            <p role="status" className={share.copied ? "verdict" : "verdict over"}>
-              {share.copied ? "链接已复制，打开它会还原这个视角。" : "无法自动复制，请手动选择上面的链接复制。"}
-            </p>
-            <button type="button" className="primary-button" onClick={() => void openShare()}>
-              <Copy weight="bold" /> 再次复制
-            </button>
-          </section>
-        )}
+            </section>
+          )}
+        </div>
+
+        <footer className="attribution" aria-label="地图署名">
+          <a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">
+            OpenFreeMap
+          </a>{" "}
+          <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener noreferrer">
+            © OpenMapTiles
+          </a>{" "}
+          Data from{" "}
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">
+            OpenStreetMap
+          </a>
+        </footer>
       </div>
-
-      <footer className="attribution" aria-label="地图署名">
-        <a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">
-          OpenFreeMap
-        </a>{" "}
-        <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener noreferrer">
-          © OpenMapTiles
-        </a>{" "}
-        Data from{" "}
-        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">
-          OpenStreetMap
-        </a>
-      </footer>
     </div>
   );
 }

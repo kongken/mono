@@ -1,11 +1,72 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { ArrowClockwise, CircleNotch, MagnifyingGlass, WarningCircle } from "@phosphor-icons/react";
 import { Button } from "@kongken/ui/button";
 
+/** Solid slate with a white label: the one action a screen is for. 50pt tall, 14pt radius (DESIGN.md, Buttons). */
+export function PrimaryButton({ className = "", ...props }: ComponentProps<typeof Button>) {
+  return (
+    <Button
+      {...props}
+      className={`pm-pressable h-(--pm-button-height) rounded-(--pm-radius-button) bg-pm-slate px-6 text-button font-semibold text-pm-on-slate hover:bg-pm-slate ${className}`}
+    />
+  );
+}
+
+/** Tonal fill, outline and a slate label: every other action. */
+export function SecondaryButton({ className = "", ...props }: ComponentProps<typeof Button>) {
+  return (
+    <Button
+      variant="outline"
+      {...props}
+      className={`pm-pressable h-(--pm-button-height) rounded-(--pm-radius-button) border-pm-outline bg-pm-tonal px-6 text-button font-semibold text-pm-slate shadow-none hover:bg-pm-tonal-deep hover:text-pm-slate-deep ${className}`}
+    />
+  );
+}
+
+/** A quiet text action, still a full-height tap target. */
+export function QuietButton({ className = "", ...props }: ComponentProps<typeof Button>) {
+  return (
+    <Button
+      variant="ghost"
+      {...props}
+      className={`pm-pressable h-(--pm-tap-height) rounded-(--pm-radius-button) px-3 text-body font-semibold text-pm-slate hover:bg-pm-tonal hover:text-pm-slate-deep ${className}`}
+    />
+  );
+}
+
+/** A 40pt disc that holds an icon: the tonal-deep disc of the tonal primary card. */
+export function Disc({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return (
+    <span className={`inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-pm-tonal-deep text-pm-slate-deep ${className}`} aria-hidden>
+      {children}
+    </span>
+  );
+}
+
+/**
+ * The nine-step value scale as a swatch strip: contiguous paint chips (2pt gaps, 3pt outer radius, never a pill).
+ * Decorative and the signature of the style, built only from the value tokens.
+ */
+export function ValueStrip() {
+  return (
+    <div className="flex h-(--pm-swatch-height) gap-(--pm-swatch-gap)" aria-hidden data-testid="value-strip">
+      {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((step) => (
+        <span
+          key={step}
+          className={`flex-1 first:rounded-l-swatch last:rounded-r-swatch ${STEP_FILL[step - 1]} ${step >= 8 ? "border border-pm-outline" : ""}`}
+        />
+      ))}
+    </div>
+  );
+}
+
+// Written out so Tailwind sees each class name.
+const STEP_FILL = ["bg-pm-value-1", "bg-pm-value-2", "bg-pm-value-3", "bg-pm-value-4", "bg-pm-value-5", "bg-pm-value-6", "bg-pm-value-7", "bg-pm-value-8", "bg-pm-value-9"];
+
 export function Loading({ label }: { label: string }) {
   return (
-    <div role="status" className="flex items-center gap-2 rounded-lg border border-border bg-card p-6 text-sm text-muted-foreground">
-      <CircleNotch className="size-4 animate-spin" aria-hidden />
+    <div role="status" className="pm-paper flex items-center gap-3 text-body text-pm-secondary">
+      <CircleNotch className="size-5 animate-spin text-pm-slate" aria-hidden />
       <span>{label}</span>
     </div>
   );
@@ -14,15 +75,15 @@ export function Loading({ label }: { label: string }) {
 /** The service could not answer: told apart from "no match", and the reader can try again. */
 export function Unavailable({ onRetry, subject = "机场", missing = "机场" }: { onRetry: () => void; subject?: string; missing?: string }) {
   return (
-    <div role="alert" data-testid="unavailable" className="rounded-lg border border-destructive/40 bg-card p-6">
-      <div className="flex items-center gap-2 font-medium text-destructive">
-        <WarningCircle className="size-5" weight="fill" aria-hidden />
+    <div role="alert" data-testid="unavailable" className="pm-paper border-pm-danger-border bg-pm-danger-surface">
+      <div className="flex items-center gap-2 text-card-title font-semibold text-pm-danger">
+        <WarningCircle className="size-5 shrink-0" weight="fill" aria-hidden />
         {subject}服务暂时不可用
       </div>
-      <p className="mt-2 text-sm text-muted-foreground">这不代表目录里没有这个{missing}，只是现在没能查到。请稍后重试。</p>
-      <Button className="mt-4" variant="outline" onClick={onRetry}>
+      <p className="mt-2 text-body text-pm-secondary">这不代表目录里没有这个{missing}，只是现在没能查到。请稍后重试。</p>
+      <SecondaryButton className="mt-4" onClick={onRetry}>
         <ArrowClockwise aria-hidden /> 重试
-      </Button>
+      </SecondaryButton>
     </div>
   );
 }
@@ -38,20 +99,28 @@ export function NoMatch({
   note?: string;
 }) {
   return (
-    <div data-testid="no-match" className="rounded-lg border border-dashed border-border bg-card p-6">
-      <div className="flex items-center gap-2 font-medium">
-        <MagnifyingGlass className="size-5 text-muted-foreground" aria-hidden />
-        {title}
+    <div data-testid="no-match" className="pm-paper">
+      <div className="flex items-start gap-3">
+        <Disc>
+          <MagnifyingGlass className="size-5" aria-hidden />
+        </Disc>
+        <div className="min-w-0 flex-1 pt-1.5">
+          <div className="text-card-title font-semibold break-words text-pm-ink">{title}</div>
+          <p className="mt-1.5 text-body text-pm-secondary">{note}</p>
+          {children}
+        </div>
       </div>
-      <p className="mt-2 text-sm text-muted-foreground">{note}</p>
-      {children}
     </div>
   );
 }
 
+/** An IATA or ICAO code: the only monospaced text (a "pigment code"). */
 export function Chip({ children, label }: { children: ReactNode; label: string }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-md bg-secondary px-2 py-0.5 font-mono text-xs font-semibold text-secondary-foreground" aria-label={label}>
+    <span
+      className="inline-flex h-7 items-center rounded-chip bg-pm-tonal-deep px-2.5 font-mono text-code font-semibold text-pm-slate-deep"
+      aria-label={label}
+    >
       {children}
     </span>
   );
@@ -61,10 +130,22 @@ export function Chip({ children, label }: { children: ReactNode; label: string }
 export function Fact({ label, children, unknown = false, testId }: { label: string; children: ReactNode; unknown?: boolean; testId?: string }) {
   return (
     <div className="grid gap-1 py-3 sm:grid-cols-[9rem_1fr] sm:gap-4" data-testid={testId}>
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className={unknown ? "text-sm text-muted-foreground italic" : "text-sm"} data-unknown={unknown ? "true" : undefined}>
+      <dt className="text-meta text-pm-secondary">{label}</dt>
+      <dd className={unknown ? "text-body text-pm-secondary italic" : "text-body text-pm-ink"} data-unknown={unknown ? "true" : undefined}>
         {children}
       </dd>
     </div>
   );
 }
+
+/** A section label: Secondary, 15pt medium, sitting above its content. */
+export function SectionLabel({ children, testId }: { children: ReactNode; testId?: string }) {
+  return (
+    <h2 className="text-section font-medium text-pm-secondary" data-testid={testId}>
+      {children}
+    </h2>
+  );
+}
+
+/** The link style used inside prose and fact rows: slate, underlined. */
+export const LINK_CLASS = "text-pm-slate underline underline-offset-4 hover:text-pm-slate-deep";
