@@ -46,3 +46,4 @@ test-results/
 /dev-secrets/
 /.real-stack/
 dist-vector
+dist-map

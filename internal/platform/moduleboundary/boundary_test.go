@@ -22,9 +22,12 @@ var boundaries = forbidOtherTrees(map[string]string{
 	"timeline": "timeline",
 	"filesrv":  "filesrv",
 	// The flight service and its offline catalog tools (airport importer, airline seed checker) share one business tree.
-	"flight":                 "flight",
-	"flight-import-airports": "flight",
-	"flight-check-airlines":  "flight",
+	"flight":                    "flight",
+	"flight-import-airports":    "flight",
+	"flight-import-ourairports": "flight",
+	"flight-check-airlines":     "flight",
+	// The offline route-resilience PoC (internal/flight/poc) is a standalone subpackage of the flight tree.
+	"flight-poc": "flight",
 	// The operator tool is part of the usersrv image tree and has the same limits.
 	"usersrv-admin": "usersrv",
 	// The storage bootstrap tool reads filesrv's configuration and nothing else.
@@ -133,6 +136,78 @@ func TestBusinessTreesDoNotImportEachOther(t *testing.T) {
 	}
 }
 
+// The offline route-resilience PoC (docs/flight/poc.md) stays a standalone
+// leaf: internal/flight/poc and cmd/flight-poc use the standard library only
+// (plus each other), and none of the flight service's entry points links the PoC,
+// so the isolated flight image and its dependency set do not change.
+func TestFlightPOCIsStandalone(t *testing.T) {
+	root := moduleRoot(t)
+	const pocPkg = "github.com/kongken/mono/internal/flight/poc"
+	const pocCmd = "github.com/kongken/mono/cmd/flight-poc"
+	if _, err := os.Stat(filepath.Join(root, "internal", "flight", "poc")); err != nil {
+		t.Skip("no flight PoC package")
+	}
+	allowed := map[string]map[string]bool{
+		"./internal/flight/poc": {pocPkg: true},
+	}
+	if _, err := os.Stat(filepath.Join(root, "cmd", "flight-poc")); err == nil {
+		allowed["./cmd/flight-poc"] = map[string]bool{pocPkg: true, pocCmd: true}
+	}
+	for pattern, ok := range allowed {
+		for _, dep := range depsOf(t, pattern) {
+			first, _, _ := strings.Cut(dep, "/")
+			if strings.Contains(first, ".") && !ok[dep] {
+				t.Errorf("%s must use the standard library only (found %s)", pattern, dep)
+			}
+		}
+	}
+	for _, entry := range []string{"flight", "flight-import-airports", "flight-check-airlines"} {
+		if _, err := os.Stat(filepath.Join(root, "cmd", entry)); err != nil {
+			continue
+		}
+		for _, dep := range depsOf(t, "./cmd/"+entry) {
+			if dep == pocPkg {
+				t.Errorf("cmd/%s must not depend on the offline PoC (found %s)", entry, dep)
+			}
+		}
+	}
+}
+
+// The full OurAirports importer owns an independent offline format. Neither
+// the existing catalog tools nor flight's runtime may acquire this dependency.
+func TestOurAirportsIsStandalone(t *testing.T) {
+	root := moduleRoot(t)
+	const pkg = "github.com/kongken/mono/internal/flight/ourairports"
+	const cmd = "github.com/kongken/mono/cmd/flight-import-ourairports"
+	if _, err := os.Stat(filepath.Join(root, "internal", "flight", "ourairports")); err != nil {
+		t.Skip("no full OurAirports importer")
+	}
+	for _, pattern := range []string{"./internal/flight/ourairports", "./cmd/flight-import-ourairports"} {
+		// Service images copy only the online sources, so a pruned build
+		// context may lack the offline command (or package) directory.
+		// A full checkout has both and is still fully checked.
+		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(pattern))); err != nil {
+			continue
+		}
+		for _, dep := range depsOf(t, pattern) {
+			first, _, _ := strings.Cut(dep, "/")
+			if strings.Contains(first, ".") && dep != pkg && dep != cmd {
+				t.Errorf("%s must use only the standard library and its offline package (found %s)", pattern, dep)
+			}
+		}
+	}
+	for _, entry := range []string{"flight", "flight-import-airports", "flight-check-airlines", "flight-poc"} {
+		if _, err := os.Stat(filepath.Join(root, "cmd", entry)); err != nil {
+			continue
+		}
+		for _, dep := range depsOf(t, "./cmd/"+entry) {
+			if dep == pkg {
+				t.Errorf("cmd/%s must not link the full offline importer", entry)
+			}
+		}
+	}
+}
+
 // internal/platform is shared by every service and so depends on none of them.
 func TestPlatformDoesNotDependOnBusinessTrees(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(moduleRoot(t), "internal", "platform")); err != nil {
@@ -203,6 +278,29 @@ func TestAWSSDKImportedOnlyByBlobstoreAndStorageInit(t *testing.T) {
 		for _, imp := range strings.Fields(imports) {
 			if strings.HasPrefix(imp, "github.com/aws/aws-sdk-go") {
 				t.Errorf("%s must not import the AWS SDK directly (found %s)", pkg, imp)
+			}
+		}
+	}
+}
+
+// The flight catalog is released by the BFF (docs/flight/catalog-release.md): filesrv stores the
+// versions and the BFF relays one into flight over flight's own signed RPC. flight therefore never
+// holds a filesrv client or contract, nor any object-store code, and filesrv never holds flight's.
+func TestFlightAndFilesrvDoNotKnowEachOthersContracts(t *testing.T) {
+	root := moduleRoot(t)
+	forbidden := map[string][]string{
+		"cmd/flight":  {"github.com/kongken/mono/pkg/proto/filesrv", "github.com/kongken/mono/internal/platform/blobstore"},
+		"cmd/filesrv": {"github.com/kongken/mono/pkg/proto/flight"},
+	}
+	for cmd, prefixes := range forbidden {
+		if _, err := os.Stat(filepath.Join(root, cmd)); err != nil {
+			continue
+		}
+		for _, dep := range depsOf(t, "./"+cmd) {
+			for _, prefix := range prefixes {
+				if dep == prefix || strings.HasPrefix(dep, prefix+"/") {
+					t.Errorf("%s must not depend on %s (found %s)", cmd, prefix, dep)
+				}
 			}
 		}
 	}

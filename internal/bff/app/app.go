@@ -26,6 +26,7 @@ import (
 	"github.com/kongken/mono/internal/bff/ent"
 	bfffilesrv "github.com/kongken/mono/internal/bff/filesrv"
 	bffflight "github.com/kongken/mono/internal/bff/flight"
+	"github.com/kongken/mono/internal/bff/flightrelease"
 	"github.com/kongken/mono/internal/bff/gateway"
 	"github.com/kongken/mono/internal/bff/ingress"
 	bffmetro "github.com/kongken/mono/internal/bff/metro"
@@ -78,6 +79,7 @@ type Handlers struct {
 	files         atomic.Pointer[bfffilesrv.Client]
 	outbox        atomic.Pointer[bfffilesrv.Outbox]
 	stopOutbox    atomic.Pointer[context.CancelFunc]
+	flightRelease atomic.Pointer[flightrelease.Handler]
 }
 
 // OutboxInterval is how often undelivered file releases are retried.
@@ -121,6 +123,9 @@ func (h *Handlers) Bootstrap() error {
 	if clients != nil {
 		// The filesrv client and the release outbox exist before the handlers that orchestrate files are built.
 		h.startFileOutbox(clients)
+		if err := h.startFlightRelease(clients); err != nil {
+			return err
+		}
 		public, err := h.publicAPI(clients)
 		if err != nil {
 			return err
@@ -558,6 +563,7 @@ func (h *Handlers) Routes(r *gin.Engine) {
 	}
 	h.mountPublicHTTP(r)
 	h.mountMCP(r)
+	h.mountFlightRelease(r)
 	r.NoRoute(func(c *gin.Context) {
 		gw := h.gateway.Load()
 		if gw == nil {

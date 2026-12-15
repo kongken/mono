@@ -8,7 +8,7 @@ import { MAX_RESULTS } from "./lib/placeSearch.ts";
  * The search box: city and airport names (Chinese or English), aliases and IATA/ICAO codes, answered from the
  * catalogue shipped with the page. Typing sends nothing anywhere; choosing a place only tells the map where to go.
  */
-export function PlaceSearch({ onSelect }: { onSelect: (place: Place) => void }) {
+export function PlaceSearch({ onSelect, hidden = false }: { onSelect: (place: Place) => void; hidden?: boolean }) {
   const id = useId();
   const listId = `${id}-list`;
   const root = useRef<HTMLDivElement>(null);
@@ -67,6 +67,7 @@ export function PlaceSearch({ onSelect }: { onSelect: (place: Place) => void }) 
     <div
       ref={root}
       className="search"
+      hidden={hidden}
       onBlur={(event) => {
         if (!root.current?.contains(event.relatedTarget as Node | null)) setOpen(false);
       }}
@@ -82,7 +83,7 @@ export function PlaceSearch({ onSelect }: { onSelect: (place: Place) => void }) 
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={open && items.length > 0 ? `${id}-${Math.min(active, items.length - 1)}` : undefined}
-          placeholder="搜索城市、机场或 IATA 码"
+          placeholder="城市、机场或三字码"
           value={query}
           autoComplete="off"
           autoCapitalize="off"

@@ -130,6 +130,7 @@ a:focus-visible {
   right: calc(12px + env(safe-area-inset-right));
   display: flex;
   flex-direction: column;
+  align-items: flex-end;
   gap: 8px;
 }
 
@@ -146,6 +147,35 @@ a:focus-visible {
   border-radius: var(--panel-radius);
   box-shadow: var(--panel-shadow);
   cursor: pointer;
+}
+
+.locate-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 112px;
+  min-height: 48px;
+  padding: 0 14px;
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--accent);
+  color: var(--accent-text);
+  border: 2px solid var(--panel-border);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
+  cursor: pointer;
+}
+
+.locate-button svg {
+  flex: none;
+  font-size: 22px;
+}
+
+.locate-button:disabled {
+  opacity: 0.75;
+  cursor: progress;
 }
 
 .icon-button:hover:not(:disabled) {
@@ -193,8 +223,13 @@ a:focus-visible {
   z-index: 5;
   top: calc(68px + env(safe-area-inset-top));
   left: calc(12px + env(safe-area-inset-left));
-  right: calc(68px + env(safe-area-inset-right));
+  /* Leaves the column of map buttons on the right free, so the locate button is never covered. */
+  right: calc(148px + env(safe-area-inset-right));
   max-width: 380px;
+}
+
+.search[hidden] {
+  display: none;
 }
 
 .search-field {
@@ -359,14 +394,21 @@ a:focus-visible {
 }
 
 .messages {
+  /* Below the toolbar and the search box. */
   top: calc(124px + env(safe-area-inset-top));
   left: calc(12px + env(safe-area-inset-left));
-  right: calc(68px + env(safe-area-inset-right));
+  /* Leaves the column of map buttons on the right free. */
+  right: calc(136px + env(safe-area-inset-right));
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
   pointer-events: none;
+}
+
+/* The coordinate form takes the search box's place while it is open, so it starts where it always did. */
+.app[data-goto="open"] .messages {
+  top: calc(68px + env(safe-area-inset-top));
 }
 
 .message {
@@ -486,14 +528,40 @@ a:focus-visible {
   color: #1a56a0;
 }
 
+/*
+ * The picked point. MapLibre places a marker by setting the transform of its element, so the drop is drawn by
+ * pseudo-elements, which are free to rotate. The marker is anchored at the bottom centre of this box, and
+ * that is where the tip of the drop is: the point named by the coordinates.
+ */
 .pin {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 26px;
+}
+
+.pin::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
   background: var(--accent, #b4412f);
   border: 3px solid #fff6dc;
   border-radius: 50% 50% 50% 0;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
-  transform: rotate(-45deg) translate(0, -2px);
+  transform: rotate(-45deg);
+}
+
+.pin::after {
+  content: "";
+  position: absolute;
+  left: 9px;
+  top: 9px;
+  width: 6px;
+  height: 6px;
+  background: #fff6dc;
+  border-radius: 50%;
 }
 
 .me {

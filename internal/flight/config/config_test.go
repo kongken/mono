@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"testing"
+	"time"
 
 	"gopkg.in/yaml.v3"
 )
@@ -45,6 +46,39 @@ func TestValidateRejectsMissingSettings(t *testing.T) {
 			t.Fatalf("%s: expected an error", name)
 		}
 	}
+}
+
+func TestCatalogModeSettings(t *testing.T) {
+	ok := func(mutate func(*AppConfig)) {
+		t.Helper()
+		c := exampleConfig(t)
+		mutate(c)
+		if err := c.Validate(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bad := func(name string, mutate func(*AppConfig)) {
+		t.Helper()
+		c := exampleConfig(t)
+		mutate(c)
+		if err := c.Validate(); err == nil {
+			t.Fatalf("%s: expected an error", name)
+		}
+	}
+	if c := exampleConfig(t); c.Catalog.Managed() {
+		t.Fatal("the shipped example must keep the static catalog")
+	}
+	ok(func(c *AppConfig) { c.Catalog.Mode = ModeStatic })
+	ok(func(c *AppConfig) {
+		c.Catalog.Mode = ModeManaged
+		c.Catalog.MaxBytes = 1 << 20
+		c.Catalog.MaxAge = 720 * time.Hour
+	})
+	bad("unknown mode", func(c *AppConfig) { c.Catalog.Mode = "live" })
+	bad("negative max_bytes", func(c *AppConfig) { c.Catalog.Mode = ModeManaged; c.Catalog.MaxBytes = -1 })
+	bad("negative max_age", func(c *AppConfig) { c.Catalog.Mode = ModeManaged; c.Catalog.MaxAge = -time.Hour })
+	bad("max_age without managed", func(c *AppConfig) { c.Catalog.MaxAge = time.Hour })
+	bad("max_bytes without managed", func(c *AppConfig) { c.Catalog.MaxBytes = 10 })
 }
 
 func TestAirlineCatalogIsOptional(t *testing.T) {

@@ -171,6 +171,8 @@ scripts/flight-preview-acceptance.sh [目录]    # 需要 go、node（npm ci）�
 
 ## 换目录、重启、首次就绪检查与回滚
 
+> 预览默认是 `static` 模式：换目录就是替换文件并重启，如下。受控发布（filesrv/S3 版本、BFF 发布与回滚、flight `catalog.mode: managed`）是另一条路径，见 [目录快照的受控发布与回滚](catalog-release.md)；它要求 `catalog.path` 所在目录对 flight 进程可写，不能再像下面这样只读挂载单个文件。本预览配置不启用它，也不改变上线清单。
+
 目录只在启动时加载，**没有热更新**；换文件必须重启 flight（单实例时重启期间查询会短暂“暂不可用”，BFF 与现有产品不受影响）。
 
 1. **生成并留证**：用 `scripts/flight-preview-catalog.sh deploy/flight/data/snapshots/<新时间戳>` 生成新快照（目录必须是新的；脚本失败时不留任何东西），核对该目录里的 `airports.pilot.provenance.txt`（来源、日期、两个 SHA-256）。**旧快照目录原样保留**——它们就是回滚目标；当前生效的是哪一份，看 `deploy/flight/data/airports.pilot.json` 与哪个快照的 JSON 逐字节相同（`cmp`）。

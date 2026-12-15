@@ -11,11 +11,14 @@
 | [前后端 monorepo 布局](monorepo.md) | 前端 workspaces（`apps/`、`packages/`）与 Go 服务的目录约定、共享包职责、新增应用步骤、Cloudflare Pages 构建设置 | 目录结构、workspace 包或静态托管构建设置变化时 |
 | [Timeline 文字记录](timeline/features.md) | 账号隔离的记录字段、排序筛选、回收站、revision/mutation 幂等和网页书签校验边界 | Timeline 记录行为、接口或限制变化时 |
 | [试点机场目录导入（flight）](flight/airport-catalog.md) | `cmd/flight-import-airports` 离线读取本地 OurAirports `airports.csv`：获取输入与运行、JSON 字段、来源/许可/输入 SHA-256、诊断与警告、已核对的 IANA 时区映射、测试和限制（仅导入；机场入选不代表有航线） | 机场导入的字段、诊断、时区映射或来源变化时 |
+| [OurAirports 全量离线导入（flight）](flight/ourairports-offline.md) | 三份本地 CSV 的独立离线版本、19 个机场字段、来源及摘要、缺失/冲突/关联报告、失败与并发发布规则、官方规模冒烟 | 全量离线格式、质量规则或运行方式变化时 |
 | [试点航司目录种子（flight）](flight/airline-catalog.md) | `internal/flight/airlines` 与 `cmd/flight-check-airlines`：Wikidata CC0 线索字段与官方证据人工字段的区别、规范化与冲突校验、`Unknown` 规则、稳定规范输出、合成夹具、23 家航司查询样本及其覆盖缺口、适用日期未知规则、flight 服务端的可选加载与 `GetAirline`/`ListAirlines` 语义与维护步骤 | 航司种子的字段、校验规则、名单范围或来源变化时 |
 | [flight 服务（机场目录与内网查询）](flight/service.md) | `cmd/flight` 启动时校验并加载导入的机场 JSON、内存索引、内部 gRPC `GetAirport`/`ListAirports` 与可选的 `GetAirline`/`ListAirlines`、`/readyz`、凭证与就绪规则、运行方式、测试和限制（机场入选不代表有航线；不接 S3/filesrv 或数据库） | flight 服务的契约、配置、校验或限制变化时 |
+| [机场目录快照的受控发布与回滚（flight）](flight/catalog-release.md) | filesrv 系统制品层（不可变版本、校验和、当前/上一版本指针、保留与清理，与用户附件完全隔离）、BFF 发布编排（`/ops/flight/catalog/...`：发布者令牌、来源网段、审计）、flight `LoadCatalogSnapshot` 原子落盘与换索引、`catalog.mode: managed`、失败语义、命令示例（保留示例域名）、测试与限制（不含浏览器管理页、供应商实时数据、定时拉取与生产变更） | 系统制品契约、发布流程、保留策略、发布配置或失败语义变化时 |
+| [航线韧性离线分析（flight PoC-1）](flight/poc.md) | `internal/flight/poc` 与 `cmd/flight-poc`：离线读取手工提供的航班观测 JSON，按有向机场对输出承运航司数、日/周频次、班次份额 HHI、观测最大/平均间隔与独飞置信度（`confirmed_exclusive` / `single_observed` / `multi_operator` / `undetermined`）；输入格式、代码共享去重、号码规范化、时区与覆盖窗口口径、手算样例、合成夹具与 golden、退出码、边界守卫与限制（不联网、不接服务/数据库/BFF/Web，无综合评分，未部署） | PoC 的输入格式、口径、判定规则或命令变化时 |
 | [机场查询预览（flight）](flight/preview.md) | 独立 `flight` 服务镜像与发布检查、opt-in 预览配置（flight、BFF 叠加片段、Compose 叠加）、官方 OurAirports 目录的生成与来源记录、安全边界、可重复的端到端验收、换目录/重启/首次就绪检查与回滚、已验证与待人工验收的上线清单（保留示例域名，未部署） | 预览镜像、预览配置、验收脚本或回滚步骤变化时 |
-| [机场查询 Web（apps/flight）](flight/web.md) | `apps/flight` 的搜索与详情规则、只读查询端口与 BFF 客户端（匿名、`credentials: omit`）、“不回落到合成数据”的构建门、官方出港板链接表、航司查询样本页面（切换、搜索、未知值、样本提示、未配置/不可用）、命令、mock 与真实链路测试、构建与发布模板（未部署） | 机场查询页面、数据源、构建门或官方链接变化时 |
-| [Oz 地图功能描述（apps/maps）](maps/features.md) | 独立静态地图 Web App 的 MapLibre 全屏地图、游戏地图主题与标准地图切换、`#map=zoom/lat/lng` 视角链接、定位与点选坐标、错误状态、样式配置、命令与验证（无后端、账号或 API Key；未部署） | 地图页面、样式配置、主题或链接规则变化时 |
+| [机场查询 Web（apps/flight）](flight/web.md) | `apps/flight` 的搜索与详情规则、只读查询端口与 BFF 客户端（匿名、`credentials: omit`）、“不回落到合成数据”的构建门、Pigment Mist 视觉风格与设计令牌（`apps/flight/DESIGN.md`、`src/styles/tokens.css`）、官方出港板链接表、航司查询样本页面（切换、搜索、未知值、样本提示、未配置/不可用）、可选机场地图（`VITE_FLIGHT_MAP_STYLE_URL` 构建开关、`packages/map-core`、懒加载、署名、降级与匿名请求）、命令、mock 与真实链路测试、构建与发布模板（未部署） | 机场查询页面、可选地图、视觉令牌、数据源、构建门或官方链接变化时 |
+| [Oz 地图功能描述（apps/maps）](maps/features.md) | 独立静态地图 Web App 的 MapLibre 全屏地图、标准地图（默认）与游戏地图主题切换、`#map=zoom/lat/lng` 视角链接、定位与点选坐标、错误状态、样式配置、命令与验证（无后端、账号或 API Key；未部署） | 地图页面、样式配置、主题或链接规则变化时 |
 | [Oz 地图搜索目录](maps/search-catalog.md) | 地图城市与机场搜索的离线目录：范围、来源与许可（OurAirports、GeoNames）、快照与摘要、更新脚本、匹配规则与局限 | 搜索目录的地点、来源或匹配规则变化时 |
 | [Docker 镜像与 Actions](docker-images.md) | 前端、BFF、tripmap、metro、usersrv 与 filesrv 镜像，构建发布触发和运行配置 | 镜像或发布流程变化时 |
 | [部署与发布](deployment.md) | 同源反代、Secret、密钥轮换、内网监听、健康探针、Legacy 导入 | 部署拓扑或运维流程变化时 |

@@ -1,13 +1,12 @@
 import { ArrowLeft, Airplane } from "@phosphor-icons/react";
 import { useEffect } from "react";
-import { Button } from "@kongken/ui/button";
 import { classifyAirlineCode, normalizeQuery } from "@/lib/airline-search";
 import type { AirlineAnswer } from "@/lib/airline";
 import { failureOf, type AirlineQuery } from "@/lib/query";
 import { useAsync } from "@/lib/useAsync";
 import { AirlinesNotConfigured, ClaimValue, SampleNotice, WikidataSource } from "./AirlineParts";
 import { addressOf } from "./AirlineResults";
-import { Chip, Fact, Loading, NoMatch, Unavailable } from "./parts";
+import { Chip, Disc, Fact, Loading, NoMatch, QuietButton, Unavailable } from "./parts";
 
 const NO_AIRLINE_NOTE = "这只是一份样本目录，没有收录不代表这家航司不存在，也不能说明有没有这家航司的航班。";
 
@@ -30,9 +29,9 @@ export function AirlinePage({ query, code, back, canonical }: { query: AirlineQu
   return (
     <div className="grid gap-4">
       <div>
-        <Button variant="ghost" size="sm" className="-ml-2" onClick={back}>
+        <QuietButton className="-ml-3" onClick={back}>
           <ArrowLeft aria-hidden /> 返回搜索
-        </Button>
+        </QuietButton>
       </div>
       <Body />
     </div>
@@ -57,19 +56,21 @@ function Detail({ answer }: { answer: AirlineAnswer }) {
   return (
     <>
       <SampleNotice catalog={catalog} />
-      <article className="rounded-lg border border-border bg-card p-5 shadow-sm sm:p-6" data-testid="airline-detail" data-wikidata={airline.wikidataId}>
+      <article className="pm-paper p-5 sm:p-6" data-testid="airline-detail" data-wikidata={airline.wikidataId}>
         <header>
           <div className="flex flex-wrap items-center gap-2">
-            <Airplane className="size-5 text-primary" weight="fill" aria-hidden />
+            <Disc>
+              <Airplane className="size-5" weight="fill" aria-hidden />
+            </Disc>
             <Chip label="IATA 代码">{airline.iataCode ?? "无 IATA"}</Chip>
             <Chip label="ICAO 代码">{airline.icaoCode ?? "无 ICAO"}</Chip>
           </div>
-          <h1 className="mt-3 text-xl font-semibold break-words sm:text-2xl" data-testid="airline-name">
+          <h1 className="mt-4 text-title font-semibold break-words text-pm-slate" data-testid="airline-name">
             {airline.name}
           </h1>
         </header>
 
-        <dl className="mt-4 divide-y divide-border">
+        <dl className="mt-4 divide-y divide-pm-hairline">
           <Fact label="IATA 代码" unknown={!airline.iataCode} testId="fact-iata">
             {airline.iataCode ?? "未提供。Wikidata 没有这家航司的 IATA 代码，不推测。"}
           </Fact>
@@ -86,7 +87,7 @@ function Detail({ answer }: { answer: AirlineAnswer }) {
             {airline.hubs.length === 0 ? (
               "未提供"
             ) : (
-              <ul className="grid gap-2">
+              <ul className="grid gap-2.5">
                 {airline.hubs.map((hub) => (
                   <li key={hub.value}>
                     <ClaimValue claim={hub} />
@@ -100,9 +101,9 @@ function Detail({ answer }: { answer: AirlineAnswer }) {
           </Fact>
         </dl>
 
-        <section className="mt-6 rounded-md bg-muted/60 p-4" aria-label="资料来源" data-testid="airline-source">
-          <h2 className="text-sm font-medium">资料来源</h2>
-          <dl className="mt-1 divide-y divide-border">
+        <section className="pm-inset mt-6" aria-label="资料来源" data-testid="airline-source">
+          <h2 className="text-section font-medium text-pm-secondary">资料来源</h2>
+          <dl className="mt-1 divide-y divide-pm-hairline">
             <Fact label="代码来源" testId="source-wikidata">
               <WikidataSource id={airline.wikidataId} reviewedAt={airline.wikidataReviewedAt} catalog={catalog} />
             </Fact>
