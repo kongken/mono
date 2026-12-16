@@ -34,6 +34,8 @@ export interface FakeControls {
   directory?: "ready" | "not_configured" | "unavailable" | "not_offered";
   /** How the directory probe (`GetDirectoryInfo`) itself fails, whatever `directory` says: it errors ("fail") or never answers ("stall"). */
   directoryProbe?: "fail" | "stall";
+  /** The directory probe answers this many milliseconds late (the rest of the page does not wait for it). */
+  directoryProbeDelayMs?: number;
   /** The next directory call that carries a page token is answered as "expired token" (ABORTED), once. */
   directoryExpireToken?: boolean;
   /** Changes the directory's snapshot id: page tokens issued before no longer match it. */

@@ -21,6 +21,8 @@ export interface Fake {
   directory?: "ready" | "not_configured" | "unavailable" | "not_offered";
   /** The directory probe itself fails ("fail") or never answers ("stall"), whatever `directory` says. */
   directoryProbe?: "fail" | "stall";
+  /** The directory probe answers this many milliseconds late. */
+  directoryProbeDelayMs?: number;
   /** The next directory call that carries a page token is answered as "expired token", once. */
   directoryExpireToken?: boolean;
   /** Changes the directory's snapshot id, so page tokens issued before no longer match. */

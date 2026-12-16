@@ -132,6 +132,7 @@ export function createSyntheticDirectoryQuery(): DirectoryQuery {
   return {
     async getInfo(signal): Promise<DirectoryAvailability> {
       const c = await gate("GetDirectoryInfo", signal);
+      if (c.directoryProbeDelayMs) await new Promise<void>((resolve) => setTimeout(resolve, c.directoryProbeDelayMs));
       if (c.directoryProbe === "fail") throw new AirportQueryError("unavailable");
       if (c.directoryProbe === "stall") {
         await new Promise<never>((_, reject) => signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))));

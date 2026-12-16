@@ -178,6 +178,17 @@ test.describe("the probe cannot be answered", () => {
 });
 
 test.describe("isolation", () => {
+  test("a probe that answers late does not reload the page that is open: one lookup each, nothing remounted", async ({ page }) => {
+    const session = await open(page, "/?airport=HKG", { directoryProbeDelayMs: 800 });
+    await expect(page.getByTestId("airport-detail")).toHaveAttribute("data-iata", "HKG");
+    await expect(page.getByTestId("peer-card")).toHaveCount(2);
+    await expect(directoryTab(page)).toBeVisible(); // the probe has answered and the page re-rendered
+    await page.waitForTimeout(300);
+    expect(await session.calls()).toEqual(["GetAirport:HKG", "GetAirport:SZX", "GetAirport:CAN", "GetAirport:MFM"]);
+    await page.goto("/?airline=ZL");
+    await expect(page.getByTestId("airline-detail")).toBeVisible();
+  });
+
   test("whatever the directory says, the 20-station pilot, airlines and peers behave the same", async ({ page }) => {
     for (const directory of ["ready", "not_configured", "unavailable", "not_offered"] as const) {
       await open(page, "/?airport=HKG", { directory });
