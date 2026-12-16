@@ -344,3 +344,61 @@ test("the panel and the buttons do not cover each other and nothing overflows", 
 
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/measure-${test.info().project.name}.png` });
 });
+
+test("saved places and measuring live side by side: the list takes the corner while open, and neither loses its state", async ({ page, context }) => {
+  await serve(context);
+  await page.goto(`/${VIEW}`);
+  await ready(page);
+  // A saved place first, from the search box.
+  await page.getByRole("combobox", { name: "搜索城市或机场" }).fill("上海");
+  await page.getByRole("combobox", { name: "搜索城市或机场" }).press("Enter");
+  await expect(page.getByTestId("picked-place")).toContainText("上海");
+  await press(page.getByRole("button", { name: "收藏此地点" }));
+  await expect(page.getByTestId("picked-favorite")).toContainText("已收藏：上海");
+
+  // Measuring: the pin and its panel stay (the panel is only hidden), the measurement takes the corner.
+  const half = await middle(page);
+  await startMeasuring(page);
+  await expect(page.getByLabel("所选位置")).toBeHidden();
+  await expect(page.locator(".pin")).toBeVisible();
+  await tapAt(page, half - 60, 300);
+  await tapAt(page, half + 40, 300);
+  await expect(legs(page)).toHaveCount(1);
+  expect(await hash(page)).toContain("&pin=");
+
+  // The list opens over it and, closed with Escape, leaves the mode and the points alone.
+  await press(page.getByRole("button", { name: "收藏夹", exact: true }));
+  await expect(page.getByRole("region", { name: "收藏的地点" })).toBeVisible();
+  await expect(panel(page)).toBeHidden();
+  const list = (await page.getByRole("region", { name: "收藏的地点" }).boundingBox())!;
+  for (const button of await page.locator(".controls button").all()) {
+    const b = (await button.boundingBox())!;
+    expect(list.x < b.x + b.width && b.x < list.x + list.width && list.y < b.y + b.height && b.y < list.y + list.height).toBe(false);
+  }
+  if (test.info().project.name === "desktop") {
+    await page.getByRole("region", { name: "收藏的地点" }).focus();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("region", { name: "收藏的地点" })).toHaveCount(0);
+    await expect(panel(page)).toBeVisible();
+    await expect(legs(page)).toHaveCount(1);
+    await press(page.getByRole("button", { name: "收藏夹", exact: true }));
+  } else {
+    await press(page.getByRole("button", { name: "关闭收藏夹" }));
+    await expect(panel(page)).toBeVisible();
+    await press(page.getByRole("button", { name: "收藏夹", exact: true }));
+  }
+
+  // Going back to the saved place puts the pin there and keeps measuring.
+  await press(page.getByRole("button", { name: "回到地图：上海" }));
+  await expect(panel(page)).toBeVisible();
+  await expect(points(page)).toHaveCount(2);
+  await expect(page.locator(".pin")).toBeVisible();
+
+  // Out of the mode, the ordinary pin panel is back with its saved state; a tapped point is a pin again.
+  await press(page.getByRole("button", { name: "退出测距" }));
+  await expect(page.getByTestId("picked-favorite")).toContainText("已收藏：上海");
+  await tapAt(page, half - 60, 300);
+  await expect(points(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "收藏此地点" })).toBeVisible();
+  expect(await noOverflow(page)).toBe(true);
+});

@@ -7,9 +7,13 @@
   overscroll-behavior: contain;
 }
 
-/* The pin's panel and the share panel take the same corner; while measuring, the measurement is what is shown there. */
+/*
+ * The pin's panel, the share panel and the saved-places list take the same corner. While measuring, the measurement
+ * is what is shown there; the share panel and the list, opened on purpose, take it over until they are closed.
+ */
 .app[data-measure="on"] .panel.picked,
-.app[data-measure="on"][data-share="open"] .panel.measure {
+.app[data-measure="on"][data-share="open"] .panel.measure,
+.app[data-measure="on"][data-favorites="open"] .panel.measure {
   display: none;
 }
 

@@ -110,8 +110,9 @@ export function useMeasure(map: GlMap | null) {
     const onClick = (event: { lngLat: { lat: number; wrap: () => { lng: number } } }) => addPoint({ lat: event.lngLat.lat, lng: event.lngLat.wrap().lng });
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      // Escape in a field, or while an input method is composing, belongs to that field.
-      if (event.key !== "Escape" || event.isComposing || target?.closest("input, textarea, select, [contenteditable]")) return;
+      // Escape in a field, or while an input method is composing, belongs to that field; so does Escape in the
+      // saved-places list, which it closes.
+      if (event.key !== "Escape" || event.isComposing || target?.closest("input, textarea, select, [contenteditable], .panel.favorites")) return;
       exit();
     };
     const canvas = map.getCanvas();
