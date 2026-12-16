@@ -1,4 +1,4 @@
-import { Copy, Crosshair, LinkSimple, MapPinLine, Minus, Plus, X } from "@phosphor-icons/react";
+import { Copy, Crosshair, LinkSimple, MapPinLine, Minus, Plus, Star, X } from "@phosphor-icons/react";
 import { Map as GlMap, Marker, setWorkerUrl, type StyleSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 // MapLibre looks for its worker next to its own chunk, which a bundler does not produce;
@@ -6,8 +6,10 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CoordinateForm } from "./CoordinateForm.tsx";
+import { FavoritesPanel, SavePlace } from "./Favorites.tsx";
 import { parseStyleUrl } from "./lib/config.ts";
 import { buildGameStyle, GAME_BACKGROUND } from "./lib/gameStyle.ts";
+import { persistenceMessage, type Favorite } from "./lib/favorites.ts";
 import { locationErrorMessage } from "./lib/geolocation.ts";
 import { readTheme, saveTheme, type Theme } from "./lib/theme.ts";
 import { classifyMapError } from "./lib/mapErrors.ts";
@@ -16,6 +18,7 @@ import { formatShareHash, parsePinHash, snapPin, type Pin } from "./lib/pinHash.
 import { KIND_LABEL, placeWhere, type Place } from "./lib/places.ts";
 import { webglAvailable } from "./lib/webgl.ts";
 import { PlaceSearch } from "./PlaceSearch.tsx";
+import { useFavorites } from "./useFavorites.ts";
 
 setWorkerUrl(workerUrl);
 
@@ -93,6 +96,7 @@ export function App() {
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const shareInput = useRef<HTMLInputElement>(null);
   const gotoButton = useRef<HTMLButtonElement>(null);
+  const favoritesButton = useRef<HTMLButtonElement>(null);
   /** The pin the visitor placed (by tapping, by coordinates or by a link), for the handlers that outlive a render. */
   const pickedRef = useRef<Pin | null>(null);
 
@@ -115,6 +119,8 @@ export function App() {
   const [share, setShare] = useState<{ url: string; copied: boolean; pinned: boolean } | null>(null);
   const [copiedPoint, setCopiedPoint] = useState(false);
   const [gotoOpen, setGotoOpen] = useState(false);
+  const [favoritesOpen, setFavoritesOpen] = useState(false);
+  const favorites = useFavorites();
   /** Said to a screen reader after a jump; the map, the pin and the coordinates panel are the answer for everyone else. */
   const [jumpNote, setJumpNote] = useState("");
 
@@ -296,6 +302,29 @@ export function App() {
     gotoButton.current?.focus();
   };
 
+  const closeFavorites = () => {
+    setFavoritesOpen(false);
+    favoritesButton.current?.focus();
+  };
+
+  /** A saved place is gone back to as a place chosen in the search box is: the map jumps there and the pin goes on it. */
+  const goToFavorite = (favorite: Favorite) => {
+    const map = mapRef.current;
+    if (!map) return;
+    const pin = snapPin({ lat: favorite.lat, lng: favorite.lng });
+    const zoom = favorite.kind === "airport" ? AIRPORT_ZOOM : favorite.kind === "city" ? CITY_ZOOM : Math.max(map.getZoom(), PIN_ZOOM);
+    map.jumpTo({ center: [pin.lng, pin.lat], zoom });
+    showPin(pin);
+    closeFavorites();
+    setJumpNote(`已回到收藏的地点${favorite.name}，并放置了图钉。`);
+  };
+
+  /** Saved places that could not be read are said once, when the page opens (storage that is merely off is said on use). */
+  const [loadProblem] = useState(() => (favorites.persistence === "unavailable" ? null : persistenceMessage(favorites.persistence, favorites.skipped)));
+  useEffect(() => {
+    if (loadProblem) say(loadProblem, true);
+  }, [loadProblem, say]);
+
   /** Move to coordinates the visitor typed (already checked) and drop the pin there. */
   const goTo = (lat: number, lng: number) => {
     const map = mapRef.current;
@@ -407,6 +436,17 @@ export function App() {
           >
             <MapPinLine weight="bold" />
           </button>
+          <button
+            ref={favoritesButton}
+            type="button"
+            className="icon-button"
+            aria-label="收藏夹"
+            title="收藏夹"
+            aria-expanded={favoritesOpen}
+            onClick={() => (favoritesOpen ? closeFavorites() : setFavoritesOpen(true))}
+          >
+            <Star weight={favoritesOpen ? "fill" : "bold"} />
+          </button>
         </div>
       )}
 
@@ -457,7 +497,7 @@ export function App() {
         </div>
       )}
 
-      {share && (
+      {share && !favoritesOpen && (
         <section className="panel share" aria-label="分享视角">
           <div className="panel-head">
             <strong>{share.pinned ? "分享当前视角和图钉" : "分享当前视角"}</strong>
@@ -475,7 +515,7 @@ export function App() {
         </section>
       )}
 
-      {picked && (
+      {picked && !favoritesOpen && (
         <section className="panel picked" aria-label="所选位置">
           <div className="panel-head">
             <strong>所选位置</strong>
@@ -496,11 +536,21 @@ export function App() {
             {formatLatLng(picked.lat, picked.lng)}
           </p>
           <p className="hint">纬度, 经度。分享当前视角时会带上这个图钉。</p>
-          <button type="button" className="primary-button" onClick={() => void copyPoint()}>
-            <Copy weight="bold" /> {copiedPoint ? "已复制" : "复制坐标"}
-          </button>
+          <SavePlace
+            pin={picked}
+            place={pickedPlace}
+            favorites={favorites}
+            onSaved={(name, problem) => (problem ? say(problem, true) : setJumpNote(`已收藏${name}。`))}
+            onOpenList={() => setFavoritesOpen(true)}
+          >
+            <button type="button" className="primary-button" onClick={() => void copyPoint()}>
+              <Copy weight="bold" /> {copiedPoint ? "已复制" : "复制坐标"}
+            </button>
+          </SavePlace>
         </section>
       )}
+
+      {hasMap && favoritesOpen && <FavoritesPanel favorites={favorites} onGo={goToFavorite} onClose={closeFavorites} />}
 
       <footer className="attribution" aria-label="地图署名">
         <a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">
