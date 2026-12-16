@@ -1,0 +1,121 @@
+/* The measuring panel and the numbered points it puts on the map. Colours come from the theme variables in index.css. */
+
+.panel.measure {
+  z-index: 3;
+  max-height: calc(100dvh - 190px - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* The pin's panel and the share panel take the same corner; while measuring, the measurement is what is shown there. */
+.app[data-measure="on"] .panel.picked,
+.app[data-measure="on"][data-share="open"] .panel.measure {
+  display: none;
+}
+
+.icon-button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.measure-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.measure-total strong {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+
+.measure-count {
+  margin-left: auto;
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.measure-legs {
+  margin: 0;
+  padding: 0;
+  max-height: 132px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  border-top: 1px dashed var(--panel-border);
+}
+
+.measure-legs li {
+  display: grid;
+  grid-template-columns: 56px 1fr auto;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px dashed var(--panel-border);
+  font-variant-numeric: tabular-nums;
+}
+
+.measure-leg-name {
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+.measure-leg-length {
+  font-weight: 600;
+}
+
+.measure-leg-total {
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+.measure-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  background: var(--panel);
+  border: 2px solid var(--panel-border);
+  border-radius: var(--panel-radius);
+  cursor: pointer;
+}
+
+.secondary-button:disabled,
+.measure .primary-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.measure .primary-button {
+  min-height: 44px;
+}
+
+/* A numbered point: the marker is centred on its position, so the middle of the disc is the point measured. */
+.measure-point {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  background: #d9480f;
+  color: #fff;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.measure-point.start {
+  background: #2b8a3e;
+}
