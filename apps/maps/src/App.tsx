@@ -1,4 +1,4 @@
-import { Copy, Crosshair, LinkSimple, MapPinLine, Minus, Plus, X } from "@phosphor-icons/react";
+import { Copy, Crosshair, LinkSimple, MapPinLine, Minus, Plus, Storefront, X } from "@phosphor-icons/react";
 import { Map as GlMap, Marker, setWorkerUrl, type StyleSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 // MapLibre looks for its worker next to its own chunk, which a bundler does not produce;
@@ -13,9 +13,12 @@ import { readTheme, saveTheme, type Theme } from "./lib/theme.ts";
 import { classifyMapError } from "./lib/mapErrors.ts";
 import { formatLatLng, MAX_ZOOM, MIN_ZOOM, sameView, viewFromHash, type MapView } from "./lib/mapHash.ts";
 import { formatShareHash, parsePinHash, snapPin, type Pin } from "./lib/pinHash.ts";
+import { categoryById, POI_MIN_ZOOM, type Poi, type PoiCategoryId } from "./lib/poi.ts";
+import { PoiLayer, type PoiState } from "./lib/poiLayer.ts";
 import { KIND_LABEL, placeWhere, type Place } from "./lib/places.ts";
 import { webglAvailable } from "./lib/webgl.ts";
 import { PlaceSearch } from "./PlaceSearch.tsx";
+import { PoiExplorer } from "./PoiExplorer.tsx";
 
 setWorkerUrl(workerUrl);
 
@@ -32,6 +35,10 @@ const PIN_ZOOM = 14;
 /** How close the map goes to a place chosen in the search box. */
 const CITY_ZOOM = 10;
 const AIRPORT_ZOOM = 13;
+/** How far from a tap (in pixels) a place marker still counts as hit; a fingertip is wider than a pointer. */
+const POI_HIT_MOUSE = 12;
+const POI_HIT_TOUCH = 22;
+const POI_IDLE: PoiState = { category: null, status: { kind: "idle" } };
 
 /** The standard style's JSON, fetched once per address; a failed fetch is forgotten so a retry asks again. */
 let baseStyle: Promise<StyleSpecification> | null = null;
@@ -93,8 +100,11 @@ export function App() {
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const shareInput = useRef<HTMLInputElement>(null);
   const gotoButton = useRef<HTMLButtonElement>(null);
+  const poiButton = useRef<HTMLButtonElement>(null);
   /** The pin the visitor placed (by tapping, by coordinates or by a link), for the handlers that outlive a render. */
   const pickedRef = useRef<Pin | null>(null);
+  /** Draws the places of the chosen category (the explorer panel); lives as long as the map. */
+  const poiRef = useRef<PoiLayer | null>(null);
 
   const [theme, setTheme] = useState<Theme>(readTheme);
   const themeRef = useRef(theme);
@@ -110,6 +120,10 @@ export function App() {
   const [picked, setPicked] = useState<Pin | null>(null);
   /** The catalogue place the pin was put on from the search box; any other way of placing a pin clears it. */
   const [pickedPlace, setPickedPlace] = useState<Place | null>(null);
+  /** The place of the category explorer the pin was put on by tapping its marker; any other way of placing a pin clears it. */
+  const [pickedPoi, setPickedPoi] = useState<Poi | null>(null);
+  const [poiOpen, setPoiOpen] = useState(false);
+  const [poiState, setPoiState] = useState<PoiState>(POI_IDLE);
   const [locating, setLocating] = useState(false);
   const [notice, setNotice] = useState<{ text: string; error: boolean; retry?: boolean } | null>(null);
   const [share, setShare] = useState<{ url: string; copied: boolean; pinned: boolean } | null>(null);
@@ -129,12 +143,13 @@ export function App() {
    * all follow it, so a refresh or a copied address brings the same pin back. Only a pin the visitor placed
    * gets here; the location marker does not.
    */
-  const showPin = useCallback((pin: Pin | null, place: Place | null = null) => {
+  const showPin = useCallback((pin: Pin | null, place: Place | null = null, poi: Poi | null = null) => {
     const map = mapRef.current;
     pickedRef.current = pin;
     setCopiedPoint(false);
     setPicked(pin);
     setPickedPlace(place);
+    setPickedPoi(poi);
     if (!map) return;
     if (pin) {
       markers.current.pick ??= new Marker({ element: pinElement("pick"), anchor: "bottom" });
@@ -202,6 +217,8 @@ export function App() {
     map.keyboard.disableRotation();
     // A pin the link carries is shown at once. This also writes the address, in its canonical form.
     showPin(parsePinHash(window.location.hash));
+    const poiLayer = new PoiLayer(map, setPoiState);
+    poiRef.current = poiLayer;
 
     const vector = (id?: string) => Boolean(id && (map.getSource(id) as { type?: string } | undefined)?.type === "vector");
     map.on("moveend", () => writeHash(map, pickedRef.current));
@@ -238,7 +255,12 @@ export function App() {
         }
       }
     });
-    map.on("click", (event) => showPin(snapPin({ lat: event.lngLat.lat, lng: event.lngLat.wrap().lng })));
+    map.on("click", (event) => {
+      // A marker of the explorer is a place of its own: the pin goes on it and the panel names it.
+      const poi = poiLayer.hit(event.point, window.matchMedia("(pointer: coarse)").matches ? POI_HIT_TOUCH : POI_HIT_MOUSE);
+      if (poi) showPin(snapPin({ lat: poi.lat, lng: poi.lng }), null, poi);
+      else showPin(snapPin({ lat: event.lngLat.lat, lng: event.lngLat.wrap().lng }));
+    });
     const onHashChange = () => {
       // Read the pin before the map moves: moving it rewrites the address.
       const view = viewFromHash(window.location.hash);
@@ -259,6 +281,8 @@ export function App() {
       held.me?.remove();
       held.pick = null;
       held.me = null;
+      poiLayer.dispose();
+      poiRef.current = null;
       map.remove();
       mapRef.current = null;
     };
@@ -285,6 +309,18 @@ export function App() {
     showPin(pin, place);
     setJumpNote(`已跳转到${KIND_LABEL[place.kind]}${place.name}，并放置了图钉。`);
   };
+
+  const choosePoiCategory = (category: PoiCategoryId | null) => poiRef.current?.setCategory(category);
+
+  /** Closing the explorer takes its markers off the map; the pin and its panel are the visitor's and stay. */
+  const closePoi = () => {
+    poiRef.current?.setCategory(null);
+    setPoiState(POI_IDLE);
+    setPoiOpen(false);
+    poiButton.current?.focus();
+  };
+
+  const zoomToPoi = () => mapRef.current?.easeTo({ zoom: Math.max(mapRef.current.getZoom(), POI_MIN_ZOOM) });
 
   const closePicked = () => {
     showPin(null);
@@ -397,6 +433,17 @@ export function App() {
             <LinkSimple weight="bold" />
           </button>
           <button
+            ref={poiButton}
+            type="button"
+            className="icon-button"
+            aria-label="探索周边"
+            title="探索周边：餐厅、咖啡、酒店、便利店、地铁站、卫生间"
+            aria-expanded={poiOpen}
+            onClick={() => (poiOpen ? closePoi() : setPoiOpen(true))}
+          >
+            <Storefront weight="bold" />
+          </button>
+          <button
             ref={gotoButton}
             type="button"
             className="icon-button"
@@ -416,6 +463,7 @@ export function App() {
 
       <div className="messages">
         {hasMap && gotoOpen && <CoordinateForm onGo={goTo} onClose={closeGoto} />}
+        {hasMap && poiOpen && <PoiExplorer state={poiState} onChoose={choosePoiCategory} onZoomIn={zoomToPoi} onClose={closePoi} />}
         {loading && !fatal && (
           <p className="message" role="status">
             地图加载中…
@@ -489,6 +537,17 @@ export function App() {
               {pickedPlace.iata && <span className="result-code">{pickedPlace.iata}</span>}
               <span className="place-where">
                 {pickedPlace.nameEn} · {placeWhere(pickedPlace)}
+              </span>
+            </p>
+          )}
+          {pickedPoi && (
+            <p className="place-name" data-testid="picked-poi">
+              <span className="result-kind" style={{ color: categoryById(pickedPoi.category).color }}>
+                {pickedPoi.kind}
+              </span>{" "}
+              {pickedPoi.name ?? "未命名"}
+              <span className="place-where">
+                {[pickedPoi.localName && `当地名称：${pickedPoi.localName}`, pickedPoi.name === null && "数据里没有这个地点的名称", "数据来自 OpenStreetMap"].filter(Boolean).join(" · ")}
               </span>
             </p>
           )}
