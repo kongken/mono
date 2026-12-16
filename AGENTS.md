@@ -19,7 +19,7 @@
 - 地图使用随项目分发的 GeoJSON；默认保持运行时无需第三方地图请求或 API Key。联网底图是显式启用的可选能力（OSM、服务端代理的 Mapbox，或构建时配置的 OpenFreeMap 矢量底图，见 [数据与地图说明](docs/trip-map/data-and-maps.md)；矢量底图失败时回退 PNG，PNG 失败时仍可用离线 SVG），Mapbox token 只留在 tripmap 配置，不进入前端。
 - 更改存储结构或区域索引时，处理已有足迹的兼容或迁移，避免将旧数据直接当作空数据覆盖。
 
-- 前端是 npm workspaces monorepo，细节见 [前后端 monorepo 布局](docs/monorepo.md)：`apps/<应用>` 是可独立构建部署的前端应用（当前有 `apps/trip-map`、`apps/metro`、`apps/ozid`、`apps/admin`、`apps/homepage` 与 `apps/maps`，包名 `@kongken/trip-map`、`@kongken/metro`、`@kongken/ozid`、`@kongken/admin`、`@kongken/homepage`、`@kongken/maps`），`packages/` 放跨应用或前后端共用的代码和数据（`ui`、`api-client`、`geo-data`、`fixtures`、`account`、`metro-core`、`map-core`）。应用之间不互相 import，共用部分抽到 `packages/`；只被一个应用使用的代码留在该应用内，出现第二个使用方时再抽出。
+- 前端是 npm workspaces monorepo，细节见 [前后端 monorepo 布局](docs/monorepo.md)：`apps/<应用>` 是可独立构建部署的前端应用（当前有 `apps/trip-map`、`apps/metro`、`apps/ozid`、`apps/admin`、`apps/homepage`、`apps/maps` 与 `apps/pulsegrid`，包名 `@kongken/trip-map`、`@kongken/metro`、`@kongken/ozid`、`@kongken/admin`、`@kongken/homepage`、`@kongken/maps`、`@kongken/pulsegrid`），`packages/` 放跨应用或前后端共用的代码和数据（`ui`、`api-client`、`geo-data`、`fixtures`、`account`、`metro-core`、`map-core`）。应用之间不互相 import，共用部分抽到 `packages/`；只被一个应用使用的代码留在该应用内，出现第二个使用方时再抽出。
 - `packages/api-client/src/` 是 `make buf` 的生成目录，`packages/geo-data/data/` 的区域索引与 `internal/tripmap/regions/`、`internal/tripmap/itinerary/` 里的后端副本必须一致，`packages/fixtures/` 是前后端共同验证的夹具；它们的更新方式见 [数据与地图说明](docs/trip-map/data-and-maps.md)。
 
 ## 后端约定
@@ -50,6 +50,7 @@
 - 地图数据、区域索引、投影或归一化逻辑改变后，另运行 `npm run check:maps`；数据更新涉及的文件一起提交。
 - 修改 `packages/map-core` 后运行 `npm run test:map-core` 与 `npm run typecheck:map-core`；修改 `apps/flight` 的地图区块后另运行 `npm run test:flight`、`npm run test:e2e:flight`（含无地图与保留名样式主机两份构建）。
 - 修改 `apps/maps` 后运行 `npm run test:maps`、`npm run build:maps` 与 `npm run test:e2e:maps`（需要 Chromium 与 WebGL；真实 OpenFreeMap 的外观另做手动检查）。
+- 修改 `apps/pulsegrid` 后运行 `npm run test:pulsegrid`、`npm run build:pulsegrid` 与 `npm run test:e2e:pulsegrid`（需要 Chromium 与 WebGL；真实 OpenFreeMap 的外观另做手动检查）。图包 `src/data/shanghai-bund.generated.ts` 只能用 `scripts/build-graph.mjs` 从 OSM 导出重新生成，不要手改，也不要从渲染的瓦片推导路网；规则与数值变化时同步更新 [docs/pulsegrid/spec.md](docs/pulsegrid/spec.md)。
 - 用户交互改变后，在浏览器验证对应功能场景；布局改变后检查桌面及手机尺寸，清理自行创建的测试足迹。
 - 仅文档变更时检查路径、链接和描述与实现是否一致，无需为此重新构建应用。
 - 完成时说明功能与文档的变化、验证结果及仍存在的限制。
