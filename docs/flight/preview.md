@@ -214,6 +214,17 @@ scripts/flight-preview-acceptance.sh [目录]    # 需要 go、node（npm ci）�
 - [ ] 在真实网关前重复“匿名搜索 HKG / VHHH 同一详情、官方入口可打开、请求不带 Cookie、其他来源被拒绝、停掉 flight 只影响机场查询”，并保存结果。
 - [ ] 演练一次换目录与两条回滚路径（上一节）。
 
+## 全部机场目录：预览与上线前置条件
+
+全球目录（[索引](airport-directory.md)、[BFF](../bff.md#匿名全球机场目录flight)、[页面](web.md#全部机场目录可选)）默认关闭，这里只列出打开它所需的、**尚未由本仓库完成**的条件。仓库里没有 flight 的 K8s 清单，只有 compose 预览示例。
+
+1. **版本目录**：用导入器生成一个版本目录（约 36 MB，不在镜像里），在 flight 容器里**只读挂载**，并在 `config.flight.yaml` 设置 `airport_directory.path`。flight 内存建议至少 256 MiB（稳态约 94 MiB RSS，加载峰值约 175 MiB）；先确认 `GetDirectoryInfo` 为 `READY`。
+2. **BFF**：无需新配置；已有的 flight 上游与 gRPC、精确 CORS 来源即可，目录方法随之可用。确认 BFF 没有被限流或网关策略挡住 `bff.flight.v1.AirportDirectoryService`。
+3. **Web**：单独构建一份带 `VITE_FLIGHT_DIRECTORY=1` 与目标 BFF 绝对地址的页面（不用发布的示例镜像，开关不是 `flight-web` Dockerfile 的构建参数），部署到预览来源，来源必须在 BFF 的 `cors_allowed_origins` 里。
+4. **顺序**：后端只读挂载与健康 → BFF → Web 开关；每一步都可单独回退。
+5. **验收**：预览页面上手动检查桌面与手机：入口出现；默认范围与“全部类型”；分页走完；关闭、直升机、水上、无代码记录有标注；HKG/VHHH 与 20 站、航司、地图与周边对比不变；浏览器请求不带 Cookie；停掉 flight 只让目录显示“不可用”。
+6. **回滚**：关闭 Web 开关并重新构建页面；或删除 `airport_directory.path` 后重启 flight（目录回到“暂未开放”，页面不再出现入口）；或把路径指回上一个版本目录并重启。三者都不影响 20 站与航司查询。
+
 ## 当前限制
 
 - 只有首批六个试点机场；不承诺全球覆盖，不能用来判断航线；搜索与展示的限制见 [机场查询 Web](web.md#当前限制)。

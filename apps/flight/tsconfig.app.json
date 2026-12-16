@@ -8,7 +8,8 @@
     "lib": ["ES2023", "DOM"],
     "module": "esnext",
     "types": ["vite/client"],
-    "erasableSyntaxOnly": true,
+    // Not "erasableSyntaxOnly": the generated browser contract of the airport directory has proto enums (`export enum`),
+    // as the metro and admin contracts do. The app's own sources stay type-only syntax.
     "allowArbitraryExtensions": true,
     "skipLibCheck": true,
 

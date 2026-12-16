@@ -49,6 +49,7 @@ type airportStack struct {
 	trip       *airportTripmap
 	client     bffflightv1connect.AirportServiceClient
 	airlines   bffflightv1connect.AirlineServiceClient
+	directory  bffflightv1connect.AirportDirectoryServiceClient
 }
 
 // No account stores or session layer: this always runs, including on a clean
@@ -66,6 +67,13 @@ const pilotAirlineSeed = "../flight/airlines/seed/airlines.pilot.json"
 //
 // airlineSeed is the optional airline seed path: leave it out and flight runs without an airline catalog.
 func newAirportStackFor(t *testing.T, transport, fixture string, enabled bool, origins []string, airlineSeed ...string) *airportStack {
+	t.Helper()
+	return newAirportStackDirectory(t, transport, fixture, enabled, origins, "", airlineSeed...)
+}
+
+// newAirportStackDirectory is newAirportStackFor with an optional global airport directory: directoryPath is a
+// version directory written by the offline importer ("" leaves the directory unconfigured, like production today).
+func newAirportStackDirectory(t *testing.T, transport, fixture string, enabled bool, origins []string, directoryPath string, airlineSeed ...string) *airportStack {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	keys, ca := testkit.NewKeys(t), testkit.NewCA(t)
@@ -99,8 +107,9 @@ func newAirportStackFor(t *testing.T, transport, fixture string, enabled bool, o
 			airlinePath = airlineSeed[0]
 		}
 		f := flightapp.New(&flightconfig.AppConfig{Catalog: flightconfig.CatalogConfig{Path: "../flight/catalog/testdata/" + fixture}, GRPC: serverCfg(),
-			Airlines:     flightconfig.AirlinesConfig{Path: airlinePath},
-			InternalAuth: servicetoken.VerifyConfig{Issuer: "bff", Audience: "flight", TrustedKeys: []servicetoken.TrustedKey{{KID: "k1", PublicKeyFile: keys.PublicFile}}},
+			Airlines:         flightconfig.AirlinesConfig{Path: airlinePath},
+			AirportDirectory: flightconfig.AirportDirectoryConfig{Path: directoryPath},
+			InternalAuth:     servicetoken.VerifyConfig{Issuer: "bff", Audience: "flight", TrustedKeys: []servicetoken.TrustedKey{{KID: "k1", PublicKeyFile: keys.PublicFile}}},
 		})
 		if err := f.Bootstrap(context.Background()); err != nil {
 			t.Fatal(err)
@@ -125,6 +134,7 @@ func newAirportStackFor(t *testing.T, transport, fixture string, enabled bool, o
 	t.Cleanup(stack.bff.Close)
 	stack.client = bffflightv1connect.NewAirportServiceClient(stack.bff.Client(), stack.bff.URL+"/api")
 	stack.airlines = bffflightv1connect.NewAirlineServiceClient(stack.bff.Client(), stack.bff.URL+"/api")
+	stack.directory = bffflightv1connect.NewAirportDirectoryServiceClient(stack.bff.Client(), stack.bff.URL+"/api")
 	return stack
 }
 

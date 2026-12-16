@@ -1,5 +1,5 @@
 import { Airplane, Flask } from "@phosphor-icons/react";
-import { useCallback } from "react";
+import { lazy, Suspense, useCallback } from "react";
 import { AirlinePage } from "@/components/AirlinePage";
 import { AirlineSearchPage } from "@/components/AirlineSearchPage";
 import { AirlinesNotConfigured } from "@/components/AirlineParts";
@@ -10,11 +10,20 @@ import { searchEntryBefore, useRoute } from "@/lib/route";
 import { usesSyntheticData } from "@/lib/source";
 import { useAirportQuery } from "@/lib/useAirportQuery";
 import { useAirlineQuery } from "@/lib/useAirlineQuery";
+import { useDirectory } from "@/lib/useDirectory";
 import type { View } from "@/lib/route";
+
+// The global airport directory is opt-in at build time (VITE_FLIGHT_DIRECTORY): without it this constant is false,
+// the view is never imported, and the bundle holds none of its components or its client.
+const DirectoryView = __FLIGHT_DIRECTORY__ ? lazy(() => import("@/components/DirectoryView")) : null;
 
 export default function App() {
   const setup = useAirportQuery();
-  const { route, go } = useRoute();
+  const rawRoute = useRoute();
+  const directory = useDirectory();
+  // A build without the directory reads a directory address as the airport home, as it always has.
+  const route = rawRoute.route.view === "directory" && !DirectoryView ? { view: "airports" as const, q: "", airport: "", airline: "" } : rawRoute.route;
+  const { go } = rawRoute;
   const airlineSetup = useAirlineQuery(route.view === "airlines");
   const openAirport = useCallback((iata: string, replace: boolean) => go({ airport: iata }, replace ? "replace" : "push"), [go]);
   const openPeer = useCallback((iata: string) => go({ airport: iata }), [go]);
@@ -57,6 +66,7 @@ export default function App() {
         <nav aria-label="查询类型" className="mt-4 flex gap-1 rounded-segment border border-pm-hairline bg-pm-surface p-1">
           <NavTab view="airports" current={route.view} label="机场" go={go} />
           <NavTab view="airlines" current={route.view} label="航司" go={go} />
+          {DirectoryView && directory.status === "ready" && directory.availability.kind === "ready" ? <NavTab view="directory" current={route.view} label="全部机场" go={go} /> : null}
         </nav>
         {usesSyntheticData ? (
           <div
@@ -70,7 +80,11 @@ export default function App() {
         ) : null}
       </header>
       <main className="mx-auto max-w-(--pm-content-width) px-(--pm-margin) pt-6 pb-12">
-        {route.view === "airlines" ? (
+        {route.view === "directory" && DirectoryView ? (
+          <Suspense fallback={<Loading label="正在准备全部机场目录…" />}>
+            <DirectoryView setup={directory} route={route} go={go} back={back} />
+          </Suspense>
+        ) : route.view === "airlines" ? (
           airlineSetup.status === "loading" ? (
             <Loading label="正在准备航司查询…" />
           ) : airlineSetup.status === "not-configured" ? (
@@ -97,7 +111,7 @@ export default function App() {
 
 function NavTab({ view, current, label, go }: { view: View; current: View; label: string; go: ReturnType<typeof useRoute>["go"] }) {
   const active = view === current;
-  const href = view === "airlines" ? `${window.location.pathname}?view=airlines` : window.location.pathname;
+  const href = view === "airlines" ? `${window.location.pathname}?view=airlines` : view === "directory" ? `${window.location.pathname}?view=directory` : window.location.pathname;
   return (
     <a
       href={href}

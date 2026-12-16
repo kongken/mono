@@ -74,6 +74,32 @@
 
 没有第三个主机：搜索页、航司页、没有 WebGL 2 的机场页都不向样式主机发请求。样式主机需要对页面所在 origin 开放 CORS（不要求凭据）；本仓库不改线上配置。
 
+## 全部机场目录（可选）
+
+在 20 站试点入口之外，增加一个默认**关闭**的“全部机场”页面，数据来自 BFF 的 `AirportDirectoryService`（[BFF](../bff.md#匿名全球机场目录flight)，数据与规则见 [目录索引](airport-directory.md)）。原有的 20 站机场、航司、地图与同城/区域机场对比保持原样，是未配置、不可用或开关关闭时仍然可用的回退。
+
+### 构建开关 `VITE_FLIGHT_DIRECTORY`
+
+- 不设置、空、`0`、`false`、`off`：**不启用**（默认）。构建产物里没有目录页面组件、客户端与文案，只有一个很小的地址解析（目录地址回落到机场首页）；`tests/nodirectory.spec.ts` 对此做断言。
+- `1`、`true`、`on`：启用。其他任何值（如拼写错误）**构建失败**并点名变量。
+- 它不是 `deploy/flight-web/Dockerfile` 的构建参数，发布的示例镜像永远不带目录页。启用需要在目标环境单独构建。
+- 启用后，页面启动时调用 `GetDirectoryInfo`；只有状态为 `READY`（且试点目录可用）才出现导航里的“全部机场”。`NOT_CONFIGURED`、`UNAVAILABLE`、整体不可达都不出现入口，直接打开目录地址则分别显示“暂未开放”、“暂时不可用（可重试）”，**不是“没有结果”**，也不影响其他页面。
+
+### 页面行为
+
+- 地址：`?view=directory` 加 `scope=all`、`q`、`country`、`region`、`type`、`code`、`field=iata|icao`；详情是 `?dir=<源 ID>`。页面令牌不进地址。
+- 默认范围是源标定期航班的大/中/小型机场，页面明说；“全部类型”需要用户显式选择（空结果时提示可改查全部类型，但不会自动切换）。关闭、直升机场、水上机场、没有 IATA/ICAO 代码的记录可被查到，且各有标注；**关闭的记录有醒目的“已关闭”标签，详情页有横幅**。
+- 所有条件（文本、国家、行政区、类型、代码与代码字段、范围）共同生效。不合法的条件（国家不是两个字母、代码含空格等）解释后不发请求。
+- 分页稳定：“加载更多”把下一页追加到同一列表，显示“已显示 N / 共 M”，到末尾有说明；下一页失败时保留已显示的内容并可重试。令牌过期（快照更新或条件不匹配）明确显示“翻页令牌已失效，已回到第一页”并重新开始，不当作错误或无结果。
+- 同一代码的多个记录列为候选，不替用户选；GPS/本地代码不当作 ICAO。详情按源 ID：缺失的值写“未提供”，不推断时区或当地时间，链接只有 https 才可点。
+- 匿名只读：每个请求 `credentials: "omit"`，没有 Cookie、Authorization、CSRF 或用户头；浏览器不请求第三方。
+
+### 测试
+
+- 单元：`directory.test.ts`、`bff-directory-query.test.ts`（线上形态、匿名、状态与错误码映射）、`source-gate.test.ts`（开关）。
+- mock E2E：`playwright.config.ts` 的第三份构建（`dist-directory`，端口 4181，桌面与手机各一遍）跑 `tests/directory.spec.ts`；默认构建跑 `tests/nodirectory.spec.ts`。合成服务有 125 个默认范围记录、132 个全部记录。**合成数据，不代表真实链路。**
+- 真实链路：`TestFlightBrowserChain` 另构建一份带开关的页面（独立 origin），用真实导入器生成的版本目录，经真实 BFF → 签名 gRPC → flight，覆盖默认/全部范围、分页走完、条件交集、候选、关闭与无代码记录、详情与真实 `NOT_FOUND`、令牌过期（真实服务拒绝被改动查询的令牌，真实 BFF 映射为 `ABORTED`）、匿名，以及 flight 停服后目录显示“不可用”而不是“没有”。
+
 ## 数据源与构建门
 
 页面只依赖只读端口 `AirportQuery` 与 `AirlineQuery`（`src/lib/query.ts`：`getAirport`/`listAirports`、`getAirline`/`listAirlines`），页面类型是应用自己的（`src/lib/airport.ts`、`src/lib/airline.ts`）。每个端口有两个实现，由构建选定（`src/lib/source-gate.ts`，有单元测试）：
@@ -98,7 +124,8 @@ VITE_FLIGHT_SOURCE=test-fixture npm run build:flight                 # 测试模
 VITE_FLIGHT_MAP_STYLE_URL=https://tiles.example.test/styles/liberty VITE_API_BASE_URL=https://api.example.com/api npm run build:flight   # 启用机场地图的构建（保留名样式主机；非法地址使构建失败）
 npm run test:map-core                   # packages/map-core 单元测试
 npm run typecheck:map-core              # packages/map-core 类型检查
-npm run test:e2e:flight                 # 构建两份测试模式产物（无地图 / 带保留名样式主机）并跑 Playwright（桌面 1280 与手机 390 两个视口）
+VITE_FLIGHT_DIRECTORY=1 VITE_API_BASE_URL=https://api.example.com/api npm run build:flight   # 启用全部机场目录的构建（默认关闭；拼写错误的值使构建失败）
+npm run test:e2e:flight                 # 构建三份测试模式产物（无地图 / 带保留名样式主机 / 启用目录）并跑 Playwright（桌面 1280 与手机 390 两个视口）
 FLIGHT_BROWSER_E2E=1 go test ./internal/e2e -run '^TestFlightBrowserChain$' -count=1 -v   # 真实浏览器 → BFF → flight 目录
 ```
 
@@ -124,7 +151,7 @@ FLIGHT_BROWSER_E2E=1 go test ./internal/e2e -run '^TestFlightBrowserChain$' -cou
 
 ## 当前限制
 
-- 只有 BFF 提供的试点机场目录，不承诺全球覆盖；搜索是英文子串匹配，没有拼音、重音折叠或相关度排序；结果没有分页，只有上限。
+- 默认只有 BFF 提供的试点机场目录；全球目录需要显式构建开关与后端只读版本目录，上线前置条件见 [机场查询预览](preview.md#全部机场目录预览与上线前置条件)。搜索是子串匹配，没有拼音、重音折叠或相关度排序；试点页面没有分页，只有上限，全球目录页面分页。
 - 官方出港板链接只有 HKG、SIN、NRT、TPE、MFM 五条，靠人工核对维护。
 - 机场地图只有一个参考点，没有航站楼、跑道、轨道，也没有同城 / 区域机场的多点展示（列表与直线距离已有，见上；地图多点、点击标注切换与 `fitBounds` 是下一阶段）；同城 / 区域分组只有人工维护的五组，其他机场没有对照，分组不代表航线、改签或地面交通；没有离线或备用底图，样式主机不可用时只显示错误与重试；`apps/maps`、`apps/trip-map` 尚未迁移到 `packages/map-core`；真实样式主机的外观、CORS 与瓦片可用性只能在部署方自己的环境里验证，本仓库没有真实瓦片域名。
 - 航司只有 23 家的查询样本，运营模式、集团、枢纽目前全部未知；不含航班号、票价或评分。

@@ -59,3 +59,18 @@ export function resolveFlightSource(command: "build" | "serve", env: { source?: 
   }
   return { ok: true, source: BFF_SOURCE, apiBase: parsed.value };
 }
+
+export type DirectoryFlag = { ok: true; enabled: boolean } | { ok: false; error: string };
+
+/**
+ * The opt-in switch of the global airport directory (VITE_FLIGHT_DIRECTORY). Off unless asked for: unset, empty,
+ * `0`, `false` and `off` build a page with no directory entry and no directory code; `1`, `true` and `on` build one
+ * that offers the directory when the service reports it ready. Anything else fails the build, so a typo cannot
+ * silently decide whether the public page offers a new entry.
+ */
+export function parseDirectoryFlag(raw: string | undefined, name = "VITE_FLIGHT_DIRECTORY"): DirectoryFlag {
+  const value = raw?.trim().toLowerCase();
+  if (!value || value === "0" || value === "false" || value === "off") return { ok: true, enabled: false };
+  if (value === "1" || value === "true" || value === "on") return { ok: true, enabled: true };
+  return { ok: false, error: `${name}=${JSON.stringify(raw)} is not a valid switch; use 1 or 0 (unset means off)` };
+}

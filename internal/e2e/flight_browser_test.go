@@ -12,6 +12,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/kongken/mono/internal/flight/airportdir/airportdirtest"
 )
 
 // TestFlightBrowserChain drives apps/flight (built for these addresses, with the real generated client) in a
@@ -23,6 +25,13 @@ import (
 // real UNAVAILABLE once flight is stopped while the BFF itself stays ready. The airline lookup sample (the
 // committed seed) runs through the same chain: list, designator and name search, the real NOT_FOUND, the sample
 // notice, the same anonymity, and the real UNAVAILABLE with flight stopped.
+//
+// The global airport directory (VITE_FLIGHT_DIRECTORY=1) runs through the same chain from a version directory the real
+// importer wrote: a second build of the front end on its own origin (the first, default build has no directory at
+// all), the real BFF's three directory methods, flight's signed gRPC and the verified version. It covers the default
+// and all-types scopes, paging to the end, candidates for a shared code, closed and code-less records, detail by
+// source id, the real NOT_FOUND, a tampered page token answered by the real service as an expired token, and the real
+// UNAVAILABLE once flight is stopped.
 //
 // It builds the front end, so it takes a while, and needs node with the workspace dependencies and Playwright's
 // Chromium: it only runs with FLIGHT_BROWSER_E2E=1. The catalogue is the importer's golden fixture; nothing here
@@ -41,12 +50,16 @@ func TestFlightBrowserChain(t *testing.T) {
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
 	origin := func(label string) string { return fmt.Sprintf("https://%s.%s:%d", label, ozidBrowserSite, port) }
-	flightO, apiO := origin("flight"), origin("api")
+	flightO, flightDirO, apiO := origin("flight"), origin("flightdir"), origin("api")
 
-	stack := newAirportStackFor(t, "h2c", "pilot.golden.json", true, []string{flightO}, pilotAirlineSeed)
+	dirAll, dirPassenger := airportdirtest.StandardCounts()
+	versionDir := airportdirtest.Write(t, airportdirtest.Standard())
+	stack := newAirportStackDirectory(t, "h2c", "pilot.golden.json", true, []string{flightO, flightDirO}, versionDir, pilotAirlineSeed)
 
 	run(t, root, []string{"VITE_API_BASE_URL=" + apiO + "/api"}, "npm", "run", "build", "-w", "@kongken/flight")
 	dist := filepath.Join(root, "apps", "flight", "dist")
+	run(t, root, []string{"VITE_API_BASE_URL=" + apiO + "/api", "VITE_FLIGHT_DIRECTORY=1", "FLIGHT_OUT_DIR=dist-real-directory"}, "npm", "run", "build", "-w", "@kongken/flight")
+	distDirectory := filepath.Join(root, "apps", "flight", "dist-real-directory")
 
 	bff, err := url.Parse(stack.bff.URL)
 	if err != nil {
@@ -54,6 +67,7 @@ func TestFlightBrowserChain(t *testing.T) {
 	}
 	proxy := httputil.NewSingleHostReverseProxy(bff) // keeps the browser's Host and Origin
 	static := http.FileServer(http.Dir(dist))
+	staticDirectory := http.FileServer(http.Dir(distDirectory))
 	front := &http.Server{
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			switch r.Host {
@@ -62,6 +76,9 @@ func TestFlightBrowserChain(t *testing.T) {
 			case flightO[len("https://"):]:
 				w.Header().Set("Cache-Control", "no-store")
 				static.ServeHTTP(w, r)
+			case flightDirO[len("https://"):]:
+				w.Header().Set("Cache-Control", "no-store")
+				staticDirectory.ServeHTTP(w, r)
 			default:
 				http.NotFound(w, r)
 			}
@@ -71,7 +88,7 @@ func TestFlightBrowserChain(t *testing.T) {
 	go func() { _ = front.ServeTLS(ln, "", "") }()
 	t.Cleanup(func() { _ = front.Close() })
 
-	stackJSON, _ := json.Marshal(map[string]any{"flight": flightO, "api": apiO})
+	stackJSON, _ := json.Marshal(map[string]any{"flight": flightO, "flightDirectory": flightDirO, "api": apiO, "directoryAll": dirAll, "directoryPassenger": dirPassenger})
 	playwright := func(env []string, args ...string) {
 		base := []string{"playwright", "test", "-c", "apps/flight/playwright.real.config.ts"}
 		run(t, root, append([]string{"FLIGHT_REAL_STACK=" + string(stackJSON)}, env...), "npx", append(base, args...)...)

@@ -47,3 +47,5 @@ test-results/
 /.real-stack/
 dist-vector
 dist-map
+dist-directory
+dist-real-directory

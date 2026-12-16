@@ -17,6 +17,12 @@ export interface Fake {
   failCodes?: string[];
   /** Every airline call answers "not configured": the service has no airline catalogue. */
   airlinesNotConfigured?: boolean;
+  /** What the global airport directory reports (only in the build with VITE_FLIGHT_DIRECTORY=1); `ready` when unset. */
+  directory?: "ready" | "not_configured" | "unavailable";
+  /** The next directory call that carries a page token is answered as "expired token", once. */
+  directoryExpireToken?: boolean;
+  /** Changes the directory's snapshot id, so page tokens issued before no longer match. */
+  directorySnapshot?: string;
 }
 
 /** 2026-12-10 08:00 UTC: 16:00 in Hong Kong, 05:00 in Buenos Aires. */

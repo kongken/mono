@@ -12,10 +12,15 @@ import (
 // readOnlyProcedures are browser RPCs that must not require CSRF/Origin checks.
 // All other bff.* procedures are state-changing or session-establishing writes.
 var readOnlyProcedures = map[string]bool{
-	bffflightv1connect.AirportServiceGetAirportProcedure:     true,
-	bffflightv1connect.AirportServiceListAirportsProcedure:   true,
-	bffflightv1connect.AirlineServiceGetAirlineProcedure:     true,
-	bffflightv1connect.AirlineServiceListAirlinesProcedure:   true,
+	bffflightv1connect.AirportServiceGetAirportProcedure:   true,
+	bffflightv1connect.AirportServiceListAirportsProcedure: true,
+	bffflightv1connect.AirlineServiceGetAirlineProcedure:   true,
+	bffflightv1connect.AirlineServiceListAirlinesProcedure: true,
+
+	bffflightv1connect.AirportDirectoryServiceGetDirectoryInfoProcedure:        true,
+	bffflightv1connect.AirportDirectoryServiceSearchDirectoryAirportsProcedure: true,
+	bffflightv1connect.AirportDirectoryServiceGetDirectoryAirportProcedure:     true,
+
 	bffv1connect.ExternalAuthServiceGetExternalFlowProcedure: true,
 	bfftripmapv1connect.StatusServiceGetStatusProcedure:      true,
 

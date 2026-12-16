@@ -1,8 +1,11 @@
-import type { AirlineQuery, AirportQuery } from "./query.ts";
+import type { AirlineQuery, AirportQuery, DirectoryQuery } from "./query.ts";
 
 /** Set by vite.config.ts from the build's decision (see source-gate.ts); nothing else can change them. */
 declare const __FLIGHT_SOURCE__: string;
 declare const __FLIGHT_API_BASE__: string;
+
+/** True when this build offers the global airport directory (VITE_FLIGHT_DIRECTORY=1). Off by default. */
+export const directoryEnabled: boolean = __FLIGHT_DIRECTORY__;
 
 /** True when this bundle answers from the in-app synthetic airports instead of a real service. */
 export const usesSyntheticData: boolean = __FLIGHT_SOURCE__ === "test-fixture";
@@ -44,6 +47,24 @@ export async function openAirlineQuery(): Promise<AirlineQuery> {
   if (__FLIGHT_SOURCE__ === "bff") {
     const { createBffAirlineQuery } = await import("./bff-airline-query.ts");
     return createBffAirlineQuery({ baseUrl: __FLIGHT_API_BASE__ });
+  }
+  throw new SourceNotConfigured();
+}
+
+/**
+ * Opens the global airport directory service of this build, only in a build that switched it on. Same rules as the
+ * others: each source is imported only behind its own constant, and a BFF build never contains the synthetic
+ * directory. A build without the switch has none of this code.
+ */
+export async function openDirectoryQuery(): Promise<DirectoryQuery> {
+  if (!__FLIGHT_DIRECTORY__) throw new SourceNotConfigured();
+  if (__FLIGHT_SOURCE__ === "test-fixture") {
+    const { createSyntheticDirectoryQuery } = await import("../test-support/synthetic-directory-query.ts");
+    return createSyntheticDirectoryQuery();
+  }
+  if (__FLIGHT_SOURCE__ === "bff") {
+    const { createBffDirectoryQuery } = await import("./bff-directory-query.ts");
+    return createBffDirectoryQuery({ baseUrl: __FLIGHT_API_BASE__ });
   }
   throw new SourceNotConfigured();
 }
