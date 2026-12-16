@@ -161,9 +161,62 @@ test("the 3D controls are big enough to touch and sit inside the screen, apart f
       expect(apart).toBe(true);
     }
   }
+  // The switch is in the toolbar, level with the theme buttons, inside the screen and away from the column and the search box.
+  const switchBox = (await toggle(page).boundingBox())!;
+  expect(switchBox.height).toBeGreaterThanOrEqual(36);
+  expect(switchBox.x + switchBox.width).toBeLessThanOrEqual(viewport.width);
+  const toolbar = (await page.locator(".toolbar").boundingBox())!;
+  expect(switchBox.x).toBeGreaterThanOrEqual(toolbar.x);
+  expect(switchBox.x + switchBox.width).toBeLessThanOrEqual(toolbar.x + toolbar.width);
+  for (const box of [...boxes, (await page.getByRole("combobox").boundingBox())!]) {
+    expect(box.x + box.width <= switchBox.x || switchBox.x + switchBox.width <= box.x || box.y + box.height <= switchBox.y || switchBox.y + switchBox.height <= box.y).toBe(true);
+  }
   // The credits are never covered.
   const credits = (await page.getByLabel("地图署名").boundingBox())!;
   for (const box of boxes) expect(box.y + box.height).toBeLessThanOrEqual(credits.y);
+  expect(await noOverflow(page)).toBe(true);
+});
+
+test("with 3D on the other panels still fit: the pad stays clear of the coordinates panel, and steps aside on a phone while the share panel is open", async ({ page, context }) => {
+  await open(page, context);
+  await on(page);
+  const { x, y } = await centre(page);
+  // Away from the buttons on the right: a tap on the map picks a point.
+  const spot = { x: x - 100, y: y - 100 };
+  if (test.info().project.name === "mobile") await page.touchscreen.tap(spot.x, spot.y);
+  else await page.mouse.click(spot.x, spot.y);
+  await expect(page.getByTestId("picked-coords")).toBeVisible();
+  const apartFrom = async (name: string) => {
+    const padBox = (await pad(page).boundingBox())!;
+    const panel = (await page.getByRole("region", { name }).boundingBox())!;
+    return panel.x + panel.width <= padBox.x || padBox.x + padBox.width <= panel.x || panel.y + panel.height <= padBox.y || padBox.y + padBox.height <= panel.y;
+  };
+  expect(await apartFrom("所选位置")).toBe(true);
+  await page.getByRole("button", { name: "分享当前视角" }).click();
+  await expect(page.getByLabel("分享视角")).toBeVisible();
+  if (test.info().project.name === "mobile") {
+    await expect(pad(page)).toBeHidden();
+    // Closing the share panel brings the pad back, and the view is as it was.
+    await page.getByRole("button", { name: "关闭分享" }).click();
+    await expect(pad(page)).toBeVisible();
+    expect((await camera(page)).pitch).toBe(50);
+  } else {
+    expect(await apartFrom("所选位置")).toBe(true);
+    expect(await apartFrom("分享视角")).toBe(true);
+  }
+  if (test.info().project.name === "mobile") {
+    // Measuring has a tall panel at the bottom: the pad steps aside while it is open, and 3D stays.
+    await page.getByRole("button", { name: "测距", exact: true }).click();
+    await expect(pad(page)).toBeHidden();
+    await page.getByRole("button", { name: "测距", exact: true }).click();
+    await expect(pad(page)).toBeVisible();
+    expect(await camera(page)).toEqual({ pitch: 50, bearing: 0 });
+  }
+  // The category panel under the search box is never reached by the pad.
+  await page.getByRole("button", { name: "探索周边", exact: true }).click();
+  const poi = (await page.locator(".poi-panel").boundingBox())!;
+  const padNow = (await pad(page).boundingBox())!;
+  expect(poi.x + poi.width <= padNow.x || padNow.y + padNow.height <= poi.y || poi.y + poi.height <= padNow.y).toBe(true);
   expect(await noOverflow(page)).toBe(true);
 });
 

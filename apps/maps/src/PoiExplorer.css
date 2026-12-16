@@ -1,0 +1,58 @@
+/* The category panel sits in the column under the search box (the .messages column), so it needs no position of its own. */
+.poi-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 420px;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 2px solid var(--panel-border);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
+  pointer-events: auto;
+}
+
+.poi-panel p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.poi-chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 6px;
+}
+
+.poi-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 10px;
+  background: transparent;
+  border: 2px solid var(--panel-border);
+  border-radius: calc(var(--panel-radius) - 2px);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.poi-chip[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.poi-swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.45);
+}
+
+.poi-status {
+  font-size: 13px;
+}

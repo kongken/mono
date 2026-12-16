@@ -19,7 +19,7 @@
 | [航线韧性离线分析（flight PoC-1）](flight/poc.md) | `internal/flight/poc` 与 `cmd/flight-poc`：离线读取手工提供的航班观测 JSON，按有向机场对输出承运航司数、日/周频次、班次份额 HHI、观测最大/平均间隔与独飞置信度（`confirmed_exclusive` / `single_observed` / `multi_operator` / `undetermined`）；输入格式、代码共享去重、号码规范化、时区与覆盖窗口口径、手算样例、合成夹具与 golden、退出码、边界守卫与限制（不联网、不接服务/数据库/BFF/Web，无综合评分，未部署） | PoC 的输入格式、口径、判定规则或命令变化时 |
 | [机场查询预览（flight）](flight/preview.md) | 独立 `flight` 服务镜像与发布检查、opt-in 预览配置（flight、BFF 叠加片段、Compose 叠加）、官方 OurAirports 目录的生成与来源记录、安全边界、可重复的端到端验收、换目录/重启/首次就绪检查与回滚、已验证与待人工验收的上线清单（保留示例域名，未部署） | 预览镜像、预览配置、验收脚本或回滚步骤变化时 |
 | [机场查询 Web（apps/flight）](flight/web.md) | `apps/flight` 的搜索与详情规则、只读查询端口与 BFF 客户端（匿名、`credentials: omit`）、“不回落到合成数据”的构建门、Pigment Mist 视觉风格与设计令牌（`apps/flight/DESIGN.md`、`src/styles/tokens.css`）、官方出港板链接表、航司查询样本页面（切换、搜索、未知值、样本提示、未配置/不可用）、可选机场地图（`VITE_FLIGHT_MAP_STYLE_URL` 构建开关、`packages/map-core`、懒加载、署名、降级与匿名请求）、命令、mock 与真实链路测试、构建与发布模板（未部署） | 机场查询页面、可选地图、视觉令牌、数据源、构建门或官方链接变化时 |
-| [Oz 地图功能描述（apps/maps）](maps/features.md) | 独立静态地图 Web App 的 MapLibre 全屏地图、标准地图（默认）与游戏地图主题切换、`#map=zoom/lat/lng` 视角链接、定位与点选坐标、错误状态、样式配置、命令与验证（无后端、账号或 API Key；未部署） | 地图页面、样式配置、主题或链接规则变化时 |
+| [Oz 地图功能描述（apps/maps）](maps/features.md) | 独立静态地图 Web App 的 MapLibre 全屏地图、标准地图（默认）与游戏地图主题切换、`#map=zoom/lat/lng` 视角链接、定位与点选坐标、地点收藏（浏览器本地）、错误状态、样式配置、命令与验证（无后端、账号或 API Key；未部署） | 地图页面、样式配置、主题、收藏或链接规则变化时 |
 | [Oz 地图搜索目录](maps/search-catalog.md) | 地图城市与机场搜索的离线目录：范围、来源与许可（OurAirports、GeoNames）、快照与摘要、更新脚本、匹配规则与局限 | 搜索目录的地点、来源或匹配规则变化时 |
 | [Docker 镜像与 Actions](docker-images.md) | 前端、BFF、tripmap、metro、usersrv 与 filesrv 镜像，构建发布触发和运行配置 | 镜像或发布流程变化时 |
 | [部署与发布](deployment.md) | 同源反代、Secret、密钥轮换、内网监听、健康探针、Legacy 导入 | 部署拓扑或运维流程变化时 |
