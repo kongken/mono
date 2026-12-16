@@ -135,9 +135,12 @@ type rawRegion struct {
 	Keywords      *string `json:"keywords"`
 }
 
-// Country and Region are the reference rows used to name an airport's country and region.
-type Country struct{ ID, Code, Name string }
-type Region struct{ ID, Code, Name string }
+// Country and Region are the reference rows used to name an airport's country and region. All
+// registered fields are kept as the source strings.
+type Country struct{ ID, Code, Name, Continent, WikipediaLink, Keywords string }
+type Region struct {
+	ID, Code, LocalCode, Name, Continent, ISOCountry, WikipediaLink, Keywords string
+}
 
 // SourceInfo describes where one table came from, as recorded in the manifest.
 type SourceInfo struct {
@@ -271,7 +274,8 @@ func Load(dir string, maxBytes int64) (*Directory, error) {
 		if r.ID == nil || r.Code == nil || r.Name == nil || r.Continent == nil || r.WikipediaLink == nil || r.Keywords == nil {
 			return Country{}, "", false
 		}
-		return Country{ID: *r.ID, Code: *r.Code, Name: *r.Name}, *r.ID, true
+		return Country{ID: *r.ID, Code: *r.Code, Name: *r.Name, Continent: *r.Continent,
+			WikipediaLink: *r.WikipediaLink, Keywords: *r.Keywords}, *r.ID, true
 	})
 	if err != nil {
 		return nil, err
@@ -281,7 +285,8 @@ func Load(dir string, maxBytes int64) (*Directory, error) {
 			r.ISOCountry == nil || r.WikipediaLink == nil || r.Keywords == nil {
 			return Region{}, "", false
 		}
-		return Region{ID: *r.ID, Code: *r.Code, Name: *r.Name}, *r.ID, true
+		return Region{ID: *r.ID, Code: *r.Code, LocalCode: *r.LocalCode, Name: *r.Name, Continent: *r.Continent,
+			ISOCountry: *r.ISOCountry, WikipediaLink: *r.WikipediaLink, Keywords: *r.Keywords}, *r.ID, true
 	})
 	if err != nil {
 		return nil, err
@@ -298,6 +303,8 @@ func Load(dir string, maxBytes int64) (*Directory, error) {
 			RetrievedAt: src.RetrievedAt, InputSHA256: src.InputSHA256, OutputSHA256: src.OutputSHA256, Rows: counts[t],
 		})
 	}
+	d.manifestJSON, d.reportJSON = manifestBytes, files["report.json"]
+	d.countries, d.regions = countries, regions
 	d.build(airports, countries, regions)
 	return d, nil
 }

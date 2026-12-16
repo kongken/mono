@@ -49,8 +49,20 @@ type AirlinesConfig struct {
 	Path string `yaml:"path"`
 }
 
+// Global airport directory backends. The snapshot (a verified version directory loaded into memory) is
+// the default and the only backend without explicit configuration; PostgreSQL is opt-in.
+const (
+	DirectorySnapshot = "snapshot"
+	DirectoryPostgres = "postgres"
+)
+
 // AirportDirectoryConfig names the optional global airport directory.
 type AirportDirectoryConfig struct {
+	// Backend selects where the directory is read from: "snapshot" (default: the version directory at
+	// Path, loaded once into memory) or "postgres" (the version published in the flight database,
+	// read through the read-only login in Postgres). The PostgreSQL backend never starts by itself:
+	// it needs backend: postgres and a Postgres section.
+	Backend string `yaml:"backend"`
 	// Path is one version directory written by cmd/flight-import-ourairports. Empty means no
 	// global directory: its methods answer FAILED_PRECONDITION. Unlike the pilot catalog, a
 	// configured version that fails verification does not stop the start: it is logged, the
@@ -59,7 +71,27 @@ type AirportDirectoryConfig struct {
 	// MaxBytes bounds the bytes read from one version (default 256 MiB). It is unrelated to
 	// the 32 MiB pilot-snapshot limit of catalog.max_bytes.
 	MaxBytes int64 `yaml:"max_bytes"`
+	// Postgres configures the opt-in database backend.
+	Postgres DirectoryPostgresConfig `yaml:"postgres"`
 }
+
+// DirectoryPostgresConfig connects the PostgreSQL backend. The login must be a member of the
+// read-only flight_directory_reader group (migrations/flight/roles.sql.example); the import login
+// is never configured here. A database that is down never stops the service from starting or
+// reporting ready: the directory methods answer UNAVAILABLE until it is back.
+type DirectoryPostgresConfig struct {
+	// DSN is the connection string. Prefer DSNFile for real credentials; exactly one of them is set.
+	DSN string `yaml:"dsn"`
+	// DSNFile is a file (a mounted Secret) holding the connection string; it is read once at start.
+	DSNFile string `yaml:"dsn_file"`
+	// MaxConns bounds the connection pool (default 4).
+	MaxConns int `yaml:"max_conns"`
+	// QueryTimeout bounds every database operation of a request (default 5s).
+	QueryTimeout time.Duration `yaml:"query_timeout"`
+}
+
+// UsesPostgres reports whether the directory is read from PostgreSQL.
+func (c AirportDirectoryConfig) UsesPostgres() bool { return c.Backend == DirectoryPostgres }
 
 // AppConfig is the flight configuration.
 type AppConfig struct {
@@ -75,6 +107,37 @@ type AppConfig struct {
 }
 
 func (c *AppConfig) Print() {}
+
+func (c AirportDirectoryConfig) validate() error {
+	switch c.Backend {
+	case "", DirectorySnapshot, DirectoryPostgres:
+	default:
+		return fmt.Errorf("airport_directory.backend %q must be %q or %q", c.Backend, DirectorySnapshot, DirectoryPostgres)
+	}
+	pg := c.Postgres
+	if c.UsesPostgres() {
+		if c.Path != "" || c.MaxBytes != 0 {
+			return errors.New("airport_directory.path and max_bytes belong to the snapshot backend; backend postgres reads the database only")
+		}
+		if (pg.DSN == "") == (pg.DSNFile == "") {
+			return errors.New("airport_directory.postgres needs exactly one of dsn and dsn_file")
+		}
+		if pg.MaxConns < 0 || pg.QueryTimeout < 0 {
+			return errors.New("airport_directory.postgres.max_conns and query_timeout must not be negative")
+		}
+		return nil
+	}
+	if pg != (DirectoryPostgresConfig{}) {
+		return errors.New("airport_directory.postgres needs airport_directory.backend: postgres")
+	}
+	if c.MaxBytes < 0 {
+		return errors.New("airport_directory.max_bytes must not be negative")
+	}
+	if c.Path == "" && c.MaxBytes != 0 {
+		return errors.New("airport_directory.max_bytes needs airport_directory.path")
+	}
+	return nil
+}
 
 // Validate checks the settings the service cannot start without.
 func (c *AppConfig) Validate() error {
@@ -92,11 +155,8 @@ func (c *AppConfig) Validate() error {
 	if !c.Catalog.Managed() && (c.Catalog.MaxBytes != 0 || c.Catalog.MaxAge != 0) {
 		return errors.New("catalog.max_bytes and catalog.max_age apply to catalog.mode managed only")
 	}
-	if c.AirportDirectory.MaxBytes < 0 {
-		return errors.New("airport_directory.max_bytes must not be negative")
-	}
-	if c.AirportDirectory.Path == "" && c.AirportDirectory.MaxBytes != 0 {
-		return errors.New("airport_directory.max_bytes needs airport_directory.path")
+	if err := c.AirportDirectory.validate(); err != nil {
+		return err
 	}
 	if err := c.GRPC.Validate(); err != nil {
 		return err

@@ -137,6 +137,11 @@ type Directory struct {
 	countryName map[string]string
 	regionName  map[string]string
 	defaultN    int
+
+	// The verified artifact, kept for tools that copy a version elsewhere (Content).
+	manifestJSON, reportJSON []byte
+	countries                []Country
+	regions                  []Region
 }
 
 // inDefaultScope is the default traveller scope (#161 clarification): the source marks scheduled
@@ -380,15 +385,29 @@ type pageToken struct {
 // PageToken makes the token that continues query q after the given rank. It binds
 // the snapshot identity and the normalised query.
 func (d *Directory) PageToken(q Query, after int) string {
-	b, _ := json.Marshal(pageToken{Snapshot: d.info.SnapshotID[:32], Query: q.Fingerprint(), After: &after})
+	return NewPageToken(d.info.SnapshotID, q, after)
+}
+
+// ParsePageToken returns the rank a page token continues after; see ParseToken for the order of
+// the checks.
+func (d *Directory) ParsePageToken(q Query, token string) (int, error) {
+	return ParseToken(d.info.SnapshotID, len(d.order), q, token)
+}
+
+// NewPageToken makes the token that continues query q after the given rank of the snapshot with
+// the given identity (a SHA-256 hex digest). Every backend of the directory uses it, so a token
+// has the same shape and the same binding wherever the snapshot is read from.
+func NewPageToken(snapshotID string, q Query, after int) string {
+	b, _ := json.Marshal(pageToken{Snapshot: snapshotID[:32], Query: q.Fingerprint(), After: &after})
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
-// ParsePageToken returns the rank a page token continues after. The checks run in this order:
-// the token must be well formed (ErrBadToken: undecodable, a missing or null key, a negative
-// position); then it must belong to this snapshot and query (ErrStaleToken, whatever its position
-// was in the other snapshot); only then is the position checked against this snapshot (ErrBadToken).
-func (d *Directory) ParsePageToken(q Query, token string) (int, error) {
+// ParseToken returns the rank a page token continues after in the snapshot snapshotID of n
+// records. The checks run in this order: the token must be well formed (ErrBadToken:
+// undecodable, a missing or null key, a negative position); then it must belong to this snapshot
+// and query (ErrStaleToken, whatever its position was in the other snapshot); only then is the
+// position checked against this snapshot (ErrBadToken).
+func ParseToken(snapshotID string, n int, q Query, token string) (int, error) {
 	b, err := base64.RawURLEncoding.DecodeString(token)
 	if err != nil {
 		return 0, ErrBadToken
@@ -398,16 +417,20 @@ func (d *Directory) ParsePageToken(q Query, token string) (int, error) {
 		t.After == nil || *t.After < 0 {
 		return 0, ErrBadToken
 	}
-	if t.Snapshot != d.info.SnapshotID[:32] || t.Query != q.Fingerprint() {
+	if t.Snapshot != snapshotID[:32] || t.Query != q.Fingerprint() {
 		return 0, ErrStaleToken
 	}
-	if *t.After >= len(d.order) {
+	if *t.After >= n {
 		return 0, ErrBadToken
 	}
 	return *t.After, nil
 }
 
 var hex32 = regexp.MustCompile(`^[0-9a-f]{32}$`)
+
+// Fold lower-cases text and collapses runs of white space. It does not fold accents. It is the
+// folding of Query.Text, of the name and municipality columns, and of the sort key of the ranks.
+func Fold(s string) string { return fold(s) }
 
 // fold lower-cases text and collapses runs of white space. It does not fold accents.
 func fold(s string) string {
