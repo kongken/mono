@@ -75,6 +75,7 @@ a:focus-visible {
 
 .toolbar,
 .controls,
+.search,
 .messages,
 .panel,
 .attribution {
@@ -217,8 +218,184 @@ a:focus-visible {
   cursor: pointer;
 }
 
-.messages {
+.search {
+  /* Level with the toolbar so it stays usable while a style is failing; the controls keep the right edge. */
+  z-index: 5;
   top: calc(68px + env(safe-area-inset-top));
+  left: calc(12px + env(safe-area-inset-left));
+  /* Leaves the column of map buttons on the right free, so the locate button is never covered. */
+  right: calc(148px + env(safe-area-inset-right));
+  max-width: 380px;
+}
+
+.search[hidden] {
+  display: none;
+}
+
+.search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  background: var(--panel);
+  border: 2px solid var(--panel-border);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
+}
+
+.search-field > svg {
+  position: absolute;
+  left: 12px;
+  font-size: 18px;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.search-field input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 44px 0 38px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: var(--panel-radius);
+  /* 16px keeps iOS from zooming the page when the field is focused. */
+  font: inherit;
+  font-size: 16px;
+}
+
+.search-field input:focus-visible {
+  outline-offset: -2px;
+}
+
+.search-clear {
+  position: absolute;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.search-panel {
+  margin-top: 6px;
+  max-height: min(45dvh, 380px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--panel);
+  border: 2px solid var(--panel-border);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
+}
+
+.search-panel ul {
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+}
+
+.search-panel li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 8px;
+  border-radius: calc(var(--panel-radius) - 2px);
+  cursor: pointer;
+}
+
+.search-panel li[aria-selected="true"] {
+  background: var(--pressed);
+}
+
+.result-icon {
+  display: inline-flex;
+  flex: none;
+  font-size: 20px;
+}
+
+.result-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.result-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.result-kind {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 0 5px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  vertical-align: 1px;
+}
+
+.result-code {
+  margin-left: 6px;
+  padding: 0 5px;
+  background: var(--accent);
+  color: var(--accent-text);
+  border-radius: 4px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+.result-sub {
+  font-size: 12px;
+  line-height: 1.4;
+  opacity: 0.8;
+  overflow-wrap: anywhere;
+}
+
+.search-note,
+.search-scope {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.search-note.empty {
+  padding-top: 12px;
+  font-size: 14px;
+}
+
+.search-scope {
+  opacity: 0.75;
+  border-top: 1px dashed var(--panel-border);
+}
+
+.place-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px;
+  font-weight: 600;
+}
+
+.place-where {
+  flex-basis: 100%;
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 0.8;
+}
+
+.messages {
+  /* Below the toolbar and the search box. */
+  top: calc(124px + env(safe-area-inset-top));
   left: calc(12px + env(safe-area-inset-left));
   /* Leaves the column of map buttons on the right free. */
   right: calc(136px + env(safe-area-inset-right));
@@ -227,6 +404,11 @@ a:focus-visible {
   align-items: flex-start;
   gap: 8px;
   pointer-events: none;
+}
+
+/* The coordinate form takes the search box's place while it is open, so it starts where it always did. */
+.app[data-goto="open"] .messages {
+  top: calc(68px + env(safe-area-inset-top));
 }
 
 .message {
@@ -269,7 +451,7 @@ a:focus-visible {
 .panel {
   left: calc(12px + env(safe-area-inset-left));
   right: calc(12px + env(safe-area-inset-right));
-  bottom: calc(34px + env(safe-area-inset-bottom));
+  bottom: calc(48px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -282,17 +464,17 @@ a:focus-visible {
 }
 
 .panel.share {
-  bottom: calc(34px + env(safe-area-inset-bottom));
+  bottom: calc(48px + env(safe-area-inset-bottom));
   z-index: 4;
 }
 
 .panel.picked {
   /* The share panel and the coordinates panel can both be open; the coordinates sit above it. */
-  bottom: calc(34px + env(safe-area-inset-bottom));
+  bottom: calc(48px + env(safe-area-inset-bottom));
 }
 
 .panel.share ~ .panel.picked {
-  bottom: calc(230px + env(safe-area-inset-bottom));
+  bottom: calc(244px + env(safe-area-inset-bottom));
 }
 
 .panel-head {
@@ -394,10 +576,6 @@ a:focus-visible {
 @media (max-width: 480px) {
   .brand {
     display: none;
-  }
-
-  .messages {
-    top: calc(68px + env(safe-area-inset-top));
   }
 
   .panel {

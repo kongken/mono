@@ -13,7 +13,9 @@ import { readTheme, saveTheme, type Theme } from "./lib/theme.ts";
 import { classifyMapError } from "./lib/mapErrors.ts";
 import { formatLatLng, MAX_ZOOM, MIN_ZOOM, sameView, viewFromHash, type MapView } from "./lib/mapHash.ts";
 import { formatShareHash, parsePinHash, snapPin, type Pin } from "./lib/pinHash.ts";
+import { KIND_LABEL, placeWhere, type Place } from "./lib/places.ts";
 import { webglAvailable } from "./lib/webgl.ts";
+import { PlaceSearch } from "./PlaceSearch.tsx";
 
 setWorkerUrl(workerUrl);
 
@@ -27,6 +29,9 @@ const TILE_FAILURE_LIMIT = 3;
 const LOCATE_ZOOM = 12;
 /** A place named by coordinates is shown at least this close: street level, where a single point can be told apart. */
 const PIN_ZOOM = 14;
+/** How close the map goes to a place chosen in the search box. */
+const CITY_ZOOM = 10;
+const AIRPORT_ZOOM = 13;
 
 /** The standard style's JSON, fetched once per address; a failed fetch is forgotten so a retry asks again. */
 let baseStyle: Promise<StyleSpecification> | null = null;
@@ -103,6 +108,8 @@ export function App() {
   const [warning, setWarning] = useState<Problem | null>(null);
   const [loading, setLoading] = useState(false);
   const [picked, setPicked] = useState<Pin | null>(null);
+  /** The catalogue place the pin was put on from the search box; any other way of placing a pin clears it. */
+  const [pickedPlace, setPickedPlace] = useState<Place | null>(null);
   const [locating, setLocating] = useState(false);
   const [notice, setNotice] = useState<{ text: string; error: boolean; retry?: boolean } | null>(null);
   const [share, setShare] = useState<{ url: string; copied: boolean; pinned: boolean } | null>(null);
@@ -122,11 +129,12 @@ export function App() {
    * all follow it, so a refresh or a copied address brings the same pin back. Only a pin the visitor placed
    * gets here; the location marker does not.
    */
-  const showPin = useCallback((pin: Pin | null) => {
+  const showPin = useCallback((pin: Pin | null, place: Place | null = null) => {
     const map = mapRef.current;
     pickedRef.current = pin;
     setCopiedPoint(false);
     setPicked(pin);
+    setPickedPlace(place);
     if (!map) return;
     if (pin) {
       markers.current.pick ??= new Marker({ element: pinElement("pick"), anchor: "bottom" });
@@ -265,6 +273,19 @@ export function App() {
     void applyTheme(next);
   };
 
+  /**
+   * A place chosen in the search box is placed as typed coordinates are: the map jumps there, the pin goes on it and
+   * the address names both at once, so a link copied right now is already right. The panel also names the place.
+   */
+  const goToPlace = (place: Place) => {
+    const map = mapRef.current;
+    if (!map) return;
+    const pin = snapPin({ lat: place.lat, lng: place.lng });
+    map.jumpTo({ center: [pin.lng, pin.lat], zoom: place.kind === "airport" ? AIRPORT_ZOOM : CITY_ZOOM });
+    showPin(pin, place);
+    setJumpNote(`已跳转到${KIND_LABEL[place.kind]}${place.name}，并放置了图钉。`);
+  };
+
   const closePicked = () => {
     showPin(null);
     setJumpNote("");
@@ -335,7 +356,7 @@ export function App() {
   const hasMap = !blocked;
 
   return (
-    <div className="app" data-theme={theme}>
+    <div className="app" data-theme={theme} data-goto={gotoOpen ? "open" : undefined}>
       <div ref={container} className="map" role="application" aria-label="地图" />
 
       <header className="toolbar">
@@ -349,6 +370,9 @@ export function App() {
           </button>
         </div>
       </header>
+
+      {/* One tool at a time in the top-left corner: the coordinate form takes the search box's place while it is open. */}
+      {hasMap && <PlaceSearch hidden={gotoOpen} onSelect={goToPlace} />}
 
       {hasMap && (
         <div className="controls">
@@ -459,6 +483,15 @@ export function App() {
               <X weight="bold" />
             </button>
           </div>
+          {pickedPlace && (
+            <p className="place-name" data-testid="picked-place">
+              <span className="result-kind">{KIND_LABEL[pickedPlace.kind]}</span> {pickedPlace.name}
+              {pickedPlace.iata && <span className="result-code">{pickedPlace.iata}</span>}
+              <span className="place-where">
+                {pickedPlace.nameEn} · {placeWhere(pickedPlace)}
+              </span>
+            </p>
+          )}
           <p className="coords" data-testid="picked-coords">
             {formatLatLng(picked.lat, picked.lng)}
           </p>
@@ -479,6 +512,19 @@ export function App() {
         Data from{" "}
         <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">
           OpenStreetMap
+        </a>
+        {" · "}
+        城市坐标：
+        <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">
+          GeoNames
+        </a>{" "}
+        (
+        <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">
+          CC BY 4.0
+        </a>
+        )，机场：
+        <a href="https://ourairports.com/data/" target="_blank" rel="noopener noreferrer">
+          OurAirports
         </a>
       </footer>
     </div>
