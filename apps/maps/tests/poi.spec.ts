@@ -142,7 +142,7 @@ test.describe("category exploration", () => {
     expect(lat).toBeLessThan(center.lat);
     await expect(page.getByTestId("picked-coords")).toBeVisible();
     // Another tap elsewhere is an ordinary pin again and the place is gone from the panel.
-    await tapAt(page, 95, -10);
+    await tapAt(page, 95, 80);
     await expect(page.getByTestId("picked-poi")).toHaveCount(0);
   });
 
@@ -286,5 +286,76 @@ test.describe("category exploration", () => {
     await tapAt(page, 95, 40);
     const picked = (await page.getByRole("region", { name: "所选位置" }).boundingBox())!;
     expect(picked.y).toBeGreaterThanOrEqual(panel.y + panel.height);
+  });
+});
+
+type Box = { x: number; y: number; width: number; height: number };
+/** Boxes that overlap by more than a pixel: edges that meet (the panel ends where the locate button starts) are not covering. */
+const overlaps = (a: Box, b: Box) => a.x < b.x + b.width - 1 && b.x < a.x + a.width - 1 && a.y < b.y + b.height - 1 && b.y < a.y + a.height - 1;
+
+test.describe("with measuring and favourites", () => {
+  test("while measuring, a tap on a marker is a measuring point, not a place; afterwards the marker is a place again", async ({ page, context }) => {
+    await serve(context);
+    await servePoi(context);
+    await page.goto(`/${ORIGIN_HASH}`);
+    await ready(page);
+    await openPanel(page);
+    await chip(page, "餐厅").click();
+    await expect(status(page)).toHaveText(countText(expectedCount("restaurant", viewport(page)), "餐厅"));
+    await page.getByRole("button", { name: "测距", exact: true }).click();
+    const panel = page.getByRole("region", { name: "测距", exact: true });
+    await expect(panel).toBeVisible();
+    const hashBefore = await page.evaluate(() => location.hash);
+    await tapAt(page, 95, 40);
+    await expect(page.getByTestId("measure-total")).toContainText("已选 1 个点");
+    // Two touch taps in quick succession are a double tap (a zoom); a person measuring pauses between points.
+    await page.waitForTimeout(700);
+    await tapAt(page, 95, 80);
+    await expect(page.getByTestId("measure-total")).toContainText("已选 2 个点");
+    await expect(page.getByTestId("picked-poi")).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "所选位置" })).toHaveCount(0);
+    expect(await page.evaluate(() => location.hash)).toBe(hashBefore);
+    // The explorer's own state is untouched by measuring.
+    await expect(status(page)).toHaveText(countText(expectedCount("restaurant", viewport(page)), "餐厅"));
+    await page.getByRole("button", { name: "退出测距" }).click();
+    await tapAt(page, 95, 40);
+    await expect(page.getByTestId("picked-poi")).toContainText("中心餐厅");
+  });
+
+  test("the explorer's panel, the measuring panel, the favourites panel and the button column never cover each other", async ({ page, context }) => {
+    await serve(context);
+    await servePoi(context);
+    await page.goto(`/${ORIGIN_HASH}`);
+    await ready(page);
+    await openPanel(page);
+    await chip(page, "咖啡").click();
+    await expect(status(page)).toHaveText(countText(expectedCount("cafe", viewport(page)), "咖啡馆"));
+    const poiPanel = async () => (await page.getByRole("region", { name: "探索周边" }).boundingBox())!;
+    const buttons = async () => {
+      const boxes: Box[] = [];
+      for (const button of await page.locator(".controls").getByRole("button").all()) boxes.push((await button.boundingBox())!);
+      return boxes;
+    };
+    const { height } = viewport(page);
+    // Every button of the right-hand column is on screen and clear of the explorer panel and of the others.
+    const column = await buttons();
+    expect(column.length).toBeGreaterThanOrEqual(8);
+    for (const box of column) expect(box.y + box.height).toBeLessThanOrEqual(height);
+    for (let i = 0; i < column.length; i++) {
+      expect(overlaps(column[i]!, await poiPanel()), `button ${i} against the explorer`).toBe(false);
+      for (let j = i + 1; j < column.length; j++) expect(overlaps(column[i]!, column[j]!), `buttons ${i} and ${j}`).toBe(false);
+    }
+    // Measuring: its panel is clear of the explorer and of the column.
+    await page.getByRole("button", { name: "测距", exact: true }).click();
+    const measure = (await page.getByRole("region", { name: "测距", exact: true }).boundingBox())!;
+    expect(overlaps(measure, await poiPanel())).toBe(false);
+    for (const box of await buttons()) expect(overlaps(measure, box)).toBe(false);
+    await page.getByRole("button", { name: "退出测距" }).click();
+    // Favourites: the list is clear of the explorer and of the column.
+    await page.getByRole("button", { name: "收藏夹", exact: true }).click();
+    const favourites = (await page.getByRole("region", { name: "收藏的地点" }).boundingBox())!;
+    expect(overlaps(favourites, await poiPanel())).toBe(false);
+    for (const box of await buttons()) expect(overlaps(favourites, box)).toBe(false);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 });
