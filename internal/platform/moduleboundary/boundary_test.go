@@ -208,6 +208,45 @@ func TestOurAirportsIsStandalone(t *testing.T) {
 	}
 }
 
+// The global airport directory reads the importer's published files, not its code: the
+// artifact format is the only interface between the two (docs/flight/airport-directory.md).
+// The service may link the reader but never the CSV importer, and the reader's runtime
+// dependencies stay the standard library.
+func TestAirportDirectoryReadsTheArtifactOnly(t *testing.T) {
+	root := moduleRoot(t)
+	const importer = "github.com/kongken/mono/internal/flight/ourairports"
+	const reader = "github.com/kongken/mono/internal/flight/airportdir"
+	if _, err := os.Stat(filepath.Join(root, "internal", "flight", "airportdir")); err != nil {
+		t.Skip("no global airport directory")
+	}
+	for _, dep := range depsOf(t, "./internal/flight/airportdir") {
+		first, _, _ := strings.Cut(dep, "/")
+		if strings.Contains(first, ".") && dep != reader {
+			t.Errorf("internal/flight/airportdir must use the standard library only (found %s)", dep)
+		}
+	}
+	linked := false
+	for _, dep := range depsOf(t, "./cmd/flight") {
+		if dep == importer {
+			t.Errorf("cmd/flight must not link the CSV importer (found %s)", dep)
+		}
+		linked = linked || dep == reader
+	}
+	if !linked {
+		t.Error("cmd/flight should link the airport directory reader")
+	}
+	for _, entry := range []string{"flight-import-airports", "flight-check-airlines", "flight-import-ourairports", "flight-poc"} {
+		if _, err := os.Stat(filepath.Join(root, "cmd", entry)); err != nil {
+			continue
+		}
+		for _, dep := range depsOf(t, "./cmd/"+entry) {
+			if dep == reader {
+				t.Errorf("cmd/%s must not link the directory reader", entry)
+			}
+		}
+	}
+}
+
 // internal/platform is shared by every service and so depends on none of them.
 func TestPlatformDoesNotDependOnBusinessTrees(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(moduleRoot(t), "internal", "platform")); err != nil {

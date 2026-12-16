@@ -95,3 +95,31 @@ func TestAirlineCatalogIsOptional(t *testing.T) {
 		t.Fatalf("airlines.path did not parse: %+v %v", parsed, err)
 	}
 }
+
+func TestAirportDirectoryIsOptionalAndIndependent(t *testing.T) {
+	c := exampleConfig(t)
+	if c.AirportDirectory.Path != "" {
+		t.Fatalf("the shipped example must not enable the global directory: %q", c.AirportDirectory.Path)
+	}
+	c.AirportDirectory = AirportDirectoryConfig{Path: "/data/v1", MaxBytes: 64 << 20}
+	if err := c.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	// Its limit is its own: it neither needs nor changes catalog.max_bytes (managed mode only, 32 MiB).
+	if c.Catalog.MaxBytes != 0 {
+		t.Fatalf("catalog.max_bytes changed to %d", c.Catalog.MaxBytes)
+	}
+	c.AirportDirectory.MaxBytes = -1
+	if err := c.Validate(); err == nil {
+		t.Fatal("negative max_bytes accepted")
+	}
+	c.AirportDirectory = AirportDirectoryConfig{MaxBytes: 1}
+	if err := c.Validate(); err == nil {
+		t.Fatal("max_bytes without a path accepted")
+	}
+	var parsed AppConfig
+	if err := yaml.Unmarshal([]byte("airport_directory:\n  path: /data/v1\n  max_bytes: 1024\n"), &parsed); err != nil ||
+		parsed.AirportDirectory.Path != "/data/v1" || parsed.AirportDirectory.MaxBytes != 1024 {
+		t.Fatalf("airport_directory did not parse: %+v %v", parsed, err)
+	}
+}

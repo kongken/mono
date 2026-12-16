@@ -2,7 +2,7 @@
 
 `cmd/flight-import-ourairports` / `internal/flight/ourairports` 实现 [#159](https://github.com/kongken/mono/issues/159)：读取三份显式给出的本地 CSV，生成独立的 `ourairports_offline` 版本 1。收录输入里的全部机场，包含关闭机场、直升机场、水上机场等；不代表全球实时民航覆盖或航线存在。程序只用 Go 标准库，无网络、服务、数据库、时钟或环境配置依赖。
 
-既有 [pilot / asia 导入器](airport-catalog.md)、20 站目录与 [flight 服务](service.md) 不加载此格式；此命令不会改动它们的目录或发布状态。后续在线查询、数据库、S3/filesrv、BFF、Web、定时采集与逐班航班均未实现。
+既有 [pilot / asia 导入器](airport-catalog.md)、20 站目录与 [flight 服务](service.md) 不加载此格式；此命令不会改动它们的目录或发布状态。只读内网查询见 [全球机场目录索引](airport-directory.md)（第二阶段，读取本格式的产物，不 import 导入代码）；数据库、S3/filesrv 发布、BFF、Web、定时采集与逐班航班均未实现。
 
 ## 获取输入与运行
 
