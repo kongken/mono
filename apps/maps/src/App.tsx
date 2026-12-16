@@ -1,4 +1,4 @@
-import { Copy, Crosshair, LinkSimple, MapPinLine, Minus, Plus, Storefront, X } from "@phosphor-icons/react";
+import { Copy, Crosshair, LinkSimple, MapPinLine, Minus, Plus, Ruler, Star, Storefront, X } from "@phosphor-icons/react";
 import { Map as GlMap, Marker, setWorkerUrl, type StyleSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 // MapLibre looks for its worker next to its own chunk, which a bundler does not produce;
@@ -6,8 +6,10 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CoordinateForm } from "./CoordinateForm.tsx";
+import { FavoritesPanel, SavePlace } from "./Favorites.tsx";
 import { parseStyleUrl } from "./lib/config.ts";
 import { buildGameStyle, GAME_BACKGROUND } from "./lib/gameStyle.ts";
+import { persistenceMessage, type Favorite } from "./lib/favorites.ts";
 import { locationErrorMessage } from "./lib/geolocation.ts";
 import { readTheme, saveTheme, type Theme } from "./lib/theme.ts";
 import { classifyMapError } from "./lib/mapErrors.ts";
@@ -17,8 +19,11 @@ import { categoryById, POI_MIN_ZOOM, type Poi, type PoiCategoryId } from "./lib/
 import { PoiLayer, type PoiState } from "./lib/poiLayer.ts";
 import { KIND_LABEL, placeWhere, type Place } from "./lib/places.ts";
 import { webglAvailable } from "./lib/webgl.ts";
+import { MeasurePanel } from "./MeasurePanel.tsx";
 import { PlaceSearch } from "./PlaceSearch.tsx";
 import { PoiExplorer } from "./PoiExplorer.tsx";
+import { useFavorites } from "./useFavorites.ts";
+import { useMeasure } from "./useMeasure.ts";
 
 setWorkerUrl(workerUrl);
 
@@ -92,6 +97,8 @@ async function copyText(text: string): Promise<boolean> {
 export function App() {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<GlMap | null>(null);
+  /** The same map as `mapRef`, as state, for the measuring mode's effects. */
+  const [mapInstance, setMapInstance] = useState<GlMap | null>(null);
   const markers = useRef<{ pick: Marker | null; me: Marker | null }>({ pick: null, me: null });
   const applyToken = useRef(0);
   const styleReady = useRef(false);
@@ -101,6 +108,7 @@ export function App() {
   const shareInput = useRef<HTMLInputElement>(null);
   const gotoButton = useRef<HTMLButtonElement>(null);
   const poiButton = useRef<HTMLButtonElement>(null);
+  const favoritesButton = useRef<HTMLButtonElement>(null);
   /** The pin the visitor placed (by tapping, by coordinates or by a link), for the handlers that outlive a render. */
   const pickedRef = useRef<Pin | null>(null);
   /** Draws the places of the chosen category (the explorer panel); lives as long as the map. */
@@ -129,8 +137,13 @@ export function App() {
   const [share, setShare] = useState<{ url: string; copied: boolean; pinned: boolean } | null>(null);
   const [copiedPoint, setCopiedPoint] = useState(false);
   const [gotoOpen, setGotoOpen] = useState(false);
+  const [favoritesOpen, setFavoritesOpen] = useState(false);
+  const favorites = useFavorites();
   /** Said to a screen reader after a jump; the map, the pin and the coordinates panel are the answer for everyone else. */
   const [jumpNote, setJumpNote] = useState("");
+  const { activeRef: measuringRef, ...measure } = useMeasure(mapInstance);
+  /** Whether the position being asked for is to become the first point of a measurement (retry asks for the same). */
+  const locateAsStart = useRef(false);
 
   const say = useCallback((text: string, error = false, retry = false) => {
     clearTimeout(noticeTimer.current);
@@ -211,6 +224,7 @@ export function App() {
       localIdeographFontFamily: '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif',
     });
     mapRef.current = map;
+    setMapInstance(map);
     // A flat map: no rotation by drag, touch or keyboard.
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
@@ -255,7 +269,9 @@ export function App() {
         }
       }
     });
+    // While measuring, a tap on the map is a point of the measurement (useMeasure) and not a pin.
     map.on("click", (event) => {
+      if (measuringRef.current) return;
       // A marker of the explorer is a place of its own: the pin goes on it and the panel names it.
       const poi = poiLayer.hit(event.point, window.matchMedia("(pointer: coarse)").matches ? POI_HIT_TOUCH : POI_HIT_MOUSE);
       if (poi) showPin(snapPin({ lat: poi.lat, lng: poi.lng }), null, poi);
@@ -285,9 +301,10 @@ export function App() {
       poiRef.current = null;
       map.remove();
       mapRef.current = null;
+      setMapInstance(null);
     };
     // The map is created once; theme changes go through applyTheme.
-  }, [applyTheme, blocked, showPin]);
+  }, [applyTheme, blocked, measuringRef, showPin]);
 
   const chooseTheme = (next: Theme) => {
     if (next === theme) return;
@@ -332,6 +349,29 @@ export function App() {
     gotoButton.current?.focus();
   };
 
+  const closeFavorites = () => {
+    setFavoritesOpen(false);
+    favoritesButton.current?.focus();
+  };
+
+  /** A saved place is gone back to as a place chosen in the search box is: the map jumps there and the pin goes on it. */
+  const goToFavorite = (favorite: Favorite) => {
+    const map = mapRef.current;
+    if (!map) return;
+    const pin = snapPin({ lat: favorite.lat, lng: favorite.lng });
+    const zoom = favorite.kind === "airport" ? AIRPORT_ZOOM : favorite.kind === "city" ? CITY_ZOOM : Math.max(map.getZoom(), PIN_ZOOM);
+    map.jumpTo({ center: [pin.lng, pin.lat], zoom });
+    showPin(pin);
+    closeFavorites();
+    setJumpNote(`已回到收藏的地点${favorite.name}，并放置了图钉。`);
+  };
+
+  /** Saved places that could not be read are said once, when the page opens (storage that is merely off is said on use). */
+  const [loadProblem] = useState(() => (favorites.persistence === "unavailable" ? null : persistenceMessage(favorites.persistence, favorites.skipped)));
+  useEffect(() => {
+    if (loadProblem) say(loadProblem, true);
+  }, [loadProblem, say]);
+
   /** Move to coordinates the visitor typed (already checked) and drop the pin there. */
   const goTo = (lat: number, lng: number) => {
     const map = mapRef.current;
@@ -344,9 +384,10 @@ export function App() {
     setJumpNote(`已跳转到 ${formatLatLng(pin.lat, pin.lng)}，并放置了图钉。`);
   };
 
-  const locate = () => {
+  const locate = (asStart = false) => {
     const map = mapRef.current;
     if (!map || locating) return;
+    locateAsStart.current = asStart;
     if (!("geolocation" in navigator)) {
       say(locationErrorMessage("unsupported", window.isSecureContext), true);
       return;
@@ -360,7 +401,10 @@ export function App() {
         markers.current.me ??= new Marker({ element: pinElement("me") });
         markers.current.me.setLngLat(lngLat).addTo(map);
         map.flyTo({ center: lngLat, zoom: Math.max(map.getZoom(), LOCATE_ZOOM), essential: true });
-        say(`已定位到你的位置（精度约 ${Math.round(position.coords.accuracy)} 米）。`);
+        const accuracy = Math.round(position.coords.accuracy);
+        // Only the visitor's own press of "use my position as the start" makes it a point; the plain button never does.
+        if (asStart && measure.startAt({ lat: position.coords.latitude, lng: position.coords.longitude })) say(`已把你的位置设为起点（精度约 ${accuracy} 米）。`);
+        else say(`已定位到你的位置（精度约 ${accuracy} 米）。`);
       },
       (error) => {
         setLocating(false);
@@ -388,11 +432,28 @@ export function App() {
     setCopiedPoint(await copyText(formatLatLng(picked.lat, picked.lng)));
   };
 
+  /** The measuring mode is explicit: it starts and ends only with this button (or the panel's exit, or Escape). */
+  const toggleMeasure = () => {
+    if (measure.active) {
+      measure.exit();
+      return;
+    }
+    setShare(null);
+    measure.enter();
+  };
+
   const retry = () => void applyTheme(theme);
   const hasMap = !blocked;
 
   return (
-    <div className="app" data-theme={theme} data-goto={gotoOpen ? "open" : undefined}>
+    <div
+      className="app"
+      data-theme={theme}
+      data-goto={gotoOpen ? "open" : undefined}
+      data-measure={measure.active ? "on" : undefined}
+      data-share={share ? "open" : undefined}
+      data-favorites={favoritesOpen ? "open" : undefined}
+    >
       <div ref={container} className="map" role="application" aria-label="地图" />
 
       <header className="toolbar">
@@ -424,7 +485,7 @@ export function App() {
             aria-label={locating ? "当前位置：正在定位" : "当前位置：定位到我的位置"}
             aria-busy={locating}
             disabled={locating}
-            onClick={locate}
+            onClick={() => locate()}
           >
             <Crosshair weight="bold" aria-hidden="true" />
             <span>{locating ? "定位中…" : "当前位置"}</span>
@@ -453,6 +514,27 @@ export function App() {
             onClick={() => (gotoOpen ? closeGoto() : setGotoOpen(true))}
           >
             <MapPinLine weight="bold" />
+          </button>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="测距"
+            title="测距：量两点或多点之间的直线距离"
+            aria-pressed={measure.active}
+            onClick={toggleMeasure}
+          >
+            <Ruler weight="bold" />
+          </button>
+          <button
+            ref={favoritesButton}
+            type="button"
+            className="icon-button"
+            aria-label="收藏夹"
+            title="收藏夹"
+            aria-expanded={favoritesOpen}
+            onClick={() => (favoritesOpen ? closeFavorites() : setFavoritesOpen(true))}
+          >
+            <Star weight={favoritesOpen ? "fill" : "bold"} />
           </button>
         </div>
       )}
@@ -483,7 +565,7 @@ export function App() {
           <p className={notice.error ? "message warn" : "message"} role={notice.error ? "alert" : "status"}>
             {notice.text}
             {notice.retry && (
-              <button type="button" className="text-button" onClick={locate}>
+              <button type="button" className="text-button" onClick={() => locate(locateAsStart.current)}>
                 重试
               </button>
             )}
@@ -505,7 +587,7 @@ export function App() {
         </div>
       )}
 
-      {share && (
+      {share && !favoritesOpen && (
         <section className="panel share" aria-label="分享视角">
           <div className="panel-head">
             <strong>{share.pinned ? "分享当前视角和图钉" : "分享当前视角"}</strong>
@@ -523,7 +605,11 @@ export function App() {
         </section>
       )}
 
-      {picked && (
+      {measure.active && (
+        <MeasurePanel points={measure.points} locating={locating} onUndo={measure.undo} onClear={measure.clear} onExit={measure.exit} onStartHere={() => locate(true)} />
+      )}
+
+      {picked && !favoritesOpen && (
         <section className="panel picked" aria-label="所选位置">
           <div className="panel-head">
             <strong>所选位置</strong>
@@ -555,11 +641,21 @@ export function App() {
             {formatLatLng(picked.lat, picked.lng)}
           </p>
           <p className="hint">纬度, 经度。分享当前视角时会带上这个图钉。</p>
-          <button type="button" className="primary-button" onClick={() => void copyPoint()}>
-            <Copy weight="bold" /> {copiedPoint ? "已复制" : "复制坐标"}
-          </button>
+          <SavePlace
+            pin={picked}
+            place={pickedPlace}
+            favorites={favorites}
+            onSaved={(name, problem) => (problem ? say(problem, true) : setJumpNote(`已收藏${name}。`))}
+            onOpenList={() => setFavoritesOpen(true)}
+          >
+            <button type="button" className="primary-button" onClick={() => void copyPoint()}>
+              <Copy weight="bold" /> {copiedPoint ? "已复制" : "复制坐标"}
+            </button>
+          </SavePlace>
         </section>
       )}
+
+      {hasMap && favoritesOpen && <FavoritesPanel favorites={favorites} onGo={goToFavorite} onClose={closeFavorites} />}
 
       <footer className="attribution" aria-label="地图署名">
         <a href="https://openfreemap.org" target="_blank" rel="noopener noreferrer">
