@@ -1,0 +1,86 @@
+/*
+ * The 3D switch and its controls sit in the right-hand column of map buttons, under the last of them, so no
+ * other panel is covered. Colours come from the theme variables of .app, so both themes are covered.
+ */
+.view-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 64px;
+  height: 44px;
+  padding: 0 10px;
+  font-size: 15px;
+  font-weight: 700;
+  background: var(--panel);
+  border: 2px solid var(--panel-border);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
+  cursor: pointer;
+}
+
+.view-toggle svg {
+  flex: none;
+  font-size: 20px;
+}
+
+.view-toggle:hover {
+  background: var(--pressed);
+}
+
+.view-toggle[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+/* Compass and "restore 2D" take a full row; the tilt and turn buttons are two by two under the compass. */
+.view-pad {
+  display: grid;
+  grid-template-columns: repeat(2, 44px);
+  justify-content: end;
+  gap: 8px;
+}
+
+.view-pad .compass {
+  grid-column: 1 / -1;
+  justify-self: end;
+}
+
+.view-step {
+  min-height: 44px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+  background: var(--panel);
+  border: 2px solid var(--panel-border);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
+  cursor: pointer;
+}
+
+.view-step:hover:not(:disabled) {
+  background: var(--pressed);
+}
+
+.view-step:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.view-reset {
+  grid-column: 1 / -1;
+  min-height: 44px;
+  padding: 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--panel);
+  border: 2px solid var(--panel-border);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
+  cursor: pointer;
+}
+
+.view-reset:hover {
+  background: var(--pressed);
+}

@@ -16,6 +16,8 @@ import { formatShareHash, parsePinHash, snapPin, type Pin } from "./lib/pinHash.
 import { KIND_LABEL, placeWhere, type Place } from "./lib/places.ts";
 import { webglAvailable } from "./lib/webgl.ts";
 import { PlaceSearch } from "./PlaceSearch.tsx";
+import { useViewMode } from "./useViewMode.ts";
+import { ViewControls } from "./ViewControls.tsx";
 
 setWorkerUrl(workerUrl);
 
@@ -98,6 +100,8 @@ export function App() {
 
   const [theme, setTheme] = useState<Theme>(readTheme);
   const themeRef = useRef(theme);
+  const view = useViewMode(themeRef);
+  const bindView = view.bind;
   // A page that cannot draw a map at all (bad configuration, no WebGL) never creates one and never asks a map server.
   const [blocked] = useState<Problem | null>(() => {
     if (!STYLE.ok) return { text: `地图样式地址配置无效：${STYLE.error}`, retry: false };
@@ -196,10 +200,8 @@ export function App() {
       localIdeographFontFamily: '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif',
     });
     mapRef.current = map;
-    // A flat map: no rotation by drag, touch or keyboard.
-    map.dragRotate.disable();
-    map.touchZoomRotate.disableRotation();
-    map.keyboard.disableRotation();
+    // A flat map until the visitor switches 3D on: no tilt or rotation by drag, touch or keyboard (see useViewMode).
+    const unbindView = bindView(map);
     // A pin the link carries is shown at once. This also writes the address, in its canonical form.
     showPin(parsePinHash(window.location.hash));
 
@@ -253,6 +255,7 @@ export function App() {
 
     return () => {
       window.removeEventListener("hashchange", onHashChange);
+      unbindView();
       clearTimeout(timer.current);
       token.current++;
       held.pick?.remove();
@@ -263,7 +266,7 @@ export function App() {
       mapRef.current = null;
     };
     // The map is created once; theme changes go through applyTheme.
-  }, [applyTheme, blocked, showPin]);
+  }, [applyTheme, bindView, blocked, showPin]);
 
   const chooseTheme = (next: Theme) => {
     if (next === theme) return;
@@ -356,7 +359,7 @@ export function App() {
   const hasMap = !blocked;
 
   return (
-    <div className="app" data-theme={theme} data-goto={gotoOpen ? "open" : undefined}>
+    <div className="app" data-theme={theme} data-goto={gotoOpen ? "open" : undefined} data-view={view.state.enabled ? "3d" : "2d"} data-pitch={view.state.pitch} data-bearing={view.state.bearing}>
       <div ref={container} className="map" role="application" aria-label="地图" />
 
       <header className="toolbar">
@@ -407,6 +410,7 @@ export function App() {
           >
             <MapPinLine weight="bold" />
           </button>
+          <ViewControls state={view.state} actions={view.actions} />
         </div>
       )}
 
@@ -416,6 +420,11 @@ export function App() {
 
       <div className="messages">
         {hasMap && gotoOpen && <CoordinateForm onGo={goTo} onClose={closeGoto} />}
+        {view.hint && !fatal && (
+          <p className="message" role="status" data-testid="view-hint" data-kind={view.hint.kind}>
+            {view.hint.text}
+          </p>
+        )}
         {loading && !fatal && (
           <p className="message" role="status">
             地图加载中…
