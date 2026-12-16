@@ -3,7 +3,6 @@ import { test } from "node:test";
 import { coordinate, EMPTY_FILTERS, filterProblem, filtersKey, hasCodes, httpsLink, isClosed, isSourceId, normalizeFilters, typeLabel, type DirectoryAirport } from "./directory.ts";
 import { directoryParams, parseDirectoryRoute } from "./directory-route.ts";
 import { isDetail, parseRoute, routeUrl } from "./route.ts";
-import { parseDirectoryFlag } from "./source-gate.ts";
 
 test("filters are normalised the way the service reads them", () => {
   const f = normalizeFilters({ scope: "all", q: "  tokyo   bay ", country: " jp ", region: "jp-13", type: "heliport", code: " hnd ", field: "iata" });
@@ -66,12 +65,6 @@ test("routeUrl writes the directory address, and nothing else mentions it", () =
   assert.equal(routeUrl({ view: "airports", q: "hong" }), "/?q=hong");
   assert.equal(routeUrl({ airport: "HKG" }), "/?airport=HKG");
   assert.equal(routeUrl({}), "/");
-});
-
-test("the build switch is off unless it is asked for, and a typo fails the build", () => {
-  for (const raw of [undefined, "", "  ", "0", "false", "OFF"]) assert.deepEqual(parseDirectoryFlag(raw), { ok: true, enabled: false }, String(raw));
-  for (const raw of ["1", "true", "On", " 1 "]) assert.deepEqual(parseDirectoryFlag(raw), { ok: true, enabled: true }, raw);
-  for (const raw of ["yes", "2", "enable", "truee"]) assert.equal(parseDirectoryFlag(raw).ok, false, raw);
 });
 
 const record = (over: Partial<DirectoryAirport>): DirectoryAirport => ({

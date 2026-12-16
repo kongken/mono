@@ -2,9 +2,8 @@
 // flight service documents (docs/flight/airport-directory.md): a default passenger scope (scheduled large, medium and
 // small airports) and an explicit all-types scope, conditions that all apply together, a total order (folded name,
 // then source id), and page tokens bound to the snapshot and the query. Like the other synthetic services it exists
-// only for the browser tests, it is imported only by a build that asks for VITE_FLIGHT_SOURCE=test-fixture and
-// VITE_FLIGHT_DIRECTORY=1 (src/lib/source.ts), and it is never part of a build for a real service. Every name starts
-// with "Synthetic". The playwright specs steer it through `window.__flightFake`.
+// only for the browser tests, it is imported only by a build that asks for VITE_FLIGHT_SOURCE=test-fixture
+// (src/lib/source.ts), and it is never part of a build for a real service. Every name starts with "Synthetic". The playwright specs steer it through `window.__flightFake`.
 
 import { filtersKey, type DirectoryAirport, type DirectoryAvailability, type DirectoryFilters, type DirectoryInfo } from "../lib/directory.ts";
 import { AirportQueryError, type DirectoryQuery } from "../lib/query.ts";
@@ -116,7 +115,8 @@ export function createSyntheticDirectoryQuery(): DirectoryQuery {
     }
     if (signal?.aborted) throw new DOMException("aborted", "AbortError");
     if (c.down) throw new AirportQueryError("unavailable");
-    if (c.failNext && c.failNext > 0) {
+    // `failNext` counts the reads a spec steers (searches and details); the page's own probe at load must not use them up.
+    if (c.failNext && c.failNext > 0 && call !== "GetDirectoryInfo") {
       c.failNext -= 1;
       throw new AirportQueryError("unavailable");
     }
@@ -125,13 +125,18 @@ export function createSyntheticDirectoryQuery(): DirectoryQuery {
 
   /** The directory's own state: not configured and unavailable answer only the directory methods. */
   function requireReady(c: FakeControls) {
-    if (c.directory === "not_configured") throw new AirportQueryError("not_configured");
+    if (c.directory === "not_configured" || c.directory === "not_offered") throw new AirportQueryError("not_configured");
     if (c.directory === "unavailable") throw new AirportQueryError("unavailable");
   }
 
   return {
     async getInfo(signal): Promise<DirectoryAvailability> {
       const c = await gate("GetDirectoryInfo", signal);
+      if (c.directoryProbe === "fail") throw new AirportQueryError("unavailable");
+      if (c.directoryProbe === "stall") {
+        await new Promise<never>((_, reject) => signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))));
+      }
+      if (c.directory === "not_offered") return { kind: "not_offered" };
       if (c.directory === "not_configured") return { kind: "not_configured" };
       if (c.directory === "unavailable") return { kind: "unavailable" };
       return { kind: "ready", info: infoFor(c) };

@@ -1,14 +1,15 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
 
 // The global airport directory against the real chain, no mock anywhere (internal/e2e TestFlightBrowserChain): the
-// front end built with VITE_FLIGHT_DIRECTORY=1 on its own origin, the real BFF's AirportDirectoryService, flight's
-// signed gRPC and a version directory the real importer wrote (airportdirtest.Standard). The browser is anonymous; a
-// Cookie planted for the API host proves nothing of it is sent. The default build, without the directory, is
-// covered by flight-real.spec.ts on the other origin.
+// ONE production build of the page (only VITE_API_BASE_URL set; the directory has no build switch), the real BFF's
+// AirportDirectoryService, flight's signed gRPC and a version directory the real importer wrote
+// (airportdirtest.Standard). The directory is found at run time, so the same build is driven through every backend
+// state: the test front switches which real backend answers the API origin when a spec opens its control address
+// (ready, not configured, a damaged version, an older BFF without the method, a reset connection, a probe that never
+// answers). The browser is anonymous; a Cookie planted for the API host proves nothing of it is sent.
 
 const stack = JSON.parse(process.env.FLIGHT_REAL_STACK ?? "{}") as {
-  flightDirectory: string;
-  api: string;
+    api: string;
   directoryAll: number;
   directoryPassenger: number;
 };
@@ -29,15 +30,141 @@ async function start(page: Page, path = "/") {
   page.on("request", (request) => {
     const origin = new URL(request.url()).origin;
     if (origin === stack.api) api.push(request);
-    else if (origin !== stack.flightDirectory) other.push(request.url());
+    else if (origin !== stack.flight) other.push(request.url());
   });
   await page.context().addCookies([{ name: "bff_session", value: "must-not-be-sent", url: stack.api }]);
   await page.clock.setFixedTime(NOW);
-  await page.goto(`${stack.flightDirectory}${path}`);
+  await page.goto(`${stack.flight}${path}`);
   return { api, other };
 }
 
-test.describe("real BFF, directory build", () => {
+type Mode = "ready" | "notconfigured" | "unavailable" | "old" | "network" | "stall";
+
+/** Switches the backend the test front forwards the API origin to (no change to the page, its build or its variables). */
+async function backend(page: Page, mode: Mode) {
+  const control = await page.context().newPage();
+  await control.goto(`${stack.api}/__e2e/mode?m=${mode}`);
+  await expect(control.locator("body")).toContainText(`mode ${mode}`);
+  await control.close();
+}
+
+test.afterEach(async ({ page }) => {
+  await backend(page, "ready");
+});
+
+const probes = (seen: { api: Request[] }) => seen.api.filter((r) => r.url() === `${DIRECTORY}GetDirectoryInfo`);
+const directoryReads = (seen: { api: Request[] }) => seen.api.filter((r) => /SearchDirectoryAirports|GetDirectoryAirport$/.test(r.url()));
+
+test.describe("real BFF, one production build, run-time discovery", () => {
+  test("ready: the entry opens by itself after one probe, and the build holds no test data or hooks", async ({ page }) => {
+    const scripts: Promise<string>[] = [];
+    page.on("response", (response) => {
+      if (response.url().startsWith(stack.flight) && /\.js(\?|$)/.test(response.url())) scripts.push(response.text());
+    });
+    const seen = await start(page);
+    await expect(page.getByTestId("nav-directory")).toHaveText("全部机场");
+    await expect(page.getByTestId("airport-card")).toHaveCount(6);
+    await page.getByTestId("nav-directory").click();
+    await expect(cards(page).first()).toBeVisible();
+    await page.getByTestId("nav-airlines").click();
+    await page.getByTestId("nav-directory").click();
+    await expect(cards(page).first()).toBeVisible();
+    expect(probes(seen)).toHaveLength(1);
+    // What the browser loaded of the page itself (the chunks it fetched, including the lazy directory view): no
+    // synthetic data, no test hook, no part of the data set.
+    const texts = await Promise.all(scripts);
+    expect(texts.length).toBeGreaterThan(1);
+    for (const text of texts) expect(text).not.toMatch(/Synthetic |synthetic-snapshot|__flightFake|Alpha International|Bulk 0|Gamma Closed/);
+  });
+
+  test("not configured: the entry is hidden and the pilot works; the deep link says so; switching the backend on needs only a re-check", async ({ page }) => {
+    await backend(page, "notconfigured");
+    const seen = await start(page);
+    await expect(page.getByTestId("airport-card")).toHaveCount(6);
+    await expect(page.getByTestId("nav-directory")).toHaveCount(0);
+    await page.getByTestId("nav-airlines").click();
+    await expect(page.getByTestId("airline-card").first()).toBeVisible();
+    await page.goto(`${stack.flight}/?view=directory&scope=all&q=gamma`);
+    await expect(page.getByTestId("directory-not-configured")).toContainText("全部机场目录暂未开放");
+    await expect(page.getByTestId("unavailable")).toHaveCount(0);
+    expect(directoryReads(seen)).toEqual([]);
+    await backend(page, "ready");
+    await page.getByRole("button", { name: "重新检查" }).click();
+    await expect(cards(page)).toHaveCount(1);
+    await expect(page.getByTestId("nav-directory")).toBeVisible();
+  });
+
+  test("a plain refresh follows the backend both ways", async ({ page }) => {
+    await start(page);
+    await expect(page.getByTestId("nav-directory")).toBeVisible();
+    await backend(page, "notconfigured");
+    await page.reload();
+    await expect(page.getByTestId("airport-card")).toHaveCount(6);
+    await expect(page.getByTestId("nav-directory")).toHaveCount(0);
+    await backend(page, "ready");
+    await page.reload();
+    await expect(page.getByTestId("nav-directory")).toBeVisible();
+  });
+
+  test("a damaged version is 'unavailable' (not 'no results'), the pilot is untouched, and a retry after the fix recovers", async ({ page }) => {
+    await backend(page, "unavailable");
+    const seen = await start(page);
+    await expect(page.getByTestId("airport-card")).toHaveCount(6);
+    await expect(page.getByTestId("nav-directory")).toBeVisible();
+    await page.getByTestId("nav-directory").click();
+    await expect(page.getByTestId("directory-unavailable")).toContainText("全部机场目录服务暂时不可用");
+    await expect(page.getByTestId("no-match")).toHaveCount(0);
+    await expect(cards(page)).toHaveCount(0);
+    expect(directoryReads(seen)).toEqual([]);
+    await page.goto(`${stack.flight}/?airport=HKG`);
+    await expect(page.getByTestId("airport-detail")).toHaveAttribute("data-iata", "HKG");
+    await backend(page, "ready");
+    await page.goto(`${stack.flight}/?dir=3`);
+    await expect(page.getByTestId("directory-detail")).toBeVisible();
+  });
+
+  test("an older BFF without the method is 'not offered', which is not an outage", async ({ page }) => {
+    await backend(page, "old");
+    const seen = await start(page);
+    await expect(page.getByTestId("airport-card")).toHaveCount(6);
+    await expect(page.getByTestId("nav-directory")).toHaveCount(0);
+    await page.goto(`${stack.flight}/?dir=3`);
+    await expect(page.getByTestId("directory-not-configured")).toContainText("还没有提供全球机场目录");
+    await expect(page.getByTestId("unavailable")).toHaveCount(0);
+    expect(directoryReads(seen)).toEqual([]);
+    await backend(page, "ready");
+    await page.getByRole("button", { name: "重新检查" }).click();
+    await expect(page.getByTestId("directory-detail")).toBeVisible();
+  });
+
+  test("a network failure on the probe hides the entry and is never zero results; a retry recovers", async ({ page }) => {
+    await backend(page, "network");
+    await start(page);
+    await expect(page.getByTestId("airport-card")).toHaveCount(6);
+    await expect(page.getByTestId("nav-directory")).toHaveCount(0);
+    await page.goto(`${stack.flight}/?view=directory`);
+    await expect(page.getByTestId("unavailable")).toContainText("全部机场目录服务暂时不可用");
+    await expect(page.getByTestId("no-match")).toHaveCount(0);
+    await backend(page, "ready");
+    await page.getByRole("button", { name: "重试" }).click();
+    await expect(cards(page).first()).toBeVisible();
+  });
+
+  test("a probe that never answers holds nothing back and gives up by itself", async ({ page }) => {
+    await backend(page, "stall");
+    await start(page);
+    await expect(page.getByTestId("airport-card")).toHaveCount(6, { timeout: 3_000 });
+    await page.getByLabel("搜索机场").fill("vhhh");
+    await page.getByRole("button", { name: "查找" }).click();
+    await expect(page.getByTestId("airport-detail")).toHaveAttribute("data-iata", "HKG");
+    await expect(page.getByTestId("nav-directory")).toHaveCount(0);
+    await page.goto(`${stack.flight}/?view=directory`);
+    await expect(page.getByTestId("unavailable")).toContainText("暂时不可用", { timeout: 9_000 });
+    await expect(page.getByTestId("no-match")).toHaveCount(0);
+  });
+});
+
+test.describe("real BFF, directory ready", () => {
   test("a ready directory adds the tab; the pilot airports and HKG/VHHH are still there", async ({ page }) => {
     const seen = await start(page);
     await expect(page.getByTestId("nav-directory")).toHaveText("全部机场");
@@ -83,18 +210,18 @@ test.describe("real BFF, directory build", () => {
   test("the all-types scope finds the closed, heliport, seaplane and code-less records, and says so", async ({ page }) => {
     await start(page, `/?view=directory&scope=all`);
     await expect(page.getByTestId("directory-heading")).toHaveText(`全部类型：共 ${stack.directoryAll} 个匹配`);
-    await page.goto(`${stack.flightDirectory}/?view=directory&scope=all&q=gamma`);
+    await page.goto(`${stack.flight}/?view=directory&scope=all&q=gamma`);
     await expect(cards(page)).toHaveCount(1);
     await expect(cards(page).first()).toHaveAttribute("data-closed", "true");
     await expect(cards(page).first().getByTestId("type-badge")).toHaveText("已关闭");
     await expect(cards(page).first().getByTestId("outside-default")).toBeVisible();
-    await page.goto(`${stack.flightDirectory}/?view=directory&scope=all&q=delta`);
+    await page.goto(`${stack.flight}/?view=directory&scope=all&q=delta`);
     await expect(cards(page).first().getByTestId("no-codes")).toHaveText("无 IATA / ICAO 代码");
     await expect(cards(page).first().getByTestId("type-badge")).toHaveText("直升机场");
-    await page.goto(`${stack.flightDirectory}/?view=directory&scope=all&q=waters`);
+    await page.goto(`${stack.flight}/?view=directory&scope=all&q=waters`);
     await expect(cards(page).first().getByTestId("type-badge")).toHaveText("水上机场");
     // The same text in the default scope does not find the closed airport, and does not switch scope by itself.
-    await page.goto(`${stack.flightDirectory}/?view=directory&q=gamma`);
+    await page.goto(`${stack.flight}/?view=directory&q=gamma`);
     await expect(page.getByTestId("no-match")).toBeVisible();
     await expect(cards(page)).toHaveCount(0);
   });
@@ -102,15 +229,15 @@ test.describe("real BFF, directory build", () => {
   test("every condition applies together, and a shared code lists both airports without picking one", async ({ page }) => {
     await start(page, "/?view=directory&scope=all&country=ZZ&type=heliport");
     expect(await names(page)).toEqual(["Delta Heliport", "Hotel Heliport"]);
-    await page.goto(`${stack.flightDirectory}/?view=directory&scope=all&country=ZZ&region=ZZ-2&type=heliport`);
+    await page.goto(`${stack.flight}/?view=directory&scope=all&country=ZZ&region=ZZ-2&type=heliport`);
     expect(await names(page)).toEqual(["Hotel Heliport"]);
-    await page.goto(`${stack.flightDirectory}/?view=directory&scope=all&country=ZZ&region=ZZ-2&type=heliport&q=delta`);
+    await page.goto(`${stack.flight}/?view=directory&scope=all&country=ZZ&region=ZZ-2&type=heliport&q=delta`);
     await expect(page.getByTestId("no-match")).toBeVisible();
-    await page.goto(`${stack.flightDirectory}/?view=directory&code=dup&field=iata`);
+    await page.goto(`${stack.flight}/?view=directory&code=dup&field=iata`);
     await expect(cards(page)).toHaveCount(2);
     await expect(page.getByTestId("directory-candidates")).toContainText("代码“DUP”对应 2 个不同的机场");
     // A GPS code is not an ICAO code: ZAAA is Alpha's ICAO code and another airport's GPS code.
-    await page.goto(`${stack.flightDirectory}/?view=directory&scope=all&code=zaaa&field=icao`);
+    await page.goto(`${stack.flight}/?view=directory&scope=all&code=zaaa&field=icao`);
     expect(await names(page)).toEqual(["Alpha International"]);
   });
 
@@ -120,10 +247,10 @@ test.describe("real BFF, directory build", () => {
     await expect(page.getByTestId("closed-banner")).toContainText("标为“已关闭”");
     await expect(page.getByTestId("directory-name")).toHaveText("Gamma Closed");
     await expect(page.getByTestId("fact-timezone")).toContainText("不显示当地时间");
-    await page.goto(`${stack.flightDirectory}/?dir=5`);
+    await page.goto(`${stack.flight}/?dir=5`);
     await expect(page.getByTestId("no-codes")).toBeVisible();
     await expect(page.getByTestId("fact-other-codes")).toContainText("GPS 代码：EPS1");
-    await page.goto(`${stack.flightDirectory}/?dir=999999`);
+    await page.goto(`${stack.flight}/?dir=999999`);
     await expect(page.getByTestId("no-match")).toContainText("目录快照里没有编号“999999”的记录");
     await expect(page.getByTestId("unavailable")).toHaveCount(0);
   });
@@ -155,11 +282,11 @@ test.describe("real BFF, directory build", () => {
 test.describe("real BFF with flight stopped", () => {
   test("flight stopped: the directory says the service is unavailable, which is not a no-match", async ({ page }) => {
     await start(page, "/?view=directory&scope=all");
-    await expect(page.getByTestId("directory-unavailable").or(page.getByTestId("unavailable")).first()).toContainText("暂时不可用");
+    await expect(page.getByTestId("unavailable")).toContainText("暂时不可用");
     await expect(page.getByTestId("no-match")).toHaveCount(0);
     await expect(cards(page)).toHaveCount(0);
     await expect(page.getByTestId("nav-directory")).toHaveCount(0);
-    await page.goto(`${stack.flightDirectory}/?dir=3`);
+    await page.goto(`${stack.flight}/?dir=3`);
     await expect(page.getByTestId("directory-detail")).toHaveCount(0);
     await expect(page.getByTestId("no-match")).toHaveCount(0);
   });

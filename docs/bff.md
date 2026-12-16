@@ -43,7 +43,7 @@ flight 故障只让机场查询返回脱敏 `UNAVAILABLE`，不进入全局 `/re
 
 ## 匿名全球机场目录（flight）
 
-`bff.flight.v1.AirportDirectoryService`（`proto/bff/flight/v1/directory.proto`）是第三个并列的浏览器契约，由同一个 `internal/bff/flight` 映射到签名内网 `flight.v1.AirportDirectoryService`（[目录索引](flight/airport-directory.md)），浏览器端是 [`apps/flight`](flight/web.md#全部机场目录可选) 里默认关闭的“全部机场”页面。随机场与航司路由一起挂载（不增加配置项、来源或 CORS 来源），三个 Connect POST，均匿名只读，登记在 `write_policy.go` 的只读清单里：
+`bff.flight.v1.AirportDirectoryService`（`proto/bff/flight/v1/directory.proto`）是第三个并列的浏览器契约，由同一个 `internal/bff/flight` 映射到签名内网 `flight.v1.AirportDirectoryService`（[目录索引](flight/airport-directory.md)），浏览器端是 [`apps/flight`](flight/web.md#全部机场目录运行时发现) 的“全部机场”页面，页面用 `GetDirectoryInfo` 在运行时发现它是否开放（没有前端构建开关）。随机场与航司路由一起挂载（不增加配置项、来源或 CORS 来源），三个 Connect POST，均匿名只读，登记在 `write_policy.go` 的只读清单里：
 
 - `/api/bff.flight.v1.AirportDirectoryService/GetDirectoryInfo`：`state` 为 `NOT_CONFIGURED` / `UNAVAILABLE` / `READY`，就绪时带快照 ID、记录数、默认范围记录数与来源（表、许可、下载日期、输入摘要、行数）。
 - `/api/bff.flight.v1.AirportDirectoryService/SearchDirectoryAirports`：`scope`（默认 `PASSENGER`：源标定期航班的大/中/小型机场；`ALL`：全部记录，含关闭、直升机、水上和无代码记录）、`query`、`country_code`、`region_code`、`airport_types`、`code` + `code_field`（`IATA` / `ICAO`，不选则两者）与分页；**所有条件取交集**。全序为折叠名称、再按源 ID；`page_size=0` 默认 50，最大 100。返回 `total_matches`、`next_page_token` 与快照信息。
@@ -52,6 +52,8 @@ flight 故障只让机场查询返回脱敏 `UNAVAILABLE`，不进入全局 `/re
 字段只有来源给出的值：缺失的坐标、海拔、行政区、链接保持为空，不推断时区或当地时间；`code_field` 只开放 IATA / ICAO，GPS 与本地代码不是可查的代码，也不冒充它们。同一代码对应多个记录时全部返回为候选，不替用户选一个。
 
 **错误语义（浏览器需要区分的两件事）**：内部服务对“目录未配置”与“令牌过期”都用 `FAILED_PRECONDITION`。BFF 不改内部契约，而是在带 `page_token` 的搜索收到它时，再问一次 `GetDirectoryInfo`：目录是 `READY`，说明令牌属于别的快照或别的查询，转成 Connect `ABORTED`（浏览器回到第一页重新查）；否则保持 `FAILED_PRECONDITION`（未配置）。格式错误的令牌是 `INVALID_ARGUMENT`，未收录的源 ID 是 `NOT_FOUND`，版本损坏或 flight 故障是脱敏 `UNAVAILABLE`。页面令牌只放在内存里，不进地址栏。
+
+**运行时发现**：`GetDirectoryInfo` 是页面每次加载发一次的匿名探测（5 秒内必须答复）。`NOT_CONFIGURED` 与旧 BFF（没有这个方法，HTTP 404）都让页面隐藏入口并保留试点；`UNAVAILABLE` 显示“暂时不可用、可重试”。因此在 BFF 与 flight 一侧开启或回滚目录后，页面只需刷新或点“重新检查”，不用改前端变量或重新构建。
 
 **隔离**：目录未配置、版本损坏或 flight 整体故障，都只影响这三个方法，试点机场、航司、`/readyz` 与 `/readyz/flight` 不变。限制沿用机场入口：CORS、Connect-only、4 KiB 请求 / 256 KiB 响应、10 秒期限；与机场、航司共用每实例 16 个并发上限；配置 BFF Redis 时用独立的 `flight:directory:` 键空间，三个方法共用每分钟 120 次预算，不占用机场与航司的预算。
 

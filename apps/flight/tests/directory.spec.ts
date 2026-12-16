@@ -1,8 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { expectNoHorizontalScroll, open } from "./support";
 
-// The global airport directory (docs/flight/airport-directory.md, docs/flight/web.md), in the build with
-// VITE_FLIGHT_DIRECTORY=1 and the synthetic service (mock): only the page's rules are under test here. The real
+// The global airport directory (docs/flight/airport-directory.md, docs/flight/web.md) on the one production build
+// (found at run time, no build switch) with the synthetic service (mock): only the page's rules are under test here;
+// the states (not configured, unavailable, older BFF, failed probe) are in directory-discovery.spec.ts. The real
 // BFF chain is covered by internal/e2e (TestFlightDirectoryAnonymousChain and TestFlightBrowserChain). The synthetic
 // directory has 125 airports in the default scope (large, medium, small with the source's scheduled-service flag) and
 // 132 records in all: a closed airport, heliports, a seaplane base, airports without any IATA/ICAO code, two
@@ -50,38 +51,6 @@ test.describe("entry", () => {
     await page.getByLabel("搜索机场").fill("sing");
     await page.getByRole("button", { name: "查找" }).click();
     await expect(page.getByTestId("airport-card")).toHaveCount(1);
-  });
-
-  test("not configured: no tab, and the address says so without touching the other pages", async ({ page }) => {
-    const session = await open(page, "/", { directory: "not_configured" });
-    await expect(page.getByTestId("airport-card")).toHaveCount(6);
-    await expect(directoryTab(page)).toHaveCount(0);
-    await page.goto("/?view=directory");
-    await expect(page.getByTestId("directory-not-configured")).toContainText("全部机场目录暂未开放");
-    await expect(page.getByTestId("directory-not-configured")).toContainText("试点机场和航司查询不受影响");
-    expect((await session.calls()).filter((c) => c.startsWith("SearchDirectoryAirports"))).toEqual([]);
-    await page.getByRole("button", { name: "回到试点机场" }).click();
-    await expect(page.getByTestId("airport-card")).toHaveCount(6);
-  });
-
-  test("unavailable (the version failed verification): no tab, 'unavailable' is not 'no results', and it can be re-checked", async ({ page }) => {
-    const session = await open(page, "/?view=directory", { directory: "unavailable" });
-    await expect(directoryTab(page)).toHaveCount(0);
-    await expect(page.getByTestId("directory-unavailable")).toContainText("全部机场目录服务暂时不可用");
-    await expect(page.getByTestId("no-match")).toHaveCount(0);
-    await session.fake({ directory: "ready" });
-    await page.getByRole("button", { name: "重试" }).click();
-    await expect(cards(page).first()).toBeVisible();
-    await expect(directoryTab(page)).toBeVisible();
-  });
-
-  test("the service cannot be asked: no tab, a retry on the directory address, nothing else changes", async ({ page }) => {
-    const session = await open(page, "/?view=directory", { down: true });
-    await expect(page.getByTestId("unavailable")).toContainText("全部机场目录服务暂时不可用");
-    await expect(directoryTab(page)).toHaveCount(0);
-    await session.fake({ down: false });
-    await page.getByRole("button", { name: "重试" }).click();
-    await expect(cards(page).first()).toBeVisible();
   });
 });
 

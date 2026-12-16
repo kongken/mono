@@ -9,7 +9,7 @@ import {
   type DirectoryInfo as WireInfo,
 } from "@kongken/api-client/bff/flight/v1/directory_pb";
 import type { BffOptions } from "./bff-query.ts";
-import type { DirectoryAirport, DirectoryAvailability, DirectoryFilters, DirectoryInfo, DirectoryPage, DirectoryRecord } from "./directory.ts";
+import { PROBE_TIMEOUT_MS, type DirectoryAirport, type DirectoryAvailability, type DirectoryFilters, type DirectoryInfo, type DirectoryPage, type DirectoryRecord } from "./directory.ts";
 import { AirportQueryError, type DirectoryQuery } from "./query.ts";
 
 /** The longest the page waits for one answer (the BFF itself gives up after 10 seconds). */
@@ -30,7 +30,15 @@ export function createBffDirectoryQuery(options: BffOptions): DirectoryQuery {
 
   return {
     async getInfo(signal?: AbortSignal): Promise<DirectoryAvailability> {
-      const response = await call(() => client.getDirectoryInfo({}, { signal, timeoutMs: TIMEOUT_MS }));
+      let response;
+      try {
+        response = await call(() => client.getDirectoryInfo({}, { signal, timeoutMs: PROBE_TIMEOUT_MS }), true);
+      } catch (error) {
+        // A BFF from before the directory has no such method (HTTP 404, Connect "unimplemented"): the directory is not
+        // offered there. This is an answer, not an outage, and it is only read here, for the probe.
+        if (error instanceof ProbeNotOffered) return { kind: "not_offered" };
+        throw error;
+      }
       switch (response.state) {
         case DirectoryState.READY:
           if (!response.info) throw malformed();
@@ -77,12 +85,13 @@ export function createBffDirectoryQuery(options: BffOptions): DirectoryQuery {
  * directory; everything else (UNAVAILABLE, a resource limit, a timeout, a network failure, a reply that is not the
  * contract) is "could not answer now", which the reader can retry and which never reads as "no such airport".
  */
-async function call<T>(run: () => Promise<T>): Promise<T> {
+async function call<T>(run: () => Promise<T>, probe = false): Promise<T> {
   try {
     return await run();
   } catch (error) {
     if (error instanceof AirportQueryError) throw error;
     const connect = ConnectError.from(error);
+    if (probe && connect.code === Code.Unimplemented) throw new ProbeNotOffered();
     if (connect.code === Code.NotFound) throw new AirportQueryError("not_found");
     if (connect.code === Code.InvalidArgument) throw new AirportQueryError("invalid");
     if (connect.code === Code.FailedPrecondition) throw new AirportQueryError("not_configured");
@@ -90,6 +99,9 @@ async function call<T>(run: () => Promise<T>): Promise<T> {
     throw new AirportQueryError("unavailable");
   }
 }
+
+/** Internal: the probe reached a BFF that has no directory method. */
+class ProbeNotOffered extends Error {}
 
 function malformed() {
   return new AirportQueryError("unavailable", "the directory answer is missing its record or its snapshot information");

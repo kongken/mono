@@ -48,7 +48,7 @@
 - 改动网关示例（`deploy/reverse-proxy/Caddyfile.example`）、Nginx 模板、来源策略或管理/MCP 周界后，运行 `GATEWAY_E2E=1 GATEWAY_NGINX=… GATEWAY_CADDY=… go test ./internal/e2e -run TestGatewayDomainSets -v`（需要 Postgres/Redis、nginx、caddy 与 Chromium；CI 的 `gateway-browser` 任务不允许跳过），见 [整体验收](docs/ozid/acceptance.md)。
 - 后端改变后运行 `make test` 和 `make build`；存储连接、模型或对象操作改变后，另在独立开发环境运行 `make test-integration`；契约变化后检查 `buf lint` 和前端构建。
 - 地图数据、区域索引、投影或归一化逻辑改变后，另运行 `npm run check:maps`；数据更新涉及的文件一起提交。
-- 修改 `packages/map-core` 后运行 `npm run test:map-core` 与 `npm run typecheck:map-core`；修改 `apps/flight` 的地图区块或全部机场目录后另运行 `npm run test:flight`、`npm run test:e2e:flight`（含无地图、保留名样式主机与目录开关三份构建；目录开关还有 `FLIGHT_BROWSER_E2E=1 go test ./internal/e2e -run '^TestFlightBrowserChain$'` 的真实链路）。
+- 修改 `packages/map-core` 后运行 `npm run test:map-core` 与 `npm run typecheck:map-core`；修改 `apps/flight` 的地图区块或全部机场目录后另运行 `npm run test:flight`、`npm run test:e2e:flight`（含无地图与保留名样式主机两份构建，目录由页面在运行时发现、没有构建开关；目录的真实链路与各后端状态用 `FLIGHT_BROWSER_E2E=1 go test ./internal/e2e -run '^TestFlightBrowserChain$'`）。
 - 修改 `apps/maps` 后运行 `npm run test:maps`、`npm run build:maps` 与 `npm run test:e2e:maps`（需要 Chromium 与 WebGL；真实 OpenFreeMap 的外观另做手动检查）。
 - 用户交互改变后，在浏览器验证对应功能场景；布局改变后检查桌面及手机尺寸，清理自行创建的测试足迹。
 - 仅文档变更时检查路径、链接和描述与实现是否一致，无需为此重新构建应用。

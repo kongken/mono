@@ -22,9 +22,8 @@ COPY apps/flight/scripts apps/flight/scripts
 # without a valid one fails instead of shipping a page with nothing to ask (and never uses synthetic airports).
 ARG VITE_API_BASE_URL
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
-# The global airport directory (VITE_FLIGHT_DIRECTORY=1) is likewise an opt-in build-time switch and is deliberately
-# NOT a build argument here: the published example image never contains it. A real build that turns it on is made
-# outside this template (see docs/flight/web.md, "全部机场目录").
+# The global airport directory has no build variable at all: the page asks the BFF at run time whether it is open
+# (docs/flight/web.md), so this image needs no change to turn it on or off.
 # The optional airport map (VITE_FLIGHT_MAP_STYLE_URL) is a second build-time switch and is deliberately NOT a build
 # argument here: this image is the example build check, and a build without it has no map code and makes no map
 # request. A real deployment that wants the map sets it in its own build (docs/flight/web.md).

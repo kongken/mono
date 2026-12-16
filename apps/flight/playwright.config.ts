@@ -20,20 +20,12 @@ const styleUrl = "https://tiles.example.test/styles/liberty";
 // WebGL 2 in headless Chromium without a GPU.
 const webgl = { args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] };
 
-// The global airport directory (docs/flight/airport-directory.md) is a build-time switch too (VITE_FLIGHT_DIRECTORY),
-// off by default, so its specs run against a third build of the same app, in its own output folder and on its own
-// port. The first build has no directory at all, and `nodirectory.spec.ts` checks that the page behaves exactly as
-// before and that the bundle holds none of it.
-const directoryPort = Number(process.env.E2E_DIRECTORY_PORT ?? 4181);
-const directoryURL = `http://${host}:${directoryPort}`;
-const freeDirectoryPort = `fuser -k ${directoryPort}/tcp 2>/dev/null || true`;
-
-// The map specs run only against the map build, the directory specs only against the directory build; everything
-// else only against the build without them. (A project's own testIgnore replaces the top-level one, so the
-// real-stack and preview folders are listed here too.)
+// The map specs run only against the map build; everything else only against the build without it. The global
+// airport directory has no build of its own: it is found at run time, so its specs run on the same build as the
+// rest. (A project's own testIgnore replaces the top-level one, so the real-stack and preview folders are listed
+// here too.)
 const mapSpec = /\/map\.spec\.ts$/;
-const directorySpec = /\/directory\.spec\.ts$/;
-const others = [mapSpec, directorySpec, "real-stack/**", "preview/**"];
+const others = [mapSpec, "real-stack/**", "preview/**"];
 
 export default defineConfig({
   testDir: "tests",
@@ -50,8 +42,6 @@ export default defineConfig({
     { name: "desktop-map", testMatch: mapSpec, timeout: 60000, use: { baseURL: mapURL, viewport: { width: 1280, height: 900 }, launchOptions: webgl } },
     // A phone: touch input, so the map holds back one-finger gestures (cooperativeGestures) and the page scrolls.
     { name: "mobile-map", testMatch: mapSpec, timeout: 60000, use: { baseURL: mapURL, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, launchOptions: webgl } },
-    { name: "desktop-directory", testMatch: directorySpec, use: { baseURL: directoryURL, viewport: { width: 1280, height: 900 } } },
-    { name: "mobile-directory", testMatch: directorySpec, use: { baseURL: directoryURL, viewport: { width: 390, height: 844 } } },
   ],
   webServer: [
     {
@@ -63,12 +53,6 @@ export default defineConfig({
     {
       command: `${freeMapPort}; FLIGHT_OUT_DIR=dist-map VITE_FLIGHT_SOURCE=test-fixture VITE_FLIGHT_MAP_STYLE_URL=${styleUrl} npm run build -w @kongken/flight && FLIGHT_OUT_DIR=dist-map npm run preview -w @kongken/flight -- --host ${host} --port ${mapPort}`,
       url: mapURL,
-      reuseExistingServer: false,
-      timeout: 180_000,
-    },
-    {
-      command: `${freeDirectoryPort}; FLIGHT_OUT_DIR=dist-directory VITE_FLIGHT_SOURCE=test-fixture VITE_FLIGHT_DIRECTORY=1 npm run build -w @kongken/flight && FLIGHT_OUT_DIR=dist-directory npm run preview -w @kongken/flight -- --host ${host} --port ${directoryPort}`,
-      url: directoryURL,
       reuseExistingServer: false,
       timeout: 180_000,
     },

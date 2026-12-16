@@ -55,7 +55,12 @@ export type DirectoryAvailability =
   /** The service has no directory configured: the page says so; the pilot queries are unaffected. */
   | { kind: "not_configured" }
   /** A version is configured but failed verification and is not served. */
-  | { kind: "unavailable" };
+  | { kind: "unavailable" }
+  /** The BFF answered that it has no such method (an older BFF, before the directory existed): same as not configured for the reader. */
+  | { kind: "not_offered" };
+
+/** The longest the page waits for the directory probe; a probe that does not answer in time is "could not ask". */
+export const PROBE_TIMEOUT_MS = 5_000;
 
 export type DirectoryScope = "passenger" | "all";
 export type DirectoryCodeField = "any" | "iata" | "icao";

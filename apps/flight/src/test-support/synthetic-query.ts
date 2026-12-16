@@ -31,7 +31,9 @@ export interface FakeControls {
   /** Every airline call answers "not configured" (the service has no airline catalogue; see synthetic-airline-query.ts). */
   airlinesNotConfigured?: boolean;
   /** What the global airport directory reports (see synthetic-directory-query.ts); `ready` when unset. */
-  directory?: "ready" | "not_configured" | "unavailable";
+  directory?: "ready" | "not_configured" | "unavailable" | "not_offered";
+  /** How the directory probe (`GetDirectoryInfo`) itself fails, whatever `directory` says: it errors ("fail") or never answers ("stall"). */
+  directoryProbe?: "fail" | "stall";
   /** The next directory call that carries a page token is answered as "expired token" (ABORTED), once. */
   directoryExpireToken?: boolean;
   /** Changes the directory's snapshot id: page tokens issued before no longer match it. */
