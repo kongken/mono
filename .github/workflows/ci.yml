@@ -397,6 +397,19 @@ jobs:
           done
       - name: Browser acceptance for maps (reserved example tile host, no real map server)
         run: npm run test:e2e:maps
+      # apps/city-operator is static as well (no backend, account or API key) and has the same kind of style setting.
+      - run: npm run build:city-operator
+      - name: City Operator build gate refuses an unusable style address (required)
+        shell: bash
+        run: |
+          for bad in "liberty" "ftp://tiles.example.com/s" "https://tiles.example.com/s?key=abc"; do
+            if VITE_CITY_OPERATOR_STYLE_URL="$bad" npm run build:city-operator >/tmp/city-operator-gate.log 2>&1; then
+              echo "the city-operator build succeeded with VITE_CITY_OPERATOR_STYLE_URL='$bad'"; exit 1
+            fi
+            grep -q VITE_CITY_OPERATOR_STYLE_URL /tmp/city-operator-gate.log || { echo "the refusal does not name VITE_CITY_OPERATOR_STYLE_URL"; cat /tmp/city-operator-gate.log; exit 1; }
+          done
+      - name: Browser acceptance for city-operator (reserved example tile host, no real map server)
+        run: npm run test:e2e:city-operator
       # apps/pulsegrid is the same kind of static app (no backend, account or API key): the default build is
       # checked here, a style address that cannot be used must fail the build and name its variable, and the
       # browser specs answer a reserved example tile host themselves.
