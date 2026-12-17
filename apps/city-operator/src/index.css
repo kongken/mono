@@ -630,7 +630,7 @@ tr.me td {
   left: 0;
   bottom: 0;
   max-width: 100%;
-  min-height: var(--credit-h);
+  min-height: 26px; /* one line; the real height (it can wrap) is published as --credit-h by Credits.tsx */
   padding: 4px 10px;
   font-size: 11px;
   line-height: 18px;

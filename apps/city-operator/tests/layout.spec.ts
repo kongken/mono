@@ -108,3 +108,24 @@ test("with shops, a result and the summary on screen nothing overflows or hides 
   expect(await noOverflow(page)).toBe(true);
   expect(await smallTargets(page)).toEqual([]);
 });
+
+test("when the credits wrap onto several lines (a wider font), the panels still sit above them", async ({ page, context }) => {
+  await serve(context);
+  await openSample(page);
+  // A larger, wider credit text stands in for a system font that is wider than the one on a developer's machine.
+  await page.addStyleTag({ content: ".credits { font-size: 15px; letter-spacing: 0.4px; }" });
+  const viewport = page.viewportSize()!;
+  if (viewport.width < 500) await expect.poll(async () => (await box(page.getByLabel("地图署名"))).height).toBeGreaterThan(40); // it did wrap
+  const credits = await box(page.getByLabel("地图署名"));
+  await expect.poll(async () => intersects(await box(page.getByTestId("drawer")), await box(page.getByLabel("地图署名")))).toBe(false);
+  const drawer = await box(page.getByTestId("drawer"));
+  expect(drawer.y + drawer.height).toBeLessThanOrEqual(credits.y + 0.5);
+  expect(await noOverflow(page)).toBe(true);
+  await page.getByRole("button", { name: "经营报表" }).click();
+  const report = await box(page.getByTestId("report"));
+  expect(intersects(report, await box(page.getByLabel("地图署名")))).toBe(false);
+  await page.getByRole("button", { name: "关闭报表" }).click();
+  await page.getByRole("button", { name: "菜单" }).click();
+  expect(intersects(await box(page.getByTestId("menu")), await box(page.getByLabel("地图署名")))).toBe(false);
+  expect(await smallTargets(page)).toEqual([]);
+});
