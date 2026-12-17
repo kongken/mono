@@ -64,21 +64,12 @@ import type {
   UnitKind,
 } from "./types.ts";
 
-/**
- * Where each unit starts: the player in the north-west (People's Square, East Nanjing Road), the AI in the south
- * (Yuyuan, Dashijie). With the rule AI on both sides this split gave the closest results of the splits tried (about
- * 55 : 45 for the player's side over 150 games, docs/pulsegrid/spec.md, "Balance").
- */
-export const START_POIS: Record<Side, Record<UnitKind, string>> = {
-  player: { courier: "hub-peoples-square", patrol: "hub-nanjing-east" },
-  ai: { courier: "hub-yuyuan", patrol: "hub-dashijie" },
-};
-
 const sideOfOwner = (owner: OwnerId): Side | null => (owner === 1 ? "player" : owner === 2 ? "ai" : null);
 
 function makeUnit(graph: GameGraph, side: Side, kind: UnitKind): Unit {
-  const poi = graph.pois.find((p) => p.id === START_POIS[side][kind]);
-  if (!poi) throw new Error(`start landmark ${START_POIS[side][kind]} is not in the graph`);
+  const start = graph.rules.starts[side][kind];
+  const poi = graph.pois.find((p) => p.id === start);
+  if (!poi) throw new Error(`start landmark ${start} is not in the graph`);
   const node = graph.nodes[poi.node];
   return {
     id: `${side === "player" ? "p" : "a"}-${kind}`,
@@ -324,7 +315,19 @@ function parkBonusRoute(graph: GameGraph, from: number, to: number): boolean {
   return greener.effort <= plain.effort * 1.5;
 }
 
-/** Choose the next order: alternately one that crosses Suzhou Creek and one on a single bank with a greenway option. */
+/**
+ * Whether an order between two landmarks is a water bridge order. On a map whose water splits it into two banks
+ * (Suzhou Creek) that is: the ends are on different banks, so the way over a bridge is forced. On a map where the
+ * water only partly separates the districts it is: the fastest route between the ends uses a water bridge, so the
+ * bonus comes on the normal way there and the player can still lose it by choosing another route.
+ */
+function crossesWater(graph: GameGraph, o: number, d: number): boolean {
+  if (graph.rules.crossing === "banks") return graph.bank[o] !== graph.bank[d];
+  const path = findPath(graph, o, d);
+  return path ? routeFeatures(graph, path.legs).river : false;
+}
+
+/** Choose the next order: alternately one that crosses the map's water and one that stays on one side with a greenway option. */
 export function scheduleOrder(graph: GameGraph, state: GameState, after: number): GameState["nextOrder"] {
   const at = after;
   const wantCross = state.orderCount % 2 === 0;
@@ -336,9 +339,8 @@ export function scheduleOrder(graph: GameGraph, state: GameState, after: number)
       if (origin === dest) continue;
       const o = graph.pois[origin].node;
       const d = graph.pois[dest].node;
-      const crossing = graph.bank[o] !== graph.bank[d];
-      if (crossing !== cross) continue;
       if (graph.poiDistance[origin][dest] < MIN_ORDER_M * (strict ? 1 : 0.6)) continue;
+      if (crossesWater(graph, o, d) !== cross) continue;
       if (!cross && !parkBonusRoute(graph, o, d)) continue;
       return { at, origin: o, dest: d, bonus: cross ? ("bridge" as const) : ("park" as const) };
     }
@@ -387,7 +389,7 @@ export function orderPreview(graph: GameGraph, state: GameState, side: Side): { 
   return { origin: state.nextOrder.origin, inSeconds };
 }
 
-export const bonusLabel = (bonus: Order["bonus"]): string => (bonus === "bridge" ? "途经苏州河桥梁" : "穿行公园绿道");
+export const bonusLabel = (graph: GameGraph, bonus: Order["bonus"]): string => (bonus === "bridge" ? `途经${graph.rules.waterBridge}` : "穿行公园绿道");
 
 // ---- the tick -------------------------------------------------------------------------------------------------------------
 

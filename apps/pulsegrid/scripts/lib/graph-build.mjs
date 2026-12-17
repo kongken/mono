@@ -3,8 +3,13 @@
 // input always gives the same pack and the steps can be unit-tested (scripts/build-graph.test.mjs).
 //
 // Steps: filter passable ways -> classify edges (bridge / arterial / street / park) -> mark the bridges that cross
-// Suzhou Creek -> contract degree-2 nodes -> merge close junctions -> prune short dead ends -> keep the largest
-// strongly connected component -> bind the landmarks to graph nodes -> simplify edge shapes and number the nodes.
+// the area's water (Suzhou Creek for Shanghai, the moat Shaji Yong for Guangzhou) -> contract degree-2 nodes ->
+// merge close junctions -> prune short dead ends -> keep the largest strongly connected component -> bind the
+// landmarks to graph nodes -> simplify edge shapes and number the nodes.
+//
+// The seed file may carry a `build` section for what is particular to the area (see `waterOf` and `classifyWay`):
+//   "build": { "water": { "names": ["沙基涌"], "label": "沙基涌" }, "footBridges": true, "excludeViaducts": true, "excludeHighways": ["trunk"], "params": { "mergeM": 20 } }
+// A seed without one behaves exactly as the first (Shanghai) map did, so its committed pack stays reproducible.
 
 const EARTH_RADIUS_M = 6371008.8;
 const rad = (degrees) => (degrees * Math.PI) / 180;
@@ -147,9 +152,13 @@ class Graph {
 // Step 1: ways -> raw graph
 
 /** What a way is for the game, or null when it is not passable enough to be part of the map. */
-export function classifyWay(tags, parks, midpoint, minorStreets = true) {
+export function classifyWay(tags, parks, midpoint, minorStreets = true, extra = {}) {
   const highway = tags.highway;
   if (!highway) return null;
+  // An elevated road (the "bridge" of a viaduct) is not the street grid and crosses no water of the map.
+  if (extra.excludeViaducts && tags.bridge === "viaduct") return null;
+  // A map may leave out a whole road class (the dual-carriageway ring road and its ramps are not the street grid).
+  if (extra.excludeHighways?.includes(highway)) return null;
   const tunnel = Boolean(tags.tunnel) && tags.tunnel !== "no";
   if (tags.area === "yes" || tags.indoor === "yes") return null;
   if (OFF_LIMITS_ACCESS.has(tags.access) || tags.motor_vehicle === "private" || tags.foot === "no") return null;
@@ -198,16 +207,35 @@ function pointSegmentM(p, a, b) {
   return Math.hypot(ax + t * dx, ay + t * dy);
 }
 
-function crossesCreek(a, b, creek, toleranceM) {
-  for (let i = 1; i < creek.length; i++) {
-    if (segmentsIntersect(a, b, creek[i - 1], creek[i])) return true;
+/** The water the area's bridges are told apart by: waterway names to look for, a label for messages, and how the lines are read. */
+export function waterOf(seed) {
+  const water = seed.build?.water;
+  if (!water) return { names: ["苏州河"], label: "Suzhou Creek (waterway named 苏州河)", legacy: true };
+  if (!Array.isArray(water.names) || water.names.length === 0) fail("the seed's build.water needs a non-empty names list");
+  return { names: water.names, label: `${water.label ?? water.names.join("/")} (waterway named ${water.names.join(" or ")})`, legacy: false };
+}
+
+/** `creeks` is a list of centre lines (each a list of [lng, lat]); a segment crosses the water when it crosses any of them. */
+function crossesCreek(a, b, creeks, toleranceM) {
+  for (const creek of creeks) {
+    for (let i = 1; i < creek.length; i++) {
+      if (segmentsIntersect(a, b, creek[i - 1], creek[i])) return true;
+    }
   }
   // A bridge segment that ends on the bank just before the water still belongs to the crossing.
   const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-  for (let i = 1; i < creek.length; i++) {
-    if (pointSegmentM(mid, creek[i - 1], creek[i]) <= toleranceM) return true;
+  for (const creek of creeks) {
+    for (let i = 1; i < creek.length; i++) {
+      if (pointSegmentM(mid, creek[i - 1], creek[i]) <= toleranceM) return true;
+    }
   }
   return false;
+}
+
+function isFootBridge(tags) {
+  if (!FOOT.has(tags.highway) || !tags.bridge || tags.bridge === "no" || tags.bridge === "viaduct") return false;
+  if (tags.area === "yes" || tags.indoor === "yes" || OFF_LIMITS_ACCESS.has(tags.access) || tags.foot === "no") return false;
+  return Boolean(tags.name);
 }
 
 function flowOf(tags) {
@@ -226,14 +254,20 @@ export function rawGraph(osm, seed, options) {
     .filter((poi) => poi.kind === "park" && poi.radiusM)
     .map((poi) => ({ centre: [poi.lng, poi.lat], radiusM: poi.radiusM }));
 
-  // The creek's centre line (the OSM way named 苏州河), in the order of its nodes, kept inside the area.
-  let creek = [];
+  // The water's centre lines (the OSM ways with the configured names), each in the order of its nodes. The first
+  // map used only the last way of that name; a seed with a `build.water` section uses all of them.
+  const water = waterOf(seed);
+  const lines = [];
   for (const element of osm.elements) {
-    if (element.type === "way" && element.tags?.waterway && element.tags.name === "苏州河") {
-      creek = element.nodes.map((id) => nodes.get(id)).filter(Boolean).map((n) => [n.lon, n.lat]);
+    if (element.type === "way" && element.tags?.waterway && water.names.includes(element.tags.name)) {
+      lines.push(element.nodes.map((id) => nodes.get(id)).filter(Boolean).map((n) => [n.lon, n.lat]));
     }
   }
-  if (creek.length < 2) fail("the input has no Suzhou Creek (waterway named 苏州河); the bridges could not be told apart");
+  const usable = lines.filter((line) => line.length >= 2);
+  const creek = water.legacy ? (usable.length > 0 ? [usable[usable.length - 1]] : []) : usable;
+  if (creek.length === 0) fail(`the input has no ${water.label}; the bridges could not be told apart`);
+  const extra = { excludeViaducts: Boolean(seed.build?.excludeViaducts), excludeHighways: seed.build?.excludeHighways ?? [] };
+  const footBridges = Boolean(seed.build?.footBridges);
 
   const graph = new Graph();
   const used = { ways: 0, skipped: 0 };
@@ -245,7 +279,9 @@ export function rawGraph(osm, seed, options) {
       continue;
     }
     const mid = members[Math.floor(members.length / 2)];
-    const type = classifyWay(element.tags, parks, [mid.lon, mid.lat], options.minorStreets);
+    let type = classifyWay(element.tags, parks, [mid.lon, mid.lat], options.minorStreets, extra);
+    // A named footbridge over the water is a way across it (the old moat bridges are footbridges); one over a road is not.
+    if (!type && footBridges && isFootBridge(element.tags) && members.some((n, i) => i > 0 && crossesCreek([members[i - 1].lon, members[i - 1].lat], [n.lon, n.lat], creek, options.creekToleranceM))) type = "bridge";
     if (!type) {
       used.skipped++;
       continue;
@@ -574,7 +610,7 @@ export function simplifyShape(points, toleranceM) {
 const round5 = (value) => Math.round(value * 1e5) / 1e5;
 
 export function buildPack(osm, seed, overrides = {}) {
-  const options = { ...DEFAULTS, ...overrides };
+  const options = { ...DEFAULTS, ...(seed.build?.params ?? {}), ...overrides };
   const { graph, used } = rawGraph(osm, seed, options);
   const gates = joinParkGates(graph, options);
   const report = { gates, rawNodes: graph.nodes.size, rawEdges: graph.edges.size, waysUsed: used.ways, waysSkipped: used.skipped, steps: [] };

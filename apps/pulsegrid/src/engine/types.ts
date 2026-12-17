@@ -21,7 +21,7 @@ export interface PackEdge {
   t: EdgeType;
   /** Length in metres along the road. */
   l: number;
-  /** The bridge crosses Suzhou Creek. */
+  /** The bridge crosses the map's water (Suzhou Creek, Shaji Yong, the Lychee Bay canal). */
   river?: 1;
   /** A one-way main road: +1 is faster from `a` to `b`, -1 faster from `b` to `a` (both ways stay passable). */
   flow?: 1 | -1;
@@ -122,8 +122,28 @@ export interface GPoi {
   lat: number;
 }
 
+/**
+ * What differs between maps but is not in the road data: where the two sides start, what a "water bridge" bonus is
+ * called, and how orders that want the bridge bonus are picked (see `scheduleOrder`). One entry per area, in `areas.ts`.
+ */
+export interface AreaRules {
+  /** The area id this applies to (`pack.meta.area.id`). */
+  id: string;
+  /** The landmark each unit starts on. */
+  starts: Record<Side, Record<UnitKind, string>>;
+  /** The water the map's bridge bonus is about, said in the orders and the route preview, e.g. "苏州河桥梁". */
+  waterBridge: string;
+  /**
+   * How a "water bridge" order is picked. `banks`: the ends are on the two banks left when the water bridges are
+   * taken away (needs water that really splits the map). `route`: the fastest route between the ends uses a water
+   * bridge (for a map where water only partly separates the districts).
+   */
+  crossing: "banks" | "route";
+}
+
 export interface GameGraph {
   pack: GraphPack;
+  rules: AreaRules;
   nodes: GNode[];
   nodeIndex: Map<string, number>;
   edges: GEdge[];
@@ -132,7 +152,7 @@ export interface GameGraph {
   poiAtNode: Map<number, number>;
   /** Network distance in metres between the nodes of every pair of landmarks. */
   poiDistance: number[][];
-  /** 0 for the south bank of Suzhou Creek, 1 for the north bank, per node. */
+  /** 0 for the larger bank of the map's water, 1 for the other, per node (on a map where the water does not split it every node is 0). */
   bank: Int8Array;
   toLngLat(p: Pt): [number, number];
 }

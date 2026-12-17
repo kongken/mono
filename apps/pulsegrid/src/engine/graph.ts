@@ -1,5 +1,6 @@
 import { EDGE_SPEED, FLOW_SPEED, MAX_EDGE_SPEED } from "./constants.ts";
-import type { Arc, Dir, GEdge, GNode, GPoi, GameGraph, GraphPack, Leg, Pt } from "./types.ts";
+import { rulesFor } from "./areas.ts";
+import type { Arc, AreaRules, Dir, GEdge, GNode, GPoi, GameGraph, GraphPack, Leg, Pt } from "./types.ts";
 
 const M_PER_DEG_LAT = 110574;
 const M_PER_DEG_LNG_AT_EQUATOR = 111320;
@@ -13,7 +14,7 @@ export function makeProjection(centre: { lng: number; lat: number }) {
   };
 }
 
-export function buildGameGraph(pack: GraphPack): GameGraph {
+export function buildGameGraph(pack: GraphPack, rules: AreaRules = rulesFor(pack)): GameGraph {
   const { bbox } = pack.meta.area;
   const projection = makeProjection({ lng: (bbox.west + bbox.east) / 2, lat: (bbox.south + bbox.north) / 2 });
   const nodes: GNode[] = pack.nodes.map((node, index) => ({ index, id: node.id, lng: node.lng, lat: node.lat, ...projection.project(node.lng, node.lat) }));
@@ -44,6 +45,7 @@ export function buildGameGraph(pack: GraphPack): GameGraph {
 
   const graph: GameGraph = {
     pack,
+    rules,
     nodes,
     nodeIndex,
     edges,
@@ -83,8 +85,9 @@ export function lengthsFrom(graph: GameGraph, from: number): Float64Array {
 }
 
 /**
- * Which bank of Suzhou Creek every node is on: the groups of nodes left when the creek bridges are taken away.
- * The biggest group (the south bank) is 0, the second (the north bank) is 1; anything smaller joins the nearest.
+ * Which bank of the map's water every node is on: the groups of nodes left when the water bridges are taken away.
+ * The biggest group (Suzhou Creek's south bank) is 0, the second (its north bank) is 1; anything smaller joins the
+ * nearest. On a map where the water does not split the roads there is one group and every node is 0.
  */
 export function classifyBanks(graph: GameGraph): Int8Array {
   const group = new Int32Array(graph.nodes.length).fill(-1);
@@ -283,13 +286,13 @@ export function findPath(graph: GameGraph, from: number, to: number, options: Pa
   return { nodes, legs, cost: best[to], length, effort };
 }
 
-/** Whether a set of legs uses a creek bridge or a park greenway, and the creek bridge names. */
+/** Whether a set of legs uses a water bridge or a park greenway, and the water bridge names. */
 export function routeFeatures(graph: GameGraph, legs: Leg[]): { river: boolean; park: boolean; bridges: string[] } {
   const bridges: string[] = [];
   let park = false;
   for (const leg of legs) {
     const edge = graph.edges[leg.edge];
-    if (edge.river) bridges.push(edge.name || "苏州河桥梁");
+    if (edge.river) bridges.push(edge.name || graph.rules.waterBridge);
     if (edge.type === "park") park = true;
   }
   return { river: bridges.length > 0, park, bridges };

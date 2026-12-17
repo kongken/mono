@@ -1,0 +1,34 @@
+{
+  "format": "pulsegrid-seed/1",
+  "area": {"id": "guangzhou-liwan", "name": "广州荔湾 沙面—上下九—永庆坊", "nameEn": "Guangzhou Liwan - Shamian, Shangxiajiu, Yongqingfang", "bbox": {"west": 113.2262, "south": 23.1068, "east": 113.247, "north": 23.1262}},
+  "query": "scripts/overpass.guangzhou-liwan.ql",
+  "build": {
+    "water": {"names": ["沙基涌", "荔枝湾涌", "马基涌"], "label": "荔湾水系"},
+    "footBridges": true,
+    "excludeViaducts": true,
+    "excludeHighways": ["trunk"],
+    "params": {"mergeM": 20, "shortEdgeM": 50, "deadEndM": 80}
+  },
+  "note": "Landmark coordinates were read from OpenStreetMap objects and rounded to five decimals; the osm field names the object they were taken from (for an outline, its centre; for a street or a long greenway, a representative point on it). A park may list radiusM: footpaths and cycleways whose midpoint lies within that radius of the park point form the park's greenway (edge type park).",
+  "pois": [
+    {"id": "hub-huangsha", "kind": "hub", "name": "黄沙站", "nameEn": "Huangsha Station", "lat": 23.11193, "lng": 113.23497, "osm": "n5430384679"},
+    {"id": "hub-changshou", "kind": "hub", "name": "长寿路站", "nameEn": "Changshou Road Station", "lat": 23.12105, "lng": 113.2367, "osm": "n5578025816"},
+    {"id": "hub-wenhua", "kind": "hub", "name": "文化公园站", "nameEn": "Cultural Park Station", "lat": 23.11169, "lng": 113.24451, "osm": "n6898322555"},
+    {"id": "hub-hualin", "kind": "hub", "name": "华林寺站", "nameEn": "Hualin Temple Station", "lat": 23.12076, "lng": 113.24182, "osm": "n9225232064"},
+    {"id": "hub-yongqing-bus", "kind": "hub", "name": "永庆坊总站", "nameEn": "Yongqingfang Bus Terminal", "lat": 23.11609, "lng": 113.23589, "osm": "n7956276763"},
+    {"id": "hub-shamian-pier", "kind": "hub", "name": "沙面旅游码头", "nameEn": "Shamian Cruise Terminal", "lat": 23.10917, "lng": 113.23493, "osm": "w1565576281"},
+    {"id": "shop-yongqingfang", "kind": "commercial", "name": "永庆坊", "nameEn": "Yongqingfang", "lat": 23.11751, "lng": 113.23353, "osm": "w1164896995"},
+    {"id": "shop-shangxiajiu", "kind": "commercial", "name": "上下九步行街", "nameEn": "Shangxiajiu Pedestrian Street", "lat": 23.1175, "lng": 113.24293, "osm": "n3039260120"},
+    {"id": "shop-hwabon", "kind": "commercial", "name": "华邦广场", "nameEn": "Hwa-Bon Plaza", "lat": 23.11688, "lng": 113.24255, "osm": "w299842110"},
+    {"id": "shop-guangzhou-restaurant", "kind": "commercial", "name": "广州酒家", "nameEn": "Guangzhou Restaurant", "lat": 23.11654, "lng": 113.24056, "osm": "w944348111"},
+    {"id": "shop-link-plaza", "kind": "commercial", "name": "荔湾领展广场", "nameEn": "Link Plaza Guangzhou", "lat": 23.1132, "lng": 113.23483, "osm": "w298062052"},
+    {"id": "shop-panxi", "kind": "commercial", "name": "泮溪酒家", "nameEn": "Panxi Restaurant", "lat": 23.12403, "lng": 113.23071, "osm": "w616584068"},
+    {"id": "shop-hengbao", "kind": "commercial", "name": "恒宝广场", "nameEn": "Hengbao Plaza", "lat": 23.12025, "lng": 113.23611, "osm": "w395069462"},
+    {"id": "shop-qingping", "kind": "commercial", "name": "清平市场", "nameEn": "Qingping Market", "lat": 23.11251, "lng": 113.23953, "osm": "n7121884985"},
+    {"id": "park-shamian", "kind": "park", "name": "沙面公园", "nameEn": "Shamian Park", "lat": 23.10841, "lng": 113.23954, "osm": "w352610332", "radiusM": 120},
+    {"id": "park-liwan-lake", "kind": "park", "name": "荔湾湖公园", "nameEn": "Liwan Lake Park", "lat": 23.12423, "lng": 113.22797, "osm": "w30678899", "radiusM": 300},
+    {"id": "park-cultural", "kind": "park", "name": "文化公园", "nameEn": "Cultural Park", "lat": 23.11232, "lng": 113.24609, "osm": "w331716008", "radiusM": 150},
+    {"id": "park-lizhiwan", "kind": "park", "name": "荔枝湾景区", "nameEn": "Lychee Bay Scenic Area", "lat": 23.12373, "lng": 113.23127, "osm": "n13197951067", "radiusM": 180},
+    {"id": "park-enning-canal", "kind": "park", "name": "恩宁路荔枝湾涌", "nameEn": "Enning Road Canal Walk", "lat": 23.1186, "lng": 113.2326, "osm": "w329291683", "radiusM": 120}
+  ]
+}

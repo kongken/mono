@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildPack, classifyWay, DEFAULTS, distanceM, Fail, simplifyShape, stronglyConnectedComponents } from "./lib/graph-build.mjs";
+import { buildPack, classifyWay, DEFAULTS, distanceM, Fail, simplifyShape, stronglyConnectedComponents, waterOf } from "./lib/graph-build.mjs";
 
 // A small made-up city: a 5 x 5 street grid (about 190 m apart) split by a creek, with one bridge, plus the things the
 // pipeline has to leave out. Numbers are OpenStreetMap-style ids; nothing here is real map data.
@@ -174,4 +174,67 @@ test("shape simplification keeps ends and corners and drops nearly straight poin
   assert.ok(out.length < line.length + 1);
   assert.equal(simplifyShape([[0, 0], [1, 1]], 3).length, 2);
   assert.ok(distanceM([121.47, 31.23], [121.472, 31.23]) > 180);
+});
+
+// ---- seeds with a `build` section (the second map) --------------------------------------------------------------------
+
+test("a seed without a build section reads the water exactly as the first map does", () => {
+  assert.deepEqual(waterOf(seed), { names: ["苏州河"], label: "Suzhou Creek (waterway named 苏州河)", legacy: true });
+  assert.throws(() => waterOf({ ...seed, build: { water: { names: [] } } }), (error) => error instanceof Fail && /names/.test(error.message));
+});
+
+test("build.water names other water; every line of it marks the bridges, and the first map's name no longer matters", () => {
+  const renamed = world();
+  const creek = renamed.elements.find((element) => element.id === 90);
+  creek.tags.name = "沙基涌";
+  // The first map's rules find no 苏州河 here ...
+  assert.throws(() => buildPack(renamed, seed), (error) => error instanceof Fail && /苏州河/.test(error.message));
+  // ... and a seed that names the water builds the same network, with the same marked bridge, as before.
+  const other = { ...seed, build: { water: { names: ["沙基涌"], label: "沙基涌" } } };
+  const built = buildPack(renamed, other).pack;
+  assert.equal(built.edges.filter((edge) => edge.river).length, 1);
+  assert.deepEqual(built.nodes, pack(world()).nodes);
+  // A second line of the same water (a split river) counts too.
+  const split = world();
+  split.elements.push({ type: "node", id: 3, lat: LAT0 + 3.5 * STEP, lon: LNG0 - 0.002 }, { type: "node", id: 4, lat: LAT0 + 3.5 * STEP, lon: LNG0 + 5 * STEP });
+  split.elements.push({ type: "way", id: 91, nodes: [3, 4], tags: { waterway: "canal", name: "沙基涌" } });
+  split.elements.find((element) => element.id === 90).tags.name = "沙基涌";
+  const twoLines = buildPack(split, other).pack;
+  assert.ok(twoLines.edges.filter((edge) => edge.river).length >= 1);
+});
+
+test("build.excludeViaducts and build.excludeHighways keep trunk roads and elevated roads out of the network", () => {
+  const at = [121.47, 31.23];
+  const plain = [];
+  assert.equal(classifyWay({ highway: "primary", bridge: "viaduct", name: "x" }, plain, at, true, {}), "bridge");
+  assert.equal(classifyWay({ highway: "primary", bridge: "viaduct", name: "x" }, plain, at, true, { excludeViaducts: true }), null);
+  assert.equal(classifyWay({ highway: "primary", bridge: "yes", name: "x" }, plain, at, true, { excludeViaducts: true }), "bridge");
+  assert.equal(classifyWay({ highway: "trunk", name: "x" }, plain, at, true, {}), "arterial");
+  assert.equal(classifyWay({ highway: "trunk", name: "x" }, plain, at, true, { excludeHighways: ["trunk"] }), null);
+  assert.equal(classifyWay({ highway: "primary", name: "x" }, plain, at, true, { excludeHighways: ["trunk"] }), "arterial");
+});
+
+test("build.footBridges lets a named footbridge across the water count as a bridge, and nothing else on foot", () => {
+  const foot = (tags, nodes) => ({ type: "way", id: 700 + Math.floor(Math.random() * 1000), nodes, tags });
+  const withFoot = (tags) => {
+    const osm = world({ bridge: false });
+    osm.elements.push(foot({ highway: "footway", name: "人行桥", ...tags }, [id(1, 1), id(1, 2)]));
+    return osm;
+  };
+  const off = buildPack(withFoot({ bridge: "yes" }), seed).pack;
+  const on = buildPack(withFoot({ bridge: "yes" }), { ...seed, build: { footBridges: true } }).pack;
+  assert.equal(off.edges.filter((edge) => edge.river).length, 0);
+  assert.equal(on.edges.filter((edge) => edge.river).length, 1, "the footbridge is the crossing");
+  assert.ok(on.nodes.length > off.nodes.length, "it joins the two banks, so the whole grid stays");
+  for (const tags of [{ bridge: "viaduct" }, { bridge: "yes", access: "private" }, { bridge: "yes", foot: "no" }, { bridge: "yes", name: undefined }, {}]) {
+    const built = buildPack(withFoot(tags), { ...seed, build: { footBridges: true } }).pack;
+    assert.equal(built.edges.filter((edge) => edge.river).length, 0, JSON.stringify(tags));
+  }
+});
+
+test("build.params overrides the defaults of the build, and the command line still overrides those", () => {
+  const params = { ...seed, build: { params: { deadEndM: 5 } } };
+  assert.equal(buildPack(world(), params).report.options.deadEndM, 5);
+  assert.equal(buildPack(world(), params, { deadEndM: 9 }).report.options.deadEndM, 9);
+  assert.equal(buildPack(world(), seed).report.options.deadEndM, DEFAULTS.deadEndM);
 });

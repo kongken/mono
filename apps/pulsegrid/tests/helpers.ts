@@ -78,3 +78,26 @@ export async function freeNode(page: Page): Promise<{ index: number; x: number; 
     return candidates[0];
   });
 }
+
+type Hook = { __pulsegrid: { area: string; game: { advance(s: number): number; state: { time: number } }; map: { getCenter(): { lng: number; lat: number }; getZoom(): number; jumpTo(o: { center: [number, number]; zoom: number }): void }; graph: { pack: { meta: { area: { bbox: { west: number; south: number; east: number; north: number } } } }; pois: { id: string }[] } } };
+
+/** The map the page is showing, as the debug hook reports it. */
+export const areaOf = (page: Page) => page.evaluate(() => (window as unknown as Hook).__pulsegrid.area);
+
+/** Skip the running match to its last second; the page's own frame loop then ends it. */
+export async function finishMatch(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const game = (window as unknown as Hook).__pulsegrid.game;
+    for (let i = 0; i < 1190 && game.state.time < 299; i++) game.advance(0.25);
+  });
+  await expect(page.getByTestId("panel-end")).toBeVisible({ timeout: 30000 });
+}
+
+/** Where the camera is, and the area box of the map's road data. */
+export function cameraOf(page: Page) {
+  return page.evaluate(() => {
+    const hook = (window as unknown as Hook).__pulsegrid;
+    const centre = hook.map.getCenter();
+    return { lng: centre.lng, lat: centre.lat, zoom: hook.map.getZoom(), bbox: hook.graph.pack.meta.area.bbox, pois: hook.graph.pois.map((poi) => poi.id) };
+  });
+}

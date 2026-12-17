@@ -48,7 +48,7 @@ export interface PlanSummary {
 
 /**
  * What a route preview says: the destination, how long it takes, and, for a unit that carries an order, whether this
- * route earns the order's bonus (a creek bridge or a park greenway) and so what it pays.
+ * route earns the order's bonus (a water bridge or a park greenway) and so what it pays.
  */
 export function summarisePlan(graph: GameGraph, state: GameState, unit: Unit, plan: MovePlan): PlanSummary {
   const poi = graph.poiAtNode.get(plan.dest);
@@ -57,7 +57,7 @@ export function summarisePlan(graph: GameGraph, state: GameState, unit: Unit, pl
   let bonus: PlanSummary["bonus"] = { state: "none", text: "" };
   let payout: number | null = null;
   if (order) {
-    const label = order.bonus === "bridge" ? "苏州河桥梁" : "公园绿道";
+    const label = order.bonus === "bridge" ? graph.rules.waterBridge : "公园绿道";
     const reaches = order.dest === plan.dest;
     const feature = order.bonus === "bridge" ? plan.river : plan.park;
     if (order.met) bonus = { state: "met", text: `已达成${label}加成` };
