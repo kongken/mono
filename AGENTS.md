@@ -49,7 +49,7 @@
 - 后端改变后运行 `make test` 和 `make build`；存储连接、模型或对象操作改变后，另在独立开发环境运行 `make test-integration`；契约变化后检查 `buf lint` 和前端构建。
 - 地图数据、区域索引、投影或归一化逻辑改变后，另运行 `npm run check:maps`；数据更新涉及的文件一起提交。
 - 修改 `packages/map-core` 后运行 `npm run test:map-core` 与 `npm run typecheck:map-core`；修改 `apps/flight` 的地图区块后另运行 `npm run test:flight`、`npm run test:e2e:flight`（含无地图与保留名样式主机两份构建）。
-- 修改 `apps/city-operator` 后运行 `npm run test:city-operator`、`npm run build:city-operator` 与 `npm run test:e2e:city-operator`（同样需要 Chromium 与 WebGL）；改动经济参数（`src/engine/params.ts`）时同步更新规格里的数值与平衡观察（`npm run simulate -w @kongken/city-operator`），重新生成数据包的步骤见 [规格](docs/city-operator/spec.md#数据包)。
+- 修改 `apps/city-operator` 后运行 `npm run test:city-operator`、`npm run build:city-operator` 与 `npm run test:e2e:city-operator`（同样需要 Chromium 与 WebGL）；改动经济参数（`src/engine/params.ts`）时同步更新规格里的数值与平衡观察（`npm run simulate -w @kongken/city-operator`），新增或改动城市数据包时用 `scripts/build-h3-city.mjs --city <城市 ID>`（原始导出做成快照并用 `--check` 复现）、重新运行 `npm run calibrate -w @kongken/city-operator -- <城市 ID>` 并登记进 `src/data/cities.ts`，城市 ID 是存档键的一部分，不要改；步骤见 [规格](docs/city-operator/spec.md#数据包)。
 - 修改 `apps/maps` 后运行 `npm run test:maps`、`npm run build:maps` 与 `npm run test:e2e:maps`（需要 Chromium 与 WebGL；真实 OpenFreeMap 的外观另做手动检查）。
 - 修改 `apps/pulsegrid` 后运行 `npm run test:pulsegrid`、`npm run build:pulsegrid` 与 `npm run test:e2e:pulsegrid`（需要 Chromium 与 WebGL；真实 OpenFreeMap 的外观另做手动检查）。图包 `src/data/shanghai-bund.generated.ts` 只能用 `scripts/build-graph.mjs` 从 OSM 导出重新生成，不要手改，也不要从渲染的瓦片推导路网；规则与数值变化时同步更新 [docs/pulsegrid/spec.md](docs/pulsegrid/spec.md)。
 - 用户交互改变后，在浏览器验证对应功能场景；布局改变后检查桌面及手机尺寸，清理自行创建的测试足迹。

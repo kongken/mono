@@ -44,12 +44,35 @@ export interface CityCell {
   neighbors: number[];
 }
 
+/** The named places a city's events happen in: district names of the pack, and a short label for the event title. */
+export interface EventArea {
+  districts: readonly string[];
+  label: string;
+}
+
+/** Where the three place-bound events (trade fair, business summit, tourist peak) take place in a city. A game-play choice, not map data. */
+export interface EventAreas {
+  expo: EventArea;
+  summit: EventArea;
+  tourist: EventArea;
+}
+
+export const NO_AREAS: EventAreas = { expo: { districts: [], label: "" }, summit: { districts: [], label: "" }, tourist: { districts: [], label: "" } };
+
 /** A decoded city pack, ready for the engine. */
 export interface City {
   id: string;
   name: string;
   resolution: number;
   districts: string[];
+  /** Where the place-bound city events happen. */
+  areas: EventAreas;
+  /**
+   * How strong the city's demand is, as a multiplier on every cell's demand (1 for the reference city, Shanghai).
+   * A game-play calibration that makes the 30-day challenge comparably winnable in a city whose map data is thinner;
+   * it is not a measured quantity. See "校准" in docs/city-operator/spec.md.
+   */
+  demand: number;
   cells: CityCell[];
   /** Lookup from H3 index to the index in `cells`. */
   indexOf: ReadonlyMap<string, number>;

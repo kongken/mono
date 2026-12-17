@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// Offline aggregation of the City Operator city pack (central Shanghai).
+// Offline aggregation of the City Operator city packs (central Shanghai, Hangzhou Hubin-Wulin).
 //
-//   node scripts/build-h3-city.mjs --fetch            download the raw OpenStreetMap export into data/raw/ (needs the network;
-//                                                     files already there are kept, --refresh downloads them again)
-//   node scripts/build-h3-city.mjs                    aggregate data/raw/ into src/data/shanghai-core.generated.ts
-//   node scripts/build-h3-city.mjs --raw <dir> --kontur <file> --out <file>
+//   node scripts/build-h3-city.mjs --city <id> --fetch   download the raw OpenStreetMap export into data/raw/<id>/ (needs the network;
+//                                                        files already there are kept, --refresh downloads them again)
+//   node scripts/build-h3-city.mjs --city <id>           aggregate data/raw/<id>/ into src/data/<id>.generated.ts
+//   node scripts/build-h3-city.mjs --city <id> --raw <dir> --kontur <file> --out <file>
+//   node scripts/build-h3-city.mjs --list                print the city ids (the default is shanghai-core)
 //
 // Inputs (all in the raw directory, Overpass JSON `{ "elements": [...] }`, as written by --fetch or exported by hand):
 //   transit.json      subway stations (railway=station + station=subway) and bus stops (highway=bus_stop), as nodes
@@ -29,14 +30,13 @@ import { cellToBoundary, cellToLatLng, cellToParent, gridDisk, latLngToCell, pol
 const here = path.dirname(fileURLToPath(import.meta.url));
 const appDir = path.resolve(here, "..");
 
-export const CITY_ID = "shanghai-core";
-export const CITY_NAME = "上海中心城区";
 export const RESOLUTION = 9;
-/** WGS 84 box of the trial city: inner-ring core of Shanghai, about 8 x 8 km. */
-export const BOUNDS = { south: 31.192, north: 31.26, west: 121.43, east: 121.522 };
+
+/** WGS 84 box of the Shanghai trial city: inner-ring core of Shanghai, about 8 x 8 km. */
+const SHANGHAI_BOUNDS = { south: 31.192, north: 31.26, west: 121.43, east: 121.522 };
 
 /** Named business areas and neighbourhoods; every cell is labelled with the nearest one. [name, lat, lng] */
-export const ANCHORS = [
+const SHANGHAI_ANCHORS = [
   ["陆家嘴", 31.2397, 121.4998],
   ["外滩", 31.2405, 121.4903],
   ["北外滩", 31.2525, 121.5042],
@@ -57,14 +57,61 @@ export const ANCHORS = [
   ["虹口", 31.2565, 121.4838],
   ["曹家渡", 31.2285, 121.4338],
 ];
+/**
+ * WGS 84 box of the Hangzhou trial city: the east shore of West Lake (Hubin) and Wulin Square, about 6.5 x 6.4 km.
+ * West Lake takes the western part of the box; its water is left out of the buildable area.
+ */
+const HANGZHOU_BOUNDS = { south: 30.235, north: 30.295, west: 120.135, east: 120.2 };
+
+/**
+ * Named business areas around Hubin and Wulin; every cell is labelled with the nearest one. [name, lat, lng]
+ * Each point is a coordinate read from the OpenStreetMap export itself (a subway station or a named mall, scenic
+ * spot or square in transit.json / office.json / retail.json / tourism.json), not from memory.
+ */
+const HANGZHOU_ANCHORS = [
+  ["湖滨", 30.255, 120.1597], // 湖滨银泰 in77
+  ["武林广场", 30.2748, 120.1597], // 武林广场 subway station
+  ["西湖文化广场", 30.282, 120.1609], // 西湖文化广场 subway station
+  ["武林门", 30.2722, 120.15], // 武林门 subway station
+  ["凤起路", 30.2658, 120.1585], // 凤起路 subway station
+  ["中河北路", 30.267, 120.1677], // 中河北路 subway station
+  ["北山路", 30.2615, 120.1474], // 断桥残雪
+  ["黄龙", 30.27, 120.1358], // 黄龙世纪广场
+  ["吴山广场", 30.246, 120.1609], // 西湖银泰
+  ["河坊街", 30.2425, 120.1648], // 河坊街
+  ["城站", 30.247, 120.1762], // 城站 subway station
+  ["婺江路", 30.2394, 120.1863], // 婺江路 subway station
+  ["庆春路", 30.26, 120.18], // between 庆春门 and 庆菱路 subway station
+  ["庆春广场", 30.26, 120.2], // 庆春广场 subway station
+  ["建国北路", 30.2668, 120.1765], // 建国北路 subway station
+  ["朝晖", 30.287, 120.1612], // 朝晖文化公园
+  ["艮山门", 30.2834, 120.1775], // 艮山门 subway station
+  ["打铁关", 30.2885, 120.1727], // 打铁关 subway station
+  ["闸弄口", 30.2871, 120.1878], // 闸弄口 subway station
+  ["观音塘", 30.2495, 120.1969], // 观音塘 subway station
+];
+
+
+/** The cities this script can build. `exportName` prefixes the exported constants (`<NAME>_INFO`, `<NAME>_PACK`). */
+export const CITIES = {
+  "shanghai-core": { id: "shanghai-core", name: "上海中心城区", exportName: "SHANGHAI", bounds: SHANGHAI_BOUNDS, anchors: SHANGHAI_ANCHORS },
+  "hangzhou-hubin-wulin": { id: "hangzhou-hubin-wulin", name: "杭州湖滨—武林广场", exportName: "HANGZHOU", bounds: HANGZHOU_BOUNDS, anchors: HANGZHOU_ANCHORS },
+};
+export const DEFAULT_CITY = "shanghai-core";
+export const CITY_ID = CITIES[DEFAULT_CITY].id;
+export const CITY_NAME = CITIES[DEFAULT_CITY].name;
+export const BOUNDS = CITIES[DEFAULT_CITY].bounds;
+export const ANCHORS = CITIES[DEFAULT_CITY].anchors;
+const outFileOf = (city) => `src/data/${city.id}.generated.ts`;
+
 
 const SPLIT_BANDS = 4;
 const OVERPASS = [process.env.OVERPASS_URL, "https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"].filter(Boolean);
 
-const box = (b = BOUNDS) => `${b.south},${b.west},${b.north},${b.east}`;
-const band = (i) => {
-  const step = (BOUNDS.north - BOUNDS.south) / SPLIT_BANDS;
-  return box({ ...BOUNDS, south: BOUNDS.south + i * step, north: BOUNDS.south + (i + 1) * step });
+const box = (b) => `${b.south},${b.west},${b.north},${b.east}`;
+const band = (bounds, i) => {
+  const step = (bounds.north - bounds.south) / SPLIT_BANDS;
+  return box({ ...bounds, south: bounds.south + i * step, north: bounds.south + (i + 1) * step });
 };
 
 /** Overpass queries by file name. `{b}` is replaced by the bounding box, one band at a time for the big ones. */
@@ -102,7 +149,7 @@ async function overpass(body) {
   throw new Error(`overpass request failed: ${lastError}`);
 }
 
-async function fetchRaw(dir, refresh) {
+async function fetchRaw(dir, refresh, bounds) {
   mkdirSync(dir, { recursive: true });
   for (const [name, query] of Object.entries(QUERIES)) {
     // The public servers are often busy: a download that already succeeded is kept unless --refresh is given.
@@ -110,7 +157,7 @@ async function fetchRaw(dir, refresh) {
       console.log(`kept ${name} (already in ${dir})`);
       continue;
     }
-    const parts = query.split ? [...Array(SPLIT_BANDS).keys()].map((i) => band(i)) : [box()];
+    const parts = query.split ? [...Array(SPLIT_BANDS).keys()].map((i) => band(bounds, i)) : [box(bounds)];
     const seen = new Map();
     let base = "";
     for (const part of parts) {
@@ -219,7 +266,7 @@ function coordOf(el) {
   return null;
 }
 
-const inBounds = (lat, lng) => lat >= BOUNDS.south && lat <= BOUNDS.north && lng >= BOUNDS.west && lng <= BOUNDS.east;
+const inBox = (b, lat, lng) => lat >= b.south && lat <= b.north && lng >= b.west && lng <= b.east;
 
 /* ---------- aggregation ---------- */
 
@@ -257,10 +304,10 @@ function distanceM(lat1, lng1, lat2, lng2) {
   return Math.hypot(dx, dy);
 }
 
-export function nearestAnchor(lat, lng) {
+export function nearestAnchor(lat, lng, anchors = ANCHORS) {
   let best = 0;
   let bestD = Infinity;
-  ANCHORS.forEach(([, alat, alng], i) => {
+  anchors.forEach(([, alat, alng], i) => {
     const d = distanceM(lat, lng, alat, alng);
     if (d < bestD) {
       bestD = d;
@@ -276,12 +323,14 @@ export function baseRent(scores) {
   return Math.round((120 + 9.5 * c) / 10) * 10;
 }
 
-export function buildCity({ raw, kontur }) {
+export function buildCity({ raw, kontur, city = CITIES[DEFAULT_CITY] }) {
+  const { bounds, anchors } = city;
+  const inBounds = (lat, lng) => inBox(bounds, lat, lng);
   const polygon = [
-    [BOUNDS.south, BOUNDS.west],
-    [BOUNDS.south, BOUNDS.east],
-    [BOUNDS.north, BOUNDS.east],
-    [BOUNDS.north, BOUNDS.west],
+    [bounds.south, bounds.west],
+    [bounds.south, bounds.east],
+    [bounds.north, bounds.east],
+    [bounds.north, bounds.west],
   ];
   const all = polygonToCells(polygon, RESOLUTION);
   const stats = new Map(all.map((h) => [h, EMPTY()]));
@@ -367,14 +416,14 @@ export function buildCity({ raw, kontur }) {
   const districtIndex = new Map();
   const districts = [];
   const out = rows.map((r, i) => {
-    const anchor = nearestAnchor(r.lat, r.lng);
+    const anchor = nearestAnchor(r.lat, r.lng, anchors);
     if (!districtIndex.has(anchor)) districtIndex.set(anchor, anchor);
     const sc = { population: scores.population[i], traffic: scores.traffic[i], commercial: scores.commercial[i], office: scores.office[i], tourism: scores.tourism[i] };
     return { ...r, anchor, sc };
   });
   // Keep the anchor order for the district list, only for the names that are used.
   const used = [...new Set(out.map((r) => r.anchor))].sort((a, b) => a - b);
-  used.forEach((a, i) => (districtIndex.set(a, i), districts.push(ANCHORS[a][0])));
+  used.forEach((a, i) => (districtIndex.set(a, i), districts.push(anchors[a][0])));
 
   const packRows = out.map((r) => [
     r.h3,
@@ -402,17 +451,17 @@ export function buildCity({ raw, kontur }) {
   return { districts, rows: packRows, cellsInBounds: all.length };
 }
 
-export function renderModule(city, info) {
+export function renderModule(city, info, cfg = CITIES[DEFAULT_CITY]) {
   const lines = [
     "// Generated by apps/city-operator/scripts/build-h3-city.mjs from an OpenStreetMap export. Do not edit by hand;",
     "// see docs/city-operator/spec.md for the sources, the date and how to regenerate it.",
     'import type { CityPack } from "../engine/city.ts";',
     "",
-    `export const SHANGHAI_INFO = ${JSON.stringify(info, null, 2)} as const;`,
+    `export const ${cfg.exportName}_INFO = ${JSON.stringify(info, null, 2)} as const;`,
     "",
-    "export const SHANGHAI_PACK: CityPack = {",
-    `  id: ${JSON.stringify(CITY_ID)},`,
-    `  name: ${JSON.stringify(CITY_NAME)},`,
+    `export const ${cfg.exportName}_PACK: CityPack = {`,
+    `  id: ${JSON.stringify(cfg.id)},`,
+    `  name: ${JSON.stringify(cfg.name)},`,
     `  resolution: ${RESOLUTION},`,
     `  districts: ${JSON.stringify(city.districts)},`,
     "  rows: [",
@@ -430,30 +479,45 @@ async function main() {
     const i = args.indexOf(name);
     return i >= 0 ? args[i + 1] : undefined;
   };
-  const rawDir = path.resolve(appDir, flag("--raw") ?? "data/raw");
-  const outFile = path.resolve(appDir, flag("--out") ?? "src/data/shanghai-core.generated.ts");
-  if (args.includes("--fetch")) await fetchRaw(rawDir, args.includes("--refresh"));
+  if (args.includes("--list")) {
+    for (const c of Object.values(CITIES)) console.log(c.id);
+    return;
+  }
+  const cityId = flag("--city") ?? DEFAULT_CITY;
+  const cfg = CITIES[cityId];
+  if (!cfg) throw new Error(`unknown city ${JSON.stringify(cityId)}; one of ${Object.keys(CITIES).join(", ")}`);
+  const rawDir = path.resolve(appDir, flag("--raw") ?? `data/raw/${cfg.id}`);
+  const outFile = path.resolve(appDir, flag("--out") ?? outFileOf(cfg));
+  if (args.includes("--fetch")) await fetchRaw(rawDir, args.includes("--refresh"), cfg.bounds);
 
   const raw = {};
   for (const name of Object.keys(QUERIES)) raw[name] = readRaw(rawDir, name);
   const konturFile = flag("--kontur");
   const kontur = konturFile ? readKontur(path.resolve(appDir, konturFile)) : null;
 
-  const city = buildCity({ raw, kontur });
+  const city = buildCity({ raw, kontur, city: cfg });
   const osmBase = Object.values(raw).map((r) => r.meta.osmBase).filter(Boolean).sort().pop() ?? null;
   const fetched = Object.values(raw).map((r) => r.meta.fetched).filter(Boolean).sort().pop() ?? null;
   const info = {
     generatedBy: "scripts/build-h3-city.mjs",
-    bounds: BOUNDS,
+    bounds: cfg.bounds,
     resolution: RESOLUTION,
     osm: { name: "OpenStreetMap (Overpass export)", licence: "ODbL 1.0", dataAsOf: osmBase, fetchedOn: fetched, files: Object.fromEntries(Object.entries(raw).map(([n, r]) => [n, { elements: r.elements.length, sha256: r.sha256 }])) },
     kontur: kontur ? { name: "Kontur Population", licence: "CC BY 4.0", sha256: kontur.sha256 } : null,
     cells: city.rows.length,
     cellsInBounds: city.cellsInBounds,
   };
-  writeFileSync(outFile, renderModule(city, info));
+  const text = renderModule(city, info, cfg);
+  if (args.includes("--check")) {
+    // Reproducibility check: the committed pack must be exactly what the raw export in the directory aggregates to.
+    const same = existsSync(outFile) && readFileSync(outFile, "utf8") === text;
+    console.log(same ? `build-h3-city: ${path.relative(appDir, outFile)} is reproduced byte for byte from ${path.relative(appDir, rawDir)}` : `build-h3-city: ${path.relative(appDir, outFile)} DIFFERS from what ${path.relative(appDir, rawDir)} aggregates to`);
+    if (!same) process.exitCode = 1;
+    return;
+  }
+  writeFileSync(outFile, text);
   const size = readFileSync(outFile).length;
-  console.log(`build-h3-city: ${city.rows.length} active cells of ${city.cellsInBounds} in the box, ${city.districts.length} districts -> ${path.relative(appDir, outFile)} (${(size / 1024).toFixed(1)} KB)`);
+  console.log(`build-h3-city[${cfg.id}]: ${city.rows.length} active cells of ${city.cellsInBounds} in the box, ${city.districts.length} districts -> ${path.relative(appDir, outFile)} (${(size / 1024).toFixed(1)} KB)`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

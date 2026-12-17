@@ -1,4 +1,4 @@
-import { DIMENSIONS, SHOP_TYPES, type City, type CityCell, type ShopType } from "./types.ts";
+import { DIMENSIONS, NO_AREAS, SHOP_TYPES, type City, type CityCell, type EventAreas, type ShopType } from "./types.ts";
 import { TYPES } from "./params.ts";
 
 /**
@@ -40,7 +40,14 @@ export interface CityPack {
   rows: readonly PackRow[];
 }
 
-export function decodeCity(pack: CityPack): City {
+export interface CityOptions {
+  /** Where the place-bound events happen; a pack alone (a made-up test city) has none, and those events then touch nothing. */
+  areas?: EventAreas;
+  /** The demand multiplier of the city (see `City.demand`); 1 when not given. */
+  demand?: number;
+}
+
+export function decodeCity(pack: CityPack, { areas = NO_AREAS, demand = 1 }: CityOptions = {}): City {
   const cells: CityCell[] = pack.rows.map((r) => ({
     h3: r[0],
     district: r[1],
@@ -55,7 +62,7 @@ export function decodeCity(pack: CityPack): City {
   cells.forEach((cell, i) => indexOf.set(cell.h3, i));
   const appeal = {} as Record<ShopType, Float64Array>;
   for (const type of SHOP_TYPES) appeal[type] = Float64Array.from(cells, (cell) => cellAppeal(cell, type));
-  return { id: pack.id, name: pack.name, resolution: pack.resolution, districts: [...pack.districts], cells, indexOf, appeal };
+  return { id: pack.id, name: pack.name, resolution: pack.resolution, districts: [...pack.districts], areas, demand, cells, indexOf, appeal };
 }
 
 /** The weighted score of a cell for a type, 0..1 (the weights of a type sum to 1). */

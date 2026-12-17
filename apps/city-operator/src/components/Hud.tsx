@@ -1,8 +1,8 @@
-import { CaretDoubleRight, ChartLine, List, Pause, Play, SkipForward } from "@phosphor-icons/react";
+import { CaretDoubleRight, ChartLine, List, MapPin, Pause, Play, SkipForward } from "@phosphor-icons/react";
 import { activeEvent, isWeekend, ranking, weekdayName } from "../engine/game.ts";
-import { eventAffects } from "../engine/events.ts";
+import { describeEvent, eventAffects } from "../engine/events.ts";
 import { TYPES } from "../engine/params.ts";
-import { PLAYER_ID, type GameState } from "../engine/types.ts";
+import { PLAYER_ID, type City, type GameState } from "../engine/types.ts";
 import { signedYen, yen } from "../lib/format.ts";
 
 export type Speed = 0 | 1 | 5 | 20;
@@ -14,6 +14,7 @@ export const SPEEDS: readonly { speed: Speed; label: string; name: string }[] = 
 ];
 
 interface HudProps {
+  city: City;
   game: GameState;
   speed: Speed;
   onSpeed: (speed: Speed) => void;
@@ -22,15 +23,20 @@ interface HudProps {
   onReport: () => void;
   menuOpen: boolean;
   onMenu: () => void;
+  /** The short name of the city being played, and the button that opens the chooser. */
+  cityName: string;
+  cityOpen: boolean;
+  onCity: () => void;
 }
 
-export function Hud({ game, speed, onSpeed, onNextDay, reportOpen, onReport, menuOpen, onMenu }: HudProps) {
+export function Hud({ city, game, speed, onSpeed, onNextDay, reportOpen, onReport, menuOpen, onMenu, cityName, cityOpen, onCity }: HudProps) {
   const me = game.companies.find((c) => c.id === PLAYER_ID)!;
   const last = game.reports[game.reports.length - 1];
   const lastNet = last?.companies[PLAYER_ID]?.net ?? null;
   const rank = ranking(game).find((r) => r.id === PLAYER_ID)!.rank;
   const event = activeEvent(game);
-  const affects = event ? eventAffects(event) : null;
+  const affects = event ? eventAffects(event, city) : null;
+  const said = event ? describeEvent(event, city) : null;
   const over = game.day > game.challengeDays;
   const progress = over ? `沙盒 · 第 ${game.day} 天` : `第 ${game.day} / ${game.challengeDays} 天`;
 
@@ -72,6 +78,10 @@ export function Hud({ game, speed, onSpeed, onNextDay, reportOpen, onReport, men
           </button>
         </div>
         <div className="hud-buttons">
+          <button type="button" className={`btn${cityOpen ? " on" : ""}`} aria-pressed={cityOpen} aria-label={`城市：${cityName}，点击选择城市`} data-testid="hud-city" onClick={onCity}>
+            <MapPin size={18} />
+            <span>{cityName}</span>
+          </button>
           <button type="button" className={`btn${reportOpen ? " on" : ""}`} aria-pressed={reportOpen} onClick={onReport}>
             <ChartLine size={18} />
             <span>经营报表</span>
@@ -81,11 +91,11 @@ export function Hud({ game, speed, onSpeed, onNextDay, reportOpen, onReport, men
           </button>
         </div>
       </div>
-      {event && affects && (
+      {event && affects && said && (
         <div className="event-banner" role="status" data-testid="hud-event">
-          <strong>{event.name}</strong>
+          <strong>{said.name}</strong>
           <span>
-            {event.text}（{affects.where} · {affects.types.map((t) => TYPES[t].label).join("、")}）
+            {said.text}（{affects.where} · {affects.types.map((t) => TYPES[t].label).join("、")}）
           </span>
         </div>
       )}

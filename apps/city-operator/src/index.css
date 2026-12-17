@@ -603,6 +603,46 @@ tr.me td {
 .confirm p {
   margin: 0 0 8px;
 }
+.city-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.city-card {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-2);
+  cursor: pointer;
+}
+.city-card:hover,
+.city-card:focus-visible {
+  border-color: var(--teal);
+}
+.city-card.on {
+  background: #23406b;
+  border-color: var(--teal);
+}
+.city-card strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+}
+.city-card em {
+  font-style: normal;
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #1c5a52;
+}
 
 /* ---- toast, credits, summary ---- */
 .toast {

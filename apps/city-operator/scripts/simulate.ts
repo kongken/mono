@@ -1,11 +1,14 @@
 // Plays the 30-day challenge with scripted players and prints what happened, to look at the balance of the economy.
-//   npm run simulate -w @kongken/city-operator
+//   npm run simulate -w @kongken/city-operator                          the default city (Shanghai)
+//   npm run simulate -w @kongken/city-operator -- hangzhou-hubin-wulin   another city, by its id
 import { expertBot, greedyBot, idle, play, randomBot, reckless } from "../src/engine/bots.ts";
-import { decodeCity } from "../src/engine/city.ts";
 import { ranking } from "../src/engine/game.ts";
-import { SHANGHAI_PACK } from "../src/data/shanghai-core.generated.ts";
+import { CITIES, DEFAULT_CITY_ID, cityEntry, loadCity } from "../src/data/cities.ts";
 
-const city = decodeCity(SHANGHAI_PACK);
+const entry = cityEntry(process.argv[2] ?? DEFAULT_CITY_ID);
+if (!entry) throw new Error(`unknown city ${process.argv[2]}; one of ${CITIES.map((c) => c.id).join(", ")}`);
+const city = loadCity(entry);
+console.log(`${city.name}: ${city.cells.length} cells`);
 const yen = (v: number) => Math.round(v).toLocaleString("en-US");
 
 const bots = {
