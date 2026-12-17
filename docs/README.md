@@ -13,6 +13,7 @@
 | [试点机场目录导入（flight）](flight/airport-catalog.md) | `cmd/flight-import-airports` 离线读取本地 OurAirports `airports.csv`：获取输入与运行、JSON 字段、来源/许可/输入 SHA-256、诊断与警告、已核对的 IANA 时区映射、测试和限制（仅导入；机场入选不代表有航线） | 机场导入的字段、诊断、时区映射或来源变化时 |
 | [OurAirports 全量离线导入（flight）](flight/ourairports-offline.md) | 三份本地 CSV 的独立离线版本、19 个机场字段、来源及摘要、缺失/冲突/关联报告、失败与并发发布规则、官方规模冒烟 | 全量离线格式、质量规则或运行方式变化时 |
 | [全球机场目录索引与分页查询（flight）](flight/airport-directory.md) | `internal/flight/airportdir` 与 `flight.v1.AirportDirectoryService`：只读载入全量离线版本（manifest/摘要/格式校验、未配置或损坏不影响老服务）、默认旅客范围与显式全量范围、代码候选与 GPS/本地码规则、有界稳定分页与快照/查询绑定令牌、按源 ID 详情、官方规模冒烟（加载、内存、查询、响应大小）与限制 | 全量目录查询契约、加载规则或规模数据变化时 |
+| [全球机场目录的 PostgreSQL 存储与只读后端（flight）](flight/airport-directory-postgres.md) | `migrations/flight` 版本化迁移、`cmd/flight-airportdb` 的校验导入/事务发布/回滚、导入写与运行读的权限分离（`roles.sql.example`）、`airport_directory.backend: postgres` 显式只读查询后端、与快照后端的响应一致性、故障隔离（数据库问题只让目录方法 `UNAVAILABLE`）、官方规模数据（导入耗时、索引大小、查询耗时）、运维步骤与剩余迁移条件（默认不启用，未部署） | 目录数据库表结构、权限、导入/发布流程、后端配置或规模数据变化时 |
 | [试点航司目录种子（flight）](flight/airline-catalog.md) | `internal/flight/airlines` 与 `cmd/flight-check-airlines`：Wikidata CC0 线索字段与官方证据人工字段的区别、规范化与冲突校验、`Unknown` 规则、稳定规范输出、合成夹具、23 家航司查询样本及其覆盖缺口、适用日期未知规则、flight 服务端的可选加载与 `GetAirline`/`ListAirlines` 语义与维护步骤 | 航司种子的字段、校验规则、名单范围或来源变化时 |
 | [flight 服务（机场目录与内网查询）](flight/service.md) | `cmd/flight` 启动时校验并加载导入的机场 JSON、内存索引、内部 gRPC `GetAirport`/`ListAirports` 与可选的 `GetAirline`/`ListAirlines`、`/readyz`、凭证与就绪规则、运行方式、测试和限制（机场入选不代表有航线；不接 S3/filesrv 或数据库） | flight 服务的契约、配置、校验或限制变化时 |
 | [机场目录快照的受控发布与回滚（flight）](flight/catalog-release.md) | filesrv 系统制品层（不可变版本、校验和、当前/上一版本指针、保留与清理，与用户附件完全隔离）、BFF 发布编排（`/ops/flight/catalog/...`：发布者令牌、来源网段、审计）、flight `LoadCatalogSnapshot` 原子落盘与换索引、`catalog.mode: managed`、失败语义、命令示例（保留示例域名）、测试与限制（不含浏览器管理页、供应商实时数据、定时拉取与生产变更） | 系统制品契约、发布流程、保留策略、发布配置或失败语义变化时 |
@@ -22,6 +23,7 @@
 | [Oz 地图功能描述（apps/maps）](maps/features.md) | 独立静态地图 Web App 的 MapLibre 全屏地图、标准地图（默认）与游戏地图主题切换、`#map=zoom/lat/lng` 视角链接、定位与点选坐标、地点收藏（浏览器本地）、错误状态、样式配置、命令与验证（无后端、账号或 API Key；未部署） | 地图页面、样式配置、主题、收藏或链接规则变化时 |
 | [城市经营原型规格（apps/city-operator）](city-operator/spec.md) | Phase 0 的纯前端单人经营沙盘：范围与不做的事、H3 数据包（来源、日期、校验和、字段、构建方式与规模）、经济规则与全部公式参数（需求分流、容量、地租推高、总部管理费、定价、升级与关店、周末与事件、三家电脑公司）、界面与热力图、存档、样式配置、命令、单元与浏览器测试覆盖、30 天平衡观察、Phase 1 迁移边界与已知限制（无后端、账号或 API Key；未部署） | 规则、参数、数据包、界面或限制变化时 |
 | [Oz 地图搜索目录](maps/search-catalog.md) | 地图城市与机场搜索的离线目录：范围、来源与许可（OurAirports、GeoNames）、快照与摘要、更新脚本、匹配规则与局限 | 搜索目录的地点、来源或匹配规则变化时 |
+| [城市脉搏 PulseGrid 规格（apps/pulsegrid）](pulsegrid/spec.md) | 独立纯前端可玩原型：5 分钟单人对规则 AI 的街区抢占与极速投递（上海外滩—苏州河—人民广场）；规则与数值、规则 AI、离线 OSM 路网图包（构成、来源与许可、重新生成方式）、MapLibre 暗色战术底图与 `VITE_PULSEGRID_STYLE_URL`、10 Hz 确定性引擎、错误状态、单元与 Playwright 测试覆盖、平衡与试玩记录、限制与 ODbL 署名（无后端、账号或 API Key；未部署） | 规则、图包、样式配置、界面或测试覆盖变化时 |
 | [Docker 镜像与 Actions](docker-images.md) | 前端、BFF、tripmap、metro、usersrv 与 filesrv 镜像，构建发布触发和运行配置 | 镜像或发布流程变化时 |
 | [部署与发布](deployment.md) | 同源反代、Secret、密钥轮换、内网监听、健康探针、Legacy 导入 | 部署拓扑或运维流程变化时 |
 | [BFF（公网入口）](bff.md) | 公网 Connect、内部 gRPC 与 Ed25519 凭证、跨域与配置 | BFF 路由、配置或拓扑变化时 |

@@ -34,6 +34,7 @@ curl -s http://127.0.0.1:18092/readyz
 | `grpc.listen`、`grpc.transport` | 内网监听地址；默认 TLS（需 `cert_file`/`key_file`），本地示例显式用 `h2c`，与其他服务相同 |
 | `airlines.path` | **可选**：航司查询样本 JSON（[航司目录种子](airline-catalog.md)，示例为 `internal/flight/airlines/seed/airlines.pilot.json`）。省略则不加载，机场服务完全不受影响 |
 | `airport_directory.path`、`airport_directory.max_bytes` | **可选**：一个 `ourairports_offline` 版本目录与读取上限（默认 256 MiB，与 `catalog.max_bytes` 无关）。省略则目录方法 `FAILED_PRECONDITION`；已配置但校验失败不会阻止启动，目录方法 `UNAVAILABLE`，`/readyz` 与机场/航司不变。见 [全球机场目录索引](airport-directory.md) |
+| `airport_directory.backend`、`airport_directory.postgres.{dsn,dsn_file,max_conns,query_timeout}` | **可选**：默认 `snapshot`；显式 `postgres` 时改读数据库中已发布的版本（只读登录，与 `path`/`max_bytes` 互斥）。数据库不可用不阻止启动、不影响 `/readyz`，目录方法 `UNAVAILABLE`。见 [PostgreSQL 存储与只读查询后端](airport-directory-postgres.md) |
 | `internal_auth` | 受信 BFF 公钥：`issuer`（`tripmap-bff`）、`audience`（`flight`）、`trusted_keys`；必填 |
 
 ### HTTP 监听范围

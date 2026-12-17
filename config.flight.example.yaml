@@ -32,6 +32,16 @@ catalog:
 # airport_directory:
 #   path: ~/data/ourairports-versions/2026-12-14-v1
 #   max_bytes: 268435456    # bound of the bytes read from the version (256 MiB; unrelated to catalog.max_bytes)
+#
+# Explicit opt-in alternative (docs/flight/airport-directory-postgres.md): read the version published in PostgreSQL by
+# cmd/flight-airportdb, through a login that is a member of flight_directory_reader (read-only). It excludes path and
+# max_bytes. The database being down or unpublished never stops the start or /readyz: the directory answers UNAVAILABLE.
+# airport_directory:
+#   backend: postgres
+#   postgres:
+#     dsn_file: /run/secrets/flight-directory-dsn   # exactly one of dsn and dsn_file; read once at start
+#     max_conns: 4            # pool bound (default 4)
+#     query_timeout: 5s       # bound of the database work of one request (default 5s)
 
 grpc:
   listen: 127.0.0.1:18093

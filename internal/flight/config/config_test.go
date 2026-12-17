@@ -123,3 +123,47 @@ func TestAirportDirectoryIsOptionalAndIndependent(t *testing.T) {
 		t.Fatalf("airport_directory did not parse: %+v %v", parsed, err)
 	}
 }
+
+func TestPostgresDirectoryBackendIsExplicitAndExclusive(t *testing.T) {
+	c := exampleConfig(t)
+	if c.AirportDirectory.Backend != "" || c.AirportDirectory.UsesPostgres() || c.AirportDirectory.Postgres != (DirectoryPostgresConfig{}) {
+		t.Fatalf("the shipped example must keep the snapshot backend: %+v", c.AirportDirectory)
+	}
+	ok := func(d AirportDirectoryConfig) {
+		t.Helper()
+		c.AirportDirectory = d
+		if err := c.Validate(); err != nil {
+			t.Fatalf("%+v: %v", d, err)
+		}
+	}
+	bad := func(what string, d AirportDirectoryConfig) {
+		t.Helper()
+		c.AirportDirectory = d
+		if err := c.Validate(); err == nil {
+			t.Fatalf("%s accepted: %+v", what, d)
+		}
+	}
+	pg := DirectoryPostgresConfig{DSN: "postgres://reader@127.0.0.1/flight"}
+	ok(AirportDirectoryConfig{})
+	ok(AirportDirectoryConfig{Backend: "snapshot", Path: "/data/v1"})
+	ok(AirportDirectoryConfig{Backend: "postgres", Postgres: pg})
+	ok(AirportDirectoryConfig{Backend: "postgres", Postgres: DirectoryPostgresConfig{DSNFile: "/run/secrets/dsn", MaxConns: 8, QueryTimeout: 3 * time.Second}})
+
+	bad("unknown backend", AirportDirectoryConfig{Backend: "mysql"})
+	// A database section alone never turns the database backend on.
+	bad("postgres settings without the backend", AirportDirectoryConfig{Postgres: pg})
+	bad("postgres settings with the snapshot backend", AirportDirectoryConfig{Backend: "snapshot", Path: "/data/v1", Postgres: pg})
+	bad("both backends", AirportDirectoryConfig{Backend: "postgres", Path: "/data/v1", Postgres: pg})
+	bad("snapshot limit on postgres", AirportDirectoryConfig{Backend: "postgres", MaxBytes: 1, Postgres: pg})
+	bad("no connection", AirportDirectoryConfig{Backend: "postgres"})
+	bad("two connections", AirportDirectoryConfig{Backend: "postgres", Postgres: DirectoryPostgresConfig{DSN: "x", DSNFile: "y"}})
+	bad("negative pool", AirportDirectoryConfig{Backend: "postgres", Postgres: DirectoryPostgresConfig{DSN: "x", MaxConns: -1}})
+	bad("negative timeout", AirportDirectoryConfig{Backend: "postgres", Postgres: DirectoryPostgresConfig{DSN: "x", QueryTimeout: -1}})
+
+	var parsed AppConfig
+	if err := yaml.Unmarshal([]byte("airport_directory:\n  backend: postgres\n  postgres:\n    dsn_file: /run/secrets/flight-reader-dsn\n    max_conns: 6\n    query_timeout: 2s\n"), &parsed); err != nil ||
+		!parsed.AirportDirectory.UsesPostgres() || parsed.AirportDirectory.Postgres.DSNFile != "/run/secrets/flight-reader-dsn" ||
+		parsed.AirportDirectory.Postgres.MaxConns != 6 || parsed.AirportDirectory.Postgres.QueryTimeout != 2*time.Second {
+		t.Fatalf("airport_directory.postgres did not parse: %+v %v", parsed.AirportDirectory, err)
+	}
+}

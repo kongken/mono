@@ -24,6 +24,8 @@ import { PlaceSearch } from "./PlaceSearch.tsx";
 import { PoiExplorer } from "./PoiExplorer.tsx";
 import { useFavorites } from "./useFavorites.ts";
 import { useMeasure } from "./useMeasure.ts";
+import { useViewMode } from "./useViewMode.ts";
+import { ViewPad, ViewToggle } from "./ViewControls.tsx";
 
 setWorkerUrl(workerUrl);
 
@@ -116,6 +118,8 @@ export function App() {
 
   const [theme, setTheme] = useState<Theme>(readTheme);
   const themeRef = useRef(theme);
+  const view = useViewMode(themeRef);
+  const bindView = view.bind;
   // A page that cannot draw a map at all (bad configuration, no WebGL) never creates one and never asks a map server.
   const [blocked] = useState<Problem | null>(() => {
     if (!STYLE.ok) return { text: `地图样式地址配置无效：${STYLE.error}`, retry: false };
@@ -225,10 +229,8 @@ export function App() {
     });
     mapRef.current = map;
     setMapInstance(map);
-    // A flat map: no rotation by drag, touch or keyboard.
-    map.dragRotate.disable();
-    map.touchZoomRotate.disableRotation();
-    map.keyboard.disableRotation();
+    // A flat map until the visitor switches 3D on: no tilt or rotation by drag, touch or keyboard (see useViewMode).
+    const unbindView = bindView(map);
     // A pin the link carries is shown at once. This also writes the address, in its canonical form.
     showPin(parsePinHash(window.location.hash));
     const poiLayer = new PoiLayer(map, setPoiState);
@@ -291,6 +293,7 @@ export function App() {
 
     return () => {
       window.removeEventListener("hashchange", onHashChange);
+      unbindView();
       clearTimeout(timer.current);
       token.current++;
       held.pick?.remove();
@@ -304,7 +307,7 @@ export function App() {
       setMapInstance(null);
     };
     // The map is created once; theme changes go through applyTheme.
-  }, [applyTheme, blocked, measuringRef, showPin]);
+  }, [applyTheme, bindView, blocked, measuringRef, showPin]);
 
   const chooseTheme = (next: Theme) => {
     if (next === theme) return;
@@ -453,6 +456,9 @@ export function App() {
       data-measure={measure.active ? "on" : undefined}
       data-share={share ? "open" : undefined}
       data-favorites={favoritesOpen ? "open" : undefined}
+      data-view={view.state.enabled ? "3d" : "2d"}
+      data-pitch={view.state.pitch}
+      data-bearing={view.state.bearing}
     >
       <div ref={container} className="map" role="application" aria-label="地图" />
 
@@ -466,6 +472,7 @@ export function App() {
             标准地图
           </button>
         </div>
+        {hasMap && <ViewToggle state={view.state} actions={view.actions} />}
       </header>
 
       {/* One tool at a time in the top-left corner: the coordinate form takes the search box's place while it is open. */}
@@ -536,6 +543,7 @@ export function App() {
           >
             <Star weight={favoritesOpen ? "fill" : "bold"} />
           </button>
+          <ViewPad state={view.state} actions={view.actions} />
         </div>
       )}
 
@@ -546,6 +554,11 @@ export function App() {
       <div className="messages">
         {hasMap && gotoOpen && <CoordinateForm onGo={goTo} onClose={closeGoto} />}
         {hasMap && poiOpen && <PoiExplorer state={poiState} onChoose={choosePoiCategory} onZoomIn={zoomToPoi} onClose={closePoi} />}
+        {view.hint && !fatal && (
+          <p className="message" role="status" data-testid="view-hint" data-kind={view.hint.kind}>
+            {view.hint.text}
+          </p>
+        )}
         {loading && !fatal && (
           <p className="message" role="status">
             地图加载中…

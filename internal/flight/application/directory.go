@@ -29,12 +29,46 @@ var (
 	codeRE        = regexp.MustCompile(`^[A-Za-z0-9-]{1,20}$`)
 )
 
+// DirectoryView is the global directory as one snapshot: every call of a view reads that snapshot
+// only. It is what the service answers from, whether the snapshot is the verified in-memory index
+// (default) or a version stored in PostgreSQL (explicitly enabled).
+type DirectoryView interface {
+	Info() airportdir.Info
+	Len() int
+	DefaultScopeLen() int
+	Search(ctx context.Context, q airportdir.Query, after, limit int) (airportdir.Result, error)
+	ByID(ctx context.Context, id string) (airportdir.Match, bool, error)
+	PageToken(q airportdir.Query, after int) string
+	ParsePageToken(q airportdir.Query, token string) (int, error)
+}
+
+// DirectoryProvider resolves the snapshot to answer a request from. An error means the backing
+// store cannot answer now (a database that is down, or a database with nothing published): the
+// request fails with UNAVAILABLE and nothing else in the service is affected.
+type DirectoryProvider interface {
+	Acquire(ctx context.Context) (DirectoryView, error)
+}
+
 // DirectoryState is what the service currently has for the global directory.
 type DirectoryState struct {
 	// Directory is non-nil only when the configured version passed verification.
 	Directory *airportdir.Directory
-	// Configured is false when no version path is set.
+	// Provider, when set, replaces Directory: the snapshot is resolved per request (PostgreSQL).
+	Provider DirectoryProvider
+	// Configured is false when no version path (or database) is set.
 	Configured bool
+}
+
+// memoryView adapts the in-memory index to DirectoryView. It never fails.
+type memoryView struct{ *airportdir.Directory }
+
+func (m memoryView) Search(_ context.Context, q airportdir.Query, after, limit int) (airportdir.Result, error) {
+	return m.Directory.Search(q, after, limit), nil
+}
+
+func (m memoryView) ByID(_ context.Context, id string) (airportdir.Match, bool, error) {
+	match, ok := m.Directory.ByID(id)
+	return match, ok, nil
 }
 
 // AirportDirectoryService implements flight.v1.AirportDirectoryService. It is read-only and
@@ -49,11 +83,23 @@ func NewAirportDirectoryService(state func() DirectoryState) *AirportDirectorySe
 	return &AirportDirectoryService{state: state}
 }
 
-func (s *AirportDirectoryService) ready() (*airportdir.Directory, error) {
+// view resolves the snapshot of one request. The error is the status the caller gets: not
+// configured is FAILED_PRECONDITION; a version that failed verification, a database that cannot
+// answer and a database with nothing published are UNAVAILABLE (never an empty answer).
+func (s *AirportDirectoryService) view(ctx context.Context) (DirectoryView, error) {
 	st := s.state()
 	switch {
+	case st.Provider != nil:
+		v, err := st.Provider.Acquire(ctx)
+		if err != nil {
+			if errors.Is(err, context.Canceled) {
+				return nil, status.FromContextError(err).Err()
+			}
+			return nil, status.Error(codes.Unavailable, "the global airport directory database cannot answer now")
+		}
+		return v, nil
 	case st.Directory != nil:
-		return st.Directory, nil
+		return memoryView{st.Directory}, nil
 	case !st.Configured:
 		return nil, status.Error(codes.FailedPrecondition, "the global airport directory is not configured")
 	default:
@@ -61,19 +107,29 @@ func (s *AirportDirectoryService) ready() (*airportdir.Directory, error) {
 	}
 }
 
-func (s *AirportDirectoryService) GetDirectoryInfo(context.Context, *flightv1.GetDirectoryInfoRequest) (*flightv1.GetDirectoryInfoResponse, error) {
-	st := s.state()
+// queryError maps a failure of the backing store during a query.
+func queryError(err error) error {
+	if errors.Is(err, context.Canceled) {
+		return status.FromContextError(err).Err()
+	}
+	return status.Error(codes.Unavailable, "the global airport directory database cannot answer now")
+}
+
+func (s *AirportDirectoryService) GetDirectoryInfo(ctx context.Context, _ *flightv1.GetDirectoryInfoRequest) (*flightv1.GetDirectoryInfoResponse, error) {
+	v, err := s.view(ctx)
 	switch {
-	case st.Directory != nil:
-		return &flightv1.GetDirectoryInfoResponse{State: flightv1.DirectoryState_DIRECTORY_STATE_READY, Info: directoryInfo(st.Directory)}, nil
-	case !st.Configured:
+	case err == nil:
+		return &flightv1.GetDirectoryInfoResponse{State: flightv1.DirectoryState_DIRECTORY_STATE_READY, Info: directoryInfo(v)}, nil
+	case status.Code(err) == codes.FailedPrecondition:
 		return &flightv1.GetDirectoryInfoResponse{State: flightv1.DirectoryState_DIRECTORY_STATE_NOT_CONFIGURED}, nil
+	case status.Code(err) == codes.Canceled || status.Code(err) == codes.DeadlineExceeded:
+		return nil, err
 	default:
 		return &flightv1.GetDirectoryInfoResponse{State: flightv1.DirectoryState_DIRECTORY_STATE_UNAVAILABLE}, nil
 	}
 }
 
-func (s *AirportDirectoryService) SearchDirectoryAirports(_ context.Context, req *flightv1.SearchDirectoryAirportsRequest) (*flightv1.SearchDirectoryAirportsResponse, error) {
+func (s *AirportDirectoryService) SearchDirectoryAirports(ctx context.Context, req *flightv1.SearchDirectoryAirportsRequest) (*flightv1.SearchDirectoryAirportsResponse, error) {
 	q, limit, err := directoryQuery(req)
 	if err != nil {
 		return nil, err
@@ -82,7 +138,7 @@ func (s *AirportDirectoryService) SearchDirectoryAirports(_ context.Context, req
 	if len(token) > maxPageTokenLen {
 		return nil, status.Error(codes.InvalidArgument, "page_token is malformed")
 	}
-	d, err := s.ready()
+	d, err := s.view(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -96,7 +152,10 @@ func (s *AirportDirectoryService) SearchDirectoryAirports(_ context.Context, req
 			return nil, status.Error(codes.FailedPrecondition, "page_token belongs to another snapshot or query; start again without a page_token")
 		}
 	}
-	res := d.Search(q, after, limit)
+	res, err := d.Search(ctx, q, after, limit)
+	if err != nil {
+		return nil, queryError(err)
+	}
 	out := &flightv1.SearchDirectoryAirportsResponse{
 		Airports:     make([]*flightv1.DirectoryAirport, 0, len(res.Matches)),
 		TotalMatches: int32(res.Total),
@@ -111,16 +170,19 @@ func (s *AirportDirectoryService) SearchDirectoryAirports(_ context.Context, req
 	return out, nil
 }
 
-func (s *AirportDirectoryService) GetDirectoryAirport(_ context.Context, req *flightv1.GetDirectoryAirportRequest) (*flightv1.GetDirectoryAirportResponse, error) {
+func (s *AirportDirectoryService) GetDirectoryAirport(ctx context.Context, req *flightv1.GetDirectoryAirportRequest) (*flightv1.GetDirectoryAirportResponse, error) {
 	id := req.GetSourceId()
 	if n, err := strconv.ParseUint(id, 10, 64); err != nil || n == 0 || strconv.FormatUint(n, 10) != id {
 		return nil, status.Error(codes.InvalidArgument, "source_id must be a canonical positive decimal integer")
 	}
-	d, err := s.ready()
+	d, err := s.view(ctx)
 	if err != nil {
 		return nil, err
 	}
-	m, ok := d.ByID(id)
+	m, ok, err := d.ByID(ctx, id)
+	if err != nil {
+		return nil, queryError(err)
+	}
 	if !ok {
 		return nil, status.Error(codes.NotFound, "no airport with this source_id in the loaded directory")
 	}
@@ -215,7 +277,7 @@ func directoryAirport(m airportdir.Match) *flightv1.DirectoryAirport {
 	}
 }
 
-func directoryInfo(d *airportdir.Directory) *flightv1.DirectoryInfo {
+func directoryInfo(d DirectoryView) *flightv1.DirectoryInfo {
 	i := d.Info()
 	out := &flightv1.DirectoryInfo{
 		Format: i.Format, SchemaVersion: int32(i.SchemaVersion), SnapshotId: i.SnapshotID,

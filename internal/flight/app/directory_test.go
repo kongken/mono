@@ -15,6 +15,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/kongken/mono/internal/flight/airportdir/airportdirtest"
 	"github.com/kongken/mono/internal/flight/app"
+	"github.com/kongken/mono/internal/flight/config"
 	"github.com/kongken/mono/internal/platform/rpcauth"
 	"github.com/kongken/mono/internal/platform/servicetoken"
 	flightv1 "github.com/kongken/mono/pkg/proto/flight/v1"
@@ -31,8 +32,14 @@ type dirStack struct {
 // (not configured when empty).
 func startWithDirectory(t *testing.T, path string) *dirStack {
 	t.Helper()
+	return startWithDirectoryConfig(t, func(c *config.AppConfig) { c.AirportDirectory.Path = path })
+}
+
+// startWithDirectoryConfig is startWithDirectory for any airport_directory setting.
+func startWithDirectoryConfig(t *testing.T, mutate func(*config.AppConfig)) *dirStack {
+	t.Helper()
 	cfg, keys := newConfig(t, pilotFixture)
-	cfg.AirportDirectory.Path = path
+	mutate(cfg)
 	h := app.New(cfg)
 	if err := h.Bootstrap(context.Background()); err != nil {
 		t.Fatalf("a global directory problem must never fail the start: %v", err)

@@ -14,6 +14,7 @@
 | homepage（Oz Studio 站点） | `apps/homepage/` | 独立部署的静态站点：工作室首页与 Chrome 插件列表（`/extensions/`，见 [站点功能描述](docs/homepage/features.md)），没有账号或接口依赖 | Vite `http://localhost:5177` |
 | maps（Oz 地图 MVP） | `apps/maps/` | 独立的静态地图 Web App：MapLibre GL 全屏地图、标准地图（默认）与游戏地图主题、`#map=zoom/lat/lng` 视角分享、“当前位置”浏览器定位、点选坐标、城市与机场离线搜索、地点收藏（仅存浏览器本地）、测距（两点或多点的地表直线距离）；没有后端或 API Key，底图是 OpenFreeMap 矢量服务，样式入口由 `VITE_MAPS_STYLE_URL` 配置，未部署（见 [功能描述](docs/maps/features.md)） | Vite `http://localhost:5179` |
 | city-operator（城市经营原型 Phase 0） | `apps/city-operator/` | 独立的纯前端单人经营沙盘：上海中心城区约 750 个 H3 九级格子，开咖啡店、便利店、餐厅与精品酒店，30 天内与三家电脑公司比资产；经济引擎是与界面无关的确定性 TypeScript，数据包由离线脚本从 OSM 聚合；没有后端、账号或 API Key，底图是 OpenFreeMap 矢量服务，样式入口由 `VITE_CITY_OPERATOR_STYLE_URL` 配置，未部署（见 [规格](docs/city-operator/spec.md)） | Vite `http://localhost:5181` |
+| pulsegrid（城市脉搏） | `apps/pulsegrid/` | 独立的纯前端可玩原型：在上海外滩—苏州河—人民广场的真实街区上，5 分钟单人对规则 AI，抢占地标并抢单送货；路网来自离线预编译的 OpenStreetMap 图包，底图是 OpenFreeMap 矢量服务（样式入口由 `VITE_PULSEGRID_STYLE_URL` 配置）；没有后端、账号或 API Key，未部署（见 [规格与说明](docs/pulsegrid/spec.md)） | Vite `http://localhost:5180` |
 | bff | `cmd/bff/`、`internal/bff/` | 唯一公网 API 入口；账号接口（经 usersrv）、Cookie 会话、CSRF、账号注销工作流和业务接口适配 | HTTP `127.0.0.1:18081` |
 | tripmap | `cmd/tripmap/`、`internal/tripmap/` | 足迹、行程、媒体、分享等旅行领域业务 | 内网 HTTP `127.0.0.1:18082`；内部 gRPC `127.0.0.1:18083`（默认 TLS，可显式选 h2c） |
 | usersrv（自建用户系统，P1–P6 已实现） | `cmd/usersrv/`、`internal/usersrv/`、`cmd/usersrv-admin/` | 邮箱＋密码账号、注册验证与找回密码流程、角色与账号安全状态、邮件发送模块（四种 adapter）；只有内部 gRPC，由 BFF 调用；登录、注册、找回密码与账号设置都在 OzID（P5 最初在 metro 实现，共用代码在 `packages/account`；T2 起新邮件统一落到 OzID，T10、T11 起 trip-map 与 metro 没有账号表单，只保留 OzID 入口和旧邮件的落地页），有镜像 `mono-usersrv` 与部署示例（[部署](docs/deployment.md#usersrv-的部署)）；真实邮件厂商没有实测，开放前须手动冒烟（见 [规格](docs/usersrv/spec.md#验证状态)） | 仅内网：HTTP `127.0.0.1:18086`、gRPC `127.0.0.1:18087`（需自己的数据库与 Redis） |
@@ -31,6 +32,7 @@ apps/admin/           统一管理控制台前端应用（受控入口，T4；T8
 apps/homepage/        Oz Studio 站点前端应用（首页与 Chrome 插件列表）
 apps/maps/            Oz 地图前端应用（静态 MapLibre 地图，无后端）
 apps/city-operator/   城市经营原型前端应用（静态 MapLibre + H3 沙盘，无后端）
+apps/pulsegrid/        城市脉搏可玩原型（纯前端，无后端）
 packages/
   ui/                 共享 shadcn/ui 组件
   api-client/         Buf 生成的 TypeScript RPC 契约
@@ -124,6 +126,7 @@ Vite 将 `/api`、`/s/` 和健康检查请求代理到 BFF `http://127.0.0.1:180
 | 前端 | `npm run build:metro`、`npm run test:metro`、`npm run test:e2e:metro` | 构建（需 `VITE_API_BASE_URL` 与 `VITE_OZID_ORIGIN`）、单元测试与 Playwright 测试地铁足迹（浏览器测试使用模拟 BFF；真实跨 origin 链路 `METRO_BROWSER_E2E=1 go test ./internal/e2e -run TestMetroBrowserChain`） |
 | 前端 | `npm run dev:maps`、`npm run build:maps`、`npm run test:maps`、`npm run test:e2e:maps` | Oz 地图（`apps/maps`）：开发、构建（无必填变量，可用 `VITE_MAPS_STYLE_URL` 换样式）、单元测试与 Playwright 测试（应答保留域名，不连真实地图服务）；注意这些 `*:maps` 脚本属于 `apps/maps`，山海足迹的地图数据脚本是下一行的 `check:maps` 等 |
 | 前端 | `npm run dev:city-operator`、`npm run build:city-operator`、`npm run preview:city-operator`、`npm run test:city-operator`、`npm run test:e2e:city-operator` | 城市经营原型（`apps/city-operator`）：开发（5181）、构建（无必填变量，可用 `VITE_CITY_OPERATOR_STYLE_URL` 换样式）、单元测试与 Playwright 测试（应答保留域名，不连真实地图服务，预览端口 4181）；重新生成数据包见[规格](docs/city-operator/spec.md#数据包) |
+| 前端 | `npm run dev:pulsegrid`、`npm run build:pulsegrid`、`npm run preview:pulsegrid`、`npm run test:pulsegrid`、`npm run test:e2e:pulsegrid` | 城市脉搏（`apps/pulsegrid`）：开发（端口 5180）、构建（无必填变量，可用 `VITE_PULSEGRID_STYLE_URL` 换样式）、单元与脚本测试、Playwright 测试（应答保留域名，不连真实地图服务） |
 | 地图与数据 | `npm run check:maps` | 检查地图、区域索引及前后端数据副本 |
 | 后端 | `make build` | 构建 BFF、tripmap、metro、usersrv、usersrv-admin、flight、flight-import-airports、flight-import-ourairports 与 flight-check-airlines 至 `bin/` |
 | 后端 | `make test-integration-usersrv` | 用本地 PostgreSQL 与 Redis 运行 usersrv 的全部测试（独立 schema 与 key 前缀） |

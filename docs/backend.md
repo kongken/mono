@@ -188,9 +188,9 @@ filesrv 是唯一持有 S3 配置、凭据、S3 客户端、图片处理和物�
 
 ## flight 服务（机场目录，首切片）
 
-独立的 [OurAirports 全量离线导入](flight/ourairports-offline.md) 只生成三表离线版本与质量报告，不接入本节服务或任何存储；服务仍只加载原来的试点目录格式。
+独立的 [OurAirports 全量离线导入](flight/ourairports-offline.md) 只生成三表离线版本与质量报告；全球目录（`flight.v1.AirportDirectoryService`）默认只读加载该版本目录到内存，也可显式配置 `airport_directory.backend: postgres`，改读由 `cmd/flight-airportdb` 导入并发布的 PostgreSQL 版本（迁移在 `migrations/flight`，导入写/运行读权限分离，数据库故障只让目录方法 `UNAVAILABLE`，见 [PostgreSQL 存储与只读查询后端](flight/airport-directory-postgres.md)）。试点机场/航司服务本身仍不使用数据库。
 
-`cmd/flight` 只读一份本地机场目录 JSON（由 `cmd/flight-import-airports` 生成），启动时严格校验并建内存索引，通过内部 gRPC `flight.v1.AirportService`（`GetAirport`、`ListAirports`）和 `SystemService.GetStatus` 回答查询；HTTP 只有 `/ping`、`/readyz`（本地示例 `PORT=18092`，gRPC 18093，见 `config.flight.example.yaml`；与其他 Butterfly 服务一样，HTTP 实际监听所有网卡，只靠网络策略限制，详见 [flight 服务](flight/service.md#http-监听范围)）。没有数据库、S3 凭证、BFF 公开路径或前端，默认不部署（`make dev` 不包含，没有镜像）。凭证规则与其他服务相同（`aud=flight`，匿名凭证不能调用机场方法）。配置、校验规则、契约和限制见 [flight 服务](flight/service.md)。 目录快照可在 `catalog.mode: managed` 下经 BFF 受控发布（filesrv 保存版本、BFF 编排、flight 受保护加载与原子切换，可回滚；flight 仍不持有 S3 凭证也不 import filesrv 客户端），见 [目录快照的受控发布与回滚](flight/catalog-release.md)。
+`cmd/flight` 只读一份本地机场目录 JSON（由 `cmd/flight-import-airports` 生成），启动时严格校验并建内存索引，通过内部 gRPC `flight.v1.AirportService`（`GetAirport`、`ListAirports`）和 `SystemService.GetStatus` 回答查询；HTTP 只有 `/ping`、`/readyz`（本地示例 `PORT=18092`，gRPC 18093，见 `config.flight.example.yaml`；与其他 Butterfly 服务一样，HTTP 实际监听所有网卡，只靠网络策略限制，详见 [flight 服务](flight/service.md#http-监听范围)）。试点机场与航司没有数据库、S3 凭证、BFF 公开路径或前端（全球目录的 PostgreSQL 后端是显式可选项，默认关闭），默认不部署（`make dev` 不包含，没有镜像）。凭证规则与其他服务相同（`aud=flight`，匿名凭证不能调用机场方法）。配置、校验规则、契约和限制见 [flight 服务](flight/service.md)。 目录快照可在 `catalog.mode: managed` 下经 BFF 受控发布（filesrv 保存版本、BFF 编排、flight 受保护加载与原子切换，可回滚；flight 仍不持有 S3 凭证也不 import filesrv 客户端），见 [目录快照的受控发布与回滚](flight/catalog-release.md)。
 
 ## 前端独立运行
 
@@ -934,7 +934,7 @@ F1 代码范围已覆盖云端数据删除与增量同步；真实邮件厂商�
 
 ## flight 机场目录的匿名 BFF 查询
 
-flight 仍是默认不部署的独立业务，不依赖数据库、S3、filesrv 或登录；航司查询样本种子是可选配置（`airlines.path`），不配置时不影响机场服务；全球机场目录（`airport_directory.path`，只读内网 `AirportDirectoryService`，BFF 与前端均未接入）同样可选，未配置或版本损坏都不影响老服务，见 [全球机场目录索引](flight/airport-directory.md)。内部服务与目录加载见 [flight 服务](flight/service.md)，浏览器契约、配置与限流见 [BFF 机场目录](bff.md#匿名机场目录flight)。新增 `proto/bff/flight/v1` 与 `internal/bff/flight`，仅 `AirportService.GetAirport/ListAirports` 与 `AirlineService.GetAirline/ListAirlines` 匿名只读（后者在 flight 没有航司目录时返回 `FAILED_PRECONDITION`，见 [BFF 航司查询样本](bff.md#匿名航司查询样本flight)）；内部对应方法允许无 subject 的 BFF 凭证，签名、受众 `flight`、方法绑定和密钥信任检查保持。
+flight 仍是默认不部署的独立业务，不依赖数据库、S3、filesrv 或登录；航司查询样本种子是可选配置（`airlines.path`），不配置时不影响机场服务；全球机场目录（`airport_directory.path`，只读内网 `AirportDirectoryService`，BFF 与前端均未接入）同样可选，未配置或版本损坏都不影响老服务，见 [全球机场目录索引](flight/airport-directory.md)；它也可显式改用 PostgreSQL 后端（`airport_directory.backend: postgres`，只读登录，导入/发布走独立命令 `flight-airportdb`，不影响默认快照后端与 `/readyz`），见 [PostgreSQL 存储与只读查询后端](flight/airport-directory-postgres.md)。内部服务与目录加载见 [flight 服务](flight/service.md)，浏览器契约、配置与限流见 [BFF 机场目录](bff.md#匿名机场目录flight)。新增 `proto/bff/flight/v1` 与 `internal/bff/flight`，仅 `AirportService.GetAirport/ListAirports` 与 `AirlineService.GetAirline/ListAirlines` 匿名只读（后者在 flight 没有航司目录时返回 `FAILED_PRECONDITION`，见 [BFF 航司查询样本](bff.md#匿名航司查询样本flight)）；内部对应方法允许无 subject 的 BFF 凭证，签名、受众 `flight`、方法绑定和密钥信任检查保持。
 
 BFF 默认没有 flight 配置或机场路由；启用需同时设置 `upstreams.flight` 与 `grpc.services.flight`，传输与 flight 匹配。flight 的 HTTP/gRPC 不对公网开放。BFF 不将 flight 加入账号数据清理；查询故障返回脱敏 `UNAVAILABLE`。flight 的 HTTP/签名 gRPC 健康单独由 BFF `/readyz/flight` 报告，**不影响也不延迟全局 `/readyz`**；其他 upstream 聚合规则不变。没有前端、航班列表、评分或在线启用。
 
