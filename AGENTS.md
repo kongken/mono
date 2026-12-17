@@ -51,7 +51,7 @@
 - 修改 `packages/map-core` 后运行 `npm run test:map-core` 与 `npm run typecheck:map-core`；修改 `apps/flight` 的地图区块后另运行 `npm run test:flight`、`npm run test:e2e:flight`（含无地图与保留名样式主机两份构建）。
 - 修改 `apps/city-operator` 后运行 `npm run test:city-operator`、`npm run build:city-operator` 与 `npm run test:e2e:city-operator`（同样需要 Chromium 与 WebGL）；改动经济参数（`src/engine/params.ts`）时同步更新规格里的数值与平衡观察（`npm run simulate -w @kongken/city-operator`），重新生成数据包的步骤见 [规格](docs/city-operator/spec.md#数据包)。
 - 修改 `apps/maps` 后运行 `npm run test:maps`、`npm run build:maps` 与 `npm run test:e2e:maps`（需要 Chromium 与 WebGL；真实 OpenFreeMap 的外观另做手动检查）。
-- 修改 `apps/pulsegrid` 后运行 `npm run test:pulsegrid`、`npm run build:pulsegrid` 与 `npm run test:e2e:pulsegrid`（需要 Chromium 与 WebGL；真实 OpenFreeMap 的外观另做手动检查）。图包 `src/data/shanghai-bund.generated.ts` 只能用 `scripts/build-graph.mjs` 从 OSM 导出重新生成，不要手改，也不要从渲染的瓦片推导路网；规则与数值变化时同步更新 [docs/pulsegrid/spec.md](docs/pulsegrid/spec.md)。
+- 修改 `apps/pulsegrid` 后运行 `npm run test:pulsegrid`、`npm run build:pulsegrid` 与 `npm run test:e2e:pulsegrid`（需要 Chromium 与 WebGL；真实 OpenFreeMap 的外观另做手动检查）。图包 `src/data/<地图 id>.generated.ts`（上海 `shanghai-bund`、广州 `guangzhou-liwan`）只能用 `scripts/build-graph.mjs` 从 OSM 导出重新生成（广州用已提交的 `data/snapshots/` 快照可逐字节复现）；换地图或改起点后用 `npm run analyze -w @kongken/pulsegrid -- <地图 id>` 复核平衡，不要手改，也不要从渲染的瓦片推导路网；规则与数值变化时同步更新 [docs/pulsegrid/spec.md](docs/pulsegrid/spec.md)。
 - 用户交互改变后，在浏览器验证对应功能场景；布局改变后检查桌面及手机尺寸，清理自行创建的测试足迹。
 - 仅文档变更时检查路径、链接和描述与实现是否一致，无需为此重新构建应用。
 - 完成时说明功能与文档的变化、验证结果及仍存在的限制。

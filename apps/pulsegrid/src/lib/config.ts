@@ -32,3 +32,12 @@ export function parseRunOptions(search: string): { speed: number; seed: number |
   const seed = rawSeed !== null && /^\d{1,9}$/.test(rawSeed) ? Number(rawSeed) : null;
   return { speed: Number.isFinite(speed) && speed >= 1 && speed <= MAX_SPEED ? speed : 1, seed };
 }
+
+/**
+ * The map asked for in the page address (`?map=guangzhou-liwan`), or null when there is none. Whether the id names a
+ * map that exists is decided by the caller; an unknown id falls back to the default map and is never an error.
+ */
+export function parseMapId(search: string): string | null {
+  const raw = new URLSearchParams(search).get("map");
+  return raw !== null && /^[a-z][a-z0-9-]{0,40}$/.test(raw) ? raw : null;
+}
