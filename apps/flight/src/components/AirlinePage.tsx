@@ -33,10 +33,12 @@ export function AirlinePage({ query, code, back, canonical }: { query: AirlineQu
           <ArrowLeft aria-hidden /> 返回搜索
         </QuietButton>
       </div>
-      <Body />
+      {Body()}
     </div>
   );
 
+  // Called, not rendered as <Body />: a component declared inside another is a new type on every render, so rendering
+  // it would remount the whole detail (and its follow-up lookups) whenever the app re-renders for an unrelated reason.
   function Body() {
     if (state.status === "loading") return <Loading label="正在读取航司资料…" />;
     if (state.status === "failed") {

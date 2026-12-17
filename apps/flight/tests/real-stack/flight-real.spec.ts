@@ -10,17 +10,28 @@ const HKG_PAGE = "https://www.hongkongairport.com/en/flights/departures/passenge
 
 async function start(page: Page, path = "/") {
   const api: Request[] = [];
+  // The page's own run-time probe for the global airport directory (one anonymous GetDirectoryInfo per load); the
+  // airport and airline specs below are about their own methods, directory-real.spec.ts is about the directory.
+  const probe: Request[] = [];
   const other: string[] = [];
   page.on("request", (request) => {
     const origin = new URL(request.url()).origin;
-    if (origin === stack.api) api.push(request);
+    if (origin === stack.api && request.url() === `${stack.api}/api/bff.flight.v1.AirportDirectoryService/GetDirectoryInfo`) probe.push(request);
+    else if (origin === stack.api) api.push(request);
     else if (origin !== stack.flight) other.push(request.url());
   });
   // A session Cookie for the API host: it must never be sent, because every call is `credentials: omit`.
   await page.context().addCookies([{ name: "bff_session", value: "must-not-be-sent", url: stack.api }]);
   await page.clock.setFixedTime(NOW);
   await page.goto(`${stack.flight}${path}`);
-  return { api, other };
+  return { api, probe, other };
+}
+
+/** The probe is anonymous like every other call, and asked once per load. */
+async function expectAnonymousProbe(seen: { probe: Request[] }) {
+  expect(seen.probe).toHaveLength(1);
+  const headers = await seen.probe[0].allHeaders();
+  for (const name of ["cookie", "authorization", "x-csrf-token", "x-kongken-user"]) expect(headers[name], `probe ${name}`).toBeUndefined();
 }
 
 async function search(page: Page, text: string) {
@@ -82,6 +93,7 @@ test.describe("real BFF", () => {
       for (const name of ["cookie", "authorization", "x-csrf-token", "x-kongken-user"]) expect(headers[name], `${request.url()} ${name}`).toBeUndefined();
       expect(request.url()).toMatch(/\/api\/bff\.flight\.v1\.AirportService\/(GetAirport|ListAirports)$/);
     }
+    await expectAnonymousProbe(seen);
     // The planted Cookie is still there: it was kept back, not cleared.
     expect((await page.context().cookies(stack.api)).map((c) => c.name)).toEqual(["bff_session"]);
   });
@@ -232,6 +244,7 @@ test.describe("real BFF airlines", () => {
       for (const name of ["cookie", "authorization", "x-csrf-token", "x-kongken-user"]) expect(headers[name], `${request.url()} ${name}`).toBeUndefined();
       expect(request.url()).toMatch(/\/api\/bff\.flight\.v1\.AirlineService\/(GetAirline|ListAirlines)$/);
     }
+    await expectAnonymousProbe(seen);
     expect((await page.context().cookies(stack.api)).map((c) => c.name)).toEqual(["bff_session"]);
   });
 

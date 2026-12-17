@@ -26,7 +26,7 @@ export default defineConfig(({ command, mode }) => {
   return {
     server: { port: 5176, strictPort: true, proxy: { "/api": backend } },
     plugins: [react(), tailwindcss()],
-    // The browser tests build a second copy next to the first (FLIGHT_OUT_DIR), one with the map and one without.
+    // The browser tests build a second copy next to the first (FLIGHT_OUT_DIR), one with the map and one without. (The global airport directory has no build switch: the page asks the BFF at run time.)
     build: { outDir: process.env.FLIGHT_OUT_DIR ?? "dist" },
     define: {
       __FLIGHT_MAP_STYLE_URL__: JSON.stringify(map.url ?? ""),

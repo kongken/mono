@@ -30,7 +30,17 @@ export interface FakeControls {
   failCodes?: string[];
   /** Every airline call answers "not configured" (the service has no airline catalogue; see synthetic-airline-query.ts). */
   airlinesNotConfigured?: boolean;
-  /** Every call that reached the fake: `GetAirport:HKG`, `ListAirports:hong`, `GetAirline:CX`, `ListAirlines:air`. */
+  /** What the global airport directory reports (see synthetic-directory-query.ts); `ready` when unset. */
+  directory?: "ready" | "not_configured" | "unavailable" | "not_offered";
+  /** How the directory probe (`GetDirectoryInfo`) itself fails, whatever `directory` says: it errors ("fail") or never answers ("stall"). */
+  directoryProbe?: "fail" | "stall";
+  /** The directory probe answers this many milliseconds late (the rest of the page does not wait for it). */
+  directoryProbeDelayMs?: number;
+  /** The next directory call that carries a page token is answered as "expired token" (ABORTED), once. */
+  directoryExpireToken?: boolean;
+  /** Changes the directory's snapshot id: page tokens issued before no longer match it. */
+  directorySnapshot?: string;
+  /** Every call that reached the fake: `GetAirport:HKG`, `ListAirports:hong`, `GetAirline:CX`, `ListAirlines:air`, `GetDirectoryInfo`, `SearchDirectoryAirports:<filters>`, `GetDirectoryAirport:4`. */
   calls?: string[];
 }
 

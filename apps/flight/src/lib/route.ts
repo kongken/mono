@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import { EMPTY_FILTERS } from "./directory.ts";
+import { directoryParams, parseDirectoryRoute, type DirectoryRoute } from "./directory-route.ts";
 
 // The app is one static page, so the state lives in the query string (no server rewrite rules are needed):
 //   /                          browse the pilot airports
@@ -7,17 +9,23 @@ import { useCallback, useEffect, useState } from "react";
 //   /?view=airlines            browse the airline lookup sample
 //   /?view=airlines&q=cathay   airline name search (a designator typed in the box is also kept here)
 //   /?airline=CX               one airline's detail; `airline` is an IATA or ICAO designator
+//   /?view=directory           the global airport directory (only in a build that has it; see directory-route.ts)
+//   /?dir=4170                 one directory record, by source id
 // `airport` and `airline` are detail pages and win over everything else; `view` only chooses which list a `q` belongs to.
-export type View = "airports" | "airlines";
+export type View = "airports" | "airlines" | "directory";
 
 export interface Route {
   view: View;
   q: string;
   airport: string;
   airline: string;
+  /** Present only in the directory view (and then always): its conditions and, for a detail page, the source id. */
+  directory?: DirectoryRoute;
 }
 
 export function parseRoute(search: string): Route {
+  const directory = parseDirectoryRoute(search);
+  if (directory) return { view: "directory", q: "", airport: "", airline: "", directory };
   const params = new URLSearchParams(search);
   const airport = params.get("airport") ?? "";
   const airline = airport ? "" : (params.get("airline") ?? "");
@@ -26,8 +34,9 @@ export function parseRoute(search: string): Route {
 }
 
 export function routeUrl(route: Partial<Route>): string {
-  const params = new URLSearchParams();
-  if (route.airport) params.set("airport", route.airport);
+  let params = new URLSearchParams();
+  if (route.view === "directory" && !route.airport && !route.airline) params = directoryParams(route.directory ?? { dir: "", filters: EMPTY_FILTERS });
+  else if (route.airport) params.set("airport", route.airport);
   else if (route.airline) params.set("airline", route.airline);
   else {
     if (route.view === "airlines") params.set("view", "airlines");
@@ -39,7 +48,7 @@ export function routeUrl(route: Partial<Route>): string {
 
 /** True when the route is a detail page (an airport or an airline), not a list. */
 export function isDetail(route: Route): boolean {
-  return route.airport !== "" || route.airline !== "";
+  return route.airport !== "" || route.airline !== "" || (route.directory?.dir ?? "") !== "";
 }
 
 // What each history entry remembers about how it was reached. The browser keeps `history.state` with the entry
