@@ -218,12 +218,29 @@ scripts/flight-preview-acceptance.sh [目录]    # 需要 go、node（npm ci）�
 
 全球目录（[索引](airport-directory.md)、[BFF](../bff.md#匿名全球机场目录flight)、[页面](web.md#全部机场目录运行时发现)）由后端是否配置决定是否开放：**页面没有构建开关**，同一份生产页面在打开时用匿名 `GetDirectoryInfo` 发现。后端没有配置目录时页面不出现入口、试点完全不变。这里列出打开它所需的、**尚未由本仓库完成**的条件。仓库里没有 flight 的 K8s 清单，只有 compose 预览示例。
 
-1. **版本目录**：用导入器生成一个版本目录（约 36 MB，不在镜像里），在 flight 容器里**只读挂载**，并在 `config.flight.yaml` 设置 `airport_directory.path`。flight 内存建议至少 256 MiB（稳态约 94 MiB RSS，加载峰值约 175 MiB）；先确认 `GetDirectoryInfo` 为 `READY`。
+目录有两种互斥的后端，对 BFF 和页面**完全一样**（同样的契约、同样的发现）；只有 flight 一侧的启用、切换和回滚不同。两种都不需要改页面构建：
+
+| | 快照后端（默认） | PostgreSQL 后端（[显式启用](airport-directory-postgres.md)） |
+| --- | --- | --- |
+| 数据 | 导入器写出的版本目录（约 36 MB，不在镜像里），flight 容器里**只读挂载** | 用 `cmd/flight-airportdb` 导入为独立版本并发布；服务用只读登录连接 |
+| 启用 | 在 `config.flight.yaml` 设置 `airport_directory.path`（可选 `max_bytes`），重启 flight | 写 `airport_directory.backend: postgres` 和 `airport_directory.postgres`（`dsn` 或 `dsn_file`、`max_conns`、`query_timeout`），重启 flight。**此时不能再写 `path` / `max_bytes`**，两者互斥，同时写会让配置加载失败（这是配置错误，不是数据库故障） |
+| 换版本 | 换版本目录并重启 flight | 导入新版本 → `status` 核对 → 发布；运行中的服务**无需重启**，下一个请求就读新版本 |
+| 回滚 | 把 `path` 指回上一个版本目录并重启 flight | `cmd/flight-airportdb rollback`（回到上一个发布版本，无需重启）；或把配置改回 `backend: snapshot` 并配 `path`，重启 |
+| 关闭 | 删除 `airport_directory` 并重启 | 删除 `airport_directory` 并重启（回到“未配置”） |
+| 故障 | 版本损坏 → `UNAVAILABLE`，启动不失败 | 数据库不可达、无权限、未迁移、还没发布版本 → `UNAVAILABLE`，启动不失败，不进入 `/readyz` |
+| 切换时已打开的页面 | 重启期间目录“不可用”，之后可重试 | 版本一变，旧版本的翻页令牌失效：页面显示“翻页令牌已失效，已回到第一页”（`ABORTED`），不会混合两个版本的结果 |
+| 资源 | flight 内存建议至少 256 MiB（稳态约 94 MiB RSS，加载峰值约 175 MiB） | 目录数据不常驻 flight 内存（按请求查询数据库）；需要数据库、迁移、导入/只读两套凭据（Secret，不进仓库）和 ANALYZE，容量与运行方式见 PostgreSQL 文档 |
+
+通用前置条件（仓库里**都没有**完成）：
+
+1. **后端先就绪**：快照后端先确认版本目录已挂载；PostgreSQL 后端先建库、迁移、导入、发布。两者都先确认 `GetDirectoryInfo` 为 `READY`。
 2. **BFF**：需要是包含 `bff.flight.v1.AirportDirectoryService` 的版本（旧 BFF 没有这个方法，页面会把它当成“未提供”并隐藏入口，不会误报故障）；已有的 flight 上游与 gRPC、精确 CORS 来源无需改动。确认网关没有挡住这个服务的路径。
 3. **Web**：与目录无关的页面构建不需要改：`VITE_API_BASE_URL` 与（若有）`VITE_FLIGHT_MAP_STYLE_URL` 照旧，**不需要任何目录变量，也不用改 Pages 变量或重新构建**。已部署的旧页面不含目录代码，需要先发布一次带目录代码的页面（同样的构建命令）。
-4. **顺序**：先发布含目录代码的页面（目录未配置时入口不会出现）→ 带新 BFF → flight 只读挂载版本目录并重启；页面刷新或点“重新检查”后入口自动出现。每一步都可单独回退。
-5. **验收**：预览页面上手动检查桌面与手机：入口出现；默认范围与“全部类型”；分页走完；关闭、直升机、水上、无代码记录有标注；HKG/VHHH 与 20 站、航司、地图与周边对比不变；浏览器请求不带 Cookie，每次加载只有一次探测；停掉 flight 只让目录显示“不可用”。
-6. **回滚（都不需要改页面构建）**：删除 `airport_directory.path` 后重启 flight（目录回到“暂未开放”，页面刷新后入口消失）；或把路径指回上一个版本目录并重启；或回退 BFF（页面把缺少的方法当成“未提供”并隐藏入口）。三者都不影响 20 站与航司查询。已打开的页面点“重新检查”即可看到新状态。
+4. **顺序**：先发布含目录代码的页面（目录未配置时入口不会出现）→ 带新 BFF → flight 启用所选后端并重启；页面刷新或点“重新检查”后入口自动出现。每一步都可单独回退。
+5. **验收**：预览页面上手动检查桌面与手机：入口出现；默认范围与“全部类型”；分页走完；关闭、直升机、水上、无代码记录有标注；HKG/VHHH 与 20 站、航司、地图与周边对比不变；浏览器请求不带 Cookie，每次加载只有一次探测；停掉 flight 或让数据库不可用只让目录显示“不可用”。PostgreSQL 后端另需验证一次发布和一次回滚时，已翻页的页面得到“令牌失效”而不是混合结果。
+6. **回滚总原则（都不需要改页面构建）**：按上表对应后端回滚；或回退 BFF（页面把缺少的方法当成“未提供”并隐藏入口）。任何一种都不影响 20 站与航司查询。已打开的页面点“重新检查”即可看到新状态。
+
+两种后端的互斥由 flight 的配置校验保证；BFF 和页面不知道也不关心用的是哪一种。
 
 ## 当前限制
 

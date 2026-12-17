@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "独立的静态地图 Web App：MapLibre GL 全屏地图、标准地图（默认）与游戏地图主题、“当前位置”浏览器定位与 #map=zoom/lat/lng 分享视角；没有后端、账号或 API Key。",
+  "description": "独立的静态地图 Web App：MapLibre GL 全屏地图、标准地图（默认）与游戏地图主题、“当前位置”浏览器定位、可选的 3D 建筑与倾斜旋转（默认 2D）和 #map=zoom/lat/lng 分享视角；没有后端、账号或 API Key。",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

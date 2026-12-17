@@ -11,6 +11,7 @@ build:
 	go build -o bin/flight ./cmd/flight
 	go build -o bin/flight-import-airports ./cmd/flight-import-airports
 	go build -o bin/flight-import-ourairports ./cmd/flight-import-ourairports
+	go build -o bin/flight-airportdb ./cmd/flight-airportdb
 	go build -o bin/flight-check-airlines ./cmd/flight-check-airlines
 
 test:

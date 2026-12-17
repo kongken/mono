@@ -5,15 +5,19 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
+	"os"
 	"runtime/debug"
+	"strings"
 	"sync/atomic"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/kongken/mono/internal/flight/airlines"
+	"github.com/kongken/mono/internal/flight/airportdb"
 	"github.com/kongken/mono/internal/flight/airportdir"
 	"github.com/kongken/mono/internal/flight/application"
 	"github.com/kongken/mono/internal/flight/catalog"
@@ -44,7 +48,11 @@ type Handlers struct {
 	// directory is nil unless the configured global airport directory verified and loaded. A
 	// failure to load it never affects the pilot catalog, airlines or readiness.
 	directory atomic.Pointer[airportdir.Directory]
-	grpc      atomic.Pointer[grpcx.Server]
+	// dirDB is the opt-in PostgreSQL reader of the global directory (airport_directory.backend: postgres).
+	// It is nil when that backend is off or could not be opened; the database itself is only
+	// contacted by requests, never by the start or by readiness.
+	dirDB atomic.Pointer[airportdb.Reader]
+	grpc  atomic.Pointer[grpcx.Server]
 }
 
 func New(cfg *config.AppConfig) *Handlers {
@@ -66,12 +74,57 @@ func (h *Handlers) SetAirlineIndex(ix *airlines.Index) { h.airlines.Store(ix) }
 func (h *Handlers) SetDirectory(d *airportdir.Directory) { h.directory.Store(d) }
 
 func (h *Handlers) directoryState() application.DirectoryState {
+	if h.cfg.AirportDirectory.UsesPostgres() {
+		return application.DirectoryState{Provider: dbProvider{h}, Configured: true}
+	}
 	return application.DirectoryState{Directory: h.directory.Load(), Configured: h.cfg.AirportDirectory.Path != ""}
+}
+
+// dbProvider resolves the published database version per request.
+type dbProvider struct{ h *Handlers }
+
+func (p dbProvider) Acquire(ctx context.Context) (application.DirectoryView, error) {
+	r := p.h.dirDB.Load()
+	if r == nil {
+		return nil, errors.New("the airport directory database reader is not open")
+	}
+	v, err := r.Acquire(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return v, nil
+}
+
+// openDirectoryDB prepares the opt-in database reader. It never connects and never fails the
+// start: a bad or unreadable connection setting is logged and the directory answers UNAVAILABLE.
+func (h *Handlers) openDirectoryDB() {
+	pg := h.cfg.AirportDirectory.Postgres
+	dsn := pg.DSN
+	if pg.DSNFile != "" {
+		b, err := os.ReadFile(pg.DSNFile)
+		if err != nil {
+			slog.Error("flight airport directory database is not used: the DSN file cannot be read; the pilot catalog is unaffected",
+				"path", pg.DSNFile, "error", err)
+			return
+		}
+		dsn = strings.TrimSpace(string(b))
+	}
+	r, err := airportdb.Open(airportdb.Config{DSN: dsn, MaxConns: pg.MaxConns, QueryTimeout: pg.QueryTimeout})
+	if err != nil {
+		slog.Error("flight airport directory database is not used: the connection setting is invalid; the pilot catalog is unaffected", "error", err)
+		return
+	}
+	h.dirDB.Store(r)
+	slog.Info("flight global airport directory reads PostgreSQL (the connection is made per request)")
 }
 
 // loadDirectory verifies and loads the optional global directory. It never fails the start:
 // a damaged version is logged and then simply not served.
 func (h *Handlers) loadDirectory() {
+	if h.cfg.AirportDirectory.UsesPostgres() {
+		h.openDirectoryDB()
+		return
+	}
 	path := h.cfg.AirportDirectory.Path
 	if path == "" {
 		return
@@ -200,6 +253,9 @@ func (h *Handlers) GRPCAddr() string {
 func (h *Handlers) Shutdown() error {
 	if s := h.grpc.Swap(nil); s != nil {
 		s.Shutdown(grpcShutdownTimeout)
+	}
+	if r := h.dirDB.Swap(nil); r != nil {
+		_ = r.Close()
 	}
 	return nil
 }

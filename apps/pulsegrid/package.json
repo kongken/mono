@@ -1,0 +1,31 @@
+{
+  "name": "@kongken/pulsegrid",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "城市脉搏 PulseGrid 可玩原型：上海外滩—苏州河—人民广场的 5 分钟单人对规则 AI 街区抢占与极速投递。纯前端静态应用，离线预编译的 OSM 路网图包 + MapLibre GL 底图；没有后端、账号、API Key 或联机。",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "build:graph": "node scripts/build-graph.mjs",
+    "test": "node --test --experimental-transform-types --import ./scripts/register-ts.mjs \"src/**/*.test.ts\" \"scripts/*.test.mjs\"",
+    "test:e2e": "E2E_PORT=4180 playwright test"
+  },
+  "dependencies": {
+    "@kongken/map-core": "*",
+    "@phosphor-icons/react": "^2.1.10",
+    "maplibre-gl": "^6.21.0",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.64.0",
+    "@types/node": "^24.19.2",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.7",
+    "@vitejs/plugin-react": "^6.1.1",
+    "typescript": "~6.0.2",
+    "vite": "^8.3.0"
+  }
+}

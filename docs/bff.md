@@ -53,6 +53,8 @@ flight 故障只让机场查询返回脱敏 `UNAVAILABLE`，不进入全局 `/re
 
 **错误语义（浏览器需要区分的两件事）**：内部服务对“目录未配置”与“令牌过期”都用 `FAILED_PRECONDITION`。BFF 不改内部契约，而是在带 `page_token` 的搜索收到它时，再问一次 `GetDirectoryInfo`：目录是 `READY`，说明令牌属于别的快照或别的查询，转成 Connect `ABORTED`（浏览器回到第一页重新查）；否则保持 `FAILED_PRECONDITION`（未配置）。格式错误的令牌是 `INVALID_ARGUMENT`，未收录的源 ID 是 `NOT_FOUND`，版本损坏或 flight 故障是脱敏 `UNAVAILABLE`。页面令牌只放在内存里，不进地址栏。
 
+**两种 flight 后端对 BFF 相同**：快照后端与 PostgreSQL 后端（[说明](flight/airport-directory-postgres.md)）给出同样的契约与状态语义，BFF 不区分。PostgreSQL 后端发布或回滚后无需重启，旧版本的翻页令牌得到内部 `FAILED_PRECONDITION`，在 `READY` 下仍被映射为 `ABORTED`；数据库不可达或还没有发布版本时 `GetDirectoryInfo` 为 `UNAVAILABLE`，查询为 `UNAVAILABLE`。
+
 **运行时发现**：`GetDirectoryInfo` 是页面每次加载发一次的匿名探测（5 秒内必须答复）。`NOT_CONFIGURED` 与旧 BFF（没有这个方法，HTTP 404）都让页面隐藏入口并保留试点；`UNAVAILABLE` 显示“暂时不可用、可重试”。因此在 BFF 与 flight 一侧开启或回滚目录后，页面只需刷新或点“重新检查”，不用改前端变量或重新构建。
 
 **隔离**：目录未配置、版本损坏或 flight 整体故障，都只影响这三个方法，试点机场、航司、`/readyz` 与 `/readyz/flight` 不变。限制沿用机场入口：CORS、Connect-only、4 KiB 请求 / 256 KiB 响应、10 秒期限；与机场、航司共用每实例 16 个并发上限；配置 BFF Redis 时用独立的 `flight:directory:` 键空间，三个方法共用每分钟 120 次预算，不占用机场与航司的预算。
