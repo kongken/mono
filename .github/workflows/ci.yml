@@ -206,6 +206,49 @@ jobs:
           done
           ! grep -q -- '--- SKIP' /tmp/timeline-db.log || { echo "a Timeline database scenario was skipped"; exit 1; }
 
+  # The flight global airport directory in PostgreSQL (docs/flight/airport-directory-postgres.md): the
+  # versioned migrations, the importer (batch import as an independent version, failed/concurrent/repeated
+  # imports, transactional publish and rollback), the read-only query backend compared with the in-memory
+  # snapshot on the same fixtures, the two privilege groups, and the flight service's database backend over
+  # gRPC. `migrations/flight/*.sql` is applied by hand at deployment time, so no other job would run it.
+  # Every scenario is required: a database that did not come up is a failure, not a skip.
+  flight-db:
+    name: Flight airport directory on PostgreSQL
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: flight
+          POSTGRES_PASSWORD: flight-ci
+          POSTGRES_DB: flight
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U flight" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # An isolated CI database: the tests create and drop their own schemas and logins.
+      FLIGHT_TEST_POSTGRES_DSN: postgres://flight:flight-ci@127.0.0.1:5432/flight?sslmode=disable
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: Migrations, importer, read backend and service (required, never skipped)
+        shell: bash
+        run: |
+          set -o pipefail
+          go test ./migrations/flight ./internal/flight/airportdb ./internal/flight/airportdbimport ./internal/flight/app -count=1 -v | tee /tmp/flight-db.log
+          for t in TestMigrationDirectoryChecksum TestMigrationsApplyAndTheDatabaseEnforcesTheirRules TestImportStoresAnIndependentVersionAndPublishesNothing TestImportingAgainIsIdempotent TestFailedImportLeavesNoVersionAndKeepsThePublishedOne TestConcurrentImportsOfOneSnapshotWriteItOnce TestPublishAndRollback TestAnIncompleteVersionIsNeverPublished TestConcurrentPublishesKeepAConsistentHistory TestLoginsKeepImportAndReadSeparate TestStandardFixtureQueriesAndPagingMatchTheSnapshot TestRandomQueriesMatchTheSnapshot TestDetailByIDMatchesTheSnapshot TestSwitchingTheVersionLeavesRunningViewsConsistent TestPostgresBackendAnswersLikeTheSnapshotBackend TestPublishingAndRollingBackSwitchesTheRunningServiceWithoutARestart TestWalkingWhileVersionsSwitchNeverMixesVersions TestDatabaseTroublesNeverTouchThePilotServiceOrReadiness; do
+            grep -q -- "--- PASS: $t " /tmp/flight-db.log || { echo "$t did not run and pass against PostgreSQL"; exit 1; }
+          done
+          # The database scenarios skip with this message when the database is missing (TestScaleReport skips
+          # by design: it needs the official OurAirports files).
+          ! grep -q 'set FLIGHT_TEST_POSTGRES_DSN' /tmp/flight-db.log || { echo "a flight database scenario was skipped"; exit 1; }
+
   frontend:
     name: Frontend tests
     runs-on: ubuntu-latest

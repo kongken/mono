@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -25,6 +26,7 @@ var boundaries = forbidOtherTrees(map[string]string{
 	"flight":                    "flight",
 	"flight-import-airports":    "flight",
 	"flight-import-ourairports": "flight",
+	"flight-airportdb":          "flight",
 	"flight-check-airlines":     "flight",
 	// The offline route-resilience PoC (internal/flight/poc) is a standalone subpackage of the flight tree.
 	"flight-poc": "flight",
@@ -243,6 +245,75 @@ func TestAirportDirectoryReadsTheArtifactOnly(t *testing.T) {
 			if dep == reader {
 				t.Errorf("cmd/%s must not link the directory reader", entry)
 			}
+		}
+	}
+}
+
+// The PostgreSQL airport directory (docs/flight/airport-directory-postgres.md) has a read side the
+// service links and a write side only the operator tool links, so the privileges of the two database
+// roles match the code that uses them. Neither side links the CSV importer; the service never links
+// the write side.
+func TestAirportDatabaseSeparatesReadAndWrite(t *testing.T) {
+	root := moduleRoot(t)
+	const (
+		importer = "github.com/kongken/mono/internal/flight/ourairports"
+		reader   = "github.com/kongken/mono/internal/flight/airportdb"
+		writer   = "github.com/kongken/mono/internal/flight/airportdbimport"
+	)
+	if _, err := os.Stat(filepath.Join(root, "internal", "flight", "airportdb")); err != nil {
+		t.Skip("no PostgreSQL airport directory")
+	}
+	for _, dep := range depsOf(t, "./cmd/flight") {
+		switch dep {
+		case writer:
+			t.Errorf("cmd/flight must not link the database import/publish code (found %s)", dep)
+		case importer:
+			t.Errorf("cmd/flight must not link the CSV importer (found %s)", dep)
+		}
+	}
+	for _, dep := range depsOf(t, "./internal/flight/airportdb") {
+		if dep == writer || dep == importer {
+			t.Errorf("internal/flight/airportdb is read-only and must not import %s", dep)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(root, "cmd", "flight-airportdb")); err == nil {
+		for _, dep := range depsOf(t, "./cmd/flight-airportdb") {
+			if dep == importer {
+				t.Errorf("cmd/flight-airportdb reads the published artifact format and must not link the CSV importer (found %s)", dep)
+			}
+		}
+	}
+	// No other entry point links the database code.
+	entries, err := os.ReadDir(filepath.Join(root, "cmd"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if !e.IsDir() || e.Name() == "flight" || e.Name() == "flight-airportdb" {
+			continue
+		}
+		for _, dep := range depsOf(t, "./cmd/"+e.Name()) {
+			if dep == reader || dep == writer {
+				t.Errorf("cmd/%s must not link the airport directory database code (found %s)", e.Name(), dep)
+			}
+		}
+	}
+	// The read side holds no statement that changes data or schema.
+	files, err := filepath.Glob(filepath.Join(root, "internal", "flight", "airportdb", "*.go"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("airportdb sources: %v", err)
+	}
+	write := regexp.MustCompile(`(?i)\b(insert\s+into|update\s+\w+\s+set|delete\s+from|truncate|alter\s+table|drop\s+table|create\s+table|copy\s+\w+\s+from)\b`)
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m := write.Find(b); m != nil {
+			t.Errorf("%s contains a data-changing statement (%q); the read side must only SELECT", filepath.Base(f), m)
 		}
 	}
 }

@@ -1,6 +1,6 @@
 # 全球机场目录索引与分页查询（flight，第二阶段）
 
-`internal/flight/airportdir` 与 `flight.v1.AirportDirectoryService` 实现 [#161](https://github.com/kongken/mono/issues/161)：把 [#159 的 OurAirports 全量离线版本](ourairports-offline.md) 载入 flight 服务的**只读内存索引**，通过内网签名 gRPC 提供过滤、有界稳定分页与按源 ID 查详情。**只是后端内网能力**：没有公网 BFF 路径、前端、数据库、S3/filesrv 或定时采集；默认不配置即完全关闭；合并 PR 不启用任何线上数据。
+`internal/flight/airportdir` 与 `flight.v1.AirportDirectoryService` 实现 [#161](https://github.com/kongken/mono/issues/161)：把 [#159 的 OurAirports 全量离线版本](ourairports-offline.md) 载入 flight 服务的**只读内存索引**，通过内网签名 gRPC 提供过滤、有界稳定分页与按源 ID 查详情。**只是后端内网能力**：没有公网 BFF 路径、前端、S3/filesrv 或定时采集；默认不配置即完全关闭；合并 PR 不启用任何线上数据。本文描述默认的内存快照后端；可显式启用的 PostgreSQL 只读后端（同一契约、响应一致）见 [PostgreSQL 存储与只读查询后端](airport-directory-postgres.md)。
 
 记录在目录里、甚至被源标为“有定期航班”，都**不代表**存在航线或某日有直飞。既有 20 站试点目录（`AirportService`）、航司查询与 #158 的周边机场不变，也不读取这个目录。
 
@@ -92,7 +92,7 @@ go test ./internal/flight/app -run TestOfficialSampleOverTheWire -v # 经 gRPC �
 
 ## 当前限制与后续
 
-- 只读本地目录、启动加载一次；没有热更新、按需切换版本、数据库、S3/filesrv 发布或 BFF/前端接入。`internal/flight` 镜像会带上本包，但镜像里没有任何机场数据，目录需运维挂载并配置路径；**不要**把版本目录当作试点快照发布到 `catalog.max_bytes`（32 MiB）通道，那个上限没有改动。
+- 只读本地目录、启动加载一次；没有热更新、按需切换版本（需要版本切换用 [PostgreSQL 后端](airport-directory-postgres.md)）、S3/filesrv 发布或 BFF/前端接入。`internal/flight` 镜像会带上本包，但镜像里没有任何机场数据，目录需运维挂载并配置路径；**不要**把版本目录当作试点快照发布到 `catalog.max_bytes`（32 MiB）通道，那个上限没有改动。
 - 默认范围只含源标定期航班的大/中/小型机场；定期航班标记是源的声明，没有核实，不代表某日有直飞。直升机场、水上机场等需用 `scope=ALL`（可加 `airport_types` 限定类型）才能查到。
 - 名称搜索是简单子串匹配：没有相关度、拼音或重音折叠；全范围子串搜索是线性扫描（样本约 4 ms），没有倒排索引。`total_matches` 每次都要完整扫描一次候选。
 - 数据质量问题（缺代码、代码冲突、`local_code` 不唯一、未分配行政区等）原样保留，只在导入报告里诊断；本服务不修复、不选择。

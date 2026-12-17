@@ -1,0 +1,31 @@
+-- Privilege groups of the flight airport directory (docs/flight/airport-directory-postgres.md).
+-- Not a migration (it is not part of atlas.sum and is never applied automatically): an operator runs it
+-- once per database, after the migrations, as the database owner. The two groups are NOLOGIN roles;
+-- give each real login role exactly one of them:
+--
+--   CREATE ROLE flight_directory_reader_app LOGIN PASSWORD '...' IN ROLE flight_directory_reader;
+--   CREATE ROLE flight_directory_import_job LOGIN PASSWORD '...' IN ROLE flight_directory_importer;
+--
+-- The running flight service uses a reader login only (read-only by privilege, and its connection also
+-- asks for default_transaction_read_only). The offline import/publish/rollback command uses an importer
+-- login only. Neither group may delete, truncate or alter anything.
+-- Safe to run again: the roles are created only when missing and the grants are idempotent.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'flight_directory_reader') THEN
+    CREATE ROLE flight_directory_reader NOLOGIN;
+  END IF;
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'flight_directory_importer') THEN
+    CREATE ROLE flight_directory_importer NOLOGIN;
+  END IF;
+END
+$$;
+
+GRANT SELECT ON flight_directory_versions, flight_directory_countries, flight_directory_regions,
+  flight_directory_airports, flight_directory_active TO flight_directory_reader;
+
+GRANT SELECT, INSERT ON flight_directory_versions, flight_directory_countries, flight_directory_regions,
+  flight_directory_airports, flight_directory_publications TO flight_directory_importer;
+GRANT SELECT, INSERT, UPDATE ON flight_directory_active TO flight_directory_importer;
+-- Statistics after a bulk import (the function is owned by the migration user; see the migration).
+GRANT EXECUTE ON FUNCTION flight_directory_analyze() TO flight_directory_importer;
