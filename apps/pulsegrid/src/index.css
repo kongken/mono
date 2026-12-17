@@ -473,6 +473,38 @@ button.primary {
   cursor: progress;
 }
 
+.map-picker {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+
+.card button.map-option {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 52px;
+  padding: 6px 12px;
+  text-align: left;
+  font-weight: 600;
+}
+
+.map-option b {
+  font-size: 15px;
+}
+
+.map-option span {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.card button.map-option[aria-checked="true"] {
+  border-color: var(--player);
+  background: rgb(39 230 220 / 0.14);
+}
+
 .card-buttons {
   display: flex;
   flex-wrap: wrap;

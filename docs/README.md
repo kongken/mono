@@ -23,7 +23,7 @@
 | [Oz 地图功能描述（apps/maps）](maps/features.md) | 独立静态地图 Web App 的 MapLibre 全屏地图、标准地图（默认）与游戏地图主题切换、`#map=zoom/lat/lng` 视角链接、定位与点选坐标、地点收藏（浏览器本地）、错误状态、样式配置、命令与验证（无后端、账号或 API Key；未部署） | 地图页面、样式配置、主题、收藏或链接规则变化时 |
 | [城市经营原型规格（apps/city-operator）](city-operator/spec.md) | Phase 0 的纯前端单人经营沙盘：范围与不做的事、上海与杭州两座城市与选城、H3 数据包（来源、日期、校验和、快照与复现、字段、构建方式与规模）、地租/客流/竞争的校准（已知数据与玩法假设）、经济规则与全部公式参数（需求分流、容量、地租推高、总部管理费、定价、升级与关店、周末与事件、三家电脑公司）、界面与热力图、按城市隔离的存档、样式配置、命令、单元与浏览器测试覆盖、30 天平衡观察、Phase 1 迁移边界与已知限制（无后端、账号或 API Key；未部署） | 规则、参数、数据包、界面或限制变化时 |
 | [Oz 地图搜索目录](maps/search-catalog.md) | 地图城市与机场搜索的离线目录：范围、来源与许可（OurAirports、GeoNames）、快照与摘要、更新脚本、匹配规则与局限 | 搜索目录的地点、来源或匹配规则变化时 |
-| [城市脉搏 PulseGrid 规格（apps/pulsegrid）](pulsegrid/spec.md) | 独立纯前端可玩原型：5 分钟单人对规则 AI 的街区抢占与极速投递（上海外滩—苏州河—人民广场）；规则与数值、规则 AI、离线 OSM 路网图包（构成、来源与许可、重新生成方式）、MapLibre 暗色战术底图与 `VITE_PULSEGRID_STYLE_URL`、10 Hz 确定性引擎、错误状态、单元与 Playwright 测试覆盖、平衡与试玩记录、限制与 ODbL 署名（无后端、账号或 API Key；未部署） | 规则、图包、样式配置、界面或测试覆盖变化时 |
+| [城市脉搏 PulseGrid 规格（apps/pulsegrid）](pulsegrid/spec.md) | 独立纯前端可玩原型：5 分钟单人对规则 AI 的街区抢占与极速投递（上海外滩—苏州河—人民广场与广州荔湾沙面—上下九—永庆坊两张地图，可选）；规则与数值、规则 AI、离线 OSM 路网图包（构成、来源与许可、重新生成方式、广州快照校验和）、选图与状态隔离、两张图的可达性/瓶颈/订单分布/平衡数据、MapLibre 暗色战术底图与 `VITE_PULSEGRID_STYLE_URL`、10 Hz 确定性引擎、错误状态、单元与 Playwright 测试覆盖、平衡与试玩记录、限制与 ODbL 署名（无后端、账号或 API Key；未部署） | 规则、图包、样式配置、界面或测试覆盖变化时 |
 | [Docker 镜像与 Actions](docker-images.md) | 前端、BFF、tripmap、metro、usersrv 与 filesrv 镜像，构建发布触发和运行配置 | 镜像或发布流程变化时 |
 | [部署与发布](deployment.md) | 同源反代、Secret、密钥轮换、内网监听、健康探针、Legacy 导入 | 部署拓扑或运维流程变化时 |
 | [BFF（公网入口）](bff.md) | 公网 Connect、内部 gRPC 与 Ed25519 凭证、跨域与配置 | BFF 路由、配置或拓扑变化时 |

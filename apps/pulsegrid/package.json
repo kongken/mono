@@ -3,13 +3,14 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "城市脉搏 PulseGrid 可玩原型：上海外滩—苏州河—人民广场的 5 分钟单人对规则 AI 街区抢占与极速投递。纯前端静态应用，离线预编译的 OSM 路网图包 + MapLibre GL 底图；没有后端、账号、API Key 或联机。",
+  "description": "城市脉搏 PulseGrid 可玩原型：上海外滩—苏州河—人民广场与广州荔湾沙面—上下九—永庆坊（可选）的 5 分钟单人对规则 AI 街区抢占与极速投递。纯前端静态应用，离线预编译的 OSM 路网图包 + MapLibre GL 底图；没有后端、账号、API Key 或联机。",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "build:graph": "node scripts/build-graph.mjs",
     "test": "node --test --experimental-transform-types --import ./scripts/register-ts.mjs \"src/**/*.test.ts\" \"scripts/*.test.mjs\"",
+    "analyze": "node --experimental-transform-types --import ./scripts/register-ts.mjs scripts/analyze-map.ts",
     "test:e2e": "E2E_PORT=4180 playwright test"
   },
   "dependencies": {

@@ -97,7 +97,7 @@ export function makeHud(graph: GameGraph, state: GameState, selected?: Unit): Hu
     .map((order) => ({
       id: order.id,
       label: orderLabel(graph, order),
-      bonus: bonusLabel(order.bonus),
+      bonus: bonusLabel(graph, order.bonus),
       state: order.state,
       carrier: order.carrier ? (unitById(state, order.carrier)?.side ?? null) : null,
       secondsLeft: Math.max(0, order.expiresAt - state.time),

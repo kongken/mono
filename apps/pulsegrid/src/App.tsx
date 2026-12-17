@@ -1,11 +1,10 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { SHANGHAI_BUND_PACK } from "./data/shanghai-bund.generated.ts";
+import { AREAS, DEFAULT_AREA_ID, findArea, graphOf, type AreaDef } from "./data/areas.ts";
 import { Game } from "./engine/game.ts";
-import { buildGameGraph } from "./engine/graph.ts";
 import { planMove, unitById } from "./engine/sim.ts";
 import type { Command, GameEvent, Unit } from "./engine/types.ts";
-import { parseRunOptions, resolveStyleUrl } from "./lib/config.ts";
+import { parseMapId, parseRunOptions, resolveStyleUrl } from "./lib/config.ts";
 import { makeHud, makeSummary, type Hud as HudData } from "./lib/hud.ts";
 import { PROBLEMS, type Problem } from "./lib/loadState.ts";
 import { planLine, summarisePlan } from "./lib/route.ts";
@@ -18,7 +17,6 @@ import { Hud } from "./ui/Hud.tsx";
 import { TopOverlay, type Toast } from "./ui/Orders.tsx";
 import { EndPanel, PausePanel, ProblemPanel, StartPanel } from "./ui/Panels.tsx";
 
-const GRAPH = buildGameGraph(SHANGHAI_BUND_PACK);
 const DEFAULT_UNIT = "p-courier";
 const TOAST_MS = 4200;
 const MAX_TOASTS = 3;
@@ -33,7 +31,27 @@ function toastFor(event: GameEvent): Pick<Toast, "text" | "tone"> | null {
   return { text: event.text, tone: mine ? (bad ? "bad" : "good") : bad ? "good" : "bad" };
 }
 
+/**
+ * The page. It only holds which map is chosen; everything of a match (the game, the board, the camera, the
+ * selection, the news) lives in `Match`, which is given the map as its key. Choosing another map therefore throws
+ * the whole match away and builds a new one, so nothing of one map can be left on the other.
+ */
 export function App() {
+  const [areaId, setAreaId] = useState(() => (findArea(parseMapId(window.location.search)) ?? findArea(DEFAULT_AREA_ID)!).id);
+  const area = findArea(areaId)!;
+  const pick = useCallback((id: string) => {
+    if (!findArea(id)) return;
+    const url = new URL(window.location.href);
+    if (id === DEFAULT_AREA_ID) url.searchParams.delete("map");
+    else url.searchParams.set("map", id);
+    window.history.replaceState(null, "", url);
+    setAreaId(id);
+  }, []);
+  return <Match key={area.id} area={area} onPick={pick} />;
+}
+
+function Match({ area, onPick }: { area: AreaDef; onPick: (id: string) => void }) {
+  const graph = graphOf(area);
   const [options] = useState(() => parseRunOptions(window.location.search));
   const [debug] = useState(() => new URLSearchParams(window.location.search).has("debug"));
   // A page that cannot draw a map at all (bad configuration, no WebGL) never creates one and never asks a map server.
@@ -46,7 +64,7 @@ export function App() {
 
   const container = useRef<HTMLDivElement>(null);
   // One match object for the life of the page; `restart` swaps its state, so every callback can hold on to it.
-  const [game] = useState(() => new Game(GRAPH, { seed: options.seed ?? randomSeed() }));
+  const [game] = useState(() => new Game(graph, { seed: options.seed ?? randomSeed() }));
   const board = useRef<Battlefield | null>(null);
   const selectedRef = useRef<string>(DEFAULT_UNIT);
   const hoverRef = useRef<number | null>(null);
@@ -59,7 +77,7 @@ export function App() {
 
   const [problem, setProblem] = useState<Problem | null>(blocked);
   const [mapReady, setMapReady] = useState(false);
-  const [hud, setHud] = useState<HudData>(() => makeHud(GRAPH, game.state));
+  const [hud, setHud] = useState<HudData>(() => makeHud(graph, game.state));
   const [selected, setSelected] = useState(DEFAULT_UNIT);
   const [chip, setChip] = useState<RouteChip | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -87,23 +105,23 @@ export function App() {
       const target = hoverRef.current;
       const hovering = target !== null && target !== unit.node && target !== unit.dest;
       const dest = hovering ? target : unit.dest;
-      const plan = dest !== null && dest !== undefined ? planMove(GRAPH, unit, dest) : null;
+      const plan = dest !== null && dest !== undefined ? planMove(graph, unit, dest) : null;
       if (plan && plan.mode !== "stay") {
-        const summary = summarisePlan(GRAPH, state, unit, plan);
+        const summary = summarisePlan(graph, state, unit, plan);
         nextChip = { mode: hovering ? "preview" : "route", summary };
-        if (hovering) preview = { line: planLine(GRAPH, unit, plan), bonus: summary.bonus.state === "earned" || summary.bonus.state === "met" };
+        if (hovering) preview = { line: planLine(graph, unit, plan), bonus: summary.bonus.state === "earned" || summary.bonus.state === "met" };
       }
     }
     viewRef.current = { selected: selectedRef.current, preview, hover: state.status === "running" ? hoverRef.current : null };
     setChip(nextChip);
-    setHud(makeHud(GRAPH, state, unit));
+    setHud(makeHud(graph, state, unit));
     // News of the match.
     if (eventCursor.current.state !== state) eventCursor.current = { state, index: 0 };
     for (; eventCursor.current.index < state.events.length; eventCursor.current.index++) {
       const toast = toastFor(state.events[eventCursor.current.index]);
       if (toast) pushToast(toast);
     }
-  }, [game, pushToast]);
+  }, [game, graph, pushToast]);
   useEffect(() => {
     refreshRef.current = refresh;
   }, [refresh]);
@@ -136,7 +154,7 @@ export function App() {
     (skill: "jam" | "boost" | "warp") => {
       if (game.status !== "running") return;
       const unit = unitById(game.state, selectedRef.current);
-      const hudNow = makeHud(GRAPH, game.state, unit);
+      const hudNow = makeHud(graph, game.state, unit);
       const state = hudNow.skills[skill];
       if (!state.ready) {
         say(state.reason ?? "暂时无法使用");
@@ -145,12 +163,12 @@ export function App() {
       if (skill === "jam") run({ type: "jam", side: "player" });
       else if (skill === "boost" && unit) run({ type: "boost", side: "player", unitId: unit.id });
       else if (skill === "warp" && unit) {
-        const target = chooseWarpTarget(GRAPH, game.state, unit);
+        const target = chooseWarpTarget(graph, game.state, unit);
         if (target === null) say("没有可跃迁的己方枢纽");
         else run({ type: "warp", side: "player", unitId: unit.id, poi: target });
       }
     },
-    [game, run, say],
+    [game, graph, run, say],
   );
 
   const start = useCallback(() => {
@@ -187,7 +205,7 @@ export function App() {
     if (blocked || !container.current) return;
     let battlefield: Battlefield;
     try {
-      battlefield = new Battlefield(container.current, style, GRAPH, {
+      battlefield = new Battlefield(container.current, style, graph, {
         onReady: () => {
           readyRef.current = true;
           setMapReady(true);
@@ -200,7 +218,7 @@ export function App() {
           hoverRef.current = node;
           refreshRef.current();
         },
-        onPoi: (poi) => moveTo(GRAPH.pois[poi].node),
+        onPoi: (poi) => moveTo(graph.pois[poi].node),
         onUnit: (id) => select(id),
       });
     } catch {
@@ -211,7 +229,8 @@ export function App() {
     if (debug) {
       (window as unknown as Record<string, unknown>).__pulsegrid = {
         game,
-        graph: GRAPH,
+        graph,
+        area: area.id,
         nodeScreen: (node: number) => battlefield.nodeScreen(node),
         map: battlefield.map,
       };
@@ -246,7 +265,7 @@ export function App() {
       battlefield.destroy();
       board.current = null;
     };
-  }, [blocked, debug, game, moveTo, options.speed, select, style]);
+  }, [blocked, debug, game, graph, moveTo, options.speed, select, style]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -270,7 +289,7 @@ export function App() {
   const fatal = problem && problem.fatal ? problem : null;
 
   return (
-    <div className="app" data-status={hud.status}>
+    <div className="app" data-status={hud.status} data-area={area.id}>
       {!blocked && <Hud hud={hud} onPause={togglePause} onRestart={() => restart(false)} />}
       {blocked && (
         <header className="hud hud-plain">
@@ -281,9 +300,9 @@ export function App() {
         {!blocked && <div className="map" ref={container} data-testid="map" data-ready={mapReady} />}
         {!fatal && !blocked && <TopOverlay hud={hud} toasts={toasts} warning={warning} onRetry={retry} />}
         {fatal && <ProblemPanel problem={fatal} onRetry={retry} />}
-        {!fatal && hud.status === "ready" && <StartPanel ready={mapReady} onStart={start} />}
+        {!fatal && hud.status === "ready" && <StartPanel ready={mapReady} area={area} areas={AREAS} waterBridge={graph.rules.waterBridge} onPick={onPick} onStart={start} />}
         {!fatal && hud.status === "paused" && <PausePanel onResume={togglePause} onRestart={() => restart(false)} />}
-        {!fatal && hud.status === "over" && <EndPanel summary={makeSummary(GRAPH, game.state)} onAgain={() => restart(true)} />}
+        {!fatal && hud.status === "over" && <EndPanel summary={makeSummary(graph, game.state)} area={area} areas={AREAS} onPick={onPick} onAgain={() => restart(true)} />}
         <Attribution />
       </main>
       {!blocked && <Dock hud={hud} units={playerUnits} selected={selected} chip={chip} notice={notice} disabled={hud.status !== "running"} onSelect={select} onSkill={castSkill} />}
