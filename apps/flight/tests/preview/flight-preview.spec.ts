@@ -34,11 +34,16 @@ const METHODS = /\/api\/bff\.flight\.v1\.AirportService\/(GetAirport|ListAirport
 
 async function start(page: Page, origin: string, path = "/") {
   const api: Request[] = [];
+  // The page's run-time probe of the global airport directory (one anonymous GetDirectoryInfo per load). The preview
+  // has no directory configured, so it is answered "not configured" and the page shows no entry for it; these specs
+  // are about the airport methods.
+  const probe: Request[] = [];
   const failed: string[] = [];
   const other: string[] = [];
   page.on("request", (request) => {
     const o = new URL(request.url()).origin;
-    if (o === stack.api) api.push(request);
+    if (o === stack.api && request.url() === `${stack.api}/api/bff.flight.v1.AirportDirectoryService/GetDirectoryInfo`) probe.push(request);
+    else if (o === stack.api) api.push(request);
     else if (o !== origin) other.push(request.url());
   });
   page.on("requestfailed", (request) => failed.push(request.url()));
@@ -46,7 +51,7 @@ async function start(page: Page, origin: string, path = "/") {
   await page.context().addCookies([{ name: "bff_session", value: "must-not-be-sent", url: stack.api }]);
   await page.clock.setFixedTime(NOW);
   await page.goto(`${origin}${path}`);
-  return { api, failed, other };
+  return { api, probe, failed, other };
 }
 
 async function search(page: Page, text: string) {
@@ -133,6 +138,11 @@ test.describe("preview, flight running", () => {
       for (const name of ["cookie", "authorization", "x-csrf-token", "x-kongken-user"]) expect(headers[name], `${request.url()} ${name}`).toBeUndefined();
       expect(request.url()).toMatch(METHODS);
     }
+    // The directory probe is anonymous too, and asked once.
+    expect(seen.probe).toHaveLength(1);
+    const probeHeaders = await seen.probe[0].allHeaders();
+    for (const name of ["cookie", "authorization", "x-csrf-token", "x-kongken-user"]) expect(probeHeaders[name], `probe ${name}`).toBeUndefined();
+    await expect(page.getByTestId("nav-directory")).toHaveCount(0);
     // The planted Cookie is still there: it was kept back, not cleared.
     expect((await page.context().cookies(stack.api)).map((c) => c.name)).toEqual(["bff_session"]);
   });

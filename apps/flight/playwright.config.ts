@@ -20,8 +20,10 @@ const styleUrl = "https://tiles.example.test/styles/liberty";
 // WebGL 2 in headless Chromium without a GPU.
 const webgl = { args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] };
 
-// The map specs run only against the map build; everything else only against the build without it. (A project's own
-// testIgnore replaces the top-level one, so the real-stack and preview folders are listed here too.)
+// The map specs run only against the map build; everything else only against the build without it. The global
+// airport directory has no build of its own: it is found at run time, so its specs run on the same build as the
+// rest. (A project's own testIgnore replaces the top-level one, so the real-stack and preview folders are listed
+// here too.)
 const mapSpec = /\/map\.spec\.ts$/;
 const others = [mapSpec, "real-stack/**", "preview/**"];
 

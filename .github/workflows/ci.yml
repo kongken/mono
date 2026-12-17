@@ -339,7 +339,7 @@ jobs:
         shell: bash
         run: |
           grep -q "api.example.com/api" apps/flight/dist/assets/*.js
-          if grep -rlE "Synthetic Hong Kong|Synthetic Lantern|synthetic-airlines.example|合成航司测试数据|__flightFake|ZZZA|合成测试数据" apps/flight/dist; then
+          if grep -rlE "Synthetic Hong Kong|Synthetic Lantern|synthetic-airlines.example|合成航司测试数据|__flightFake|ZZZA|合成测试数据|Synthetic Alpha International|Synthetic Gamma Closed|synthetic-snapshot" apps/flight/dist; then
             echo "the BFF bundle of apps/flight contains synthetic data or test hooks"; exit 1
           fi
       - name: Flight build gate refuses a build without a valid BFF address (required)

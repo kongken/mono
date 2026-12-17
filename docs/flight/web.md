@@ -74,6 +74,41 @@
 
 没有第三个主机：搜索页、航司页、没有 WebGL 2 的机场页都不向样式主机发请求。样式主机需要对页面所在 origin 开放 CORS（不要求凭据）；本仓库不改线上配置。
 
+## 全部机场目录（运行时发现）
+
+在 20 站试点入口之外，有一个“全部机场”页面，数据来自 BFF 的 `AirportDirectoryService`（[BFF](../bff.md#匿名全球机场目录flight)，数据与规则见 [目录索引](airport-directory.md)）。**没有构建开关、没有编译常量，也不需要为它改 Pages 变量或重新构建**：同一份生产构建在页面打开时用现有的匿名 `GetDirectoryInfo` 发现目录是否开放。原有的 20 站机场、航司、地图与同城/区域机场对比保持原样，而且与目录互相独立：目录未配置、不可用、探测失败或探测超时，都不改变它们的任何一次查询。
+
+### 运行时发现
+
+每次页面加载（和每次明确的“重新检查 / 重试”）发一次匿名 `GetDirectoryInfo`：`credentials: "omit"`，没有 Cookie、Authorization、CSRF 或用户头；最多等 5 秒（`PROBE_TIMEOUT_MS`）；在 effect 里发起，不阻塞首屏，机场与航司页面不等它；同一时刻只有一个探测在进行，应用内切换页面不重复探测。结果的处理：
+
+| 探测结果 | 导航里的“全部机场” | 打开目录地址（含 `?dir=` 深链） |
+| --- | --- | --- |
+| `READY` | 自动出现 | 正常查询（目录页面是单独的 chunk，打开时才下载；数据由 BFF 分页给出，页面不带数据） |
+| `NOT_CONFIGURED` | 隐藏 | “全部机场目录暂未开放”，不发任何目录查询，可“重新检查” |
+| 旧 BFF 没有这个方法（HTTP 404 / Connect `unimplemented`） | 隐藏 | 同上，说明“这个服务版本还没有提供全球机场目录”（这是一个答复，不是故障） |
+| `UNAVAILABLE`（版本损坏） | 出现 | “全部机场目录服务暂时不可用”，可重试；**不是“没有结果”** |
+| 网络失败、超时、不是契约的应答 | 隐藏 | “暂时不可用”，可重试 |
+
+后端启用或回滚之后：已打开的页面点“重新检查”或“重试”即可；新打开的页面本来就会重新探测，刷新即可。不需要改任何构建变量，也不需要重新构建或重新部署页面。
+
+`VITE_API_BASE_URL`、`VITE_FLIGHT_MAP_STYLE_URL` 与测试夹具（`VITE_FLIGHT_SOURCE=test-fixture`）的行为不变；BFF 构建里没有合成目录、测试钩子或测试数据（CI 与镜像冒烟都对产物做字符串检查）。
+
+### 页面行为
+
+- 地址：`?view=directory` 加 `scope=all`、`q`、`country`、`region`、`type`、`code`、`field=iata|icao`；详情是 `?dir=<源 ID>`。页面令牌不进地址。
+- 默认范围是源标定期航班的大/中/小型机场，页面明说；“全部类型”需要用户显式选择（空结果时提示可改查全部类型，但不会自动切换）。关闭、直升机场、水上机场、没有 IATA/ICAO 代码的记录可被查到，且各有标注；**关闭的记录有醒目的“已关闭”标签，详情页有横幅**。
+- 所有条件（文本、国家、行政区、类型、代码与代码字段、范围）共同生效。不合法的条件（国家不是两个字母、代码含空格等）解释后不发请求。
+- 分页稳定：“加载更多”把下一页追加到同一列表，显示“已显示 N / 共 M”，到末尾有说明；下一页失败时保留已显示的内容并可重试。令牌过期（快照更新或条件不匹配）明确显示“翻页令牌已失效，已回到第一页”并重新开始，不当作错误或无结果。
+- 同一代码的多个记录列为候选，不替用户选；GPS/本地代码不当作 ICAO。详情按源 ID：缺失的值写“未提供”，不推断时区或当地时间，链接只有 https 才可点。
+- 匿名只读：每个请求 `credentials: "omit"`；浏览器不请求第三方。
+
+### 测试
+
+- 单元：`directory.test.ts`、`bff-directory-query.test.ts`（线上形态、匿名、状态与错误码映射、旧 BFF 的 404 是“未提供”、探测的超时与中止）。
+- mock E2E（合成服务，同一份默认构建，桌面与手机各一遍，**不代表真实链路**）：`tests/directory.spec.ts`（页面规则：范围、分页、条件交集、令牌过期、详情）与 `tests/directory-discovery.spec.ts`（发现：READY 自动开放且整个访问只探测一次、NOT_CONFIGURED 隐藏入口并保留试点、旧 BFF、UNAVAILABLE、探测失败与探测不应答、再次检查与刷新两个方向的切换、深链、试点/航司/周边与目录状态无关）。合成服务有 125 个默认范围记录、132 个全部记录。
+- 真实链路：`TestFlightBrowserChain` 只构建**一份**生产页面（只设 `VITE_API_BASE_URL`），测试前端（Go 编写的网关替身）按控制地址把 API 来源切换到不同的真实后端：目录就绪、未配置、损坏的版本、没有该方法的旧 BFF，以及连接被重置、探测不应答；`directory-real.spec.ts` 在同一份构建上验证这些状态与来回切换，并覆盖默认/全部范围、分页走完、条件交集、候选、关闭与无代码记录、详情与真实 `NOT_FOUND`、令牌过期（真实服务拒绝被改动查询的令牌，真实 BFF 映射为 `ABORTED`）、匿名（预置给 API 主机的 Cookie 从未发送，探测本身也匿名且每次加载一次），以及 flight 停服后目录显示“不可用”而不是“没有”。
+
 ## 数据源与构建门
 
 页面只依赖只读端口 `AirportQuery` 与 `AirlineQuery`（`src/lib/query.ts`：`getAirport`/`listAirports`、`getAirline`/`listAirlines`），页面类型是应用自己的（`src/lib/airport.ts`、`src/lib/airline.ts`）。每个端口有两个实现，由构建选定（`src/lib/source-gate.ts`，有单元测试）：
@@ -98,7 +133,7 @@ VITE_FLIGHT_SOURCE=test-fixture npm run build:flight                 # 测试模
 VITE_FLIGHT_MAP_STYLE_URL=https://tiles.example.test/styles/liberty VITE_API_BASE_URL=https://api.example.com/api npm run build:flight   # 启用机场地图的构建（保留名样式主机；非法地址使构建失败）
 npm run test:map-core                   # packages/map-core 单元测试
 npm run typecheck:map-core              # packages/map-core 类型检查
-npm run test:e2e:flight                 # 构建两份测试模式产物（无地图 / 带保留名样式主机）并跑 Playwright（桌面 1280 与手机 390 两个视口）
+npm run test:e2e:flight                 # 构建两份测试模式产物（无地图 / 带保留名样式主机；目录在两者里都是运行时发现）并跑 Playwright（桌面 1280 与手机 390 两个视口）
 FLIGHT_BROWSER_E2E=1 go test ./internal/e2e -run '^TestFlightBrowserChain$' -count=1 -v   # 真实浏览器 → BFF → flight 目录
 ```
 
@@ -124,7 +159,7 @@ FLIGHT_BROWSER_E2E=1 go test ./internal/e2e -run '^TestFlightBrowserChain$' -cou
 
 ## 当前限制
 
-- 只有 BFF 提供的试点机场目录，不承诺全球覆盖；搜索是英文子串匹配，没有拼音、重音折叠或相关度排序；结果没有分页，只有上限。
+- 试点机场目录之外，全球目录是否开放由后端决定（需要只读版本目录，无需改页面构建），上线前置条件见 [机场查询预览](preview.md#全部机场目录预览与上线前置条件)。搜索是子串匹配，没有拼音、重音折叠或相关度排序；试点页面没有分页，只有上限，全球目录页面分页。
 - 官方出港板链接只有 HKG、SIN、NRT、TPE、MFM 五条，靠人工核对维护。
 - 机场地图只有一个参考点，没有航站楼、跑道、轨道，也没有同城 / 区域机场的多点展示（列表与直线距离已有，见上；地图多点、点击标注切换与 `fitBounds` 是下一阶段）；同城 / 区域分组只有人工维护的五组，其他机场没有对照，分组不代表航线、改签或地面交通；没有离线或备用底图，样式主机不可用时只显示错误与重试；`apps/maps`、`apps/trip-map` 尚未迁移到 `packages/map-core`；真实样式主机的外观、CORS 与瓦片可用性只能在部署方自己的环境里验证，本仓库没有真实瓦片域名。
 - 航司只有 23 家的查询样本，运营模式、集团、枢纽目前全部未知；不含航班号、票价或评分。

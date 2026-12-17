@@ -2,7 +2,7 @@
 
 实现 [#169](https://github.com/kongken/mono/issues/169) 的第一阶段：把 [#159 的 OurAirports 全量离线版本](ourairports-offline.md) 校验后**批量导入 PostgreSQL**，作为独立版本保存；经事务发布/回滚指针切换；并为 `flight.v1.AirportDirectoryService` 增加一个**需显式启用的只读查询后端**。
 
-**默认行为不变**：不配置即仍是 [内存快照后端](airport-directory.md)；既有 gRPC/proto/BFF/Web 契约一字未改；不接 BFF 与前端；本 PR 不创建、不迁移任何线上数据库，也不切换任何环境。数据库不可用只让目录方法返回 `UNAVAILABLE`，不影响试点机场、航司、`/readyz` 与启动。机场记录（即使被源标为“有定期航班”）不代表存在航线。
+**默认行为不变**：不配置即仍是 [内存快照后端](airport-directory.md)；既有 gRPC/proto/BFF/Web 契约一字未改；本阶段不接 BFF 与前端（之后的接入见“当前限制”一节）；本 PR 不创建、不迁移任何线上数据库，也不切换任何环境。数据库不可用只让目录方法返回 `UNAVAILABLE`，不影响试点机场、航司、`/readyz` 与启动。机场记录（即使被源标为“有定期航班”）不代表存在航线。
 
 ## 总览
 
@@ -159,12 +159,12 @@ airport_directory:
 - 文本搜索是线性扫描（全范围 `tokyo` ≈54 ms，没有 `pg_trgm`/倒排）；`total_matches` 仍需对候选集计数（裸范围用版本已校验的计数，不扫描）。
 - 没有旧版本清理（每个版本约 46 MiB，累积由运维手工处理）；回滚只是“与上一发布版本切换”，不是任意版本回退（要回到更早版本，用 `publish -snapshot` 即可）。
 - 发布前请确认导入已完成 ANALYZE；DSN/`dsn_file` 只在启动时读取一次，换凭据需重启；分页令牌绑定版本，切换后旧令牌过期。
-- 没有 BFF/前端接入，没有热加载快照文件；`backend: postgres` 时 `airport_directory.path` 被禁止。
+- 没有热加载快照文件；`backend: postgres` 时 `airport_directory.path` 被禁止。BFF 与页面的接入（对两种后端相同，页面在运行时用 `GetDirectoryInfo` 发现，没有构建开关）见 [BFF](../bff.md#匿名全球机场目录flight) 与 [机场查询 Web](web.md#全部机场目录运行时发现)；预览与上线前置条件、两种后端的启用与回滚对照见 [机场查询预览](preview.md#全部机场目录预览与上线前置条件)。
 
 剩余迁移条件（**不在本 PR，也不是自动的**）：
 
 1. 创建生产/预览数据库，应用迁移与角色，分发导入/只读两套凭据（Secret，不进仓库）；
 2. 导入并核对官方版本，按预览验收脚本验证，再发布；
-3. 经既有 BFF/前端接入并做受控预览，验证可关回（`backend: snapshot`）；
+3. 在受控预览环境经既有 BFF/页面（已接入，见上）验证：入口自动出现、发布与回滚时翻页令牌失效的表现，以及可关回（`backend: snapshot` 或删除 `airport_directory`）；
 4. 评估文本搜索在真实流量下是否需要 `pg_trgm`，以及旧版本清理策略；
 5. 最后才考虑生产切换。

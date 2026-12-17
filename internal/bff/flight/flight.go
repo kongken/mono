@@ -140,13 +140,16 @@ func mapCatalog(c *flightv1.CatalogInfo) *bffflightv1.CatalogInfo {
 	}
 }
 
-// MountRPC mounts the anonymous airport service and the optional-content airline
-// service on the same guard: one concurrency bound for both.
+// MountRPC mounts the anonymous airport service, the optional-content airline
+// service and the optional global airport directory on the same guard: one
+// concurrency bound for all of them.
 func MountRPC(mux *http.ServeMux, conn *grpc.ClientConn, limiter Limiter, opts []connect.HandlerOption) {
 	opts = append(opts[:len(opts):len(opts)], connect.WithReadMaxBytes(ReadMaxBytes), connect.WithSendMaxBytes(SendMaxBytes))
 	g := newGuard(limiter)
 	route, handler := bffflightv1connect.NewAirportServiceHandler(&Handler{client: flightv1.NewAirportServiceClient(conn), guard: g}, opts...)
 	mux.Handle(route, ingress.ConnectOnly(handler))
 	route, handler = bffflightv1connect.NewAirlineServiceHandler(&AirlineHandler{client: flightv1.NewAirlineServiceClient(conn), guard: g}, opts...)
+	mux.Handle(route, ingress.ConnectOnly(handler))
+	route, handler = bffflightv1connect.NewAirportDirectoryServiceHandler(&DirectoryHandler{client: flightv1.NewAirportDirectoryServiceClient(conn), guard: g}, opts...)
 	mux.Handle(route, ingress.ConnectOnly(handler))
 }
