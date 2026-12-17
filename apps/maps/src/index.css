@@ -1,0 +1,584 @@
+/*
+ * Two looks share one layout. "game" is parchment, ink-brown outlines and a hard offset shadow, to sit with the
+ * game-map theme of the map; "standard" is plain white. Both use only the platform's own fonts, so nothing is
+ * fetched from a third party except the map itself.
+ */
+:root {
+  font-family: system-ui, -apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+.app[data-theme="game"] {
+  --panel: #fbf1d0;
+  --panel-text: #4a2c1c;
+  --panel-border: #8a3b2a;
+  --panel-radius: 6px;
+  --panel-shadow: 0 2px 0 #8a3b2a;
+  --accent: #b4412f;
+  --accent-text: #fff6dc;
+  --pressed: #e8d29a;
+  --warn: #f6d9a0;
+}
+
+.app[data-theme="standard"] {
+  --panel: #ffffff;
+  --panel-text: #1d2939;
+  --panel-border: #d0d5dd;
+  --panel-radius: 10px;
+  --panel-shadow: 0 1px 4px rgb(16 24 40 / 0.18);
+  --accent: #1d6fb8;
+  --accent-text: #ffffff;
+  --pressed: #e5eef8;
+  --warn: #fff1c9;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.app {
+  position: fixed;
+  inset: 0;
+  color: var(--panel-text);
+  font-size: 14px;
+}
+
+.map {
+  position: absolute;
+  inset: 0;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+button:focus-visible,
+input:focus-visible,
+a:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.toolbar,
+.controls,
+.search,
+.messages,
+.panel,
+.attribution {
+  position: absolute;
+  z-index: 2;
+}
+
+.toolbar {
+  /* Above the error overlay, so the theme can still be switched while a style is failing. */
+  z-index: 5;
+  top: calc(12px + env(safe-area-inset-top));
+  left: calc(12px + env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px;
+  background: var(--panel);
+  border: 2px solid var(--panel-border);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
+}
+
+.brand {
+  padding: 0 8px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.segmented {
+  display: flex;
+  gap: 2px;
+}
+
+.segmented button {
+  min-height: 36px;
+  padding: 0 12px;
+  background: transparent;
+  border: 0;
+  border-radius: calc(var(--panel-radius) - 2px);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.segmented button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.controls {
+  top: calc(12px + env(safe-area-inset-top));
+  right: calc(12px + env(safe-area-inset-right));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-size: 20px;
+  background: var(--panel);
+  border: 2px solid var(--panel-border);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
+  cursor: pointer;
+}
+
+.locate-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 112px;
+  min-height: 48px;
+  padding: 0 14px;
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--accent);
+  color: var(--accent-text);
+  border: 2px solid var(--panel-border);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
+  cursor: pointer;
+}
+
+.locate-button svg {
+  flex: none;
+  font-size: 22px;
+}
+
+.locate-button:disabled {
+  opacity: 0.75;
+  cursor: progress;
+}
+
+.icon-button:hover:not(:disabled) {
+  background: var(--pressed);
+}
+
+.icon-button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.icon-button.small {
+  width: 32px;
+  height: 32px;
+  font-size: 16px;
+  box-shadow: none;
+}
+
+.primary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  background: var(--accent);
+  color: var(--accent-text);
+  border: 2px solid var(--panel-border);
+  border-radius: var(--panel-radius);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.text-button {
+  margin-left: 8px;
+  padding: 4px 6px;
+  background: transparent;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.search {
+  /* Level with the toolbar so it stays usable while a style is failing; the controls keep the right edge. */
+  z-index: 5;
+  top: calc(68px + env(safe-area-inset-top));
+  left: calc(12px + env(safe-area-inset-left));
+  /* Leaves the column of map buttons on the right free, so the locate button is never covered. */
+  right: calc(148px + env(safe-area-inset-right));
+  max-width: 380px;
+}
+
+.search[hidden] {
+  display: none;
+}
+
+.search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  background: var(--panel);
+  border: 2px solid var(--panel-border);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
+}
+
+.search-field > svg {
+  position: absolute;
+  left: 12px;
+  font-size: 18px;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.search-field input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 44px 0 38px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: var(--panel-radius);
+  /* 16px keeps iOS from zooming the page when the field is focused. */
+  font: inherit;
+  font-size: 16px;
+}
+
+.search-field input:focus-visible {
+  outline-offset: -2px;
+}
+
+.search-clear {
+  position: absolute;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.search-panel {
+  margin-top: 6px;
+  max-height: min(45dvh, 380px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--panel);
+  border: 2px solid var(--panel-border);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
+}
+
+.search-panel ul {
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+}
+
+.search-panel li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 8px;
+  border-radius: calc(var(--panel-radius) - 2px);
+  cursor: pointer;
+}
+
+.search-panel li[aria-selected="true"] {
+  background: var(--pressed);
+}
+
+.result-icon {
+  display: inline-flex;
+  flex: none;
+  font-size: 20px;
+}
+
+.result-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.result-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.result-kind {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 0 5px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  vertical-align: 1px;
+}
+
+.result-code {
+  margin-left: 6px;
+  padding: 0 5px;
+  background: var(--accent);
+  color: var(--accent-text);
+  border-radius: 4px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+.result-sub {
+  font-size: 12px;
+  line-height: 1.4;
+  opacity: 0.8;
+  overflow-wrap: anywhere;
+}
+
+.search-note,
+.search-scope {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.search-note.empty {
+  padding-top: 12px;
+  font-size: 14px;
+}
+
+.search-scope {
+  opacity: 0.75;
+  border-top: 1px dashed var(--panel-border);
+}
+
+.place-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px;
+  font-weight: 600;
+}
+
+.place-where {
+  flex-basis: 100%;
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 0.8;
+}
+
+.messages {
+  /* Below the toolbar and the search box. */
+  top: calc(124px + env(safe-area-inset-top));
+  left: calc(12px + env(safe-area-inset-left));
+  /* Leaves the column of map buttons on the right free. */
+  right: calc(136px + env(safe-area-inset-right));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+}
+
+/* The coordinate form takes the search box's place while it is open, so it starts where it always did. */
+.app[data-goto="open"] .messages {
+  top: calc(68px + env(safe-area-inset-top));
+}
+
+.message {
+  margin: 0;
+  max-width: 460px;
+  padding: 8px 12px;
+  background: var(--panel);
+  border: 2px solid var(--panel-border);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
+  line-height: 1.5;
+  pointer-events: auto;
+}
+
+.message.warn {
+  background: var(--warn);
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 88px 24px 24px;
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
+  text-align: center;
+  line-height: 1.6;
+}
+
+.overlay p {
+  max-width: 420px;
+  margin: 0;
+  font-size: 16px;
+}
+
+.panel {
+  left: calc(12px + env(safe-area-inset-left));
+  right: calc(12px + env(safe-area-inset-right));
+  bottom: calc(48px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 420px;
+  padding: 12px;
+  background: var(--panel);
+  border: 2px solid var(--panel-border);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
+}
+
+.panel.share {
+  bottom: calc(48px + env(safe-area-inset-bottom));
+  z-index: 4;
+}
+
+.panel.picked {
+  /* The share panel and the coordinates panel can both be open; the coordinates sit above it. */
+  bottom: calc(48px + env(safe-area-inset-bottom));
+}
+
+.panel.share ~ .panel.picked {
+  bottom: calc(244px + env(safe-area-inset-bottom));
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.panel p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.panel input {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 10px;
+  color: inherit;
+  background: #fff;
+  border: 2px solid var(--panel-border);
+  border-radius: var(--panel-radius);
+  font: inherit;
+  font-size: 13px;
+}
+
+.coords {
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  user-select: all;
+}
+
+.hint {
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.attribution {
+  left: 0;
+  bottom: 0;
+  max-width: 100%;
+  padding: 3px 8px calc(3px + env(safe-area-inset-bottom));
+  background: rgb(255 255 255 / 0.82);
+  color: #333;
+  font-size: 11px;
+  line-height: 1.5;
+  border-top-right-radius: 6px;
+}
+
+.attribution a {
+  color: #1a56a0;
+}
+
+/*
+ * The picked point. MapLibre places a marker by setting the transform of its element, so the drop is drawn by
+ * pseudo-elements, which are free to rotate. The marker is anchored at the bottom centre of this box, and
+ * that is where the tip of the drop is: the point named by the coordinates.
+ */
+.pin {
+  width: 24px;
+  height: 26px;
+}
+
+.pin::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  background: var(--accent, #b4412f);
+  border: 3px solid #fff6dc;
+  border-radius: 50% 50% 50% 0;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+  transform: rotate(-45deg);
+}
+
+.pin::after {
+  content: "";
+  position: absolute;
+  left: 9px;
+  top: 9px;
+  width: 6px;
+  height: 6px;
+  background: #fff6dc;
+  border-radius: 50%;
+}
+
+.me {
+  width: 18px;
+  height: 18px;
+  background: #1d6fb8;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 6px rgb(29 111 184 / 0.25);
+}
+
+@media (max-width: 480px) {
+  .brand {
+    display: none;
+  }
+
+  .panel {
+    max-width: none;
+  }
+}

@@ -114,11 +114,133 @@ var (
 			},
 		},
 	}
+	// FlightCatalogSnapshotsColumns holds the columns for the "flight_catalog_snapshots" table.
+	FlightCatalogSnapshotsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "catalog_schema_version", Type: field.TypeInt},
+		{Name: "source_name", Type: field.TypeString},
+		{Name: "source_url", Type: field.TypeString, Nullable: true},
+		{Name: "source_version", Type: field.TypeString, Nullable: true},
+		{Name: "snapshot_date", Type: field.TypeString, Nullable: true},
+		{Name: "retrieved_at", Type: field.TypeString, Nullable: true},
+		{Name: "license", Type: field.TypeString},
+		{Name: "license_note", Type: field.TypeString, Nullable: true},
+		{Name: "input_sha256", Type: field.TypeString},
+		{Name: "airport_count", Type: field.TypeInt},
+		{Name: "artifact_id", Type: field.TypeString, Unique: true},
+	}
+	// FlightCatalogSnapshotsTable holds the schema information for the "flight_catalog_snapshots" table.
+	FlightCatalogSnapshotsTable = &schema.Table{
+		Name:       "flight_catalog_snapshots",
+		Columns:    FlightCatalogSnapshotsColumns,
+		PrimaryKey: []*schema.Column{FlightCatalogSnapshotsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "flight_catalog_snapshots_system_artifacts_flight_catalog",
+				Columns:    []*schema.Column{FlightCatalogSnapshotsColumns[11]},
+				RefColumns: []*schema.Column{SystemArtifactsColumns[0]},
+				OnDelete:   schema.Cascade,
+			},
+		},
+	}
+	// SystemArtifactsColumns holds the columns for the "system_artifacts" table.
+	SystemArtifactsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "version_id", Type: field.TypeString},
+		{Name: "artifact_type", Type: field.TypeString},
+		{Name: "sequence", Type: field.TypeInt64},
+		{Name: "object_key", Type: field.TypeString},
+		{Name: "size_bytes", Type: field.TypeInt64},
+		{Name: "sha256", Type: field.TypeString},
+		{Name: "state", Type: field.TypeEnum, Enums: []string{"pending", "verified", "purging"}, Default: "pending"},
+		{Name: "publisher", Type: field.TypeString},
+		{Name: "published_at", Type: field.TypeTime},
+		{Name: "retain_until", Type: field.TypeTime},
+	}
+	// SystemArtifactsTable holds the schema information for the "system_artifacts" table.
+	SystemArtifactsTable = &schema.Table{
+		Name:       "system_artifacts",
+		Columns:    SystemArtifactsColumns,
+		PrimaryKey: []*schema.Column{SystemArtifactsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "systemartifact_version_id",
+				Unique:  true,
+				Columns: []*schema.Column{SystemArtifactsColumns[1]},
+			},
+			{
+				Name:    "systemartifact_artifact_type_sequence",
+				Unique:  true,
+				Columns: []*schema.Column{SystemArtifactsColumns[2], SystemArtifactsColumns[3]},
+			},
+			{
+				Name:    "systemartifact_artifact_type_sha256",
+				Unique:  true,
+				Columns: []*schema.Column{SystemArtifactsColumns[2], SystemArtifactsColumns[6]},
+			},
+			{
+				Name:    "systemartifact_state_retain_until",
+				Unique:  false,
+				Columns: []*schema.Column{SystemArtifactsColumns[7], SystemArtifactsColumns[10]},
+			},
+		},
+	}
+	// SystemArtifactEventsColumns holds the columns for the "system_artifact_events" table.
+	SystemArtifactEventsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "artifact_type", Type: field.TypeString},
+		{Name: "action", Type: field.TypeString},
+		{Name: "version_id", Type: field.TypeString},
+		{Name: "from_version_id", Type: field.TypeString, Default: ""},
+		{Name: "sha256", Type: field.TypeString, Default: ""},
+		{Name: "actor", Type: field.TypeString, Default: ""},
+		{Name: "created_at", Type: field.TypeTime},
+	}
+	// SystemArtifactEventsTable holds the schema information for the "system_artifact_events" table.
+	SystemArtifactEventsTable = &schema.Table{
+		Name:       "system_artifact_events",
+		Columns:    SystemArtifactEventsColumns,
+		PrimaryKey: []*schema.Column{SystemArtifactEventsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "systemartifactevent_artifact_type_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{SystemArtifactEventsColumns[1], SystemArtifactEventsColumns[7]},
+			},
+		},
+	}
+	// SystemArtifactPointersColumns holds the columns for the "system_artifact_pointers" table.
+	SystemArtifactPointersColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "artifact_type", Type: field.TypeString},
+		{Name: "last_sequence", Type: field.TypeInt64, Default: 0},
+		{Name: "active_version_id", Type: field.TypeString, Default: ""},
+		{Name: "previous_version_id", Type: field.TypeString, Default: ""},
+		{Name: "updated_by", Type: field.TypeString, Default: ""},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// SystemArtifactPointersTable holds the schema information for the "system_artifact_pointers" table.
+	SystemArtifactPointersTable = &schema.Table{
+		Name:       "system_artifact_pointers",
+		Columns:    SystemArtifactPointersColumns,
+		PrimaryKey: []*schema.Column{SystemArtifactPointersColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "systemartifactpointer_artifact_type",
+				Unique:  true,
+				Columns: []*schema.Column{SystemArtifactPointersColumns[1]},
+			},
+		},
+	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
 		FilesTable,
 		FileClaimsTable,
 		FileCleanupObjectsTable,
+		FlightCatalogSnapshotsTable,
+		SystemArtifactsTable,
+		SystemArtifactEventsTable,
+		SystemArtifactPointersTable,
 	}
 )
 
@@ -132,5 +254,18 @@ func init() {
 	}
 	FileCleanupObjectsTable.Annotation = &entsql.Annotation{
 		Table: "file_cleanup_objects",
+	}
+	FlightCatalogSnapshotsTable.ForeignKeys[0].RefTable = SystemArtifactsTable
+	FlightCatalogSnapshotsTable.Annotation = &entsql.Annotation{
+		Table: "flight_catalog_snapshots",
+	}
+	SystemArtifactsTable.Annotation = &entsql.Annotation{
+		Table: "system_artifacts",
+	}
+	SystemArtifactEventsTable.Annotation = &entsql.Annotation{
+		Table: "system_artifact_events",
+	}
+	SystemArtifactPointersTable.Annotation = &entsql.Annotation{
+		Table: "system_artifact_pointers",
 	}
 }

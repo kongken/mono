@@ -242,9 +242,9 @@ func TestExampleConfigCoversTheRouteTable(t *testing.T) {
 	if err := yaml.Unmarshal(raw, &cfg); err != nil {
 		t.Fatal(err)
 	}
-	// The example enables every product, optional ones included.
+	// The example enables existing products, but keeps flight opt-in.
 	active := gateway.Active(gateway.Services, cfg.Upstreams)
-	if len(active) != len(gateway.Services) {
+	if len(active) != len(gateway.Services)-1 || cfg.Upstreams["flight"] != "" || cfg.GRPC.Services["flight"].Address != "" {
 		t.Fatalf("the example configures %d of %d services", len(active), len(gateway.Services))
 	}
 	if err := cfg.Validate(gateway.Names(active)); err != nil {

@@ -1,0 +1,146 @@
+syntax = "proto3";
+
+package filesrv.v1;
+
+import "google/protobuf/timestamp.proto";
+import "platform/v1/options.proto";
+
+option go_package = "github.com/kongken/mono/pkg/proto/filesrv/v1;filesrvv1";
+
+// SystemArtifactService stores immutable, versioned platform artifacts (the processed open
+// airport catalog of flight is the first and only type). It is a different surface from
+// FileService on purpose: system artifacts have no owner, no claims, no user quota and are
+// never reached by account deletion, and they are published only by the controlled release
+// identity the BFF vouches for (role "platform-release", subject "release:<publisher>").
+// Browsers never get an address into this service: the BFF relays the bytes.
+service SystemArtifactService {
+  // Publish stores one artifact version from a stream: a header first, then the bytes.
+  // Size, JSON, schema, source and license, and the SHA-256 of the whole byte string are
+  // checked before the version becomes visible. Publishing the same bytes again returns the
+  // existing version (created=false). Publishing never activates.
+  rpc Publish(stream PublishRequest) returns (PublishResponse) {
+    option (platform.v1.required_role) = "platform-release";
+  }
+  // Activate points the artifact type at one verified, retained version. It is idempotent.
+  rpc Activate(ActivateRequest) returns (ActivateResponse) {
+    option (platform.v1.required_role) = "platform-release";
+  }
+  // Rollback points the artifact type at an earlier retained version (the previously active
+  // one when no target is given). Nothing is deleted or re-created: only the pointer moves.
+  rpc Rollback(RollbackRequest) returns (RollbackResponse) {
+    option (platform.v1.required_role) = "platform-release";
+  }
+  rpc ListVersions(ListVersionsRequest) returns (ListVersionsResponse) {
+    option (platform.v1.required_role) = "platform-release";
+  }
+  // Download streams the exact bytes of one retained version (the active one when no version
+  // is given), after checking them against the SHA-256 recorded at publication.
+  rpc Download(DownloadRequest) returns (stream DownloadResponse) {
+    option (platform.v1.required_role) = "platform-release";
+  }
+}
+
+message PublishHeader {
+  // flight_airport_catalog.
+  string artifact_type = 1;
+  // Exact byte length and lowercase hex SHA-256 of the artifact the caller is about to send.
+  int64 size_bytes = 2;
+  string sha256 = 3;
+}
+
+message PublishRequest {
+  oneof payload {
+    PublishHeader header = 1;
+    bytes chunk = 2;
+  }
+}
+
+message PublishResponse {
+  ArtifactVersion version = 1;
+  // False when the same bytes were already published and the existing version is returned.
+  bool created = 2;
+}
+
+message ActivateRequest {
+  string artifact_type = 1;
+  string version_id = 2;
+  // When set, the call fails with FAILED_PRECONDITION unless this version is the active one
+  // (empty string and no active version are the same): a guard against concurrent operators.
+  optional string expected_active_version_id = 3;
+}
+
+message ActivateResponse {
+  ArtifactVersion version = 1;
+  // The version that was active before the call; empty when none.
+  string previous_version_id = 2;
+  // False when the version was already active.
+  bool changed = 3;
+}
+
+message RollbackRequest {
+  string artifact_type = 1;
+  // Empty means the version that was active before the current one.
+  string target_version_id = 2;
+  optional string expected_active_version_id = 3;
+}
+
+message RollbackResponse {
+  ArtifactVersion version = 1;
+  string previous_version_id = 2;
+  bool changed = 3;
+}
+
+message ListVersionsRequest {
+  string artifact_type = 1;
+  // Newest first; default and maximum 50.
+  int32 limit = 2;
+}
+
+message ListVersionsResponse {
+  repeated ArtifactVersion versions = 1;
+  string active_version_id = 2;
+  // The version a Rollback without a target would activate; empty when there is none.
+  string previous_version_id = 3;
+}
+
+message DownloadRequest {
+  string artifact_type = 1;
+  string version_id = 2;
+}
+
+message DownloadResponse {
+  oneof payload {
+    ArtifactVersion version = 1;
+    bytes chunk = 2;
+  }
+}
+
+// ArtifactVersion is the immutable description of one published version.
+message ArtifactVersion {
+  string version_id = 1;
+  int64 sequence = 2;
+  string artifact_type = 3;
+  // SHA-256 of the final artifact bytes, as stored. It is not the catalog's source.input_sha256.
+  string sha256 = 4;
+  int64 size_bytes = 5;
+  bool active = 6;
+  string publisher = 7;
+  google.protobuf.Timestamp published_at = 8;
+  google.protobuf.Timestamp retain_until = 9;
+  FlightCatalogMetadata flight_catalog = 10;
+}
+
+// FlightCatalogMetadata is what the airport catalog document says about itself.
+message FlightCatalogMetadata {
+  int32 catalog_schema_version = 1;
+  string source_name = 2;
+  optional string source_url = 3;
+  optional string source_version = 4;
+  optional string snapshot_date = 5;
+  optional string retrieved_at = 6;
+  string license = 7;
+  optional string license_note = 8;
+  // source.input_sha256 inside the JSON: the hash of the importer's input, not of the artifact.
+  string input_sha256 = 9;
+  int32 airport_count = 10;
+}

@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { geoMercator, geoPath } from "d3-geo";
 import { normalizeMap, type MapData } from "./lib/maps";
 import { mapProjection, seaInsetPaths } from "./lib/projection";
-import { TILE_SOURCE } from "./lib/tileConfig";
+import { PNG_SOURCE, TILE_SOURCE } from "./lib/tileConfig";
 import { loadCityMaps, type CityMaps } from "./lib/cityMaps";
 import {
   ArrowLeft,
@@ -351,6 +351,8 @@ function App() {
     setToast(message);
     setUndoVisit(removed);
   };
+  const onVectorFallback = () =>
+    notify(`${TILE_SOURCE.label}不可用，已改用 ${PNG_SOURCE.label}`);
   const cloud = useCloud({
     boot,
     validate: validateSaved,
@@ -1754,9 +1756,10 @@ function App() {
                         onHover={setHover}
                         onTileError={() =>
                           notify(
-                            `${TILE_SOURCE.label}加载失败，可关闭底图后继续标记`,
+                            `${PNG_SOURCE.label}加载失败，可关闭底图后继续标记`,
                           )
                         }
+                        onVectorFallback={onVectorFallback}
                       />
                     ) : (
                       <OsmProvinceMap
@@ -1806,9 +1809,10 @@ function App() {
                         }
                         onTileError={() =>
                           notify(
-                            `${TILE_SOURCE.label}加载失败，可关闭底图后继续浏览`,
+                            `${PNG_SOURCE.label}加载失败，可关闭底图后继续浏览`,
                           )
                         }
+                        onVectorFallback={onVectorFallback}
                       />
                     )}
                   </Suspense>

@@ -98,3 +98,24 @@
 | 管理令牌 | 供 MCP 客户端使用的长期凭证，由管理员创建，可吊销；以 `mcp_` 开头，BFF 只存摘要 |
 
 详见 [metro 规格](docs/metro/spec.md) 与 [功能描述](docs/metro/features.md)。
+
+## 航班数据（flight：离线机场导入与内网查询）
+
+| 术语 | 含义 |
+| --- | --- |
+| 试点机场目录 | `cmd/flight-import-airports` 从本地 OurAirports `airports.csv` 生成的少量机场 JSON；入选只表示被请求并导入成功，不代表该机场之间存在或当前有直飞航线 |
+| 已核对时区 | 人工对照 IANA tzdb `zone1970.tab` 确认过的“机场 → IANA 区域”映射；没有核对的机场输出 `unknown`，不从 UTC 偏移或国家猜测 |
+| 输入摘要（`input_sha256`） | 实际读入的 `airports.csv` 字节的 SHA-256，用来确认复跑使用同一份快照 |
+| flight 服务 | `cmd/flight`：启动时校验并加载试点机场目录 JSON，建立内存索引，只经内部 gRPC（`flight.v1`）回答 `GetAirport` / `ListAirports`；没有数据库、对象存储、公网路径或打分，默认不部署 |
+| 目录快照 | flight 服务加载的那一份机场 JSON；响应里的 `CatalogInfo`（来源、许可、版本/日期、`input_sha256`）描述它，未提供的元数据保持未设置 |
+| 试点航司目录种子 | `internal/flight/airlines/seed/airlines.pilot.json`：小型、人工维护的航司目录，目前是“香港机场官方目录中核对过的航司查询样本”（三家，不代表航班、航线、完整清单或实际承运）；名称和 IATA/ICAO 取自 Wikidata（CC0）作线索，分类、集团、枢纽只在有官方证据时填写，否则 `Unknown`/`null`/`[]`；不代表航线或承运关系 |
+| 航司范围声明（`scope`） | 种子里的 `undetermined`/`explicit`：没有已核对的名单时为 `undetermined`，此时不得列出任何航司，避免合成名单冒充覆盖；有航司时为 `explicit` 并写明名单来源与不代表什么 |
+| 适用日期（`as_of`）与复核日期（`reviewed_at`） | 证据里来源声明的适用日期（来源没给就是 `null`）和人工核对的日期（必填）；复核日期不得充当适用日期 |
+| 合成夹具 | `internal/flight/airlines/testdata/synthetic.json`：虚构航司，只用于测试规则，不是真实数据 |
+| 航线韧性 PoC | `internal/flight/poc` 与 `cmd/flight-poc`：离线读取手工提供的观测 JSON，按有向机场对（`origin→dest`）输出分析；只用标准库，不联网、不读时钟，不接 flight 服务、数据库、BFF 或 Web，没有综合评分 |
+| 实际承运航班 | PoC 里以 `origin, dest, operating_carrier, operating_flight_no` 与出发时刻为键去重后的一班；代码共享行合并进同一班，营销航班号保留为列表供人工核对 |
+| 覆盖窗口（`coverage`） | 数据源声明查询过的出发地当地日期范围，`complete` 表示窗口内列全了该航线所有承运人；不完整时“0 班”只表示未观测到 |
+| 班次份额 HHI（`market_hhi`） | 各实际承运航司班次份额的平方和（0–1）；只反映观测到的班次 |
+| 独飞判定（`status`） | `confirmed_exclusive`（覆盖完整且窗口足够长时只有一家）、`single_observed`（只观测到一家，不等于独飞）、`multi_operator`（观测到两家及以上）、`undetermined`（数据不足）；不生成风险分 |
+
+详见 [试点机场目录导入](docs/flight/airport-catalog.md)、[试点航司目录种子](docs/flight/airline-catalog.md)、[flight 服务](docs/flight/service.md) 与 [航线韧性离线分析](docs/flight/poc.md)。

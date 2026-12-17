@@ -4,10 +4,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
 )
+
+var businessTrees = []string{"bff", "tripmap", "timeline", "metro", "usersrv", "filesrv", "flight"}
 
 // Each service binary must only depend on its own business tree and platform:
 // no business tree may reach into another, and the BFF reaches products only
@@ -19,6 +22,14 @@ var boundaries = forbidOtherTrees(map[string]string{
 	"usersrv":  "usersrv",
 	"timeline": "timeline",
 	"filesrv":  "filesrv",
+	// The flight service and its offline catalog tools (airport importer, airline seed checker) share one business tree.
+	"flight":                    "flight",
+	"flight-import-airports":    "flight",
+	"flight-import-ourairports": "flight",
+	"flight-airportdb":          "flight",
+	"flight-check-airlines":     "flight",
+	// The offline route-resilience PoC (internal/flight/poc) is a standalone subpackage of the flight tree.
+	"flight-poc": "flight",
 	// The operator tool is part of the usersrv image tree and has the same limits.
 	"usersrv-admin": "usersrv",
 	// The storage bootstrap tool reads filesrv's configuration and nothing else.
@@ -28,7 +39,7 @@ var boundaries = forbidOtherTrees(map[string]string{
 // forbidOtherTrees maps every cmd/<name> to the business trees it must not reach:
 // all trees but its own.
 func forbidOtherTrees(own map[string]string) map[string][]string {
-	trees := []string{"bff", "tripmap", "timeline", "metro", "usersrv", "filesrv"}
+	trees := businessTrees
 	out := map[string][]string{}
 	for cmd, tree := range own {
 		var forbidden []string
@@ -86,8 +97,6 @@ func TestServiceImportBoundaries(t *testing.T) {
 	}
 }
 
-var businessTrees = []string{"bff", "tripmap", "timeline", "metro", "usersrv", "filesrv"}
-
 // depsOf lists the import paths a package pattern depends on (tests excluded).
 func depsOf(t *testing.T, pattern string) []string {
 	t.Helper()
@@ -125,6 +134,186 @@ func TestBusinessTreesDoNotImportEachOther(t *testing.T) {
 					t.Errorf("internal/%s must not import internal/%s (found %s)", tree, other, dep)
 				}
 			}
+		}
+	}
+}
+
+// The offline route-resilience PoC (docs/flight/poc.md) stays a standalone
+// leaf: internal/flight/poc and cmd/flight-poc use the standard library only
+// (plus each other), and none of the flight service's entry points links the PoC,
+// so the isolated flight image and its dependency set do not change.
+func TestFlightPOCIsStandalone(t *testing.T) {
+	root := moduleRoot(t)
+	const pocPkg = "github.com/kongken/mono/internal/flight/poc"
+	const pocCmd = "github.com/kongken/mono/cmd/flight-poc"
+	if _, err := os.Stat(filepath.Join(root, "internal", "flight", "poc")); err != nil {
+		t.Skip("no flight PoC package")
+	}
+	allowed := map[string]map[string]bool{
+		"./internal/flight/poc": {pocPkg: true},
+	}
+	if _, err := os.Stat(filepath.Join(root, "cmd", "flight-poc")); err == nil {
+		allowed["./cmd/flight-poc"] = map[string]bool{pocPkg: true, pocCmd: true}
+	}
+	for pattern, ok := range allowed {
+		for _, dep := range depsOf(t, pattern) {
+			first, _, _ := strings.Cut(dep, "/")
+			if strings.Contains(first, ".") && !ok[dep] {
+				t.Errorf("%s must use the standard library only (found %s)", pattern, dep)
+			}
+		}
+	}
+	for _, entry := range []string{"flight", "flight-import-airports", "flight-check-airlines"} {
+		if _, err := os.Stat(filepath.Join(root, "cmd", entry)); err != nil {
+			continue
+		}
+		for _, dep := range depsOf(t, "./cmd/"+entry) {
+			if dep == pocPkg {
+				t.Errorf("cmd/%s must not depend on the offline PoC (found %s)", entry, dep)
+			}
+		}
+	}
+}
+
+// The full OurAirports importer owns an independent offline format. Neither
+// the existing catalog tools nor flight's runtime may acquire this dependency.
+func TestOurAirportsIsStandalone(t *testing.T) {
+	root := moduleRoot(t)
+	const pkg = "github.com/kongken/mono/internal/flight/ourairports"
+	const cmd = "github.com/kongken/mono/cmd/flight-import-ourairports"
+	if _, err := os.Stat(filepath.Join(root, "internal", "flight", "ourairports")); err != nil {
+		t.Skip("no full OurAirports importer")
+	}
+	for _, pattern := range []string{"./internal/flight/ourairports", "./cmd/flight-import-ourairports"} {
+		// Service images copy only the online sources, so a pruned build
+		// context may lack the offline command (or package) directory.
+		// A full checkout has both and is still fully checked.
+		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(pattern))); err != nil {
+			continue
+		}
+		for _, dep := range depsOf(t, pattern) {
+			first, _, _ := strings.Cut(dep, "/")
+			if strings.Contains(first, ".") && dep != pkg && dep != cmd {
+				t.Errorf("%s must use only the standard library and its offline package (found %s)", pattern, dep)
+			}
+		}
+	}
+	for _, entry := range []string{"flight", "flight-import-airports", "flight-check-airlines", "flight-poc"} {
+		if _, err := os.Stat(filepath.Join(root, "cmd", entry)); err != nil {
+			continue
+		}
+		for _, dep := range depsOf(t, "./cmd/"+entry) {
+			if dep == pkg {
+				t.Errorf("cmd/%s must not link the full offline importer", entry)
+			}
+		}
+	}
+}
+
+// The global airport directory reads the importer's published files, not its code: the
+// artifact format is the only interface between the two (docs/flight/airport-directory.md).
+// The service may link the reader but never the CSV importer, and the reader's runtime
+// dependencies stay the standard library.
+func TestAirportDirectoryReadsTheArtifactOnly(t *testing.T) {
+	root := moduleRoot(t)
+	const importer = "github.com/kongken/mono/internal/flight/ourairports"
+	const reader = "github.com/kongken/mono/internal/flight/airportdir"
+	if _, err := os.Stat(filepath.Join(root, "internal", "flight", "airportdir")); err != nil {
+		t.Skip("no global airport directory")
+	}
+	for _, dep := range depsOf(t, "./internal/flight/airportdir") {
+		first, _, _ := strings.Cut(dep, "/")
+		if strings.Contains(first, ".") && dep != reader {
+			t.Errorf("internal/flight/airportdir must use the standard library only (found %s)", dep)
+		}
+	}
+	linked := false
+	for _, dep := range depsOf(t, "./cmd/flight") {
+		if dep == importer {
+			t.Errorf("cmd/flight must not link the CSV importer (found %s)", dep)
+		}
+		linked = linked || dep == reader
+	}
+	if !linked {
+		t.Error("cmd/flight should link the airport directory reader")
+	}
+	for _, entry := range []string{"flight-import-airports", "flight-check-airlines", "flight-import-ourairports", "flight-poc"} {
+		if _, err := os.Stat(filepath.Join(root, "cmd", entry)); err != nil {
+			continue
+		}
+		for _, dep := range depsOf(t, "./cmd/"+entry) {
+			if dep == reader {
+				t.Errorf("cmd/%s must not link the directory reader", entry)
+			}
+		}
+	}
+}
+
+// The PostgreSQL airport directory (docs/flight/airport-directory-postgres.md) has a read side the
+// service links and a write side only the operator tool links, so the privileges of the two database
+// roles match the code that uses them. Neither side links the CSV importer; the service never links
+// the write side.
+func TestAirportDatabaseSeparatesReadAndWrite(t *testing.T) {
+	root := moduleRoot(t)
+	const (
+		importer = "github.com/kongken/mono/internal/flight/ourairports"
+		reader   = "github.com/kongken/mono/internal/flight/airportdb"
+		writer   = "github.com/kongken/mono/internal/flight/airportdbimport"
+	)
+	if _, err := os.Stat(filepath.Join(root, "internal", "flight", "airportdb")); err != nil {
+		t.Skip("no PostgreSQL airport directory")
+	}
+	for _, dep := range depsOf(t, "./cmd/flight") {
+		switch dep {
+		case writer:
+			t.Errorf("cmd/flight must not link the database import/publish code (found %s)", dep)
+		case importer:
+			t.Errorf("cmd/flight must not link the CSV importer (found %s)", dep)
+		}
+	}
+	for _, dep := range depsOf(t, "./internal/flight/airportdb") {
+		if dep == writer || dep == importer {
+			t.Errorf("internal/flight/airportdb is read-only and must not import %s", dep)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(root, "cmd", "flight-airportdb")); err == nil {
+		for _, dep := range depsOf(t, "./cmd/flight-airportdb") {
+			if dep == importer {
+				t.Errorf("cmd/flight-airportdb reads the published artifact format and must not link the CSV importer (found %s)", dep)
+			}
+		}
+	}
+	// No other entry point links the database code.
+	entries, err := os.ReadDir(filepath.Join(root, "cmd"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if !e.IsDir() || e.Name() == "flight" || e.Name() == "flight-airportdb" {
+			continue
+		}
+		for _, dep := range depsOf(t, "./cmd/"+e.Name()) {
+			if dep == reader || dep == writer {
+				t.Errorf("cmd/%s must not link the airport directory database code (found %s)", e.Name(), dep)
+			}
+		}
+	}
+	// The read side holds no statement that changes data or schema.
+	files, err := filepath.Glob(filepath.Join(root, "internal", "flight", "airportdb", "*.go"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("airportdb sources: %v", err)
+	}
+	write := regexp.MustCompile(`(?i)\b(insert\s+into|update\s+\w+\s+set|delete\s+from|truncate|alter\s+table|drop\s+table|create\s+table|copy\s+\w+\s+from)\b`)
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m := write.Find(b); m != nil {
+			t.Errorf("%s contains a data-changing statement (%q); the read side must only SELECT", filepath.Base(f), m)
 		}
 	}
 }
@@ -199,6 +388,29 @@ func TestAWSSDKImportedOnlyByBlobstoreAndStorageInit(t *testing.T) {
 		for _, imp := range strings.Fields(imports) {
 			if strings.HasPrefix(imp, "github.com/aws/aws-sdk-go") {
 				t.Errorf("%s must not import the AWS SDK directly (found %s)", pkg, imp)
+			}
+		}
+	}
+}
+
+// The flight catalog is released by the BFF (docs/flight/catalog-release.md): filesrv stores the
+// versions and the BFF relays one into flight over flight's own signed RPC. flight therefore never
+// holds a filesrv client or contract, nor any object-store code, and filesrv never holds flight's.
+func TestFlightAndFilesrvDoNotKnowEachOthersContracts(t *testing.T) {
+	root := moduleRoot(t)
+	forbidden := map[string][]string{
+		"cmd/flight":  {"github.com/kongken/mono/pkg/proto/filesrv", "github.com/kongken/mono/internal/platform/blobstore"},
+		"cmd/filesrv": {"github.com/kongken/mono/pkg/proto/flight"},
+	}
+	for cmd, prefixes := range forbidden {
+		if _, err := os.Stat(filepath.Join(root, cmd)); err != nil {
+			continue
+		}
+		for _, dep := range depsOf(t, "./"+cmd) {
+			for _, prefix := range prefixes {
+				if dep == prefix || strings.HasPrefix(dep, prefix+"/") {
+					t.Errorf("%s must not depend on %s (found %s)", cmd, prefix, dep)
+				}
 			}
 		}
 	}

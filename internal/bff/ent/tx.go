@@ -22,6 +22,8 @@ type Tx struct {
 	BrowserContext *BrowserContextClient
 	// FileReleaseOutbox is the client for interacting with the FileReleaseOutbox builders.
 	FileReleaseOutbox *FileReleaseOutboxClient
+	// FlightReleaseAudit is the client for interacting with the FlightReleaseAudit builders.
+	FlightReleaseAudit *FlightReleaseAuditClient
 	// OAuthBrowserState is the client for interacting with the OAuthBrowserState builders.
 	OAuthBrowserState *OAuthBrowserStateClient
 	// Session is the client for interacting with the Session builders.
@@ -161,6 +163,7 @@ func (tx *Tx) init() {
 	tx.AccountDeletion = NewAccountDeletionClient(tx.config)
 	tx.BrowserContext = NewBrowserContextClient(tx.config)
 	tx.FileReleaseOutbox = NewFileReleaseOutboxClient(tx.config)
+	tx.FlightReleaseAudit = NewFlightReleaseAuditClient(tx.config)
 	tx.OAuthBrowserState = NewOAuthBrowserStateClient(tx.config)
 	tx.Session = NewSessionClient(tx.config)
 }

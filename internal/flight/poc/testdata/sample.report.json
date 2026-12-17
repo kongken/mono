@@ -1,0 +1,435 @@
+{
+  "schema_version": 1,
+  "summary": {
+    "input_records": 20,
+    "accepted_records": 18,
+    "rejected_records": 2,
+    "routes": 8
+  },
+  "routes": [
+    {
+      "origin": "ZZA",
+      "dest": "ZZB",
+      "status": "multi_operator",
+      "confidence": "high",
+      "reasons": [
+        "multiple_operators_observed",
+        "coverage_complete"
+      ],
+      "coverage": {
+        "start_date": "2026-03-02",
+        "end_date": "2026-03-08",
+        "days": 7,
+        "complete": true
+      },
+      "flight_count": 4,
+      "merged_duplicate_rows": 2,
+      "outside_coverage_flights": 0,
+      "rejected_records": 0,
+      "operator_count": 2,
+      "operators": [
+        {
+          "carrier": "Z1",
+          "flights": 3,
+          "share": 0.75
+        },
+        {
+          "carrier": "Z2",
+          "flights": 1,
+          "share": 0.25
+        }
+      ],
+      "frequency_basis": "complete_window",
+      "daily_frequency": 0.5714,
+      "weekly_frequency": 4,
+      "market_hhi": 0.625,
+      "max_flight_gap_hours": 48,
+      "avg_flight_gap_hours": 32,
+      "flights": [
+        {
+          "operating_carrier": "Z1",
+          "operating_flight_no": "Z1101",
+          "departure": "2026-03-02T08:00:00+08:00",
+          "marketing_flight_no": [
+            "Z1101",
+            "Z29101"
+          ]
+        },
+        {
+          "operating_carrier": "Z1",
+          "operating_flight_no": "Z1101",
+          "departure": "2026-03-03T08:00:00+08:00",
+          "marketing_flight_no": [
+            "Z1101"
+          ]
+        },
+        {
+          "operating_carrier": "Z2",
+          "operating_flight_no": "Z2201",
+          "departure": "2026-03-05T08:00:00+08:00",
+          "marketing_flight_no": [
+            "Z2201"
+          ]
+        },
+        {
+          "operating_carrier": "Z1",
+          "operating_flight_no": "Z1101",
+          "departure": "2026-03-06T08:00:00+08:00",
+          "marketing_flight_no": [
+            "Z1101"
+          ]
+        }
+      ]
+    },
+    {
+      "origin": "ZZA",
+      "dest": "ZZC",
+      "status": "single_observed",
+      "confidence": "low",
+      "reasons": [
+        "single_operator_observed",
+        "coverage_incomplete"
+      ],
+      "coverage": {
+        "start_date": "2026-03-02",
+        "end_date": "2026-03-08",
+        "days": 7,
+        "complete": false
+      },
+      "flight_count": 2,
+      "merged_duplicate_rows": 0,
+      "outside_coverage_flights": 0,
+      "rejected_records": 0,
+      "operator_count": 1,
+      "operators": [
+        {
+          "carrier": "Z3",
+          "flights": 2,
+          "share": 1
+        }
+      ],
+      "frequency_basis": "observed_lower_bound",
+      "daily_frequency": 0.2857,
+      "weekly_frequency": 2,
+      "market_hhi": 1,
+      "max_flight_gap_hours": 24,
+      "avg_flight_gap_hours": 24,
+      "flights": [
+        {
+          "operating_carrier": "Z3",
+          "operating_flight_no": "Z3301",
+          "departure": "2026-03-03T09:00:00+08:00",
+          "marketing_flight_no": [
+            "Z3301"
+          ]
+        },
+        {
+          "operating_carrier": "Z3",
+          "operating_flight_no": "Z3301",
+          "departure": "2026-03-04T09:00:00+08:00",
+          "marketing_flight_no": [
+            "Z3301"
+          ]
+        }
+      ]
+    },
+    {
+      "origin": "ZZA",
+      "dest": "ZZF",
+      "status": "undetermined",
+      "confidence": "none",
+      "reasons": [
+        "insufficient_sample",
+        "coverage_unknown"
+      ],
+      "coverage": null,
+      "flight_count": 1,
+      "merged_duplicate_rows": 0,
+      "outside_coverage_flights": 0,
+      "rejected_records": 0,
+      "operator_count": 1,
+      "operators": [
+        {
+          "carrier": "Z7",
+          "flights": 1,
+          "share": 1
+        }
+      ],
+      "frequency_basis": "unavailable",
+      "daily_frequency": null,
+      "weekly_frequency": null,
+      "market_hhi": 1,
+      "max_flight_gap_hours": null,
+      "avg_flight_gap_hours": null,
+      "flights": [
+        {
+          "operating_carrier": "Z7",
+          "operating_flight_no": "Z7701",
+          "departure": "2026-03-02T12:00:00+08:00",
+          "marketing_flight_no": [
+            "Z7701"
+          ]
+        }
+      ]
+    },
+    {
+      "origin": "ZZB",
+      "dest": "ZZA",
+      "status": "confirmed_exclusive",
+      "confidence": "high",
+      "reasons": [
+        "single_operator_observed",
+        "coverage_complete"
+      ],
+      "coverage": {
+        "start_date": "2026-03-02",
+        "end_date": "2026-03-08",
+        "days": 7,
+        "complete": true
+      },
+      "flight_count": 3,
+      "merged_duplicate_rows": 0,
+      "outside_coverage_flights": 1,
+      "rejected_records": 0,
+      "operator_count": 1,
+      "operators": [
+        {
+          "carrier": "Z1",
+          "flights": 3,
+          "share": 1
+        }
+      ],
+      "frequency_basis": "complete_window",
+      "daily_frequency": 0.4286,
+      "weekly_frequency": 3,
+      "market_hhi": 1,
+      "max_flight_gap_hours": 83.5,
+      "avg_flight_gap_hours": 83.5,
+      "flights": [
+        {
+          "operating_carrier": "Z1",
+          "operating_flight_no": "Z1102",
+          "departure": "2026-03-02T00:30:00+01:00",
+          "marketing_flight_no": [
+            "Z1102"
+          ]
+        },
+        {
+          "operating_carrier": "Z1",
+          "operating_flight_no": "Z1102",
+          "departure": "2026-03-05T12:00:00+01:00",
+          "marketing_flight_no": [
+            "Z1102"
+          ]
+        },
+        {
+          "operating_carrier": "Z1",
+          "operating_flight_no": "Z1102",
+          "departure": "2026-03-08T23:30:00+01:00",
+          "marketing_flight_no": [
+            "Z1102"
+          ]
+        }
+      ]
+    },
+    {
+      "origin": "ZZB",
+      "dest": "ZZE",
+      "status": "single_observed",
+      "confidence": "low",
+      "reasons": [
+        "single_operator_observed",
+        "coverage_complete",
+        "rejected_records_present"
+      ],
+      "coverage": {
+        "start_date": "2026-03-02",
+        "end_date": "2026-03-08",
+        "days": 7,
+        "complete": true
+      },
+      "flight_count": 2,
+      "merged_duplicate_rows": 0,
+      "outside_coverage_flights": 0,
+      "rejected_records": 1,
+      "operator_count": 1,
+      "operators": [
+        {
+          "carrier": "Z1",
+          "flights": 2,
+          "share": 1
+        }
+      ],
+      "frequency_basis": "complete_window",
+      "daily_frequency": 0.2857,
+      "weekly_frequency": 2,
+      "market_hhi": 1,
+      "max_flight_gap_hours": 48,
+      "avg_flight_gap_hours": 48,
+      "flights": [
+        {
+          "operating_carrier": "Z1",
+          "operating_flight_no": "Z1401",
+          "departure": "2026-03-02T10:00:00+01:00",
+          "marketing_flight_no": [
+            "Z1401"
+          ]
+        },
+        {
+          "operating_carrier": "Z1",
+          "operating_flight_no": "Z1401",
+          "departure": "2026-03-04T10:00:00+01:00",
+          "marketing_flight_no": [
+            "Z1401"
+          ]
+        }
+      ]
+    },
+    {
+      "origin": "ZZC",
+      "dest": "ZZA",
+      "status": "undetermined",
+      "confidence": "none",
+      "reasons": [
+        "no_flights_observed",
+        "coverage_complete"
+      ],
+      "coverage": {
+        "start_date": "2026-03-02",
+        "end_date": "2026-03-08",
+        "days": 7,
+        "complete": true
+      },
+      "flight_count": 0,
+      "merged_duplicate_rows": 0,
+      "outside_coverage_flights": 0,
+      "rejected_records": 0,
+      "operator_count": 0,
+      "operators": [],
+      "frequency_basis": "complete_window",
+      "daily_frequency": 0,
+      "weekly_frequency": 0,
+      "market_hhi": null,
+      "max_flight_gap_hours": null,
+      "avg_flight_gap_hours": null,
+      "flights": []
+    },
+    {
+      "origin": "ZZD",
+      "dest": "ZZA",
+      "status": "multi_operator",
+      "confidence": "medium",
+      "reasons": [
+        "multiple_operators_observed",
+        "coverage_incomplete",
+        "operator_count_is_lower_bound"
+      ],
+      "coverage": {
+        "start_date": "2026-03-02",
+        "end_date": "2026-03-08",
+        "days": 7,
+        "complete": false
+      },
+      "flight_count": 2,
+      "merged_duplicate_rows": 0,
+      "outside_coverage_flights": 0,
+      "rejected_records": 0,
+      "operator_count": 2,
+      "operators": [
+        {
+          "carrier": "Z5",
+          "flights": 1,
+          "share": 0.5
+        },
+        {
+          "carrier": "Z6",
+          "flights": 1,
+          "share": 0.5
+        }
+      ],
+      "frequency_basis": "observed_lower_bound",
+      "daily_frequency": 0.2857,
+      "weekly_frequency": 2,
+      "market_hhi": 0.5,
+      "max_flight_gap_hours": 48,
+      "avg_flight_gap_hours": 48,
+      "flights": [
+        {
+          "operating_carrier": "Z5",
+          "operating_flight_no": "Z5501",
+          "departure": "2026-03-02T07:00:00+09:00",
+          "marketing_flight_no": [
+            "Z5501"
+          ]
+        },
+        {
+          "operating_carrier": "Z6",
+          "operating_flight_no": "Z6601",
+          "departure": "2026-03-04T07:00:00+09:00",
+          "marketing_flight_no": [
+            "Z6601"
+          ]
+        }
+      ]
+    },
+    {
+      "origin": "ZZE",
+      "dest": "ZZB",
+      "status": "undetermined",
+      "confidence": "none",
+      "reasons": [
+        "insufficient_sample",
+        "coverage_complete",
+        "window_too_short"
+      ],
+      "coverage": {
+        "start_date": "2026-03-02",
+        "end_date": "2026-03-04",
+        "days": 3,
+        "complete": true
+      },
+      "flight_count": 1,
+      "merged_duplicate_rows": 0,
+      "outside_coverage_flights": 0,
+      "rejected_records": 0,
+      "operator_count": 1,
+      "operators": [
+        {
+          "carrier": "Z1",
+          "flights": 1,
+          "share": 1
+        }
+      ],
+      "frequency_basis": "complete_window",
+      "daily_frequency": 0.3333,
+      "weekly_frequency": 2.3333,
+      "market_hhi": 1,
+      "max_flight_gap_hours": null,
+      "avg_flight_gap_hours": null,
+      "flights": [
+        {
+          "operating_carrier": "Z1",
+          "operating_flight_no": "Z1402",
+          "departure": "2026-03-03T18:00:00+01:00",
+          "marketing_flight_no": [
+            "Z1402"
+          ]
+        }
+      ]
+    }
+  ],
+  "rejected": [
+    {
+      "record": 15,
+      "code": "unsupported_operational_suffix",
+      "message": "operating_flight_no \"401A\" carries an operational suffix letter, which is not supported yet",
+      "origin": "ZZB",
+      "dest": "ZZE"
+    },
+    {
+      "record": 20,
+      "code": "invalid_airport",
+      "message": "origin \"ZZ\" is not an IATA airport code (three letters)"
+    }
+  ]
+}

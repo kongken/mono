@@ -40,6 +40,10 @@ ARG VITE_OSM_TILE_MAX_ZOOM
 ARG VITE_OSM_TILE_ATTRIBUTION
 ARG VITE_OSM_TILE_PROVIDER
 ARG VITE_OSM_TILE_VERSION
+# Optional OpenFreeMap vector basemap (MapLibre style address, e.g. https://tiles.example.com/styles/liberty); empty
+# keeps the PNG basemap above as the only one. The PNG source stays the fallback when the style cannot load.
+ARG VITE_VECTOR_BASEMAP_STYLE_URL
+ARG VITE_VECTOR_BASEMAP_MAX_ZOOM
 RUN npm run test:trip-map && npm run check:maps && npm run build:trip-map
 
 FROM nginx:stable-alpine

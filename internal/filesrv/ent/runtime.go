@@ -8,7 +8,11 @@ import (
 	"github.com/kongken/mono/internal/filesrv/ent/file"
 	"github.com/kongken/mono/internal/filesrv/ent/fileclaim"
 	"github.com/kongken/mono/internal/filesrv/ent/filecleanupobject"
+	"github.com/kongken/mono/internal/filesrv/ent/flightcatalogsnapshot"
 	"github.com/kongken/mono/internal/filesrv/ent/schema"
+	"github.com/kongken/mono/internal/filesrv/ent/systemartifact"
+	"github.com/kongken/mono/internal/filesrv/ent/systemartifactevent"
+	"github.com/kongken/mono/internal/filesrv/ent/systemartifactpointer"
 )
 
 // The init function reads all schema descriptors with runtime code
@@ -131,4 +135,138 @@ func init() {
 	filecleanupobjectDescID := filecleanupobjectFields[0].Descriptor()
 	// filecleanupobject.DefaultID holds the default value on creation for the id field.
 	filecleanupobject.DefaultID = filecleanupobjectDescID.Default.(func() string)
+	flightcatalogsnapshotFields := schema.FlightCatalogSnapshot{}.Fields()
+	_ = flightcatalogsnapshotFields
+	// flightcatalogsnapshotDescArtifactID is the schema descriptor for artifact_id field.
+	flightcatalogsnapshotDescArtifactID := flightcatalogsnapshotFields[1].Descriptor()
+	// flightcatalogsnapshot.ArtifactIDValidator is a validator for the "artifact_id" field. It is called by the builders before save.
+	flightcatalogsnapshot.ArtifactIDValidator = flightcatalogsnapshotDescArtifactID.Validators[0].(func(string) error)
+	// flightcatalogsnapshotDescCatalogSchemaVersion is the schema descriptor for catalog_schema_version field.
+	flightcatalogsnapshotDescCatalogSchemaVersion := flightcatalogsnapshotFields[2].Descriptor()
+	// flightcatalogsnapshot.CatalogSchemaVersionValidator is a validator for the "catalog_schema_version" field. It is called by the builders before save.
+	flightcatalogsnapshot.CatalogSchemaVersionValidator = flightcatalogsnapshotDescCatalogSchemaVersion.Validators[0].(func(int) error)
+	// flightcatalogsnapshotDescSourceName is the schema descriptor for source_name field.
+	flightcatalogsnapshotDescSourceName := flightcatalogsnapshotFields[3].Descriptor()
+	// flightcatalogsnapshot.SourceNameValidator is a validator for the "source_name" field. It is called by the builders before save.
+	flightcatalogsnapshot.SourceNameValidator = flightcatalogsnapshotDescSourceName.Validators[0].(func(string) error)
+	// flightcatalogsnapshotDescLicense is the schema descriptor for license field.
+	flightcatalogsnapshotDescLicense := flightcatalogsnapshotFields[8].Descriptor()
+	// flightcatalogsnapshot.LicenseValidator is a validator for the "license" field. It is called by the builders before save.
+	flightcatalogsnapshot.LicenseValidator = flightcatalogsnapshotDescLicense.Validators[0].(func(string) error)
+	// flightcatalogsnapshotDescInputSha256 is the schema descriptor for input_sha256 field.
+	flightcatalogsnapshotDescInputSha256 := flightcatalogsnapshotFields[10].Descriptor()
+	// flightcatalogsnapshot.InputSha256Validator is a validator for the "input_sha256" field. It is called by the builders before save.
+	flightcatalogsnapshot.InputSha256Validator = flightcatalogsnapshotDescInputSha256.Validators[0].(func(string) error)
+	// flightcatalogsnapshotDescAirportCount is the schema descriptor for airport_count field.
+	flightcatalogsnapshotDescAirportCount := flightcatalogsnapshotFields[11].Descriptor()
+	// flightcatalogsnapshot.AirportCountValidator is a validator for the "airport_count" field. It is called by the builders before save.
+	flightcatalogsnapshot.AirportCountValidator = flightcatalogsnapshotDescAirportCount.Validators[0].(func(int) error)
+	// flightcatalogsnapshotDescID is the schema descriptor for id field.
+	flightcatalogsnapshotDescID := flightcatalogsnapshotFields[0].Descriptor()
+	// flightcatalogsnapshot.DefaultID holds the default value on creation for the id field.
+	flightcatalogsnapshot.DefaultID = flightcatalogsnapshotDescID.Default.(func() string)
+	systemartifactFields := schema.SystemArtifact{}.Fields()
+	_ = systemartifactFields
+	// systemartifactDescVersionID is the schema descriptor for version_id field.
+	systemartifactDescVersionID := systemartifactFields[1].Descriptor()
+	// systemartifact.VersionIDValidator is a validator for the "version_id" field. It is called by the builders before save.
+	systemartifact.VersionIDValidator = systemartifactDescVersionID.Validators[0].(func(string) error)
+	// systemartifactDescArtifactType is the schema descriptor for artifact_type field.
+	systemartifactDescArtifactType := systemartifactFields[2].Descriptor()
+	// systemartifact.ArtifactTypeValidator is a validator for the "artifact_type" field. It is called by the builders before save.
+	systemartifact.ArtifactTypeValidator = systemartifactDescArtifactType.Validators[0].(func(string) error)
+	// systemartifactDescSequence is the schema descriptor for sequence field.
+	systemartifactDescSequence := systemartifactFields[3].Descriptor()
+	// systemartifact.SequenceValidator is a validator for the "sequence" field. It is called by the builders before save.
+	systemartifact.SequenceValidator = systemartifactDescSequence.Validators[0].(func(int64) error)
+	// systemartifactDescObjectKey is the schema descriptor for object_key field.
+	systemartifactDescObjectKey := systemartifactFields[4].Descriptor()
+	// systemartifact.ObjectKeyValidator is a validator for the "object_key" field. It is called by the builders before save.
+	systemartifact.ObjectKeyValidator = systemartifactDescObjectKey.Validators[0].(func(string) error)
+	// systemartifactDescSizeBytes is the schema descriptor for size_bytes field.
+	systemartifactDescSizeBytes := systemartifactFields[5].Descriptor()
+	// systemartifact.SizeBytesValidator is a validator for the "size_bytes" field. It is called by the builders before save.
+	systemartifact.SizeBytesValidator = systemartifactDescSizeBytes.Validators[0].(func(int64) error)
+	// systemartifactDescSha256 is the schema descriptor for sha256 field.
+	systemartifactDescSha256 := systemartifactFields[6].Descriptor()
+	// systemartifact.Sha256Validator is a validator for the "sha256" field. It is called by the builders before save.
+	systemartifact.Sha256Validator = systemartifactDescSha256.Validators[0].(func(string) error)
+	// systemartifactDescPublisher is the schema descriptor for publisher field.
+	systemartifactDescPublisher := systemartifactFields[8].Descriptor()
+	// systemartifact.PublisherValidator is a validator for the "publisher" field. It is called by the builders before save.
+	systemartifact.PublisherValidator = systemartifactDescPublisher.Validators[0].(func(string) error)
+	// systemartifactDescPublishedAt is the schema descriptor for published_at field.
+	systemartifactDescPublishedAt := systemartifactFields[9].Descriptor()
+	// systemartifact.DefaultPublishedAt holds the default value on creation for the published_at field.
+	systemartifact.DefaultPublishedAt = systemartifactDescPublishedAt.Default.(func() time.Time)
+	// systemartifactDescID is the schema descriptor for id field.
+	systemartifactDescID := systemartifactFields[0].Descriptor()
+	// systemartifact.DefaultID holds the default value on creation for the id field.
+	systemartifact.DefaultID = systemartifactDescID.Default.(func() string)
+	systemartifacteventFields := schema.SystemArtifactEvent{}.Fields()
+	_ = systemartifacteventFields
+	// systemartifacteventDescArtifactType is the schema descriptor for artifact_type field.
+	systemartifacteventDescArtifactType := systemartifacteventFields[1].Descriptor()
+	// systemartifactevent.ArtifactTypeValidator is a validator for the "artifact_type" field. It is called by the builders before save.
+	systemartifactevent.ArtifactTypeValidator = systemartifacteventDescArtifactType.Validators[0].(func(string) error)
+	// systemartifacteventDescAction is the schema descriptor for action field.
+	systemartifacteventDescAction := systemartifacteventFields[2].Descriptor()
+	// systemartifactevent.ActionValidator is a validator for the "action" field. It is called by the builders before save.
+	systemartifactevent.ActionValidator = systemartifacteventDescAction.Validators[0].(func(string) error)
+	// systemartifacteventDescVersionID is the schema descriptor for version_id field.
+	systemartifacteventDescVersionID := systemartifacteventFields[3].Descriptor()
+	// systemartifactevent.VersionIDValidator is a validator for the "version_id" field. It is called by the builders before save.
+	systemartifactevent.VersionIDValidator = systemartifacteventDescVersionID.Validators[0].(func(string) error)
+	// systemartifacteventDescFromVersionID is the schema descriptor for from_version_id field.
+	systemartifacteventDescFromVersionID := systemartifacteventFields[4].Descriptor()
+	// systemartifactevent.DefaultFromVersionID holds the default value on creation for the from_version_id field.
+	systemartifactevent.DefaultFromVersionID = systemartifacteventDescFromVersionID.Default.(string)
+	// systemartifacteventDescSha256 is the schema descriptor for sha256 field.
+	systemartifacteventDescSha256 := systemartifacteventFields[5].Descriptor()
+	// systemartifactevent.DefaultSha256 holds the default value on creation for the sha256 field.
+	systemartifactevent.DefaultSha256 = systemartifacteventDescSha256.Default.(string)
+	// systemartifacteventDescActor is the schema descriptor for actor field.
+	systemartifacteventDescActor := systemartifacteventFields[6].Descriptor()
+	// systemartifactevent.DefaultActor holds the default value on creation for the actor field.
+	systemartifactevent.DefaultActor = systemartifacteventDescActor.Default.(string)
+	// systemartifacteventDescCreatedAt is the schema descriptor for created_at field.
+	systemartifacteventDescCreatedAt := systemartifacteventFields[7].Descriptor()
+	// systemartifactevent.DefaultCreatedAt holds the default value on creation for the created_at field.
+	systemartifactevent.DefaultCreatedAt = systemartifacteventDescCreatedAt.Default.(func() time.Time)
+	// systemartifacteventDescID is the schema descriptor for id field.
+	systemartifacteventDescID := systemartifacteventFields[0].Descriptor()
+	// systemartifactevent.DefaultID holds the default value on creation for the id field.
+	systemartifactevent.DefaultID = systemartifacteventDescID.Default.(func() string)
+	systemartifactpointerFields := schema.SystemArtifactPointer{}.Fields()
+	_ = systemartifactpointerFields
+	// systemartifactpointerDescArtifactType is the schema descriptor for artifact_type field.
+	systemartifactpointerDescArtifactType := systemartifactpointerFields[1].Descriptor()
+	// systemartifactpointer.ArtifactTypeValidator is a validator for the "artifact_type" field. It is called by the builders before save.
+	systemartifactpointer.ArtifactTypeValidator = systemartifactpointerDescArtifactType.Validators[0].(func(string) error)
+	// systemartifactpointerDescLastSequence is the schema descriptor for last_sequence field.
+	systemartifactpointerDescLastSequence := systemartifactpointerFields[2].Descriptor()
+	// systemartifactpointer.DefaultLastSequence holds the default value on creation for the last_sequence field.
+	systemartifactpointer.DefaultLastSequence = systemartifactpointerDescLastSequence.Default.(int64)
+	// systemartifactpointerDescActiveVersionID is the schema descriptor for active_version_id field.
+	systemartifactpointerDescActiveVersionID := systemartifactpointerFields[3].Descriptor()
+	// systemartifactpointer.DefaultActiveVersionID holds the default value on creation for the active_version_id field.
+	systemartifactpointer.DefaultActiveVersionID = systemartifactpointerDescActiveVersionID.Default.(string)
+	// systemartifactpointerDescPreviousVersionID is the schema descriptor for previous_version_id field.
+	systemartifactpointerDescPreviousVersionID := systemartifactpointerFields[4].Descriptor()
+	// systemartifactpointer.DefaultPreviousVersionID holds the default value on creation for the previous_version_id field.
+	systemartifactpointer.DefaultPreviousVersionID = systemartifactpointerDescPreviousVersionID.Default.(string)
+	// systemartifactpointerDescUpdatedBy is the schema descriptor for updated_by field.
+	systemartifactpointerDescUpdatedBy := systemartifactpointerFields[5].Descriptor()
+	// systemartifactpointer.DefaultUpdatedBy holds the default value on creation for the updated_by field.
+	systemartifactpointer.DefaultUpdatedBy = systemartifactpointerDescUpdatedBy.Default.(string)
+	// systemartifactpointerDescUpdatedAt is the schema descriptor for updated_at field.
+	systemartifactpointerDescUpdatedAt := systemartifactpointerFields[6].Descriptor()
+	// systemartifactpointer.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	systemartifactpointer.DefaultUpdatedAt = systemartifactpointerDescUpdatedAt.Default.(func() time.Time)
+	// systemartifactpointer.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	systemartifactpointer.UpdateDefaultUpdatedAt = systemartifactpointerDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// systemartifactpointerDescID is the schema descriptor for id field.
+	systemartifactpointerDescID := systemartifactpointerFields[0].Descriptor()
+	// systemartifactpointer.DefaultID holds the default value on creation for the id field.
+	systemartifactpointer.DefaultID = systemartifactpointerDescID.Default.(func() string)
 }

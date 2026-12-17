@@ -147,3 +147,90 @@ export function describeTileSource(config: TileConfig): TileSourceInfo {
     hint: `开启后会向 ${host} 请求地图瓦片`,
   };
 }
+
+/**
+ * Optional OpenFreeMap vector basemap (MapLibre GL), configured separately from the
+ * PNG source above. When it is not configured, nothing about the PNG basemap changes.
+ */
+export type VectorBasemapConfig =
+  | { enabled: false }
+  | {
+      enabled: true;
+      /** Absolute address of the MapLibre style JSON (for example OpenFreeMap's Liberty). */
+      styleUrl: string;
+      maxZoom: number;
+      /** HTML credits shown while the vector basemap is in use. */
+      attribution: string;
+    };
+
+export const DEFAULT_VECTOR_MAX_ZOOM = 18;
+
+// OpenFreeMap asks for its own name, OpenMapTiles and OpenStreetMap to be credited
+// (https://openfreemap.org/ and the attribution field of its TileJSON).
+export const VECTOR_ATTRIBUTION =
+  '<a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a> ' +
+  '<a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">&copy; OpenMapTiles</a> ' +
+  'Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>';
+
+type VectorEnv = {
+  VITE_VECTOR_BASEMAP_STYLE_URL?: string;
+  VITE_VECTOR_BASEMAP_MAX_ZOOM?: string;
+};
+
+/**
+ * Resolve the vector basemap from build-time env. Only an absolute http(s) style
+ * address without credentials, query keys or a fragment enables it; anything else
+ * leaves it off, so a typo never starts a half-configured vector map.
+ */
+export function resolveVectorBasemap(env: VectorEnv = {}): VectorBasemapConfig {
+  const raw = env.VITE_VECTOR_BASEMAP_STYLE_URL?.trim();
+  if (!raw) return { enabled: false };
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return { enabled: false };
+  }
+  if (
+    !/^https?:$/.test(url.protocol) ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash
+  )
+    return { enabled: false };
+  const zoom = Number(env.VITE_VECTOR_BASEMAP_MAX_ZOOM);
+  const maxZoom =
+    Number.isInteger(zoom) && zoom >= 1 && zoom <= 22
+      ? zoom
+      : DEFAULT_VECTOR_MAX_ZOOM;
+  return {
+    enabled: true,
+    styleUrl: url.href,
+    maxZoom,
+    attribution: VECTOR_ATTRIBUTION,
+  };
+}
+
+/** Describe the vector basemap and its PNG fallback for the toggle and messages. */
+export function describeVectorSource(
+  vector: Extract<VectorBasemapConfig, { enabled: true }>,
+  png: TileConfig,
+): TileSourceInfo {
+  const host = new URL(vector.styleUrl).hostname;
+  const pngHost = png.url.startsWith("/")
+    ? "本站服务"
+    : (() => {
+        try {
+          return new URL(png.url).hostname;
+        } catch {
+          return "自定义瓦片服务";
+        }
+      })();
+  return {
+    name: "OpenFreeMap",
+    label: "OpenFreeMap 矢量底图",
+    toggle: "矢量底图",
+    hint: `开启后会向 ${host} 请求矢量样式、地图数据、字体和图标；不可用时改用 ${pngHost} 的 PNG 底图`,
+  };
+}

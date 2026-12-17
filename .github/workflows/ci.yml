@@ -206,6 +206,49 @@ jobs:
           done
           ! grep -q -- '--- SKIP' /tmp/timeline-db.log || { echo "a Timeline database scenario was skipped"; exit 1; }
 
+  # The flight global airport directory in PostgreSQL (docs/flight/airport-directory-postgres.md): the
+  # versioned migrations, the importer (batch import as an independent version, failed/concurrent/repeated
+  # imports, transactional publish and rollback), the read-only query backend compared with the in-memory
+  # snapshot on the same fixtures, the two privilege groups, and the flight service's database backend over
+  # gRPC. `migrations/flight/*.sql` is applied by hand at deployment time, so no other job would run it.
+  # Every scenario is required: a database that did not come up is a failure, not a skip.
+  flight-db:
+    name: Flight airport directory on PostgreSQL
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: flight
+          POSTGRES_PASSWORD: flight-ci
+          POSTGRES_DB: flight
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U flight" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # An isolated CI database: the tests create and drop their own schemas and logins.
+      FLIGHT_TEST_POSTGRES_DSN: postgres://flight:flight-ci@127.0.0.1:5432/flight?sslmode=disable
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: Migrations, importer, read backend and service (required, never skipped)
+        shell: bash
+        run: |
+          set -o pipefail
+          go test ./migrations/flight ./internal/flight/airportdb ./internal/flight/airportdbimport ./internal/flight/app -count=1 -v | tee /tmp/flight-db.log
+          for t in TestMigrationDirectoryChecksum TestMigrationsApplyAndTheDatabaseEnforcesTheirRules TestImportStoresAnIndependentVersionAndPublishesNothing TestImportingAgainIsIdempotent TestFailedImportLeavesNoVersionAndKeepsThePublishedOne TestConcurrentImportsOfOneSnapshotWriteItOnce TestPublishAndRollback TestAnIncompleteVersionIsNeverPublished TestConcurrentPublishesKeepAConsistentHistory TestLoginsKeepImportAndReadSeparate TestStandardFixtureQueriesAndPagingMatchTheSnapshot TestRandomQueriesMatchTheSnapshot TestDetailByIDMatchesTheSnapshot TestSwitchingTheVersionLeavesRunningViewsConsistent TestPostgresBackendAnswersLikeTheSnapshotBackend TestPublishingAndRollingBackSwitchesTheRunningServiceWithoutARestart TestWalkingWhileVersionsSwitchNeverMixesVersions TestDatabaseTroublesNeverTouchThePilotServiceOrReadiness; do
+            grep -q -- "--- PASS: $t " /tmp/flight-db.log || { echo "$t did not run and pass against PostgreSQL"; exit 1; }
+          done
+          # The database scenarios skip with this message when the database is missing (TestScaleReport skips
+          # by design: it needs the official OurAirports files).
+          ! grep -q 'set FLIGHT_TEST_POSTGRES_DSN' /tmp/flight-db.log || { echo "a flight database scenario was skipped"; exit 1; }
+
   frontend:
     name: Frontend tests
     runs-on: ubuntu-latest
@@ -221,6 +264,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # packages/map-core is plain TypeScript with no build of its own: its types are checked here.
+      - name: map-core types
+        run: npm run typecheck:map-core
       - run: npm run check:maps
       # metro (like trip-map) calls the BFF at its canonical public origin and sends every account page to
       # OzID, so the build needs both addresses and has no same-origin /api proxy (reserved example names).
@@ -283,6 +329,103 @@ jobs:
       # of an empty title) and 回收站 under 我的, on a 1440×960 desktop and a 393×852 phone.
       - name: Browser acceptance for Timeline (mocked BFF, the design's screen)
         run: npm run test:e2e:timeline
+      # apps/flight (kongken/mono#141) calls the BFF's anonymous airport methods at its canonical public origin
+      # (no session, so no OzID address). A build must name a valid https API base and never falls back to
+      # synthetic airports by itself; the synthetic source exists only for the browser tests and has to be asked
+      # for by name. The bundle for the BFF must not contain it.
+      - run: npm run build:flight
+        env:
+          VITE_API_BASE_URL: https://api.example.com/api
+      - name: Flight bundle for the BFF holds no synthetic airports and no test hooks (required)
+        shell: bash
+        run: |
+          grep -q "api.example.com/api" apps/flight/dist/assets/*.js
+          if grep -rlE "Synthetic Hong Kong|Synthetic Lantern|synthetic-airlines.example|合成航司测试数据|__flightFake|ZZZA|合成测试数据|Synthetic Alpha International|Synthetic Gamma Closed|synthetic-snapshot" apps/flight/dist; then
+            echo "the BFF bundle of apps/flight contains synthetic data or test hooks"; exit 1
+          fi
+      - name: Flight build gate refuses a build without a valid BFF address (required)
+        shell: bash
+        run: |
+          for bad in "" "/api" "http://api.example.com/api" "api.example.com/api"; do
+            if env -u VITE_FLIGHT_SOURCE VITE_API_BASE_URL="$bad" npm run build:flight >/tmp/flight-gate.log 2>&1; then
+              echo "the flight build succeeded with VITE_API_BASE_URL='$bad'"; exit 1
+            fi
+            grep -q VITE_API_BASE_URL /tmp/flight-gate.log || { echo "the refusal does not name VITE_API_BASE_URL"; cat /tmp/flight-gate.log; exit 1; }
+          done
+      # The airport map of apps/flight (packages/map-core + MapLibre) is opt-in: VITE_FLIGHT_MAP_STYLE_URL has no
+      # default. Without it the bundle holds no map code and no style address; with an unusable value the build
+      # fails. Only the reserved example tile host is ever written down.
+      - name: Flight bundle without VITE_FLIGHT_MAP_STYLE_URL holds no map code (required)
+        shell: bash
+        run: |
+          env -u VITE_FLIGHT_MAP_STYLE_URL VITE_API_BASE_URL=https://api.example.com/api npm run build:flight
+          if grep -rliE "maplibre|openfreemap|openmaptiles|webgl2|tiles\.example\.test" apps/flight/dist; then
+            echo "the default bundle of apps/flight contains map code or a style address"; exit 1
+          fi
+      - name: Flight build with a valid map style address (required)
+        shell: bash
+        run: |
+          FLIGHT_OUT_DIR=dist-map VITE_FLIGHT_MAP_STYLE_URL=https://tiles.example.test/styles/liberty VITE_API_BASE_URL=https://api.example.com/api npm run build:flight
+          ls apps/flight/dist-map/assets/AirportMap-*.js
+          # The style address lives only in the lazily loaded map chunk, never in the page's own entry bundle.
+          if grep -lE "tiles\.example\.test" apps/flight/dist-map/assets/index-*.js; then
+            echo "the entry bundle names the style address"; exit 1
+          fi
+      - name: Flight build gate refuses an unusable map style address (required)
+        shell: bash
+        run: |
+          for bad in "liberty" "ftp://tiles.example.test/s" "https://tiles.example.test/s?key=abc" "https://user:pass@tiles.example.test/s"; do
+            if FLIGHT_OUT_DIR=dist-map VITE_FLIGHT_MAP_STYLE_URL="$bad" VITE_API_BASE_URL=https://api.example.com/api npm run build:flight >/tmp/flight-map-gate.log 2>&1; then
+              echo "the flight build succeeded with VITE_FLIGHT_MAP_STYLE_URL='$bad'"; exit 1
+            fi
+            grep -q VITE_FLIGHT_MAP_STYLE_URL /tmp/flight-map-gate.log || { echo "the refusal does not name VITE_FLIGHT_MAP_STYLE_URL"; cat /tmp/flight-map-gate.log; exit 1; }
+          done
+      - name: Browser acceptance for flight (synthetic airports, not the real BFF; with and without the mocked map)
+        run: npm run test:e2e:flight
+      # apps/maps is static: no backend, account or API key. Its style address is a build-time setting with a
+      # public default; a value that cannot be used fails the build. The default build is checked here, and the
+      # browser specs build their own copy against a reserved example tile host and answer its requests
+      # themselves, so no spec reaches a real map server.
+      - run: npm run build:maps
+      - name: Maps build gate refuses an unusable style address (required)
+        shell: bash
+        run: |
+          for bad in "liberty" "ftp://tiles.example.com/s" "https://tiles.example.com/s?key=abc"; do
+            if VITE_MAPS_STYLE_URL="$bad" npm run build:maps >/tmp/maps-gate.log 2>&1; then
+              echo "the maps build succeeded with VITE_MAPS_STYLE_URL='$bad'"; exit 1
+            fi
+            grep -q VITE_MAPS_STYLE_URL /tmp/maps-gate.log || { echo "the refusal does not name VITE_MAPS_STYLE_URL"; cat /tmp/maps-gate.log; exit 1; }
+          done
+      - name: Browser acceptance for maps (reserved example tile host, no real map server)
+        run: npm run test:e2e:maps
+      # apps/city-operator is static as well (no backend, account or API key) and has the same kind of style setting.
+      - run: npm run build:city-operator
+      - name: City Operator build gate refuses an unusable style address (required)
+        shell: bash
+        run: |
+          for bad in "liberty" "ftp://tiles.example.com/s" "https://tiles.example.com/s?key=abc"; do
+            if VITE_CITY_OPERATOR_STYLE_URL="$bad" npm run build:city-operator >/tmp/city-operator-gate.log 2>&1; then
+              echo "the city-operator build succeeded with VITE_CITY_OPERATOR_STYLE_URL='$bad'"; exit 1
+            fi
+            grep -q VITE_CITY_OPERATOR_STYLE_URL /tmp/city-operator-gate.log || { echo "the refusal does not name VITE_CITY_OPERATOR_STYLE_URL"; cat /tmp/city-operator-gate.log; exit 1; }
+          done
+      - name: Browser acceptance for city-operator (reserved example tile host, no real map server)
+        run: npm run test:e2e:city-operator
+      # apps/pulsegrid is the same kind of static app (no backend, account or API key): the default build is
+      # checked here, a style address that cannot be used must fail the build and name its variable, and the
+      # browser specs answer a reserved example tile host themselves.
+      - run: npm run build:pulsegrid
+      - name: PulseGrid build gate refuses an unusable style address (required)
+        shell: bash
+        run: |
+          for bad in "liberty" "ftp://tiles.example.com/s" "https://tiles.example.com/s?key=abc"; do
+            if VITE_PULSEGRID_STYLE_URL="$bad" npm run build:pulsegrid >/tmp/pulsegrid-gate.log 2>&1; then
+              echo "the pulsegrid build succeeded with VITE_PULSEGRID_STYLE_URL='$bad'"; exit 1
+            fi
+            grep -q VITE_PULSEGRID_STYLE_URL /tmp/pulsegrid-gate.log || { echo "the refusal does not name VITE_PULSEGRID_STYLE_URL"; cat /tmp/pulsegrid-gate.log; exit 1; }
+          done
+      - name: Browser acceptance for pulsegrid (reserved example tile host, no real map server)
+        run: npm run test:e2e:pulsegrid
 
   # OzID in a real browser against the real BFF and usersrv: HTTPS, sibling sub-domains of a
   # reserved test site, the host-only Cookie, exact CORS/CSRF/Origin checks. It builds the OzID
@@ -467,6 +610,91 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  # apps/flight in a real browser against the real BFF, its signed internal gRPC and flight's local airport
+  # catalogue (the importer's golden fixture): anonymous, cross-origin, credentials omitted. No database, usersrv
+  # or OzID is involved. Nothing is deployed from it.
+  flight-browser:
+    name: flight airport lookup real-browser acceptance
+    runs-on: ubuntu-latest
+    env:
+      FLIGHT_BROWSER_E2E: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # The evidence is the run itself: -v, the test must report PASS and none may be skipped (a skipped
+      # browser scenario is not a passed one).
+      - name: Anonymous airport lookup, HKG and VHHH, official link, and flight stopped, in Chromium
+        shell: bash
+        env:
+          FLIGHT_BROWSER_ARTIFACTS: ${{ github.workspace }}/flight-browser-artifacts
+        run: |
+          set -o pipefail
+          mkdir -p "$FLIGHT_BROWSER_ARTIFACTS"
+          go test ./internal/e2e -run '^TestFlightBrowserChain$' -count=1 -v 2>&1 | tee "$FLIGHT_BROWSER_ARTIFACTS/go-test.log"
+          grep -q -- "--- PASS: TestFlightBrowserChain " "$FLIGHT_BROWSER_ARTIFACTS/go-test.log"
+          if grep -q -- "--- SKIP" "$FLIGHT_BROWSER_ARTIFACTS/go-test.log"; then echo "a skipped scenario is not evidence"; exit 1; fi
+          grep -Eq "[0-9]+ passed" "$FLIGHT_BROWSER_ARTIFACTS/go-test.log"
+          if grep -Eq "[0-9]+ (failed|skipped|flaky|interrupted|did not run)" "$FLIGHT_BROWSER_ARTIFACTS/go-test.log"; then echo "the browser report is not all green"; exit 1; fi
+      - name: Keep the traces and logs of the real-browser run
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flight-browser-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            flight-browser-artifacts/
+            apps/flight/test-results/
+          if-no-files-found: warn
+          retention-days: 14
+
+  # The airport-lookup preview (docs/flight/preview.md) on the REAL open data: the catalogue is generated from the
+  # official OurAirports airports.csv (downloaded here, so this job needs the network), then the real flight binary,
+  # the real BFF with the preview overlay's settings and Chromium run on the reserved example names. Nothing is
+  # deployed from it and no DNS, Cloudflare, bucket or secret is touched.
+  flight-preview:
+    name: flight preview acceptance on the open airport data
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Catalogue from the official file, then the end-to-end acceptance (never skipped)
+        run: scripts/flight-preview-acceptance.sh "$RUNNER_TEMP/flight-preview-data"
+      - name: Keep the provenance record of the catalogue
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flight-preview-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/flight-preview-data/airports.pilot.provenance.txt
+            apps/flight/test-results/
+          if-no-files-found: warn
+          retention-days: 14
+
   metro-browser:
     name: metro account entry real-browser acceptance
     runs-on: ubuntu-latest
@@ -633,6 +861,25 @@ jobs:
   # must fail without them or with a same-origin /api; the bundle carries exactly those addresses, the
   # return pages are served, and the retired /api and /auth routes stay 404 (scripts/metro-web-smoke.sh).
   # Reserved example addresses only. Nothing is published.
+  # The flight preview's two images as running containers (docs/flight/preview.md): the page built for the example
+  # BFF address (and the builds that must fail), and the internal service started from read-only mounts, with no
+  # airport data, configuration or keys inside it, refusing a missing catalogue. Reserved example addresses and
+  # the importer's synthetic fixture only (scripts/flight-image-smoke.sh). Nothing is published.
+  flight-images:
+    name: flight and flight-web image acceptance
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: Build both images and run the acceptance checks
+        run: scripts/flight-image-smoke.sh
+
   metro-web-image:
     name: metro-web image, addresses and failing half configurations
     runs-on: ubuntu-latest

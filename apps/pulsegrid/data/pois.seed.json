@@ -1,0 +1,27 @@
+{
+  "format": "pulsegrid-seed/1",
+  "area": {"id": "shanghai-bund", "name": "上海外滩—苏州河—人民广场", "nameEn": "Shanghai Bund - Suzhou Creek - People's Square", "bbox": {"west": 121.468, "south": 31.226, "east": 121.497, "north": 31.249}},
+  "note": "Landmark coordinates were read from OpenStreetMap objects and rounded to five decimals; the osm field names the object they were taken from (for an outline, its centre; for a street or a long greenway, a representative point on it). A park may list radiusM: footpaths and cycleways whose midpoint lies within that radius of the park point form the park's greenway (edge type park).",
+  "pois": [
+    {"id": "hub-peoples-square", "kind": "hub", "name": "人民广场站", "nameEn": "People's Square Station", "lat": 31.2345, "lng": 121.47085, "osm": "w551373971"},
+    {"id": "hub-nanjing-east", "kind": "hub", "name": "南京东路站", "nameEn": "East Nanjing Road Station", "lat": 31.23912, "lng": 121.47923, "osm": "n468916502"},
+    {"id": "hub-tiantong", "kind": "hub", "name": "天潼路站", "nameEn": "Tiantong Road Station", "lat": 31.24578, "lng": 121.47796, "osm": "n11201862443"},
+    {"id": "hub-yuyuan", "kind": "hub", "name": "豫园站", "nameEn": "Yuyuan Garden Station", "lat": 31.22993, "lng": 121.48287, "osm": "n5306444965"},
+    {"id": "hub-dashijie", "kind": "hub", "name": "大世界站", "nameEn": "Dashijie Station", "lat": 31.22915, "lng": 121.47493, "osm": "n5306355598"},
+    {"id": "hub-shiliupu", "kind": "hub", "name": "十六铺码头", "nameEn": "Shiliupu Ferry Terminal", "lat": 31.22756, "lng": 121.4963, "osm": "n468712503"},
+    {"id": "shop-waitanyuan", "kind": "commercial", "name": "外滩源", "nameEn": "Waitanyuan", "lat": 31.24255, "lng": 121.48444, "osm": "w177930861"},
+    {"id": "shop-nanjing-road", "kind": "commercial", "name": "南京路步行街", "nameEn": "Nanjing Road Pedestrian Street", "lat": 31.23767, "lng": 121.47453, "osm": "w27041875"},
+    {"id": "shop-yuyuan-bazaar", "kind": "commercial", "name": "豫园商城", "nameEn": "Yu Garden Bazaar", "lat": 31.22892, "lng": 121.48775, "osm": "w40036584"},
+    {"id": "shop-suhewan", "kind": "commercial", "name": "苏河湾万象天地", "nameEn": "Suhewan MixC", "lat": 31.2442, "lng": 121.47384, "osm": "w1157391759"},
+    {"id": "shop-sichuan-north", "kind": "commercial", "name": "四川北路商圈", "nameEn": "North Sichuan Road", "lat": 31.24744, "lng": 121.48229, "osm": "n9778936584"},
+    {"id": "shop-huaihai", "kind": "commercial", "name": "淮海中路商圈", "nameEn": "Huaihai Middle Road (Times Square)", "lat": 31.22657, "lng": 121.47408, "osm": "w257424587"},
+    {"id": "shop-new-world", "kind": "commercial", "name": "新世界城", "nameEn": "New World City", "lat": 31.23707, "lng": 121.46909, "osm": "w51317339"},
+    {"id": "shop-bund-finance", "kind": "commercial", "name": "外滩金融中心", "nameEn": "Bund Finance Center", "lat": 31.22864, "lng": 121.49343, "osm": "w520214797"},
+    {"id": "park-peoples-park", "kind": "park", "name": "人民公园", "nameEn": "People's Park", "lat": 31.23386, "lng": 121.46872, "osm": "w39763744", "radiusM": 170},
+    {"id": "park-huangpu", "kind": "park", "name": "黄浦公园", "nameEn": "Huangpu Park", "lat": 31.2437, "lng": 121.48643, "osm": "w178411796", "radiusM": 140},
+    {"id": "park-bund-promenade", "kind": "park", "name": "外滩滨江步道", "nameEn": "Bund Riverside Promenade", "lat": 31.23771, "lng": 121.4872, "osm": "w909084827", "radiusM": 210},
+    {"id": "park-suhewan-green", "kind": "park", "name": "苏河湾中心绿地", "nameEn": "Suhewan Central Green", "lat": 31.24335, "lng": 121.47388, "osm": "w1211604658", "radiusM": 130},
+    {"id": "park-gucheng", "kind": "park", "name": "古城公园", "nameEn": "Gucheng Park", "lat": 31.2305, "lng": 121.48944, "osm": "w228110461", "radiusM": 190},
+    {"id": "park-yanfu", "kind": "park", "name": "延福绿地", "nameEn": "Yanfu Greenland", "lat": 31.23192, "lng": 121.47825, "osm": "w292718782", "radiusM": 130}
+  ]
+}

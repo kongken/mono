@@ -101,7 +101,8 @@ Redis 客户端已接入，后续用于会话、缓存或限流；本次没有�
 | `internal/tripmap/testutil/` | 带独立 schema 和 Redis key 前缀的集成测试辅助 |
 | `internal/platform/blobstore/` | S3 Put/Get/Delete、预签名上传/下载与 bucket 检查，不依赖具体供应方；只有 `cmd/filesrv` 与 `cmd/storage-init` 可以依赖它和 AWS SDK（由模块边界测试保证） |
 | `cmd/filesrv/`、`internal/filesrv/`（`app`、`application`、`config`、`files`、`imaging`、`ent`、`testutil`、`integration`） | 内部文件服务：预留与签名上传、内容校验与图片处理、认领、签名读取、物理清理队列、账号清理；见下文“内部文件服务 filesrv” |
-| `proto/filesrv/v1/`、`migrations/filesrv/` | filesrv 的内部契约与版本化迁移 |
+| `proto/filesrv/v1/`、`migrations/filesrv/` | filesrv 的内部契约（含 `system_artifact.proto`）与版本化迁移 |
+| `internal/bff/flightrelease/` | flight 机场目录的受控发布编排与 HTTP 处理（`/ops/flight/catalog/...`）、审计（`bff_flight_release_audit`）；见 [目录快照的受控发布与回滚](flight/catalog-release.md) |
 | `internal/bff/filesrv/` | BFF 的 filesrv 客户端、释放 outbox（`file_release_outbox`）、账号清理器与编排辅助 |
 | `internal/tripmap/ent/schema/` | 数据库 schema 源文件 |
 | `internal/tripmap/ent/` | 生成的 Ent 客户端与迁移结构 |
@@ -179,9 +180,17 @@ filesrv 是唯一持有 S3 配置、凭据、S3 客户端、图片处理和物�
 | `grpc`、`internal_auth` | 与其他内部服务相同 |
 | `auto_migrate` | 本地用 Ent 建表；生产设为 `false` 并先应用 `migrations/filesrv/` |
 
+**系统制品（flight 机场目录快照）**：filesrv 另有 `filesrv.v1.SystemArtifactService`（`Publish`/`Activate`/`Rollback`/`ListVersions`/`Download`），只接受 BFF 以发布身份（subject `release:<id>` + 角色 `platform-release`）签发的凭证，制品类型只有 `flight_airport_catalog`。它有自己的表（`system_artifacts` 等）与对象前缀 `system-artifacts/`，没有 owner、认领、配额或清理队列，用户 claim 和账号删除路径读不到也删不到；配置 `system_artifacts.{max_bytes,retention,keep_versions}`（默认 32 MiB、30 天、最新 3 个已验证版本，当前版本永不清理）。完整流程见 [目录快照的受控发布与回滚](flight/catalog-release.md)。
+
 数据模型：`files`（状态 `pending`/`ready`/`deleting`、三个 key：staging、规范文件、缩略图）、`file_claims`（`file_id` + `consumer` + `consumer_ref` 唯一）、`file_cleanup_objects`（只含不透明 key）。维护循环每分钟回收放弃的 pending 预留（上传窗口加 1 小时宽限）、清理 30 天前已删除的文件行并处理清理队列。新增命名空间只需在配置里增加一项，不需要新的存储代码。
 
 本地开发：`cp config.filesrv.example.yaml config.filesrv.yaml`，`make deps-up`、`make storage-init`、`make dev-secrets`，再 `make dev`（含 `dev-filesrv`）；BFF 的 `upstreams.filesrv`、`grpc.services.filesrv` 必填，BFF 信任同一个公钥。
+
+## flight 服务（机场目录，首切片）
+
+独立的 [OurAirports 全量离线导入](flight/ourairports-offline.md) 只生成三表离线版本与质量报告；全球目录（`flight.v1.AirportDirectoryService`）默认只读加载该版本目录到内存，也可显式配置 `airport_directory.backend: postgres`，改读由 `cmd/flight-airportdb` 导入并发布的 PostgreSQL 版本（迁移在 `migrations/flight`，导入写/运行读权限分离，数据库故障只让目录方法 `UNAVAILABLE`，见 [PostgreSQL 存储与只读查询后端](flight/airport-directory-postgres.md)）。试点机场/航司服务本身仍不使用数据库。
+
+`cmd/flight` 只读一份本地机场目录 JSON（由 `cmd/flight-import-airports` 生成），启动时严格校验并建内存索引，通过内部 gRPC `flight.v1.AirportService`（`GetAirport`、`ListAirports`）和 `SystemService.GetStatus` 回答查询；HTTP 只有 `/ping`、`/readyz`（本地示例 `PORT=18092`，gRPC 18093，见 `config.flight.example.yaml`；与其他 Butterfly 服务一样，HTTP 实际监听所有网卡，只靠网络策略限制，详见 [flight 服务](flight/service.md#http-监听范围)）。试点机场与航司没有数据库、S3 凭证、BFF 公开路径或前端（全球目录的 PostgreSQL 后端是显式可选项，默认关闭），默认不部署（`make dev` 不包含，没有镜像）。凭证规则与其他服务相同（`aud=flight`，匿名凭证不能调用机场方法）。配置、校验规则、契约和限制见 [flight 服务](flight/service.md)。 目录快照可在 `catalog.mode: managed` 下经 BFF 受控发布（filesrv 保存版本、BFF 编排、flight 受保护加载与原子切换，可回滚；flight 仍不持有 S3 凭证也不 import filesrv 客户端），见 [目录快照的受控发布与回滚](flight/catalog-release.md)。
 
 ## 前端独立运行
 
@@ -922,3 +931,11 @@ F1 代码范围已覆盖云端数据删除与增量同步；真实邮件厂商�
 | `TestH2CListenerIsNotReachableOverTLS` / `TestMismatchedTransportsFailInsteadOfFallingBack` / `TestBFFReadinessFollowsTheGRPCTransport`（`transport_test.go`） | h2c 不接受 TLS 客户端且仍需签名、两端模式不一致时失败而不回退、BFF `/readyz` 随传输做真实签名调用；`TestTripmapRejectsEveryCall…`、`TestForgedMetadataChangesNothing`、`TestPublicKeyRotation`、状态与依赖用例在 tls 与 h2c 上参数化 |
 | `TestPublicEntryIsConnectOnlyAndUnknownPathsAreNotForwarded`（`bff/app/status_test.go`） | 公网协议与路由 |
 | `TestCredentialPathsStayOutOfTraces`（`bff/app/app_test.go`） | 分享/退订路径 span 脱敏 |
+
+## flight 机场目录的匿名 BFF 查询
+
+flight 仍是默认不部署的独立业务，不依赖数据库、S3、filesrv 或登录；航司查询样本种子是可选配置（`airlines.path`），不配置时不影响机场服务；全球机场目录（`airport_directory.path`，只读内网 `AirportDirectoryService`，BFF 与前端均未接入）同样可选，未配置或版本损坏都不影响老服务，见 [全球机场目录索引](flight/airport-directory.md)；它也可显式改用 PostgreSQL 后端（`airport_directory.backend: postgres`，只读登录，导入/发布走独立命令 `flight-airportdb`，不影响默认快照后端与 `/readyz`），见 [PostgreSQL 存储与只读查询后端](flight/airport-directory-postgres.md)。内部服务与目录加载见 [flight 服务](flight/service.md)，浏览器契约、配置与限流见 [BFF 机场目录](bff.md#匿名机场目录flight)。新增 `proto/bff/flight/v1` 与 `internal/bff/flight`，仅 `AirportService.GetAirport/ListAirports` 与 `AirlineService.GetAirline/ListAirlines` 匿名只读（后者在 flight 没有航司目录时返回 `FAILED_PRECONDITION`，见 [BFF 航司查询样本](bff.md#匿名航司查询样本flight)）；内部对应方法允许无 subject 的 BFF 凭证，签名、受众 `flight`、方法绑定和密钥信任检查保持。
+
+BFF 默认没有 flight 配置或机场路由；启用需同时设置 `upstreams.flight` 与 `grpc.services.flight`，传输与 flight 匹配。flight 的 HTTP/gRPC 不对公网开放。BFF 不将 flight 加入账号数据清理；查询故障返回脱敏 `UNAVAILABLE`。flight 的 HTTP/签名 gRPC 健康单独由 BFF `/readyz/flight` 报告，**不影响也不延迟全局 `/readyz`**；其他 upstream 聚合规则不变。没有前端、航班列表、评分或在线启用。
+
+契约修改后运行 `make buf`、`buf lint --path proto/bff/flight --path proto/flight`、`npm run build`；后端运行 `make test` / `make build`。机场链路测试无需存储（`go test ./internal/e2e -run '^TestFlight'`）；正式路由表、Redis 限流与已登录产品的故障隔离测试为 `go test ./internal/e2e -run TestChainFlight -count=1 -v`，需要前文的 PostgreSQL/Redis 测试变量。

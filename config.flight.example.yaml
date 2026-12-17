@@ -1,0 +1,55 @@
+# Local-only flight service configuration. Copy to ignored config.flight.yaml.
+# flight has no database and no object storage: it loads one local airport catalog file and
+# answers over internal gRPC. Create the catalog first with
+#   go run ./cmd/flight-import-airports -input <airports.csv> -output airports.pilot.json
+# (see docs/flight/airport-catalog.md and docs/flight/service.md).
+log:
+  level: info
+  format: text
+  add_source: false
+
+catalog:
+  # Validated at startup; a missing or invalid file stops the start (the service never reports ready).
+  path: ./airports.pilot.json
+  # static (default): the file above is the catalog and a restart is needed to change it.
+  # managed: the BFF release path loads catalogs over signed gRPC (docs/flight/catalog-release.md). The file is
+  # then the atomically replaced last-known-good snapshot; with none valid the service starts NOT READY
+  # (/readyz 503, airport RPCs UNAVAILABLE) until the first release.
+  # mode: managed
+  # max_bytes: 33554432     # managed only: bound of one snapshot (32 MiB)
+  # max_age: 0s             # managed only: refuse a stored snapshot older than this at start (0 = no limit)
+
+# Optional. Leave it out and flight serves airports only: the airline methods answer FAILED_PRECONDITION
+# ("airline catalog is not configured") and readiness does not change. When set, the seed is validated at startup with
+# the same rules as cmd/flight-check-airlines; a missing or invalid file stops the start (docs/flight/airline-catalog.md).
+# airlines:
+#   path: ./internal/flight/airlines/seed/airlines.pilot.json
+
+# Optional global OurAirports directory (docs/flight/airport-directory.md): one version directory written by
+# cmd/flight-import-ourairports, never the 20-airport pilot catalog above. Leave it out and the directory methods
+# answer FAILED_PRECONDITION. A configured version that fails verification does NOT stop the start: it is logged, the
+# directory answers UNAVAILABLE, and the pilot catalog and airlines are unaffected. Loaded once at start.
+# airport_directory:
+#   path: ~/data/ourairports-versions/2026-12-14-v1
+#   max_bytes: 268435456    # bound of the bytes read from the version (256 MiB; unrelated to catalog.max_bytes)
+#
+# Explicit opt-in alternative (docs/flight/airport-directory-postgres.md): read the version published in PostgreSQL by
+# cmd/flight-airportdb, through a login that is a member of flight_directory_reader (read-only). It excludes path and
+# max_bytes. The database being down or unpublished never stops the start or /readyz: the directory answers UNAVAILABLE.
+# airport_directory:
+#   backend: postgres
+#   postgres:
+#     dsn_file: /run/secrets/flight-directory-dsn   # exactly one of dsn and dsn_file; read once at start
+#     max_conns: 4            # pool bound (default 4)
+#     query_timeout: 5s       # bound of the database work of one request (default 5s)
+
+grpc:
+  listen: 127.0.0.1:18093
+  transport: h2c
+
+internal_auth:
+  issuer: tripmap-bff
+  audience: flight
+  trusted_keys:
+    - kid: dev-1
+      public_key_file: dev-secrets/bff.pub

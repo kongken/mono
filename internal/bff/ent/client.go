@@ -18,6 +18,7 @@ import (
 	"github.com/kongken/mono/internal/bff/ent/accountdeletion"
 	"github.com/kongken/mono/internal/bff/ent/browsercontext"
 	"github.com/kongken/mono/internal/bff/ent/filereleaseoutbox"
+	"github.com/kongken/mono/internal/bff/ent/flightreleaseaudit"
 	"github.com/kongken/mono/internal/bff/ent/oauthbrowserstate"
 	"github.com/kongken/mono/internal/bff/ent/session"
 
@@ -37,6 +38,8 @@ type Client struct {
 	BrowserContext *BrowserContextClient
 	// FileReleaseOutbox is the client for interacting with the FileReleaseOutbox builders.
 	FileReleaseOutbox *FileReleaseOutboxClient
+	// FlightReleaseAudit is the client for interacting with the FlightReleaseAudit builders.
+	FlightReleaseAudit *FlightReleaseAuditClient
 	// OAuthBrowserState is the client for interacting with the OAuthBrowserState builders.
 	OAuthBrowserState *OAuthBrowserStateClient
 	// Session is the client for interacting with the Session builders.
@@ -56,6 +59,7 @@ func (c *Client) init() {
 	c.AccountDeletion = NewAccountDeletionClient(c.config)
 	c.BrowserContext = NewBrowserContextClient(c.config)
 	c.FileReleaseOutbox = NewFileReleaseOutboxClient(c.config)
+	c.FlightReleaseAudit = NewFlightReleaseAuditClient(c.config)
 	c.OAuthBrowserState = NewOAuthBrowserStateClient(c.config)
 	c.Session = NewSessionClient(c.config)
 }
@@ -148,14 +152,15 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 	cfg := c.config
 	cfg.driver = tx
 	return &Tx{
-		ctx:               ctx,
-		config:            cfg,
-		AccessToken:       NewAccessTokenClient(cfg),
-		AccountDeletion:   NewAccountDeletionClient(cfg),
-		BrowserContext:    NewBrowserContextClient(cfg),
-		FileReleaseOutbox: NewFileReleaseOutboxClient(cfg),
-		OAuthBrowserState: NewOAuthBrowserStateClient(cfg),
-		Session:           NewSessionClient(cfg),
+		ctx:                ctx,
+		config:             cfg,
+		AccessToken:        NewAccessTokenClient(cfg),
+		AccountDeletion:    NewAccountDeletionClient(cfg),
+		BrowserContext:     NewBrowserContextClient(cfg),
+		FileReleaseOutbox:  NewFileReleaseOutboxClient(cfg),
+		FlightReleaseAudit: NewFlightReleaseAuditClient(cfg),
+		OAuthBrowserState:  NewOAuthBrowserStateClient(cfg),
+		Session:            NewSessionClient(cfg),
 	}, nil
 }
 
@@ -173,14 +178,15 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 	cfg := c.config
 	cfg.driver = &txDriver{tx: tx, drv: c.driver}
 	return &Tx{
-		ctx:               ctx,
-		config:            cfg,
-		AccessToken:       NewAccessTokenClient(cfg),
-		AccountDeletion:   NewAccountDeletionClient(cfg),
-		BrowserContext:    NewBrowserContextClient(cfg),
-		FileReleaseOutbox: NewFileReleaseOutboxClient(cfg),
-		OAuthBrowserState: NewOAuthBrowserStateClient(cfg),
-		Session:           NewSessionClient(cfg),
+		ctx:                ctx,
+		config:             cfg,
+		AccessToken:        NewAccessTokenClient(cfg),
+		AccountDeletion:    NewAccountDeletionClient(cfg),
+		BrowserContext:     NewBrowserContextClient(cfg),
+		FileReleaseOutbox:  NewFileReleaseOutboxClient(cfg),
+		FlightReleaseAudit: NewFlightReleaseAuditClient(cfg),
+		OAuthBrowserState:  NewOAuthBrowserStateClient(cfg),
+		Session:            NewSessionClient(cfg),
 	}, nil
 }
 
@@ -211,7 +217,7 @@ func (c *Client) Close() error {
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
 		c.AccessToken, c.AccountDeletion, c.BrowserContext, c.FileReleaseOutbox,
-		c.OAuthBrowserState, c.Session,
+		c.FlightReleaseAudit, c.OAuthBrowserState, c.Session,
 	} {
 		n.Use(hooks...)
 	}
@@ -222,7 +228,7 @@ func (c *Client) Use(hooks ...Hook) {
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
 		c.AccessToken, c.AccountDeletion, c.BrowserContext, c.FileReleaseOutbox,
-		c.OAuthBrowserState, c.Session,
+		c.FlightReleaseAudit, c.OAuthBrowserState, c.Session,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -239,6 +245,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.BrowserContext.mutate(ctx, m)
 	case *FileReleaseOutboxMutation:
 		return c.FileReleaseOutbox.mutate(ctx, m)
+	case *FlightReleaseAuditMutation:
+		return c.FlightReleaseAudit.mutate(ctx, m)
 	case *OAuthBrowserStateMutation:
 		return c.OAuthBrowserState.mutate(ctx, m)
 	case *SessionMutation:
@@ -780,6 +788,139 @@ func (c *FileReleaseOutboxClient) mutate(ctx context.Context, m *FileReleaseOutb
 	}
 }
 
+// FlightReleaseAuditClient is a client for the FlightReleaseAudit schema.
+type FlightReleaseAuditClient struct {
+	config
+}
+
+// NewFlightReleaseAuditClient returns a client for the FlightReleaseAudit from the given config.
+func NewFlightReleaseAuditClient(c config) *FlightReleaseAuditClient {
+	return &FlightReleaseAuditClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `flightreleaseaudit.Hooks(f(g(h())))`.
+func (c *FlightReleaseAuditClient) Use(hooks ...Hook) {
+	c.hooks.FlightReleaseAudit = append(c.hooks.FlightReleaseAudit, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `flightreleaseaudit.Intercept(f(g(h())))`.
+func (c *FlightReleaseAuditClient) Intercept(interceptors ...Interceptor) {
+	c.inters.FlightReleaseAudit = append(c.inters.FlightReleaseAudit, interceptors...)
+}
+
+// Create returns a builder for creating a FlightReleaseAudit entity.
+func (c *FlightReleaseAuditClient) Create() *FlightReleaseAuditCreate {
+	mutation := newFlightReleaseAuditMutation(c.config, OpCreate)
+	return &FlightReleaseAuditCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of FlightReleaseAudit entities.
+func (c *FlightReleaseAuditClient) CreateBulk(builders ...*FlightReleaseAuditCreate) *FlightReleaseAuditCreateBulk {
+	return &FlightReleaseAuditCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *FlightReleaseAuditClient) MapCreateBulk(slice any, setFunc func(*FlightReleaseAuditCreate, int)) *FlightReleaseAuditCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &FlightReleaseAuditCreateBulk{err: fmt.Errorf("calling to FlightReleaseAuditClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*FlightReleaseAuditCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &FlightReleaseAuditCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for FlightReleaseAudit.
+func (c *FlightReleaseAuditClient) Update() *FlightReleaseAuditUpdate {
+	mutation := newFlightReleaseAuditMutation(c.config, OpUpdate)
+	return &FlightReleaseAuditUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *FlightReleaseAuditClient) UpdateOne(_m *FlightReleaseAudit) *FlightReleaseAuditUpdateOne {
+	mutation := newFlightReleaseAuditMutation(c.config, OpUpdateOne, withFlightReleaseAudit(_m))
+	return &FlightReleaseAuditUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *FlightReleaseAuditClient) UpdateOneID(id string) *FlightReleaseAuditUpdateOne {
+	mutation := newFlightReleaseAuditMutation(c.config, OpUpdateOne, withFlightReleaseAuditID(id))
+	return &FlightReleaseAuditUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for FlightReleaseAudit.
+func (c *FlightReleaseAuditClient) Delete() *FlightReleaseAuditDelete {
+	mutation := newFlightReleaseAuditMutation(c.config, OpDelete)
+	return &FlightReleaseAuditDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *FlightReleaseAuditClient) DeleteOne(_m *FlightReleaseAudit) *FlightReleaseAuditDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *FlightReleaseAuditClient) DeleteOneID(id string) *FlightReleaseAuditDeleteOne {
+	builder := c.Delete().Where(flightreleaseaudit.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &FlightReleaseAuditDeleteOne{builder}
+}
+
+// Query returns a query builder for FlightReleaseAudit.
+func (c *FlightReleaseAuditClient) Query() *FlightReleaseAuditQuery {
+	return &FlightReleaseAuditQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeFlightReleaseAudit},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a FlightReleaseAudit entity by its id.
+func (c *FlightReleaseAuditClient) Get(ctx context.Context, id string) (*FlightReleaseAudit, error) {
+	return c.Query().Where(flightreleaseaudit.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *FlightReleaseAuditClient) GetX(ctx context.Context, id string) *FlightReleaseAudit {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *FlightReleaseAuditClient) Hooks() []Hook {
+	return c.hooks.FlightReleaseAudit
+}
+
+// Interceptors returns the client interceptors.
+func (c *FlightReleaseAuditClient) Interceptors() []Interceptor {
+	return c.inters.FlightReleaseAudit
+}
+
+func (c *FlightReleaseAuditClient) mutate(ctx context.Context, m *FlightReleaseAuditMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&FlightReleaseAuditCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&FlightReleaseAuditUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&FlightReleaseAuditUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&FlightReleaseAuditDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown FlightReleaseAudit mutation op: %q", m.Op())
+	}
+}
+
 // OAuthBrowserStateClient is a client for the OAuthBrowserState schema.
 type OAuthBrowserStateClient struct {
 	config
@@ -1050,11 +1191,11 @@ func (c *SessionClient) mutate(ctx context.Context, m *SessionMutation) (Value, 
 type (
 	hooks struct {
 		AccessToken, AccountDeletion, BrowserContext, FileReleaseOutbox,
-		OAuthBrowserState, Session []ent.Hook
+		FlightReleaseAudit, OAuthBrowserState, Session []ent.Hook
 	}
 	inters struct {
 		AccessToken, AccountDeletion, BrowserContext, FileReleaseOutbox,
-		OAuthBrowserState, Session []ent.Interceptor
+		FlightReleaseAudit, OAuthBrowserState, Session []ent.Interceptor
 	}
 )
 

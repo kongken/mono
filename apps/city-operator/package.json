@@ -1,0 +1,33 @@
+{
+  "name": "@kongken/city-operator",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "City Operator（城市运营者）Phase 0：纯前端单机经营沙盒。上海中心城区 H3 Res 9 选址、k=1 商圈竞争、30 天现金流与 AI 竞争对手；确定性经济引擎与 React/MapLibre 解耦，没有后端、账号或 API Key。",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "build:city": "node scripts/build-h3-city.mjs",
+    "test": "node --test --experimental-transform-types --import ./scripts/register-ts.mjs src/engine/*.test.ts src/lib/*.test.ts scripts/*.test.mjs",
+    "test:e2e": "E2E_PORT=4181 playwright test",
+    "simulate": "node --experimental-transform-types --import ./scripts/register-ts.mjs scripts/simulate.ts"
+  },
+  "dependencies": {
+    "@kongken/map-core": "*",
+    "@phosphor-icons/react": "^2.1.10",
+    "h3-js": "^4.5.0",
+    "maplibre-gl": "^6.21.0",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.64.0",
+    "@types/node": "^24.19.2",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.7",
+    "@vitejs/plugin-react": "^6.1.1",
+    "typescript": "~6.0.2",
+    "vite": "^8.3.0"
+  }
+}

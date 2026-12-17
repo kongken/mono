@@ -18,6 +18,10 @@ import (
 	"github.com/kongken/mono/internal/filesrv/ent/file"
 	"github.com/kongken/mono/internal/filesrv/ent/fileclaim"
 	"github.com/kongken/mono/internal/filesrv/ent/filecleanupobject"
+	"github.com/kongken/mono/internal/filesrv/ent/flightcatalogsnapshot"
+	"github.com/kongken/mono/internal/filesrv/ent/systemartifact"
+	"github.com/kongken/mono/internal/filesrv/ent/systemartifactevent"
+	"github.com/kongken/mono/internal/filesrv/ent/systemartifactpointer"
 )
 
 // Client is the client that holds all ent builders.
@@ -31,6 +35,14 @@ type Client struct {
 	FileClaim *FileClaimClient
 	// FileCleanupObject is the client for interacting with the FileCleanupObject builders.
 	FileCleanupObject *FileCleanupObjectClient
+	// FlightCatalogSnapshot is the client for interacting with the FlightCatalogSnapshot builders.
+	FlightCatalogSnapshot *FlightCatalogSnapshotClient
+	// SystemArtifact is the client for interacting with the SystemArtifact builders.
+	SystemArtifact *SystemArtifactClient
+	// SystemArtifactEvent is the client for interacting with the SystemArtifactEvent builders.
+	SystemArtifactEvent *SystemArtifactEventClient
+	// SystemArtifactPointer is the client for interacting with the SystemArtifactPointer builders.
+	SystemArtifactPointer *SystemArtifactPointerClient
 }
 
 // NewClient creates a new client configured with the given options.
@@ -45,6 +57,10 @@ func (c *Client) init() {
 	c.File = NewFileClient(c.config)
 	c.FileClaim = NewFileClaimClient(c.config)
 	c.FileCleanupObject = NewFileCleanupObjectClient(c.config)
+	c.FlightCatalogSnapshot = NewFlightCatalogSnapshotClient(c.config)
+	c.SystemArtifact = NewSystemArtifactClient(c.config)
+	c.SystemArtifactEvent = NewSystemArtifactEventClient(c.config)
+	c.SystemArtifactPointer = NewSystemArtifactPointerClient(c.config)
 }
 
 type (
@@ -135,11 +151,15 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 	cfg := c.config
 	cfg.driver = tx
 	return &Tx{
-		ctx:               ctx,
-		config:            cfg,
-		File:              NewFileClient(cfg),
-		FileClaim:         NewFileClaimClient(cfg),
-		FileCleanupObject: NewFileCleanupObjectClient(cfg),
+		ctx:                   ctx,
+		config:                cfg,
+		File:                  NewFileClient(cfg),
+		FileClaim:             NewFileClaimClient(cfg),
+		FileCleanupObject:     NewFileCleanupObjectClient(cfg),
+		FlightCatalogSnapshot: NewFlightCatalogSnapshotClient(cfg),
+		SystemArtifact:        NewSystemArtifactClient(cfg),
+		SystemArtifactEvent:   NewSystemArtifactEventClient(cfg),
+		SystemArtifactPointer: NewSystemArtifactPointerClient(cfg),
 	}, nil
 }
 
@@ -157,11 +177,15 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 	cfg := c.config
 	cfg.driver = &txDriver{tx: tx, drv: c.driver}
 	return &Tx{
-		ctx:               ctx,
-		config:            cfg,
-		File:              NewFileClient(cfg),
-		FileClaim:         NewFileClaimClient(cfg),
-		FileCleanupObject: NewFileCleanupObjectClient(cfg),
+		ctx:                   ctx,
+		config:                cfg,
+		File:                  NewFileClient(cfg),
+		FileClaim:             NewFileClaimClient(cfg),
+		FileCleanupObject:     NewFileCleanupObjectClient(cfg),
+		FlightCatalogSnapshot: NewFlightCatalogSnapshotClient(cfg),
+		SystemArtifact:        NewSystemArtifactClient(cfg),
+		SystemArtifactEvent:   NewSystemArtifactEventClient(cfg),
+		SystemArtifactPointer: NewSystemArtifactPointerClient(cfg),
 	}, nil
 }
 
@@ -190,17 +214,23 @@ func (c *Client) Close() error {
 // Use adds the mutation hooks to all the entity clients.
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
-	c.File.Use(hooks...)
-	c.FileClaim.Use(hooks...)
-	c.FileCleanupObject.Use(hooks...)
+	for _, n := range []interface{ Use(...Hook) }{
+		c.File, c.FileClaim, c.FileCleanupObject, c.FlightCatalogSnapshot,
+		c.SystemArtifact, c.SystemArtifactEvent, c.SystemArtifactPointer,
+	} {
+		n.Use(hooks...)
+	}
 }
 
 // Intercept adds the query interceptors to all the entity clients.
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
-	c.File.Intercept(interceptors...)
-	c.FileClaim.Intercept(interceptors...)
-	c.FileCleanupObject.Intercept(interceptors...)
+	for _, n := range []interface{ Intercept(...Interceptor) }{
+		c.File, c.FileClaim, c.FileCleanupObject, c.FlightCatalogSnapshot,
+		c.SystemArtifact, c.SystemArtifactEvent, c.SystemArtifactPointer,
+	} {
+		n.Intercept(interceptors...)
+	}
 }
 
 // Mutate implements the ent.Mutator interface.
@@ -212,6 +242,14 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.FileClaim.mutate(ctx, m)
 	case *FileCleanupObjectMutation:
 		return c.FileCleanupObject.mutate(ctx, m)
+	case *FlightCatalogSnapshotMutation:
+		return c.FlightCatalogSnapshot.mutate(ctx, m)
+	case *SystemArtifactMutation:
+		return c.SystemArtifact.mutate(ctx, m)
+	case *SystemArtifactEventMutation:
+		return c.SystemArtifactEvent.mutate(ctx, m)
+	case *SystemArtifactPointerMutation:
+		return c.SystemArtifactPointer.mutate(ctx, m)
 	default:
 		return nil, fmt.Errorf("ent: unknown mutation type %T", m)
 	}
@@ -648,12 +686,578 @@ func (c *FileCleanupObjectClient) mutate(ctx context.Context, m *FileCleanupObje
 	}
 }
 
+// FlightCatalogSnapshotClient is a client for the FlightCatalogSnapshot schema.
+type FlightCatalogSnapshotClient struct {
+	config
+}
+
+// NewFlightCatalogSnapshotClient returns a client for the FlightCatalogSnapshot from the given config.
+func NewFlightCatalogSnapshotClient(c config) *FlightCatalogSnapshotClient {
+	return &FlightCatalogSnapshotClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `flightcatalogsnapshot.Hooks(f(g(h())))`.
+func (c *FlightCatalogSnapshotClient) Use(hooks ...Hook) {
+	c.hooks.FlightCatalogSnapshot = append(c.hooks.FlightCatalogSnapshot, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `flightcatalogsnapshot.Intercept(f(g(h())))`.
+func (c *FlightCatalogSnapshotClient) Intercept(interceptors ...Interceptor) {
+	c.inters.FlightCatalogSnapshot = append(c.inters.FlightCatalogSnapshot, interceptors...)
+}
+
+// Create returns a builder for creating a FlightCatalogSnapshot entity.
+func (c *FlightCatalogSnapshotClient) Create() *FlightCatalogSnapshotCreate {
+	mutation := newFlightCatalogSnapshotMutation(c.config, OpCreate)
+	return &FlightCatalogSnapshotCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of FlightCatalogSnapshot entities.
+func (c *FlightCatalogSnapshotClient) CreateBulk(builders ...*FlightCatalogSnapshotCreate) *FlightCatalogSnapshotCreateBulk {
+	return &FlightCatalogSnapshotCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *FlightCatalogSnapshotClient) MapCreateBulk(slice any, setFunc func(*FlightCatalogSnapshotCreate, int)) *FlightCatalogSnapshotCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &FlightCatalogSnapshotCreateBulk{err: fmt.Errorf("calling to FlightCatalogSnapshotClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*FlightCatalogSnapshotCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &FlightCatalogSnapshotCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for FlightCatalogSnapshot.
+func (c *FlightCatalogSnapshotClient) Update() *FlightCatalogSnapshotUpdate {
+	mutation := newFlightCatalogSnapshotMutation(c.config, OpUpdate)
+	return &FlightCatalogSnapshotUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *FlightCatalogSnapshotClient) UpdateOne(_m *FlightCatalogSnapshot) *FlightCatalogSnapshotUpdateOne {
+	mutation := newFlightCatalogSnapshotMutation(c.config, OpUpdateOne, withFlightCatalogSnapshot(_m))
+	return &FlightCatalogSnapshotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *FlightCatalogSnapshotClient) UpdateOneID(id string) *FlightCatalogSnapshotUpdateOne {
+	mutation := newFlightCatalogSnapshotMutation(c.config, OpUpdateOne, withFlightCatalogSnapshotID(id))
+	return &FlightCatalogSnapshotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for FlightCatalogSnapshot.
+func (c *FlightCatalogSnapshotClient) Delete() *FlightCatalogSnapshotDelete {
+	mutation := newFlightCatalogSnapshotMutation(c.config, OpDelete)
+	return &FlightCatalogSnapshotDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *FlightCatalogSnapshotClient) DeleteOne(_m *FlightCatalogSnapshot) *FlightCatalogSnapshotDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *FlightCatalogSnapshotClient) DeleteOneID(id string) *FlightCatalogSnapshotDeleteOne {
+	builder := c.Delete().Where(flightcatalogsnapshot.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &FlightCatalogSnapshotDeleteOne{builder}
+}
+
+// Query returns a query builder for FlightCatalogSnapshot.
+func (c *FlightCatalogSnapshotClient) Query() *FlightCatalogSnapshotQuery {
+	return &FlightCatalogSnapshotQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeFlightCatalogSnapshot},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a FlightCatalogSnapshot entity by its id.
+func (c *FlightCatalogSnapshotClient) Get(ctx context.Context, id string) (*FlightCatalogSnapshot, error) {
+	return c.Query().Where(flightcatalogsnapshot.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *FlightCatalogSnapshotClient) GetX(ctx context.Context, id string) *FlightCatalogSnapshot {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryArtifact queries the artifact edge of a FlightCatalogSnapshot.
+func (c *FlightCatalogSnapshotClient) QueryArtifact(_m *FlightCatalogSnapshot) *SystemArtifactQuery {
+	query := (&SystemArtifactClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(flightcatalogsnapshot.Table, flightcatalogsnapshot.FieldID, id),
+			sqlgraph.To(systemartifact.Table, systemartifact.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, true, flightcatalogsnapshot.ArtifactTable, flightcatalogsnapshot.ArtifactColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *FlightCatalogSnapshotClient) Hooks() []Hook {
+	return c.hooks.FlightCatalogSnapshot
+}
+
+// Interceptors returns the client interceptors.
+func (c *FlightCatalogSnapshotClient) Interceptors() []Interceptor {
+	return c.inters.FlightCatalogSnapshot
+}
+
+func (c *FlightCatalogSnapshotClient) mutate(ctx context.Context, m *FlightCatalogSnapshotMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&FlightCatalogSnapshotCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&FlightCatalogSnapshotUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&FlightCatalogSnapshotUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&FlightCatalogSnapshotDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown FlightCatalogSnapshot mutation op: %q", m.Op())
+	}
+}
+
+// SystemArtifactClient is a client for the SystemArtifact schema.
+type SystemArtifactClient struct {
+	config
+}
+
+// NewSystemArtifactClient returns a client for the SystemArtifact from the given config.
+func NewSystemArtifactClient(c config) *SystemArtifactClient {
+	return &SystemArtifactClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `systemartifact.Hooks(f(g(h())))`.
+func (c *SystemArtifactClient) Use(hooks ...Hook) {
+	c.hooks.SystemArtifact = append(c.hooks.SystemArtifact, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `systemartifact.Intercept(f(g(h())))`.
+func (c *SystemArtifactClient) Intercept(interceptors ...Interceptor) {
+	c.inters.SystemArtifact = append(c.inters.SystemArtifact, interceptors...)
+}
+
+// Create returns a builder for creating a SystemArtifact entity.
+func (c *SystemArtifactClient) Create() *SystemArtifactCreate {
+	mutation := newSystemArtifactMutation(c.config, OpCreate)
+	return &SystemArtifactCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of SystemArtifact entities.
+func (c *SystemArtifactClient) CreateBulk(builders ...*SystemArtifactCreate) *SystemArtifactCreateBulk {
+	return &SystemArtifactCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *SystemArtifactClient) MapCreateBulk(slice any, setFunc func(*SystemArtifactCreate, int)) *SystemArtifactCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &SystemArtifactCreateBulk{err: fmt.Errorf("calling to SystemArtifactClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*SystemArtifactCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &SystemArtifactCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for SystemArtifact.
+func (c *SystemArtifactClient) Update() *SystemArtifactUpdate {
+	mutation := newSystemArtifactMutation(c.config, OpUpdate)
+	return &SystemArtifactUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *SystemArtifactClient) UpdateOne(_m *SystemArtifact) *SystemArtifactUpdateOne {
+	mutation := newSystemArtifactMutation(c.config, OpUpdateOne, withSystemArtifact(_m))
+	return &SystemArtifactUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *SystemArtifactClient) UpdateOneID(id string) *SystemArtifactUpdateOne {
+	mutation := newSystemArtifactMutation(c.config, OpUpdateOne, withSystemArtifactID(id))
+	return &SystemArtifactUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for SystemArtifact.
+func (c *SystemArtifactClient) Delete() *SystemArtifactDelete {
+	mutation := newSystemArtifactMutation(c.config, OpDelete)
+	return &SystemArtifactDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *SystemArtifactClient) DeleteOne(_m *SystemArtifact) *SystemArtifactDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *SystemArtifactClient) DeleteOneID(id string) *SystemArtifactDeleteOne {
+	builder := c.Delete().Where(systemartifact.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &SystemArtifactDeleteOne{builder}
+}
+
+// Query returns a query builder for SystemArtifact.
+func (c *SystemArtifactClient) Query() *SystemArtifactQuery {
+	return &SystemArtifactQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeSystemArtifact},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a SystemArtifact entity by its id.
+func (c *SystemArtifactClient) Get(ctx context.Context, id string) (*SystemArtifact, error) {
+	return c.Query().Where(systemartifact.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *SystemArtifactClient) GetX(ctx context.Context, id string) *SystemArtifact {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// QueryFlightCatalog queries the flight_catalog edge of a SystemArtifact.
+func (c *SystemArtifactClient) QueryFlightCatalog(_m *SystemArtifact) *FlightCatalogSnapshotQuery {
+	query := (&FlightCatalogSnapshotClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(systemartifact.Table, systemartifact.FieldID, id),
+			sqlgraph.To(flightcatalogsnapshot.Table, flightcatalogsnapshot.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, systemartifact.FlightCatalogTable, systemartifact.FlightCatalogColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// Hooks returns the client hooks.
+func (c *SystemArtifactClient) Hooks() []Hook {
+	return c.hooks.SystemArtifact
+}
+
+// Interceptors returns the client interceptors.
+func (c *SystemArtifactClient) Interceptors() []Interceptor {
+	return c.inters.SystemArtifact
+}
+
+func (c *SystemArtifactClient) mutate(ctx context.Context, m *SystemArtifactMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&SystemArtifactCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&SystemArtifactUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&SystemArtifactUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&SystemArtifactDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown SystemArtifact mutation op: %q", m.Op())
+	}
+}
+
+// SystemArtifactEventClient is a client for the SystemArtifactEvent schema.
+type SystemArtifactEventClient struct {
+	config
+}
+
+// NewSystemArtifactEventClient returns a client for the SystemArtifactEvent from the given config.
+func NewSystemArtifactEventClient(c config) *SystemArtifactEventClient {
+	return &SystemArtifactEventClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `systemartifactevent.Hooks(f(g(h())))`.
+func (c *SystemArtifactEventClient) Use(hooks ...Hook) {
+	c.hooks.SystemArtifactEvent = append(c.hooks.SystemArtifactEvent, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `systemartifactevent.Intercept(f(g(h())))`.
+func (c *SystemArtifactEventClient) Intercept(interceptors ...Interceptor) {
+	c.inters.SystemArtifactEvent = append(c.inters.SystemArtifactEvent, interceptors...)
+}
+
+// Create returns a builder for creating a SystemArtifactEvent entity.
+func (c *SystemArtifactEventClient) Create() *SystemArtifactEventCreate {
+	mutation := newSystemArtifactEventMutation(c.config, OpCreate)
+	return &SystemArtifactEventCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of SystemArtifactEvent entities.
+func (c *SystemArtifactEventClient) CreateBulk(builders ...*SystemArtifactEventCreate) *SystemArtifactEventCreateBulk {
+	return &SystemArtifactEventCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *SystemArtifactEventClient) MapCreateBulk(slice any, setFunc func(*SystemArtifactEventCreate, int)) *SystemArtifactEventCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &SystemArtifactEventCreateBulk{err: fmt.Errorf("calling to SystemArtifactEventClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*SystemArtifactEventCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &SystemArtifactEventCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for SystemArtifactEvent.
+func (c *SystemArtifactEventClient) Update() *SystemArtifactEventUpdate {
+	mutation := newSystemArtifactEventMutation(c.config, OpUpdate)
+	return &SystemArtifactEventUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *SystemArtifactEventClient) UpdateOne(_m *SystemArtifactEvent) *SystemArtifactEventUpdateOne {
+	mutation := newSystemArtifactEventMutation(c.config, OpUpdateOne, withSystemArtifactEvent(_m))
+	return &SystemArtifactEventUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *SystemArtifactEventClient) UpdateOneID(id string) *SystemArtifactEventUpdateOne {
+	mutation := newSystemArtifactEventMutation(c.config, OpUpdateOne, withSystemArtifactEventID(id))
+	return &SystemArtifactEventUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for SystemArtifactEvent.
+func (c *SystemArtifactEventClient) Delete() *SystemArtifactEventDelete {
+	mutation := newSystemArtifactEventMutation(c.config, OpDelete)
+	return &SystemArtifactEventDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *SystemArtifactEventClient) DeleteOne(_m *SystemArtifactEvent) *SystemArtifactEventDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *SystemArtifactEventClient) DeleteOneID(id string) *SystemArtifactEventDeleteOne {
+	builder := c.Delete().Where(systemartifactevent.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &SystemArtifactEventDeleteOne{builder}
+}
+
+// Query returns a query builder for SystemArtifactEvent.
+func (c *SystemArtifactEventClient) Query() *SystemArtifactEventQuery {
+	return &SystemArtifactEventQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeSystemArtifactEvent},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a SystemArtifactEvent entity by its id.
+func (c *SystemArtifactEventClient) Get(ctx context.Context, id string) (*SystemArtifactEvent, error) {
+	return c.Query().Where(systemartifactevent.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *SystemArtifactEventClient) GetX(ctx context.Context, id string) *SystemArtifactEvent {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *SystemArtifactEventClient) Hooks() []Hook {
+	return c.hooks.SystemArtifactEvent
+}
+
+// Interceptors returns the client interceptors.
+func (c *SystemArtifactEventClient) Interceptors() []Interceptor {
+	return c.inters.SystemArtifactEvent
+}
+
+func (c *SystemArtifactEventClient) mutate(ctx context.Context, m *SystemArtifactEventMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&SystemArtifactEventCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&SystemArtifactEventUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&SystemArtifactEventUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&SystemArtifactEventDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown SystemArtifactEvent mutation op: %q", m.Op())
+	}
+}
+
+// SystemArtifactPointerClient is a client for the SystemArtifactPointer schema.
+type SystemArtifactPointerClient struct {
+	config
+}
+
+// NewSystemArtifactPointerClient returns a client for the SystemArtifactPointer from the given config.
+func NewSystemArtifactPointerClient(c config) *SystemArtifactPointerClient {
+	return &SystemArtifactPointerClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `systemartifactpointer.Hooks(f(g(h())))`.
+func (c *SystemArtifactPointerClient) Use(hooks ...Hook) {
+	c.hooks.SystemArtifactPointer = append(c.hooks.SystemArtifactPointer, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `systemartifactpointer.Intercept(f(g(h())))`.
+func (c *SystemArtifactPointerClient) Intercept(interceptors ...Interceptor) {
+	c.inters.SystemArtifactPointer = append(c.inters.SystemArtifactPointer, interceptors...)
+}
+
+// Create returns a builder for creating a SystemArtifactPointer entity.
+func (c *SystemArtifactPointerClient) Create() *SystemArtifactPointerCreate {
+	mutation := newSystemArtifactPointerMutation(c.config, OpCreate)
+	return &SystemArtifactPointerCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of SystemArtifactPointer entities.
+func (c *SystemArtifactPointerClient) CreateBulk(builders ...*SystemArtifactPointerCreate) *SystemArtifactPointerCreateBulk {
+	return &SystemArtifactPointerCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *SystemArtifactPointerClient) MapCreateBulk(slice any, setFunc func(*SystemArtifactPointerCreate, int)) *SystemArtifactPointerCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &SystemArtifactPointerCreateBulk{err: fmt.Errorf("calling to SystemArtifactPointerClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*SystemArtifactPointerCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &SystemArtifactPointerCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for SystemArtifactPointer.
+func (c *SystemArtifactPointerClient) Update() *SystemArtifactPointerUpdate {
+	mutation := newSystemArtifactPointerMutation(c.config, OpUpdate)
+	return &SystemArtifactPointerUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *SystemArtifactPointerClient) UpdateOne(_m *SystemArtifactPointer) *SystemArtifactPointerUpdateOne {
+	mutation := newSystemArtifactPointerMutation(c.config, OpUpdateOne, withSystemArtifactPointer(_m))
+	return &SystemArtifactPointerUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *SystemArtifactPointerClient) UpdateOneID(id string) *SystemArtifactPointerUpdateOne {
+	mutation := newSystemArtifactPointerMutation(c.config, OpUpdateOne, withSystemArtifactPointerID(id))
+	return &SystemArtifactPointerUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for SystemArtifactPointer.
+func (c *SystemArtifactPointerClient) Delete() *SystemArtifactPointerDelete {
+	mutation := newSystemArtifactPointerMutation(c.config, OpDelete)
+	return &SystemArtifactPointerDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *SystemArtifactPointerClient) DeleteOne(_m *SystemArtifactPointer) *SystemArtifactPointerDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *SystemArtifactPointerClient) DeleteOneID(id string) *SystemArtifactPointerDeleteOne {
+	builder := c.Delete().Where(systemartifactpointer.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &SystemArtifactPointerDeleteOne{builder}
+}
+
+// Query returns a query builder for SystemArtifactPointer.
+func (c *SystemArtifactPointerClient) Query() *SystemArtifactPointerQuery {
+	return &SystemArtifactPointerQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeSystemArtifactPointer},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a SystemArtifactPointer entity by its id.
+func (c *SystemArtifactPointerClient) Get(ctx context.Context, id string) (*SystemArtifactPointer, error) {
+	return c.Query().Where(systemartifactpointer.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *SystemArtifactPointerClient) GetX(ctx context.Context, id string) *SystemArtifactPointer {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *SystemArtifactPointerClient) Hooks() []Hook {
+	return c.hooks.SystemArtifactPointer
+}
+
+// Interceptors returns the client interceptors.
+func (c *SystemArtifactPointerClient) Interceptors() []Interceptor {
+	return c.inters.SystemArtifactPointer
+}
+
+func (c *SystemArtifactPointerClient) mutate(ctx context.Context, m *SystemArtifactPointerMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&SystemArtifactPointerCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&SystemArtifactPointerUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&SystemArtifactPointerUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&SystemArtifactPointerDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown SystemArtifactPointer mutation op: %q", m.Op())
+	}
+}
+
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		File, FileClaim, FileCleanupObject []ent.Hook
+		File, FileClaim, FileCleanupObject, FlightCatalogSnapshot, SystemArtifact,
+		SystemArtifactEvent, SystemArtifactPointer []ent.Hook
 	}
 	inters struct {
-		File, FileClaim, FileCleanupObject []ent.Interceptor
+		File, FileClaim, FileCleanupObject, FlightCatalogSnapshot, SystemArtifact,
+		SystemArtifactEvent, SystemArtifactPointer []ent.Interceptor
 	}
 )

@@ -45,6 +45,54 @@ func (f FileCleanupObjectFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.FileCleanupObjectMutation", m)
 }
 
+// The FlightCatalogSnapshotFunc type is an adapter to allow the use of ordinary
+// function as FlightCatalogSnapshot mutator.
+type FlightCatalogSnapshotFunc func(context.Context, *ent.FlightCatalogSnapshotMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f FlightCatalogSnapshotFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.FlightCatalogSnapshotMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.FlightCatalogSnapshotMutation", m)
+}
+
+// The SystemArtifactFunc type is an adapter to allow the use of ordinary
+// function as SystemArtifact mutator.
+type SystemArtifactFunc func(context.Context, *ent.SystemArtifactMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f SystemArtifactFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.SystemArtifactMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SystemArtifactMutation", m)
+}
+
+// The SystemArtifactEventFunc type is an adapter to allow the use of ordinary
+// function as SystemArtifactEvent mutator.
+type SystemArtifactEventFunc func(context.Context, *ent.SystemArtifactEventMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f SystemArtifactEventFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.SystemArtifactEventMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SystemArtifactEventMutation", m)
+}
+
+// The SystemArtifactPointerFunc type is an adapter to allow the use of ordinary
+// function as SystemArtifactPointer mutator.
+type SystemArtifactPointerFunc func(context.Context, *ent.SystemArtifactPointerMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f SystemArtifactPointerFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.SystemArtifactPointerMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SystemArtifactPointerMutation", m)
+}
+
 // Condition is a hook condition function.
 type Condition func(context.Context, ent.Mutation) bool
 

@@ -71,6 +71,7 @@ func Dial(cfg *config.Config, services []string) (*Clients, error) {
 		conn, err := grpc.NewClient(svc.Address,
 			grpc.WithTransportCredentials(creds),
 			grpc.WithChainUnaryInterceptor(rpcauth.UnaryClientInterceptor(signer, name)),
+			grpc.WithChainStreamInterceptor(rpcauth.StreamClientInterceptor(signer, name)),
 			grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(limit), grpc.MaxCallSendMsgSize(limit)),
 			// Retrying is not enabled until a method is explicitly known to be safe.
 			grpc.WithDisableRetry(),

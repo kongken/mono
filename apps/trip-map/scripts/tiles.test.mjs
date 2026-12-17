@@ -3,8 +3,11 @@ import assert from "node:assert/strict";
 import {
   DEFAULT_TILE_URL,
   describeTileSource,
+  describeVectorSource,
   mapboxFeedbackUrl,
   resolveTileConfig,
+  resolveVectorBasemap,
+  VECTOR_ATTRIBUTION,
 } from "../src/lib/tiles.ts";
 
 test("defaults to OpenStreetMap tiles with attribution", () => {
@@ -205,4 +208,63 @@ test("the Mapbox source description is unchanged by a version", () => {
     VITE_OSM_TILE_VERSION: "2",
   });
   assert.match(describeTileSource(cfg).hint, /本站服务/);
+});
+
+test("the vector basemap is off unless a valid style address is configured", () => {
+  assert.deepEqual(resolveVectorBasemap({}), { enabled: false });
+  for (const bad of [
+    "",
+    "   ",
+    "liberty",
+    "/styles/liberty",
+    "//tiles.example.com/styles/liberty",
+    "ftp://tiles.example.com/style.json",
+    "javascript:alert(1)",
+    "https://user:pass@tiles.example.com/styles/liberty",
+    "https://tiles.example.com/styles/liberty?key=secret",
+    "https://tiles.example.com/styles/liberty#x",
+  ])
+    assert.deepEqual(
+      resolveVectorBasemap({ VITE_VECTOR_BASEMAP_STYLE_URL: bad }),
+      { enabled: false },
+      bad,
+    );
+});
+
+test("the vector basemap config keeps the style address, a safe max zoom and the formal credits", () => {
+  const cfg = resolveVectorBasemap({
+    VITE_VECTOR_BASEMAP_STYLE_URL: " https://tiles.example.com/styles/liberty ",
+  });
+  assert.equal(cfg.enabled, true);
+  assert.equal(cfg.styleUrl, "https://tiles.example.com/styles/liberty");
+  assert.equal(cfg.maxZoom, 18);
+  assert.equal(cfg.attribution, VECTOR_ATTRIBUTION);
+  for (const credit of [
+    "https://openfreemap.org",
+    "https://www.openmaptiles.org/",
+    "https://www.openstreetmap.org/copyright",
+  ])
+    assert.ok(cfg.attribution.includes(`href="${credit}"`), credit);
+  const zoomed = (value) =>
+    resolveVectorBasemap({
+      VITE_VECTOR_BASEMAP_STYLE_URL: "http://localhost:8080/style.json",
+      VITE_VECTOR_BASEMAP_MAX_ZOOM: value,
+    }).maxZoom;
+  assert.equal(zoomed("16"), 16);
+  assert.equal(zoomed("99"), 18);
+  assert.equal(zoomed("2.5"), 18);
+  assert.equal(zoomed("abc"), 18);
+});
+
+test("the vector basemap does not change the PNG source it falls back to", () => {
+  const png = resolveTileConfig({});
+  const vector = resolveVectorBasemap({
+    VITE_VECTOR_BASEMAP_STYLE_URL: "https://tiles.example.com/styles/liberty",
+  });
+  assert.equal(png.url, DEFAULT_TILE_URL);
+  const info = describeVectorSource(vector, png);
+  assert.equal(info.toggle, "矢量底图");
+  assert.match(info.hint, /tiles\.example\.com/);
+  assert.match(info.hint, /tile\.openstreetmap\.org/);
+  assert.equal(describeTileSource(png).toggle, "OSM 底图");
 });

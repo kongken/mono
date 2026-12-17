@@ -18,6 +18,14 @@ type Tx struct {
 	FileClaim *FileClaimClient
 	// FileCleanupObject is the client for interacting with the FileCleanupObject builders.
 	FileCleanupObject *FileCleanupObjectClient
+	// FlightCatalogSnapshot is the client for interacting with the FlightCatalogSnapshot builders.
+	FlightCatalogSnapshot *FlightCatalogSnapshotClient
+	// SystemArtifact is the client for interacting with the SystemArtifact builders.
+	SystemArtifact *SystemArtifactClient
+	// SystemArtifactEvent is the client for interacting with the SystemArtifactEvent builders.
+	SystemArtifactEvent *SystemArtifactEventClient
+	// SystemArtifactPointer is the client for interacting with the SystemArtifactPointer builders.
+	SystemArtifactPointer *SystemArtifactPointerClient
 
 	// lazily loaded.
 	client     *Client
@@ -152,6 +160,10 @@ func (tx *Tx) init() {
 	tx.File = NewFileClient(tx.config)
 	tx.FileClaim = NewFileClaimClient(tx.config)
 	tx.FileCleanupObject = NewFileCleanupObjectClient(tx.config)
+	tx.FlightCatalogSnapshot = NewFlightCatalogSnapshotClient(tx.config)
+	tx.SystemArtifact = NewSystemArtifactClient(tx.config)
+	tx.SystemArtifactEvent = NewSystemArtifactEventClient(tx.config)
+	tx.SystemArtifactPointer = NewSystemArtifactPointerClient(tx.config)
 }
 
 // txDriver wraps the given dialect.Tx with a nop dialect.Driver implementation.

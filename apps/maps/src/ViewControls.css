@@ -1,0 +1,74 @@
+/*
+ * The 3D switch is a toolbar button like the theme buttons (same 36px height); its controls sit at the bottom of the
+ * right-hand column of map buttons, so no other panel is covered. Colours come from the theme variables of .app.
+ */
+.view-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 52px;
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 14px;
+  font-weight: 700;
+  background: transparent;
+  border: 0;
+  border-radius: calc(var(--panel-radius) - 2px);
+  cursor: pointer;
+}
+
+.view-toggle svg {
+  flex: none;
+  font-size: 18px;
+}
+
+.view-toggle:hover {
+  background: var(--pressed);
+}
+
+.view-toggle[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+/* Two buttons wide, so it never reaches the panels that open under the search box: compass and "2D", tilt, turn. */
+.view-pad {
+  display: grid;
+  grid-template-columns: repeat(2, 44px);
+  justify-content: end;
+  gap: 8px;
+}
+
+.view-step {
+  min-height: 44px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+  background: var(--panel);
+  border: 2px solid var(--panel-border);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
+  cursor: pointer;
+}
+
+.view-step:hover:not(:disabled) {
+  background: var(--pressed);
+}
+
+.view-step:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/*
+ * On a phone the panels at the bottom reach the pad: the coordinates panel rises above the share panel when both are
+ * open (see .panel.share ~ .panel.picked), and the measuring panel is tall. The pad steps aside while either is open
+ * and comes back when it is closed. The 3D view itself, and its gestures, are untouched.
+ */
+@media (max-width: 480px) {
+  .app[data-share="open"] .view-pad,
+  .app[data-measure="on"] .view-pad {
+    display: none;
+  }
+}

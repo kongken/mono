@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/kongken/mono/internal/filesrv/artifacts"
 	"github.com/kongken/mono/internal/filesrv/files"
 	"github.com/kongken/mono/internal/platform/grpcx"
 	"github.com/kongken/mono/internal/platform/servicetoken"
@@ -30,6 +31,23 @@ type ProcessingConfig struct {
 	CompleteTimeout time.Duration `yaml:"complete_timeout"`
 }
 
+// SystemArtifactsConfig tunes the system artifact store (the flight airport catalog). It has no
+// effect on user files. Zero values keep the defaults.
+type SystemArtifactsConfig struct {
+	// MaxBytes bounds one artifact (default 32 MiB).
+	MaxBytes int64 `yaml:"max_bytes"`
+	// Retention is how long a published version stays available for rollback (default 30 days).
+	Retention time.Duration `yaml:"retention"`
+	// KeepVersions is how many of the newest verified versions are kept regardless of age
+	// (default 3). The active version is never purged.
+	KeepVersions int `yaml:"keep_versions"`
+}
+
+// Service converts the section to the artifact service configuration.
+func (c SystemArtifactsConfig) Service() artifacts.Config {
+	return artifacts.Config{MaxBytes: c.MaxBytes, Retention: c.Retention, KeepVersions: c.KeepVersions}
+}
+
 // AppConfig is the filesrv configuration.
 type AppConfig struct {
 	// DBStore names the store.db client of the filesrv PostgreSQL database, a
@@ -46,6 +64,8 @@ type AppConfig struct {
 	// Namespaces overrides the built-in tripmap and timeline policies.
 	Namespaces map[string]NamespaceConfig `yaml:"namespaces"`
 	Processing ProcessingConfig           `yaml:"processing"`
+	// SystemArtifacts tunes retention and size of platform artifacts; user files are not affected.
+	SystemArtifacts SystemArtifactsConfig `yaml:"system_artifacts"`
 }
 
 func (c *AppConfig) Print() {}
@@ -66,6 +86,9 @@ func (c *AppConfig) Validate() error {
 	}
 	if _, err := c.Policies(); err != nil {
 		return err
+	}
+	if sa := c.SystemArtifacts; sa.MaxBytes < 0 || sa.Retention < 0 || sa.KeepVersions < 0 {
+		return fmt.Errorf("system_artifacts.max_bytes, retention and keep_versions must not be negative")
 	}
 	return nil
 }

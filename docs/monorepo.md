@@ -11,12 +11,17 @@ apps/
   admin/                前端应用“统一管理控制台”（T4）：Vite + React，匿名跳 OzID 登录、按真实角色分区、用户查询、（T5）普通账号状态/`metro-admin` 的受限修改与（T6）账号安全与管理审计查询页、（T8）metro 目录管理（城市、线路、车型、专题、导入/导出、目录审计、管理令牌，已从 `apps/metro` 迁入）；没有同源代理，构建必须给出绝对 `VITE_API_BASE_URL` 与 `VITE_OZID_ORIGIN`；tests/ 有模拟 BFF 的 Playwright 与真实 BFF 的 real-stack 用例（由 internal/e2e 的 `TestAdminBrowserChain` 启动）
   ozid/                 前端应用“OzID 用户中心”：Vite + React，登录、注册、找回密码、邮件落地页（注册验证、密码重置）、概览、密码重新认证，以及资料、改密码与设备会话页面（T3）；没有同源代理，构建必须给出绝对 `VITE_API_BASE_URL`；tests/ 有模拟 BFF 的 Playwright 与真实 BFF 的 real-stack 用例（由 internal/e2e 启动）
   timeline/             前端应用“Timeline 手账”：Vite + React，按“温柔的健康手账 · 今日屏”设计稿（暖纸白 × 深森翡翠）实现今日 / 时间线 / 我的三个标签：今日页有呼吸状态球、7/14/30 天三态胶囊和“记录节律”液态波浪，记一笔在手机上是底部弹层；只调用 BFF 的 `bff.timeline.v1.TimelineService`，账号入口都去 OzID，没有同源代理，构建必须给出绝对 `VITE_API_BASE_URL` 与 `VITE_OZID_ORIGIN`；tests/ 有模拟 BFF 的 Playwright（桌面 1440×960 与手机 393×852 两个项目，含版式、动效和交互用例）
+  flight/               前端应用“机场查询”：Vite + React，不登录，按代码/名称/城市查机场，只依赖 `@kongken/ui`、`@kongken/api-client` 与 `@kongken/map-core`（可选机场地图，构建变量 `VITE_FLIGHT_MAP_STYLE_URL`，默认不启用，未启用时产物不含 MapLibre）；`AirportQuery` 端口有两个实现：默认的 BFF 实现（生成的 `bff.flight.v1.AirportService` 客户端，匿名、`credentials: omit`，构建必须给出绝对 `VITE_API_BASE_URL`，没有 OzID 依赖）与只给测试用的合成实现（必须显式 `VITE_FLIGHT_SOURCE=test-fixture`，不会进入 BFF 构建）；tests/ 有合成服务的 Playwright 与真实 BFF 的 real-stack 用例（由 internal/e2e 的 `TestFlightBrowserChain` 启动）；没有部署，见 [机场查询 Web](flight/web.md)
+  city-operator/        前端应用“城市经营原型”（Phase 0）：Vite + React + MapLibre GL + H3 的单人经营沙盘；经济引擎在 `src/engine/`（纯确定性 TypeScript，与 React/MapLibre 无关），上海中心城区 H3 九级数据包由 `scripts/build-h3-city.mjs` 离线从 OSM 导出聚合并提交在 `src/data/`；使用 `@kongken/map-core`；没有后端、账号或 API Key，样式入口由构建变量 `VITE_CITY_OPERATOR_STYLE_URL` 给出（默认 OpenFreeMap Liberty，无效值使构建失败）；tests/ 有应答保留域名的 Playwright；没有部署，见 [城市经营原型](city-operator/spec.md)
+  maps/                 前端应用“Oz 地图”：Vite + React + MapLibre GL 的全屏静态地图，标准地图（默认）与游戏地图主题、`#map=zoom/lat/lng` 视角链接、定位与点选坐标；没有后端、账号或 API Key，不依赖 `packages/` 里的任何包，样式入口由构建变量 `VITE_MAPS_STYLE_URL` 给出（默认 OpenFreeMap Liberty，无效值使构建失败）；tests/ 有应答保留域名的 Playwright（不连真实地图服务）；没有部署，见 [Oz 地图](maps/features.md)
+  pulsegrid/             前端应用“城市脉搏”：Vite + React + MapLibre GL 的纯前端可玩原型（5 分钟单人对规则 AI）；路网是离线预编译、随应用分发的 OpenStreetMap 图包，样式入口由构建变量 `VITE_PULSEGRID_STYLE_URL` 给出（默认与 maps 相同，无效值使构建失败）；使用 `packages/map-core`；tests/ 有应答保留域名的 Playwright（不连真实地图服务）；没有后端、账号或 API Key，未部署，见 [城市脉搏](pulsegrid/spec.md)
   homepage/             前端应用“Oz Studio 站点”：Vite + React 多页构建（`index.html` 首页与 `extensions/index.html` 插件列表），没有账号或接口依赖，可独立部署到 Cloudflare Pages；页面与插件列表维护见 [站点功能描述](homepage/features.md)
 packages/
   ui/                   shadcn 组件与 cn()：@kongken/ui/button、dialog、input、utils
   api-client/           buf 生成的 ConnectRPC TypeScript 契约：@kongken/api-client/<包>/v1/<文件>_pb（`bff/v1` 为共用的账号契约，`bff/<产品>/v1` 如 `bff/tripmap/v1` 为各产品的浏览器契约，`tripmap/v1` 为业务服务契约，`platform/v1` 为共享选项）
   geo-data/             区域索引、城市坐标、区域目录、搜索索引、省份邻接表：@kongken/geo-data/<名称>.json（文件在 data/）
   fixtures/             前端与 Go 后端共同验证的 JSON 夹具
+  map-core/             地图应用可复用的纯 TypeScript（无 React、无 `maplibre-gl` 运行时依赖，仿 `metro-core`）：样式地址解析与校验、OpenFreeMap / OpenMapTiles / OpenStreetMap 署名常量、WebGL2 检测、样式与瓦片错误分类与慢加载判定、Haversine 直线距离：@kongken/map-core；目前 `apps/flight`、`apps/pulsegrid` 与 `apps/city-operator` 使用，`apps/maps` 与 `apps/trip-map` 尚未迁移
   metro-core/           metro 公开站与统一控制台共用的纯函数（线路状态文案、里程格式，无 React、无网络）：@kongken/metro-core；两个应用不互相 import，共用部分放这里（T8）
   account/              trip-map、metro 与 OzID 共用的邮箱账号流程（T2 起新邮件的落地页在 OzID，产品对旧邮件只做向 OzID 的交接）：`createAccountApi`（经 `bff.v1` 的 Connect 客户端）、错误文案、登录/注册/资料/改密码/设备/注销表单（trip-map 自 T10、metro 自 T11 起不再使用，只用交接页 `handoff`；表单现只用于 OzID）、CSRF 重放（`csrf-retry`）与返回页确认（`navigation`）、邮件落地页（OzID）与产品的交接页、落地页响应头的 Vite 插件，以及测试用的假账号服务与 SMTP 接收器（`@kongken/account/<模块>`）
 cmd/ internal/ pkg/ proto/ migrations/   Go 后端，规则见 AGENTS.md 与 backend.md、bff.md
@@ -53,7 +58,7 @@ deploy/                 Dockerfile、Nginx 与 Compose/K8s/反代示例（deploy
 
 1. 建 `apps/<名称>/`，带 `package.json`（`name` 取 `@kongken/<名称>`，依赖用到的 `@kongken/*` 包，版本写 `*`）。
 2. 复制 `apps/trip-map` 的 Vite、TypeScript 配置，在 CSS 入口加 `@source "…/packages/ui/src"`。
-3. 在根 `package.json` 增加按应用命名的转发脚本（`dev:<名称>`、`build:<名称>`、`test:<名称>` 等），或直接使用 `npm run <脚本> -w @kongken/<名称>`；根 `test` 会自动覆盖所有应用；根 `build` 只构建 trip-map（本地模式可无后端），metro、OzID 与控制台必须带绝对地址单独构建（`npm run build:metro`、`build:ozid`、`build:admin`）。
+3. 在根 `package.json` 增加按应用命名的转发脚本（`dev:<名称>`、`build:<名称>`、`test:<名称>` 等），或直接使用 `npm run <脚本> -w @kongken/<名称>`；根 `test` 会自动覆盖所有应用；根 `build` 只构建 trip-map（本地模式可无后端），metro、OzID 与控制台必须带绝对地址单独构建（`npm run build:metro`、`build:ozid`、`build:admin`；机场查询是 `build:flight`，只需绝对 `VITE_API_BASE_URL`，没有 OzID 地址）。
 4. 新增 `deploy/<名称>-web/Dockerfile`（镜像后缀 `-<名称>-web`），先复制各 workspace 的 `package.json` 再 `npm ci`，并在 `.github/workflows/docker-publish.yml` 的矩阵中登记、在 `internal/release/publish_matrix_test.go` 的 `publishedMatrix` 中列出（该测试会拒绝缺失、重复或被替换的矩阵项）；`.github/workflows/ci.yml` 增加对应测试。
 5. 如需访问后端，在 BFF 路由表登记浏览器请求头（见 [BFF](bff.md)），应用只使用 `@kongken/api-client`。
 
@@ -73,7 +78,7 @@ deploy/                 Dockerfile、Nginx 与 Compose/K8s/反代示例（deploy
 | Install command | 默认（`npm ci` 或 `npm install`，在根目录执行） |
 | `NODE_VERSION` | `24` |
 
-构建时变量沿用原有名称：`VITE_API_BASE_URL`、`VITE_OSM_TILE_URL`、`VITE_OSM_TILE_MAX_ZOOM`、`VITE_OSM_TILE_ATTRIBUTION`、`VITE_OSM_TILE_PROVIDER`。`/api/`、`/s/` 的同源转发不会在 Pages 上自动存在：纯本地模式无需处理；启用后端时，`VITE_API_BASE_URL` 填 BFF 的绝对地址（BFF 负责跨域），分享链接的 OG 标签需要另行把 `/s/` 转发到 BFF（当前仓库没有提供 Pages 的转发配置）。
+构建时变量沿用原有名称：`VITE_API_BASE_URL`、`VITE_OSM_TILE_URL`、`VITE_OSM_TILE_MAX_ZOOM`、`VITE_OSM_TILE_ATTRIBUTION`、`VITE_OSM_TILE_PROVIDER`；可选的 OpenFreeMap 矢量底图另有 `VITE_VECTOR_BASEMAP_STYLE_URL`、`VITE_VECTOR_BASEMAP_MAX_ZOOM`（见 [数据与地图说明](trip-map/data-and-maps.md#openfreemap-矢量底图可选)）。`/api/`、`/s/` 的同源转发不会在 Pages 上自动存在：纯本地模式无需处理；启用后端时，`VITE_API_BASE_URL` 填 BFF 的绝对地址（BFF 负责跨域），分享链接的 OG 标签需要另行把 `/s/` 转发到 BFF（当前仓库没有提供 Pages 的转发配置）。
 
 ### Oz 主页
 
@@ -84,6 +89,18 @@ deploy/                 Dockerfile、Nginx 与 Compose/K8s/反代示例（deploy
 | Build output directory | `apps/homepage/dist` |
 | Install command | 默认（在根目录执行） |
 | `NODE_VERSION` | `24` |
+
+### 机场查询（flight，未启用）
+
+| 设置 | 值 |
+| --- | --- |
+| Root directory（根目录） | 留空（仓库根目录） |
+| Build command | `npm run build:flight` |
+| Build output directory | `apps/flight/dist` |
+| Install command | 默认（在根目录执行） |
+| `NODE_VERSION` | `24` |
+
+`VITE_API_BASE_URL`（BFF 的绝对公开地址，例如 `https://api.example.com/api`）**是必需的**：缺失、相对路径或不合格（非 https，回环地址除外）时 `apps/flight/vite.config.ts` 的构建门让构建失败，而不是发布一个没有数据的页面，也不会改用合成数据。页面匿名调用该地址，没有 OzID 地址要配；页面所在 origin 要被 BFF 的 `cors_allowed_origins` 接受。仓库没有为它创建任何 Pages 项目，也不改线上配置，见 [机场查询 Web](flight/web.md)。
 
 ### Timeline
 

@@ -51,6 +51,8 @@ import (
 	filesrvent "github.com/kongken/mono/internal/filesrv/ent"
 	filesrvfiles "github.com/kongken/mono/internal/filesrv/files"
 	filesrvtestutil "github.com/kongken/mono/internal/filesrv/testutil"
+	flightapp "github.com/kongken/mono/internal/flight/app"
+	flightconfig "github.com/kongken/mono/internal/flight/config"
 	metroapp "github.com/kongken/mono/internal/metro/app"
 	metroconfig "github.com/kongken/mono/internal/metro/config"
 	metroent "github.com/kongken/mono/internal/metro/ent"
@@ -112,6 +114,10 @@ type ChainHarness struct {
 	FilesDB   *filesrvent.Client
 	FileBlobs filesrvfiles.Store
 
+	// Flight and FlightHTTP are set only with ChainFlight.
+	Flight     *flightapp.Handlers
+	FlightHTTP *httptest.Server
+
 	// Metro and MetroDB are set when the harness was built with ChainMetro.
 	Metro   *metroapp.Handlers
 	MetroDB *metroent.Client
@@ -169,6 +175,10 @@ type ChainHTTPOptions struct {
 // harness and registers it with the BFF as an optional product.
 type ChainMetro struct{}
 
+// ChainFlight adds the local airport catalog, without any new backing stores.
+// Empty Path uses the importer's pilot golden output.
+type ChainFlight struct{ Path string }
+
 // ChainMetroUnary adds server interceptors to metro (after authentication), for
 // injecting faults.
 type ChainMetroUnary []grpc.UnaryServerInterceptor
@@ -183,7 +193,7 @@ type ChainTransport string
 
 // NewChainHarness builds the full stack or skips when storage env is unset.
 // Optional extras: ChainUsersrvLimits, func(*tripmapconfig.AppConfig), filesrvfiles.Store (the file service's object store),
-// ChainHTTPOptions, ChainTransport, []grpc.UnaryServerInterceptor.
+// ChainHTTPOptions, ChainTransport, ChainFlight, []grpc.UnaryServerInterceptor.
 func NewChainHarness(t *testing.T, extras ...any) *ChainHarness {
 	t.Helper()
 	usersrvLimit := usersrvLimits()
@@ -191,6 +201,7 @@ func NewChainHarness(t *testing.T, extras ...any) *ChainHarness {
 	var mutate []func(*tripmapconfig.AppConfig)
 	var tripUnary []grpc.UnaryServerInterceptor
 	withMetro := false
+	var flightOption *ChainFlight
 	var metroUnary []grpc.UnaryServerInterceptor
 	var filesUnary []grpc.UnaryServerInterceptor
 	transport := os.Getenv("TRIPMAP_TEST_GRPC_TRANSPORT")
@@ -201,6 +212,8 @@ func NewChainHarness(t *testing.T, extras ...any) *ChainHarness {
 			httpOptions = v
 		case ChainTransport:
 			transport = string(v)
+		case ChainFlight:
+			flightOption = &v
 		case ChainMetro:
 			withMetro = true
 		case ChainMetroUnary:
@@ -417,6 +430,35 @@ func NewChainHarness(t *testing.T, extras ...any) *ChainHarness {
 			svc = bffconfig.GRPCService{Address: h.Metro.GRPCAddr(), Transport: "h2c"}
 		}
 		bffCfg.GRPC.Services["metro"] = svc
+	}
+	if flightOption != nil {
+		flightGRPC := grpcx.ServerConfig{Transport: transport, Listen: "127.0.0.1:0"}
+		if transport == "tls" {
+			cert := ca.Issue(t, "flight.internal")
+			flightGRPC.CertFile, flightGRPC.KeyFile = cert.CertFile, cert.KeyFile
+		}
+		catalogPath := flightOption.Path
+		if catalogPath == "" {
+			catalogPath = "../flight/catalog/testdata/pilot.golden.json"
+		}
+		h.Flight = flightapp.New(&flightconfig.AppConfig{
+			Catalog: flightconfig.CatalogConfig{Path: catalogPath}, GRPC: flightGRPC,
+			InternalAuth: servicetoken.VerifyConfig{Issuer: issuer, Audience: "flight", TrustedKeys: []servicetoken.TrustedKey{{KID: "k1", PublicKeyFile: keys.PublicFile}}},
+		})
+		if err := h.Flight.Bootstrap(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = h.Flight.Shutdown() })
+		router := gin.New()
+		h.Flight.Routes(router)
+		h.FlightHTTP = httptest.NewServer(router)
+		t.Cleanup(h.FlightHTTP.Close)
+		bffCfg.Upstreams["flight"] = h.FlightHTTP.URL
+		svc := bffconfig.GRPCService{Address: h.Flight.GRPCAddr(), ServerName: "flight.internal"}
+		if transport == "h2c" {
+			svc = bffconfig.GRPCService{Address: h.Flight.GRPCAddr(), Transport: "h2c"}
+		}
+		bffCfg.GRPC.Services["flight"] = svc
 	}
 	bffRouter := gin.New()
 	bffSrv := httptest.NewUnstartedServer(bffRouter)

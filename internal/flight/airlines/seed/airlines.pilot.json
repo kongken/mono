@@ -1,0 +1,524 @@
+{
+  "schema_version": 1,
+  "source": {
+    "name": "Wikidata",
+    "url": "https://www.wikidata.org/",
+    "license": "CC0 1.0",
+    "license_url": "https://www.wikidata.org/wiki/Wikidata:Licensing",
+    "iata_property": "P229",
+    "icao_property": "P230"
+  },
+  "scope": {
+    "status": "explicit",
+    "basis": "Pilot airline lookup sample for the East and Southeast Asian pilot airports: 23 airlines chosen by the maintainers as well-known airlines of the pilot airports' countries and regions. Each name and IATA/ICAO designator pair was checked one by one against its Wikidata entity (one entity, one P229 and one P230 value) and against the official Hong Kong International Airport airline directory; the selection itself is not evidence that an airline serves any pilot airport. Listing in the directory only shows the airline is listed there. This is not current flights, route coverage, a complete airline list or a list of actual operating carriers.",
+    "reviewed_at": "2026-12-13"
+  },
+  "airlines": [
+    {
+      "wikidata_id": "Q995151",
+      "name": "Cebu Pacific",
+      "iata_code": "5J",
+      "icao_code": "CEB",
+      "wikidata_reviewed_at": "2026-12-13",
+      "pilot_basis": {
+        "value": "Listed in the official Hong Kong International Airport airline directory as Cebu Pacific Air, CEB, 5J; a lookup sample entry only",
+        "evidence": {
+          "kind": "airport_official",
+          "source_url": "https://www.hongkongairport.com/en/flights/airlines-information/airlines.page",
+          "as_of": null,
+          "reviewed_at": "2026-12-13"
+        }
+      },
+      "operating_model": {
+        "value": "Unknown",
+        "evidence": null
+      },
+      "group": null,
+      "hubs": []
+    },
+    {
+      "wikidata_id": "Q406643",
+      "name": "AirAsia",
+      "iata_code": "AK",
+      "icao_code": "AXM",
+      "wikidata_reviewed_at": "2026-12-13",
+      "pilot_basis": {
+        "value": "Listed in the official Hong Kong International Airport airline directory as AirAsia, AXM, AK; a lookup sample entry only",
+        "evidence": {
+          "kind": "airport_official",
+          "source_url": "https://www.hongkongairport.com/en/flights/airlines-information/airlines.page",
+          "as_of": null,
+          "reviewed_at": "2026-12-13"
+        }
+      },
+      "operating_model": {
+        "value": "Unknown",
+        "evidence": null
+      },
+      "group": null,
+      "hubs": []
+    },
+    {
+      "wikidata_id": "Q715113",
+      "name": "EVA Air",
+      "iata_code": "BR",
+      "icao_code": "EVA",
+      "wikidata_reviewed_at": "2026-12-13",
+      "pilot_basis": {
+        "value": "Listed in the official Hong Kong International Airport airline directory as EVA Air, EVA, BR; a lookup sample entry only",
+        "evidence": {
+          "kind": "airport_official",
+          "source_url": "https://www.hongkongairport.com/en/flights/airlines-information/airlines.page",
+          "as_of": null,
+          "reviewed_at": "2026-12-13"
+        }
+      },
+      "operating_model": {
+        "value": "Unknown",
+        "evidence": null
+      },
+      "group": null,
+      "hubs": []
+    },
+    {
+      "wikidata_id": "Q51747",
+      "name": "Air China",
+      "iata_code": "CA",
+      "icao_code": "CCA",
+      "wikidata_reviewed_at": "2026-12-13",
+      "pilot_basis": {
+        "value": "Listed in the official Hong Kong International Airport airline directory as Air China, CCA, CA; a lookup sample entry only",
+        "evidence": {
+          "kind": "airport_official",
+          "source_url": "https://www.hongkongairport.com/en/flights/airlines-information/airlines.page",
+          "as_of": null,
+          "reviewed_at": "2026-12-13"
+        }
+      },
+      "operating_model": {
+        "value": "Unknown",
+        "evidence": null
+      },
+      "group": null,
+      "hubs": []
+    },
+    {
+      "wikidata_id": "Q51756",
+      "name": "China Airlines",
+      "iata_code": "CI",
+      "icao_code": "CAL",
+      "wikidata_reviewed_at": "2026-12-13",
+      "pilot_basis": {
+        "value": "Listed in the official Hong Kong International Airport airline directory as China Airlines, CAL, CI; a lookup sample entry only",
+        "evidence": {
+          "kind": "airport_official",
+          "source_url": "https://www.hongkongairport.com/en/flights/airlines-information/airlines.page",
+          "as_of": null,
+          "reviewed_at": "2026-12-13"
+        }
+      },
+      "operating_model": {
+        "value": "Unknown",
+        "evidence": null
+      },
+      "group": null,
+      "hubs": []
+    },
+    {
+      "wikidata_id": "Q32141",
+      "name": "Cathay Pacific",
+      "iata_code": "CX",
+      "icao_code": "CPA",
+      "wikidata_reviewed_at": "2026-12-10",
+      "pilot_basis": {
+        "value": "Listed in the official Hong Kong International Airport airline directory as Cathay Pacific, CPA, CX; a lookup sample entry only",
+        "evidence": {
+          "kind": "airport_official",
+          "source_url": "https://www.hongkongairport.com/en/flights/airlines-information/airlines.page",
+          "as_of": null,
+          "reviewed_at": "2026-12-10"
+        }
+      },
+      "operating_model": {
+        "value": "Unknown",
+        "evidence": null
+      },
+      "group": null,
+      "hubs": []
+    },
+    {
+      "wikidata_id": "Q291090",
+      "name": "China Southern Airlines",
+      "iata_code": "CZ",
+      "icao_code": "CSN",
+      "wikidata_reviewed_at": "2026-12-13",
+      "pilot_basis": {
+        "value": "Listed in the official Hong Kong International Airport airline directory as China Southern Airlines, CSN, CZ; a lookup sample entry only",
+        "evidence": {
+          "kind": "airport_official",
+          "source_url": "https://www.hongkongairport.com/en/flights/airlines-information/airlines.page",
+          "as_of": null,
+          "reviewed_at": "2026-12-13"
+        }
+      },
+      "operating_model": {
+        "value": "Unknown",
+        "evidence": null
+      },
+      "group": null,
+      "hubs": []
+    },
+    {
+      "wikidata_id": "Q1035195",
+      "name": "Hong Kong Airlines",
+      "iata_code": "HX",
+      "icao_code": "CRK",
+      "wikidata_reviewed_at": "2026-12-10",
+      "pilot_basis": {
+        "value": "Listed in the official Hong Kong International Airport airline directory as Hong Kong Airlines, CRK, HX; a lookup sample entry only",
+        "evidence": {
+          "kind": "airport_official",
+          "source_url": "https://www.hongkongairport.com/en/flights/airlines-information/airlines.page",
+          "as_of": null,
+          "reviewed_at": "2026-12-10"
+        }
+      },
+      "operating_model": {
+        "value": "Unknown",
+        "evidence": null
+      },
+      "group": null,
+      "hubs": []
+    },
+    {
+      "wikidata_id": "Q213140",
+      "name": "Japan Airlines",
+      "iata_code": "JL",
+      "icao_code": "JAL",
+      "wikidata_reviewed_at": "2026-12-13",
+      "pilot_basis": {
+        "value": "Listed in the official Hong Kong International Airport airline directory as Japan Airlines, JAL, JL; a lookup sample entry only",
+        "evidence": {
+          "kind": "airport_official",
+          "source_url": "https://www.hongkongairport.com/en/flights/airlines-information/airlines.page",
+          "as_of": null,
+          "reviewed_at": "2026-12-13"
+        }
+      },
+      "operating_model": {
+        "value": "Unknown",
+        "evidence": null
+      },
+      "group": null,
+      "hubs": []
+    },
+    {
+      "wikidata_id": "Q213147",
+      "name": "Korean Air",
+      "iata_code": "KE",
+      "icao_code": "KAL",
+      "wikidata_reviewed_at": "2026-12-13",
+      "pilot_basis": {
+        "value": "Listed in the official Hong Kong International Airport airline directory as Korean Air, KAL, KE; a lookup sample entry only",
+        "evidence": {
+          "kind": "airport_official",
+          "source_url": "https://www.hongkongairport.com/en/flights/airlines-information/airlines.page",
+          "as_of": null,
+          "reviewed_at": "2026-12-13"
+        }
+      },
+      "operating_model": {
+        "value": "Unknown",
+        "evidence": null
+      },
+      "group": null,
+      "hubs": []
+    },
+    {
+      "wikidata_id": "Q308952",
+      "name": "Malaysia Airlines",
+      "iata_code": "MH",
+      "icao_code": "MAS",
+      "wikidata_reviewed_at": "2026-12-13",
+      "pilot_basis": {
+        "value": "Listed in the official Hong Kong International Airport airline directory as Malaysia Airlines, MAS, MH; a lookup sample entry only",
+        "evidence": {
+          "kind": "airport_official",
+          "source_url": "https://www.hongkongairport.com/en/flights/airlines-information/airlines.page",
+          "as_of": null,
+          "reviewed_at": "2026-12-13"
+        }
+      },
+      "operating_model": {
+        "value": "Unknown",
+        "evidence": null
+      },
+      "group": null,
+      "hubs": []
+    },
+    {
+      "wikidata_id": "Q1376634",
+      "name": "Peach",
+      "iata_code": "MM",
+      "icao_code": "APJ",
+      "wikidata_reviewed_at": "2026-12-13",
+      "pilot_basis": {
+        "value": "Listed in the official Hong Kong International Airport airline directory as Peach Aviation, APJ, MM; a lookup sample entry only",
+        "evidence": {
+          "kind": "airport_official",
+          "source_url": "https://www.hongkongairport.com/en/flights/airlines-information/airlines.page",
+          "as_of": null,
+          "reviewed_at": "2026-12-13"
+        }
+      },
+      "operating_model": {
+        "value": "Unknown",
+        "evidence": null
+      },
+      "group": null,
+      "hubs": []
+    },
+    {
+      "wikidata_id": "Q291796",
+      "name": "China Eastern Airlines",
+      "iata_code": "MU",
+      "icao_code": "CES",
+      "wikidata_reviewed_at": "2026-12-13",
+      "pilot_basis": {
+        "value": "Listed in the official Hong Kong International Airport airline directory as China Eastern Airlines, CES, MU; a lookup sample entry only",
+        "evidence": {
+          "kind": "airport_official",
+          "source_url": "https://www.hongkongairport.com/en/flights/airlines-information/airlines.page",
+          "as_of": null,
+          "reviewed_at": "2026-12-13"
+        }
+      },
+      "operating_model": {
+        "value": "Unknown",
+        "evidence": null
+      },
+      "group": null,
+      "hubs": []
+    },
+    {
+      "wikidata_id": "Q204284",
+      "name": "All Nippon Airways",
+      "iata_code": "NH",
+      "icao_code": "ANA",
+      "wikidata_reviewed_at": "2026-12-13",
+      "pilot_basis": {
+        "value": "Listed in the official Hong Kong International Airport airline directory as All Nippon Airways, ANA, NH; a lookup sample entry only",
+        "evidence": {
+          "kind": "airport_official",
+          "source_url": "https://www.hongkongairport.com/en/flights/airlines-information/airlines.page",
+          "as_of": null,
+          "reviewed_at": "2026-12-13"
+        }
+      },
+      "operating_model": {
+        "value": "Unknown",
+        "evidence": null
+      },
+      "group": null,
+      "hubs": []
+    },
+    {
+      "wikidata_id": "Q211165",
+      "name": "Asiana Airlines",
+      "iata_code": "OZ",
+      "icao_code": "AAR",
+      "wikidata_reviewed_at": "2026-12-13",
+      "pilot_basis": {
+        "value": "Listed in the official Hong Kong International Airport airline directory as Asiana Airlines, AAR, OZ; a lookup sample entry only",
+        "evidence": {
+          "kind": "airport_official",
+          "source_url": "https://www.hongkongairport.com/en/flights/airlines-information/airlines.page",
+          "as_of": null,
+          "reviewed_at": "2026-12-13"
+        }
+      },
+      "operating_model": {
+        "value": "Unknown",
+        "evidence": null
+      },
+      "group": null,
+      "hubs": []
+    },
+    {
+      "wikidata_id": "Q806487",
+      "name": "Bangkok Airways",
+      "iata_code": "PG",
+      "icao_code": "BKP",
+      "wikidata_reviewed_at": "2026-12-13",
+      "pilot_basis": {
+        "value": "Listed in the official Hong Kong International Airport airline directory as Bangkok Airways, BKP, PG; a lookup sample entry only",
+        "evidence": {
+          "kind": "airport_official",
+          "source_url": "https://www.hongkongairport.com/en/flights/airlines-information/airlines.page",
+          "as_of": null,
+          "reviewed_at": "2026-12-13"
+        }
+      },
+      "operating_model": {
+        "value": "Unknown",
+        "evidence": null
+      },
+      "group": null,
+      "hubs": []
+    },
+    {
+      "wikidata_id": "Q846910",
+      "name": "Philippine Airlines",
+      "iata_code": "PR",
+      "icao_code": "PAL",
+      "wikidata_reviewed_at": "2026-12-13",
+      "pilot_basis": {
+        "value": "Listed in the official Hong Kong International Airport airline directory as Philippine Airlines, PAL, PR; a lookup sample entry only",
+        "evidence": {
+          "kind": "airport_official",
+          "source_url": "https://www.hongkongairport.com/en/flights/airlines-information/airlines.page",
+          "as_of": null,
+          "reviewed_at": "2026-12-13"
+        }
+      },
+      "operating_model": {
+        "value": "Unknown",
+        "evidence": null
+      },
+      "group": null,
+      "hubs": []
+    },
+    {
+      "wikidata_id": "Q32245",
+      "name": "Singapore Airlines",
+      "iata_code": "SQ",
+      "icao_code": "SIA",
+      "wikidata_reviewed_at": "2026-12-13",
+      "pilot_basis": {
+        "value": "Listed in the official Hong Kong International Airport airline directory as Singapore Airlines, SIA, SQ; a lookup sample entry only",
+        "evidence": {
+          "kind": "airport_official",
+          "source_url": "https://www.hongkongairport.com/en/flights/airlines-information/airlines.page",
+          "as_of": null,
+          "reviewed_at": "2026-12-13"
+        }
+      },
+      "operating_model": {
+        "value": "Unknown",
+        "evidence": null
+      },
+      "group": null,
+      "hubs": []
+    },
+    {
+      "wikidata_id": "Q188710",
+      "name": "Thai Airways",
+      "iata_code": "TG",
+      "icao_code": "THA",
+      "wikidata_reviewed_at": "2026-12-13",
+      "pilot_basis": {
+        "value": "Listed in the official Hong Kong International Airport airline directory as Thai Airways, THA, TG; a lookup sample entry only",
+        "evidence": {
+          "kind": "airport_official",
+          "source_url": "https://www.hongkongairport.com/en/flights/airlines-information/airlines.page",
+          "as_of": null,
+          "reviewed_at": "2026-12-13"
+        }
+      },
+      "operating_model": {
+        "value": "Unknown",
+        "evidence": null
+      },
+      "group": null,
+      "hubs": []
+    },
+    {
+      "wikidata_id": "Q1365358",
+      "name": "HK Express",
+      "iata_code": "UO",
+      "icao_code": "HKE",
+      "wikidata_reviewed_at": "2026-12-10",
+      "pilot_basis": {
+        "value": "Listed in the official Hong Kong International Airport airline directory as HK Express, HKE, UO; a lookup sample entry only",
+        "evidence": {
+          "kind": "airport_official",
+          "source_url": "https://www.hongkongairport.com/en/flights/airlines-information/airlines.page",
+          "as_of": null,
+          "reviewed_at": "2026-12-10"
+        }
+      },
+      "operating_model": {
+        "value": "Unknown",
+        "evidence": null
+      },
+      "group": null,
+      "hubs": []
+    },
+    {
+      "wikidata_id": "Q853878",
+      "name": "VietJet Air",
+      "iata_code": "VJ",
+      "icao_code": "VJC",
+      "wikidata_reviewed_at": "2026-12-13",
+      "pilot_basis": {
+        "value": "Listed in the official Hong Kong International Airport airline directory as VietJet Air, VJC, VJ; a lookup sample entry only",
+        "evidence": {
+          "kind": "airport_official",
+          "source_url": "https://www.hongkongairport.com/en/flights/airlines-information/airlines.page",
+          "as_of": null,
+          "reviewed_at": "2026-12-13"
+        }
+      },
+      "operating_model": {
+        "value": "Unknown",
+        "evidence": null
+      },
+      "group": null,
+      "hubs": []
+    },
+    {
+      "wikidata_id": "Q174386",
+      "name": "Vietnam Airlines",
+      "iata_code": "VN",
+      "icao_code": "HVN",
+      "wikidata_reviewed_at": "2026-12-13",
+      "pilot_basis": {
+        "value": "Listed in the official Hong Kong International Airport airline directory as Vietnam Airlines, HVN, VN; a lookup sample entry only",
+        "evidence": {
+          "kind": "airport_official",
+          "source_url": "https://www.hongkongairport.com/en/flights/airlines-information/airlines.page",
+          "as_of": null,
+          "reviewed_at": "2026-12-13"
+        }
+      },
+      "operating_model": {
+        "value": "Unknown",
+        "evidence": null
+      },
+      "group": null,
+      "hubs": []
+    },
+    {
+      "wikidata_id": "Q974899",
+      "name": "Shenzhen Airlines",
+      "iata_code": "ZH",
+      "icao_code": "CSZ",
+      "wikidata_reviewed_at": "2026-12-13",
+      "pilot_basis": {
+        "value": "Listed in the official Hong Kong International Airport airline directory as Shenzhen Airlines, CSZ, ZH; a lookup sample entry only",
+        "evidence": {
+          "kind": "airport_official",
+          "source_url": "https://www.hongkongairport.com/en/flights/airlines-information/airlines.page",
+          "as_of": null,
+          "reviewed_at": "2026-12-13"
+        }
+      },
+      "operating_model": {
+        "value": "Unknown",
+        "evidence": null
+      },
+      "group": null,
+      "hubs": []
+    }
+  ]
+}

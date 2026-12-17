@@ -1,0 +1,105 @@
+/* Text for a screen reader only (the jump announcement the page makes outside the form). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/*
+ * The coordinate form. It is the first thing in the stack under the toolbar (with the status messages), so it
+ * never covers one, and it sits at the top so a phone's keyboard does not hide it. The colours come from the
+ * theme variables of .app, so both themes are covered.
+ *
+ * Wide: the field and the "前往" button side by side, the help line under both. Narrow (a phone, where the
+ * column of map buttons leaves little width): the field gets all of it, the help line or the reason a text was
+ * refused sits right under the field, where the eye is, and the button goes below that.
+ */
+.goto {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "head head"
+    "label label"
+    "field submit"
+    "help help";
+  gap: 8px;
+  /* As wide as the stack it sits in allows, less a gap to the column of map buttons that .messages leaves free. */
+  width: min(420px, calc(100% - 12px));
+  padding: 12px;
+  background: var(--panel);
+  border: 2px solid var(--panel-border);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
+  /* The stack it sits in lets clicks through to the map; the form itself must not. */
+  pointer-events: auto;
+}
+
+.goto .panel-head {
+  grid-area: head;
+}
+
+.goto label {
+  grid-area: label;
+  font-weight: 600;
+}
+
+.goto input {
+  grid-area: field;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 10px;
+  color: inherit;
+  background: #fff;
+  border: 2px solid var(--panel-border);
+  border-radius: var(--panel-radius);
+  font: inherit;
+  /* 16px or more: a smaller field makes iOS zoom the page in when it is focused. */
+  font-size: 16px;
+}
+
+.goto input[aria-invalid="true"] {
+  border-color: #b42318;
+}
+
+.goto .primary-button {
+  grid-area: submit;
+  min-height: 44px;
+}
+
+.goto p {
+  grid-area: help;
+  margin: 0;
+  line-height: 1.5;
+}
+
+.goto-problem {
+  color: #b42318;
+  font-weight: 600;
+}
+
+@media (max-width: 480px) {
+  .goto {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "head"
+      "label"
+      "field"
+      "help"
+      "submit";
+  }
+}
+
+@media (pointer: coarse) {
+  /* A thumb needs more than the 32px of the close buttons of the other panels. */
+  .goto .icon-button.small {
+    width: 44px;
+    height: 44px;
+  }
+}
