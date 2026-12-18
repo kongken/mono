@@ -533,7 +533,7 @@ jobs:
           name: admin-browser-${{ github.run_id }}-${{ github.run_attempt }}
           path: admin-browser-artifacts/
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 5
 
   # The trip-map product and OzID in a real browser against the real BFF, usersrv and tripmap: HTTPS, sibling
   # sub-domains of a reserved test site, the host-only Cookie, exact CORS/CSRF/X-Kongken-User checks. The
@@ -607,7 +607,7 @@ jobs:
             tripmap-browser-artifacts/
             apps/trip-map/test-results/
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 5
 
   # apps/flight in a real browser against the real BFF, its signed internal gRPC and flight's local airport
   # catalogue (the importer's golden fixture): anonymous, cross-origin, credentials omitted. No database, usersrv
@@ -656,7 +656,7 @@ jobs:
             flight-browser-artifacts/
             apps/flight/test-results/
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 5
 
   # The airport-lookup preview (docs/flight/preview.md) on the REAL open data: the catalogue is generated from the
   # official OurAirports airports.csv (downloaded here, so this job needs the network), then the real flight binary,
@@ -692,7 +692,7 @@ jobs:
             ${{ runner.temp }}/flight-preview-data/airports.pilot.provenance.txt
             apps/flight/test-results/
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 5
 
   metro-browser:
     name: metro account entry real-browser acceptance
@@ -760,7 +760,7 @@ jobs:
             metro-browser-artifacts/
             apps/metro/test-results/
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 5
 
   # The overall domain acceptance (T12): the whole stack behind the REAL gateways on two completely different
   # sets of reserved same-site names, driven by a real browser. Caddy runs deploy/reverse-proxy/Caddyfile.example
@@ -854,7 +854,7 @@ jobs:
           name: gateway-browser-${{ github.run_id }}-${{ github.run_attempt }}
           path: gateway-browser-artifacts/
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 5
 
   # The metro-web image: it has no local-only mode, so the build needs both public example addresses and
   # must fail without them or with a same-origin /api; the bundle carries exactly those addresses, the
