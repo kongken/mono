@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { hexCollection, shopCollection } from "./lib/hexes.ts";
 import type { HeatMode } from "./lib/heat.ts";
 import { HEX_SOURCE, SHOP_SOURCE, buildTacticalStyle, LAND } from "./lib/tacticalStyle.ts";
-import { MAP_BOUNDS, MAP_MAX_ZOOM, MAP_MIN_ZOOM, PAN_BOUNDS } from "./lib/view.ts";
+import { MAP_MAX_ZOOM, MAP_MIN_ZOOM, mapBounds, panBounds, type CityBox } from "./lib/view.ts";
 import type { City, GameState } from "./engine/types.ts";
 
 setWorkerUrl(workerUrl);
@@ -36,6 +36,8 @@ function loadBaseStyle(url: string): Promise<StyleSpecification> {
 
 export interface CityMapProps {
   city: City;
+  /** The box of the city (the camera is locked to it). The map is built once per city: the page gives each its own. */
+  box: CityBox;
   /** The address of the base-map style, or the reason it cannot be used. */
   style: { ok: true; url: string } | { ok: false; error: string };
   game: GameState;
@@ -49,7 +51,7 @@ export interface CityMapProps {
   retryNonce: number;
 }
 
-export function CityMap({ city, style, game, mode, selected, focus, onSelect, onProblem, onLoading, retryNonce }: CityMapProps) {
+export function CityMap({ city, box, style, game, mode, selected, focus, onSelect, onProblem, onLoading, retryNonce }: CityMapProps) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<GlMap | null>(null);
   const latest = useRef({ city, game, mode, selected, onSelect, onProblem, onLoading });
@@ -86,11 +88,11 @@ export function CityMap({ city, style, game, mode, selected, focus, onSelect, on
         map = new GlMap({
           container: element,
           style: built,
-          bounds: MAP_BOUNDS,
+          bounds: mapBounds(box),
           fitBoundsOptions: { padding: { top: 150, bottom: 40, left: 20, right: 20 } },
           minZoom: MAP_MIN_ZOOM,
           maxZoom: MAP_MAX_ZOOM,
-          maxBounds: PAN_BOUNDS,
+          maxBounds: panBounds(box),
           maxPitch: 0,
           attributionControl: false,
           hash: false,
@@ -159,7 +161,7 @@ export function CityMap({ city, style, game, mode, selected, focus, onSelect, on
       map?.remove();
       mapRef.current = null;
     };
-  }, [blocked, style, retryNonce]);
+  }, [blocked, style, retryNonce, box]);
 
   // The overlay follows the game: the hexagons by mode, the markers by shops, the frame by the chosen cell.
   useEffect(() => {

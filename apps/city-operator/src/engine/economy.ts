@@ -19,7 +19,7 @@ import type { City, PriceTier, Shop, ShopResult, ShopType } from "./types.ts";
 /**
  * The daily economy: who the customers of a day go to, and what each shop earns and pays for it.
  *
- * Demand is born in cells. A cell's demand for a type is `potential * appeal^1.5 * day multiplier * event multiplier`,
+ * Demand is born in cells. A cell's demand for a type is `potential * city demand * appeal^1.5 * day multiplier * event multiplier`,
  * where the appeal is the cell's weighted score for the type. It goes to the shops of that type in the cell's trade
  * area (the cell itself with weight 1 and the up to six cells at grid distance 1 with weight 0.45): shop j gets
  * `weight * attraction_j / (sum of those + OUTSIDE_PULL)` of it, the rest leaves for shops outside the model. A shop
@@ -83,7 +83,7 @@ export function shopAttraction(city: City, shop: Pick<Shop, "cell" | "level" | "
 
 /** Customers a cell sends to a type on a day, before they choose a shop. */
 export function cellDemand(city: City, type: ShopType, cell: number, dayMultiplier: number, eventMultiplier: number): number {
-  return TYPES[type].potential * Math.pow(city.appeal[type][cell], APPEAL_EXPONENT) * dayMultiplier * eventMultiplier;
+  return TYPES[type].potential * city.demand * Math.pow(city.appeal[type][cell], APPEAL_EXPONENT) * dayMultiplier * eventMultiplier;
 }
 
 /**

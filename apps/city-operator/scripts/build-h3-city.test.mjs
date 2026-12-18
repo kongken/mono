@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { getResolution, isValidCell, latLngToCell } from "h3-js";
-import { ANCHORS, BOUNDS, QUERIES, RESOLUTION, assembleRings, baseRent, buildCity, elementRings, nearestAnchor, normalise, polygonIndex, renderModule, samplePoints } from "./build-h3-city.mjs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { ANCHORS, BOUNDS, CITIES, DEFAULT_CITY, QUERIES, RESOLUTION, assembleRings, baseRent, buildCity, elementRings, nearestAnchor, normalise, polygonIndex, renderModule, samplePoints } from "./build-h3-city.mjs";
 
 const empty = () => ({ elements: [], meta: {} });
 const node = (lat, lng, tags) => ({ type: "node", id: Math.round(lat * 1e6 + lng * 1e3), lat, lon: lng, tags });
@@ -97,4 +102,44 @@ test("aggregation of a small made-up export: features land in their cells, water
   const wetEast = city.rows.filter((r) => r[3] > 121.5);
   assert.equal(wetEast.length, 0, "the water strip leaves no active cells");
   assert.match(renderModule(city, { cells: city.rows.length }), /export const SHANGHAI_PACK: CityPack/);
+});
+
+test("the cities the script knows: Shanghai by default, Hangzhou beside it, each with a box, named anchors inside it and its own module", () => {
+  assert.equal(DEFAULT_CITY, "shanghai-core");
+  assert.deepEqual(Object.keys(CITIES), ["shanghai-core", "hangzhou-hubin-wulin"]);
+  for (const [id, city] of Object.entries(CITIES)) {
+    assert.equal(city.id, id);
+    assert.ok(city.bounds.south < city.bounds.north && city.bounds.west < city.bounds.east);
+    assert.equal(new Set(city.anchors.map((a) => a[0])).size, city.anchors.length, `${id}: anchor names are distinct`);
+    for (const [name, lat, lng] of city.anchors) assert.ok(lat >= city.bounds.south && lat <= city.bounds.north && lng >= city.bounds.west && lng <= city.bounds.east, `${id}: ${name} is in the box`);
+  }
+  assert.equal(CITIES["hangzhou-hubin-wulin"].exportName, "HANGZHOU");
+  assert.equal(ANCHORS, CITIES["shanghai-core"].anchors, "the Shanghai exports are the Shanghai city");
+  assert.equal(BOUNDS, CITIES["shanghai-core"].bounds);
+});
+
+test("a cell of Hangzhou is labelled with Hangzhou's nearest anchor, and the module is named for the city", () => {
+  const hz = CITIES["hangzhou-hubin-wulin"];
+  const wulin = hz.anchors.findIndex(([name]) => name === "武林广场");
+  assert.equal(nearestAnchor(30.2748, 120.1597, hz.anchors), wulin);
+  assert.equal(hz.anchors[nearestAnchor(30.2425, 120.1648, hz.anchors)][0], "河坊街");
+  const city = { districts: [], rows: [] };
+  const text = renderModule(city, { cells: 0 }, hz);
+  assert.match(text, /export const HANGZHOU_INFO = /);
+  assert.match(text, /export const HANGZHOU_PACK: CityPack = \{\n {2}id: "hangzhou-hubin-wulin",\n {2}name: "杭州湖滨—武林广场",/);
+});
+
+test("the Hangzhou raw snapshot in the repository aggregates, byte for byte, to the Hangzhou pack in the repository", () => {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const app = path.resolve(here, "..");
+  const dir = mkdtempSync(path.join(tmpdir(), "city-operator-snapshot-"));
+  try {
+    const unpack = spawnSync("tar", ["xzf", path.join(app, "data/snapshots/hangzhou-hubin-wulin-osm-2026-12-17.tar.gz"), "-C", dir]);
+    assert.equal(unpack.status, 0, String(unpack.stderr));
+    const run = spawnSync(process.execPath, [path.join(here, "build-h3-city.mjs"), "--city", "hangzhou-hubin-wulin", "--raw", path.join(dir, "hangzhou-hubin-wulin"), "--check"], { encoding: "utf8" });
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    assert.match(run.stdout, /reproduced byte for byte/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

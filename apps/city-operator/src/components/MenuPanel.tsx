@@ -1,15 +1,16 @@
 import { X } from "@phosphor-icons/react";
 import { useState } from "react";
-import { SHANGHAI_INFO } from "../data/shanghai-core.generated.ts";
+import type { CityEntry } from "../data/cities.ts";
 
 interface MenuPanelProps {
+  entry: CityEntry;
   onRestart: () => void;
   onReset: () => void;
   onClose: () => void;
 }
 
 /** Restart, reset the save, and the short rules and data notes. A destructive choice asks once more. */
-export function MenuPanel({ onRestart, onReset, onClose }: MenuPanelProps) {
+export function MenuPanel({ entry, onRestart, onReset, onClose }: MenuPanelProps) {
   const [confirm, setConfirm] = useState<"restart" | "reset" | null>(null);
   return (
     <section className="menu" aria-label="菜单" data-testid="menu">
@@ -30,7 +31,7 @@ export function MenuPanel({ onRestart, onReset, onClose }: MenuPanelProps) {
         </div>
       ) : (
         <div className="confirm" role="alertdialog" aria-label="确认">
-          <p>{confirm === "restart" ? "重新开局会丢弃当前进度。" : "重置存档会清除浏览器里保存的进度并开始新局。"}确定吗？</p>
+          <p>{confirm === "restart" ? "重新开局会丢弃当前进度。" : `重置存档会清除浏览器里保存的${entry.short}进度并开始新局（其他城市的存档不受影响）。`}确定吗？</p>
           <div className="actions">
             <button type="button" className="btn danger" onClick={confirm === "restart" ? onRestart : onReset}>
               确定
@@ -50,7 +51,7 @@ export function MenuPanel({ onRestart, onReset, onClose }: MenuPanelProps) {
       </ul>
       <h3>数据</h3>
       <p className="muted small">
-        上海中心城区 {SHANGHAI_INFO.cells} 个 H3 格子，评分由 OpenStreetMap（{SHANGHAI_INFO.osm.dataAsOf?.slice(0, 10)} 导出）离线聚合，运行时不请求任何数据服务，只向地图样式主机取底图瓦片。
+        {entry.pack.name} {entry.info.cells} 个 H3 格子，评分由 OpenStreetMap（{entry.info.osm.dataAsOf?.slice(0, 10)} 导出）离线聚合，运行时不请求任何数据服务，只向地图样式主机取底图瓦片。
       </p>
     </section>
   );

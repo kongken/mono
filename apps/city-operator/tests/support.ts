@@ -1,28 +1,35 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { SHANGHAI_PACK } from "../src/data/shanghai-core.generated.ts";
-import { decodeCity } from "../src/engine/city.ts";
+import { cityEntry, loadCity } from "../src/data/cities.ts";
 import { createGame } from "../src/engine/game.ts";
+import type { City } from "../src/engine/types.ts";
 
-export const city = decodeCity(SHANGHAI_PACK);
+/** A playable city by its id. */
+export const cityById = (id: string): City => loadCity(cityEntry(id)!);
 
-/** The cell the specs open shops in: People's Square's best cell for coffee that the computer companies did not take at the start. */
-export function sampleCell(district = "人民广场", skipTaken = true): string {
-  const game = createGame(city);
+/** Shanghai, the default city: the one every spec of the original game plays in. */
+export const city = cityById("shanghai-core");
+
+/** The cell the specs open shops in: the district's best cell for coffee that the computer companies did not take at the start. */
+export function sampleCellOf(c: City, district: string, skipTaken = true): string {
+  const game = createGame(c);
   const taken = new Set(game.shops.map((s) => s.cell));
   let best = -1;
-  city.cells.forEach((cell, i) => {
-    if (city.districts[cell.district] !== district || (skipTaken && taken.has(i))) return;
-    if (best < 0 || city.appeal.coffee[i] > city.appeal.coffee[best]) best = i;
+  c.cells.forEach((cell, i) => {
+    if (c.districts[cell.district] !== district || (skipTaken && taken.has(i))) return;
+    if (best < 0 || c.appeal.coffee[i] > c.appeal.coffee[best]) best = i;
   });
   if (best < 0) throw new Error(`no free cell in ${district}`);
-  return city.cells[best].h3;
+  return c.cells[best].h3;
 }
 
+/** People's Square's best free cell for coffee in Shanghai. */
+export const sampleCell = (district = "人民广场", skipTaken = true): string => sampleCellOf(city, district, skipTaken);
+
 /** The page with its map drawn: the canvas is there and the "loading" notice has gone. */
-export async function ready(page: Page) {
+export async function ready(page: Page, c: City = city) {
   await expect(page.locator(".maplibregl-canvas")).toBeVisible();
   await expect(page.getByText("地图加载中…")).toHaveCount(0);
-  await expect(page.getByTestId("map")).toHaveAttribute("data-hex-count", String(city.cells.length));
+  await expect(page.getByTestId("map")).toHaveAttribute("data-hex-count", String(c.cells.length));
 }
 
 export const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && document.documentElement.scrollHeight <= window.innerHeight + 1);

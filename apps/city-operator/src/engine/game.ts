@@ -1,7 +1,7 @@
 import { assetsOf, closeOn, companyIndex, openOn, priceOn, pushLog, upgradeOn } from "./actions.ts";
 import { AI_COMPANIES, aiTurn, STYLE_LABEL } from "./ai.ts";
 import { settleDay, type DayConditions } from "./economy.ts";
-import { EVENTS, eventById, eventMultiplier } from "./events.ts";
+import { EVENTS, describeEvent, eventById, eventMultiplier } from "./events.ts";
 import { CHALLENGE_DAYS, START_CASH, TYPES } from "./params.ts";
 import { nextInt, nextRandom } from "./rng.ts";
 import { PLAYER_ID, type City, type CompanyDay, type DayReport, type GameState, type PriceTier, type Result, type Shop, type ShopType } from "./types.ts";
@@ -83,19 +83,19 @@ export function advanceDay(state: GameState, city: City): GameState {
     totals[company.id].cash = company.cash;
     totals[company.id].assets = assetsOf(draft, company.id);
   }
-  const report: DayReport = { day: draft.day, weekend, event: template?.name ?? null, companies: totals, shopCount: draft.shops.length };
+  const report: DayReport = { day: draft.day, weekend, event: template ? describeEvent(template, city).name : null, companies: totals, shopCount: draft.shops.length };
   draft.reports.push(report);
   if (draft.reports.length > REPORT_LIMIT) draft.reports.splice(0, draft.reports.length - REPORT_LIMIT);
   draft.lastShops = results;
 
   draft.day++;
   if (draft.event && draft.day > draft.event.endDay) draft.event = null;
-  if (!draft.event && draft.day >= draft.nextEventDay) startEvent(draft);
+  if (!draft.event && draft.day >= draft.nextEventDay) startEvent(draft, city);
   for (const company of draft.companies) aiTurn(draft, city, company);
   return draft;
 }
 
-function startEvent(draft: GameState) {
+function startEvent(draft: GameState, city: City) {
   // Never the same event twice in a row.
   const pool = EVENTS.filter((e) => e.id !== draft.lastEvent);
   const pick = nextRandom(draft.rng);
@@ -105,7 +105,7 @@ function startEvent(draft: GameState) {
   draft.event = { id: template.id, startDay: draft.day, endDay: draft.day + template.days - 1 };
   draft.lastEvent = template.id;
   draft.nextEventDay = draft.day + gap.value;
-  pushLog(draft, `城市事件：${template.name}`);
+  pushLog(draft, `城市事件：${describeEvent(template, city).name}`);
 }
 
 /** Whether the challenge period has been played out (the summary is due unless the player chose to go on). */

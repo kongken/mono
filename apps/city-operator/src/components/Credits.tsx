@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { MAP_ATTRIBUTION } from "@kongken/map-core/attribution";
-import { SHANGHAI_INFO } from "../data/shanghai-core.generated.ts";
+import type { PackInfo } from "../data/cities.ts";
 
 /**
  * The credit the map and the data owe, bottom left and on screen in every state (errors included): the OpenFreeMap
@@ -10,7 +10,7 @@ import { SHANGHAI_INFO } from "../data/shanghai-core.generated.ts";
  * The bar is one line on a wide screen and two or three on a phone, depending on the font. Every panel that sits
  * above it reads its height from `--credit-h`, so the bar publishes what it measures instead of a guess.
  */
-export function Credits() {
+export function Credits({ info }: { info: PackInfo }) {
   const bar = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const el = bar.current;
@@ -37,7 +37,7 @@ export function Credits() {
           {link.id === "openstreetmap" && " (ODbL)"}
         </span>
       ))}
-      {SHANGHAI_INFO.kontur && (
+      {info.kontur && (
         <span>
           <span aria-hidden="true"> · </span>Kontur Population (CC BY 4.0)
         </span>
