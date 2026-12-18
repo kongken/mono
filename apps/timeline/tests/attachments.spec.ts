@@ -15,7 +15,7 @@ const today = () => {
 
 /** Opens 记一笔, writes the least a record needs, and hands the drawer one file. */
 async function draftWithFile(page: import("@playwright/test").Page, name: string, mimeType: string, buffer: Buffer) {
-  await page.getByRole("button", { name: "写手账" }).click();
+  await page.getByRole("button", { name: "记一笔" }).click();
   const drawer = page.getByRole("dialog", { name: "记一笔" });
   await drawer.getByLabel(/今天发生了什么/).fill("验车票据");
   await drawer.getByLabel("日期").fill(today());

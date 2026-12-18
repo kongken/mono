@@ -16,7 +16,11 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   use: { baseURL, trace: "retain-on-failure" },
-  projects: [{ name: "desktop", use: { viewport: { width: 1440, height: 960 } } }],
+  projects: [
+    { name: "desktop", testIgnore: /mobile\.spec\.ts/, use: { viewport: { width: 1440, height: 960 } } },
+    // The design's own screen: a 393 × 852 phone with a finger (a touch screen, a coarse pointer, no hover).
+    { name: "mobile", testMatch: /mobile\.spec\.ts/, use: { viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } },
+  ],
   webServer: {
     command: `${freePort}; VITE_API_BASE_URL=${baseURL}/api VITE_OZID_ORIGIN=${ozidOrigin} npm run build -w @kongken/timeline && npm run preview -w @kongken/timeline -- --host ${host} --port ${port}`,
     url: baseURL,

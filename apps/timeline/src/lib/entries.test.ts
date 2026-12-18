@@ -5,6 +5,7 @@ import {
   EMPTY_FILTERS,
   activeFilters,
   amountPlaceholder,
+  clockLabel,
   currencyDigits,
   dayLabel,
   emptyDraft,
@@ -17,6 +18,7 @@ import {
   localToday,
   monthLabel,
   parseAmountToMinor,
+  tabOf,
   timezoneLabel,
   validateDraft,
   weekdayLabel,
@@ -24,6 +26,13 @@ import {
 
 const entry = (date: string, title: string): Entry => ({ date, title }) as Entry;
 const clock = new Date(2026, 10, 7, 12, 30); // 2026-11-07 12:30 local
+
+test("the bottom bar keeps 我的 lit for the pages it opens", () => {
+  assert.equal(tabOf("today"), "today");
+  assert.equal(tabOf("timeline"), "timeline");
+  assert.equal(tabOf("me"), "me");
+  for (const view of ["trash", "categories", "settings"] as const) assert.equal(tabOf(view), "me");
+});
 
 test("localToday writes the local calendar day", () => {
   assert.equal(localToday(clock), "2026-11-07");
@@ -43,6 +52,12 @@ test("a time is HH:MM or HH:MM:SS, and empty means no time", () => {
   assert.equal(isValidTime("23:59:59"), true);
   assert.equal(isValidTime("24:00"), false);
   assert.equal(isValidTime("9:05"), false);
+});
+
+test("a record's clock time is shown as HH:MM, and a record without one shows nothing", () => {
+  assert.equal(clockLabel("12:30"), "12:30");
+  assert.equal(clockLabel("07:10:45"), "07:10");
+  assert.equal(clockLabel(""), "");
 });
 
 test("day, weekday and month labels read the calendar day itself", () => {

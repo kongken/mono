@@ -4,70 +4,69 @@
 @source "../../../packages/account/src";
 
 /*
- * The "Quiet Chrono Journal" design system (Stitch 项目 "Timeline WebApp UI/UX Design"): a calm, paper-like
- * journal. A warm white canvas, plant-ink text, one leaf-green accent, hairline 1px borders and flat layers — no
- * heavy shadows, gradients or glass. Only floating panels get the one soft ambient shadow the design names.
+ * 暖纸白 × 深森翡翠: the soft, health-journal look of the Timeline app. A warm paper page, white cards with a hairline
+ * border and a long, low shadow, one deep forest green for everything you can press, and a little orange that only
+ * ever marks a key point (the live marker on the wave). Nothing is loud: no saturated red, no heavy shadow.
  *
- * Semantic tokens (DESIGN.md "Colors"):
- *   canvas  #FFFEFA  paper base          subtle  #EEF3E7  chips, secondary containers
- *   paper   #F6FAF2  entry card fill      ink     #2B4234  primary text
- *   soft    #5C7162  timestamps, metadata line    #DFE6D8  borders and the vertical axis
- *   leaf    #527951  actions and active states    danger #BD715E  restrained brick red
+ * Semantic tokens:
+ *   canvas  #FBF9F5  the page, a warm paper white     line    #E5E0D6  card borders and hairlines
+ *   sand    #F4F0E8  quiet fills inside a card        ink     #1B2A24  primary text
+ *   soft    #555C58  secondary text, inactive pills   faint   #8A908B  placeholders and hints
+ *   forest  #0E6B4E  buttons, active states, wave     ember   #F97316  the one accent
+ *   danger  #A94A35  a muted brick for errors and destructive actions
  *
- * The design names Plus Jakarta Sans; it stays the first choice and falls back to the platform's own CJK faces, so
- * nothing is fetched from a third party at runtime (the same rule the other apps follow).
+ * Type is the platform's own sans-serif (iOS first, then the CJK faces of the other systems), so nothing is fetched
+ * from a third party at runtime (the rule the other apps follow too): 14px body at 1.5, 30px/700 for a page title.
+ * Spacing is 8, 14 and 20px; cards are 26px round, buttons and pills 999px.
  */
 @theme {
-  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Source Han Sans CN", system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Source Han Sans CN", system-ui, sans-serif;
 
-  --color-canvas: #fffefa;
-  --color-paper: #f6faf2;
-  --color-subtle: #eef3e7;
-  --color-ink: #2b4234;
-  --color-soft: #5c7162;
-  --color-line: #dfe6d8;
-  --color-leaf: #527951;
-  --color-leaf-hover: #476a46;
-  --color-danger: #bd715e;
-  --color-required: #ba1a1a;
-  --color-required-container: #ffdad6;
-  --color-sidebar-active: #dfe4d8;
-  --color-account: #dffae6;
+  --color-canvas: #fbf9f5;
+  --color-sand: #f4f0e8;
+  --color-line: #e5e0d6;
+  --color-ink: #1b2a24;
+  --color-soft: #555c58;
+  --color-faint: #8a908b;
+  --color-forest: #0e6b4e;
+  --color-forest-deep: #0a5640;
+  --color-forest-tint: #e5f0ea;
+  --color-ember: #f97316;
+  --color-danger: #a94a35;
+  --color-danger-tint: #fbebe5;
 
   /* shadcn-style names, still read by @kongken/ui and the account package. */
   --color-background: var(--color-canvas);
   --color-foreground: var(--color-ink);
-  --color-card: var(--color-canvas);
+  --color-card: #ffffff;
   --color-card-foreground: var(--color-ink);
-  --color-popover: var(--color-canvas);
+  --color-popover: #ffffff;
   --color-popover-foreground: var(--color-ink);
-  --color-primary: var(--color-leaf);
-  --color-accent: var(--color-subtle);
+  --color-primary: var(--color-forest);
   --color-primary-foreground: #ffffff;
-  --color-secondary: var(--color-subtle);
-  --color-secondary-foreground: var(--color-ink);
-  --color-muted: var(--color-subtle);
-  --color-muted-foreground: var(--color-soft);
+  --color-accent: var(--color-forest-tint);
   --color-accent-foreground: var(--color-ink);
+  --color-secondary: var(--color-sand);
+  --color-secondary-foreground: var(--color-ink);
+  --color-muted: var(--color-sand);
+  --color-muted-foreground: var(--color-soft);
   --color-destructive: var(--color-danger);
   --color-border: var(--color-line);
   --color-input: var(--color-line);
-  --color-ring: var(--color-leaf);
+  --color-ring: var(--color-forest);
 
-  --color-on-primary: #ffffff;
-  --color-outline-variant: var(--color-line);
+  --radius-card: 26px;
+  --radius-field: 14px;
 
-  --radius-card: 0.625rem;
-  --radius-field: 0.5rem;
-  --radius-tag: 0.375rem;
-
-  --shadow-float: 0 4px 16px rgba(43, 66, 52, 0.05);
+  /* A long, low shadow: small offset, wide blur, a negative spread, so the card lifts without a dirty halo. */
+  --shadow-card: 0 14px 28px -18px rgb(14 60 44 / 0.28);
+  --shadow-float: 0 20px 40px -20px rgb(14 60 44 / 0.4);
 }
 
 html,
 body,
 #root {
-  height: 100%;
+  min-height: 100%;
 }
 
 body {
@@ -77,10 +76,15 @@ body {
   color: var(--color-ink);
   font-family: var(--font-sans);
   font-size: 14px;
-  line-height: 1.57;
+  line-height: 1.5;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background: rgb(14 107 78 / 0.18);
 }
 
 a {
@@ -91,50 +95,175 @@ img {
   max-width: 100%;
 }
 
-/* Dates, clock times, amounts and counts hang on the axis with aligned digits (DESIGN.md "Typography"). */
+/* Counts, dates, clock times and amounts keep their digit width, so a number that changes never moves its neighbours. */
 .tabular {
   font-variant-numeric: tabular-nums;
 }
 
-.meta-numeric {
-  font-variant-numeric: tabular-nums;
-  font-size: 13px;
-  line-height: 18px;
-  font-weight: 500;
-  letter-spacing: 0.02em;
-}
-
 @layer components {
-  /* Inputs: pale fill, invisible border; focus turns it into a 1.5px accent outline with no glow (DESIGN.md "Inputs"). */
+  /* A card: white, a 1px hairline, 26px round, the long low shadow. */
+  .surface {
+    background: #ffffff;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+  }
+
+  /* Inputs: white with a hairline; focus turns the line green and adds a soft 3px halo. */
   .field {
     width: 100%;
     min-width: 0;
     border-radius: var(--radius-field);
-    border: 1.5px solid transparent;
-    background: var(--color-paper);
+    border: 1px solid var(--color-line);
+    background: #ffffff;
     color: var(--color-ink);
     font: inherit;
     outline: none;
-    transition: background-color 0.15s, border-color 0.15s;
+    transition:
+      border-color 0.15s,
+      box-shadow 0.15s;
   }
 
   .field::placeholder {
-    color: color-mix(in srgb, var(--color-soft) 50%, transparent);
+    color: var(--color-faint);
   }
 
   .field:focus,
   .field:focus-visible {
-    border-color: var(--color-leaf);
-    background: #ffffff;
+    border-color: var(--color-forest);
+    box-shadow: 0 0 0 3px rgb(14 107 78 / 0.14);
   }
 
   .field[aria-invalid="true"] {
-    border-color: var(--color-required);
+    border-color: var(--color-danger);
+  }
+
+  /*
+   * The breathing orb: the ball and its halo scale between 1 and 1.06 over 3.6s, ease-in-out, back and forth, while a
+   * lighter tint fades in and out over the same beat, so the ball slowly changes colour as it breathes. The tone
+   * says how full the day is: a pale ball for an empty day, a deeper one for a full one.
+   */
+  .orb {
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 112px;
+    height: 112px;
+    color: #ffffff;
+  }
+
+  .orb::before {
+    content: "";
+    position: absolute;
+    inset: -14px;
+    border-radius: 9999px;
+    background: radial-gradient(closest-side, rgb(14 107 78 / 0.2), rgb(14 107 78 / 0));
+    animation: orb-breathe 3.6s ease-in-out infinite alternate;
+  }
+
+  .orb-body {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: 9999px;
+    background: radial-gradient(circle at 30% 26%, #3aa77f 0%, #0e6b4e 58%, #0a5640 100%);
+    box-shadow: 0 14px 28px -18px rgb(14 60 44 / 0.6);
+    animation: orb-breathe 3.6s ease-in-out infinite alternate;
+  }
+
+  .orb-body::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 68% 74%, #6fd0ac 0%, rgb(111 208 172 / 0) 68%);
+    opacity: 0;
+    animation: orb-tint 3.6s ease-in-out infinite alternate;
+  }
+
+  .orb[data-tone="rest"] {
+    color: var(--color-forest);
+  }
+
+  .orb[data-tone="rest"]::before {
+    background: radial-gradient(closest-side, rgb(14 107 78 / 0.1), rgb(14 107 78 / 0));
+  }
+
+  .orb[data-tone="rest"] .orb-body {
+    background: radial-gradient(circle at 30% 26%, #ffffff 0%, #e6f1ea 60%, #cfe3d8 100%);
+    box-shadow:
+      inset 0 0 0 1px var(--color-line),
+      0 14px 28px -18px rgb(14 60 44 / 0.3);
+  }
+
+  .orb[data-tone="rest"] .orb-body::after {
+    background: radial-gradient(circle at 68% 74%, #bfe0d0 0%, rgb(191 224 208 / 0) 68%);
+  }
+
+  .orb[data-tone="full"] .orb-body {
+    background: radial-gradient(circle at 30% 26%, #2f9a74 0%, #0b5e44 56%, #08432f 100%);
+  }
+
+  /* The live marker's ring on the wave pulses outwards and fades. */
+  .wave-pulse {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: wave-pulse 2.4s ease-out infinite;
+  }
+
+  .wave-marker {
+    transition: transform 0.18s ease-out;
   }
 }
 
-/* Keyboard users still see where they are on buttons and links. */
-:where(button, a, summary, select):focus-visible {
-  outline: 1.5px solid var(--color-leaf);
+@keyframes orb-breathe {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.06);
+  }
+}
+
+@keyframes orb-tint {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 0.7;
+  }
+}
+
+@keyframes wave-pulse {
+  from {
+    opacity: 0.45;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}
+
+/* Whoever asked their system for less motion gets a still orb and a marker that does not pulse. */
+@media (prefers-reduced-motion: reduce) {
+  .orb::before,
+  .orb-body,
+  .orb-body::after,
+  .wave-pulse {
+    animation: none;
+  }
+
+  .wave-marker {
+    transition: none;
+  }
+}
+
+/* Keyboard users still see where they are on buttons, links and the wave. */
+:where(button, a, summary, select, [role="slider"], [role="radio"]):focus-visible {
+  outline: 2px solid var(--color-forest);
   outline-offset: 2px;
 }
