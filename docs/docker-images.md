@@ -18,7 +18,7 @@
 | `ghcr.io/kongken/mono-admin-web` | `deploy/admin-web/Dockerfile` | Nginx 提供 `apps/admin` 静态文件（统一管理控制台），80 端口，**不转发任何请求**，页面/资源/SPA fallback 全部在来源白名单之后；构建参数 `VITE_API_BASE_URL` 与 `VITE_OZID_ORIGIN` 必填（无默认值），运行时 `API_ORIGIN`、`ADMIN_HOST`、`ADMIN_ALLOWED_CIDRS` 必填（空值或全开的白名单使容器拒绝启动），`ADMIN_TRUSTED_PROXIES`、`ADMIN_REAL_IP_HEADER` 可选；发布的镜像按保留示例地址构建，只是构建检查，不是可部署产物，详见 [控制台功能描述](admin/features.md) |
 | `ghcr.io/kongken/mono-metro-web` | `deploy/metro-web/Dockerfile` | Nginx 提供 `apps/metro` 静态文件，80 端口，只把 `/mcp/metro`、`/ping`、`/readyz` 转发给 BFF（T11 起没有同源 `/api/`，返回 404）；必须有构建参数 `VITE_API_BASE_URL`（BFF 的绝对公开 API 地址）与 `VITE_OZID_ORIGIN`，缺少或不合法时构建失败 |
 
-`.github/workflows/docker-publish.yml` 使用官方 Checkout、Buildx、GHCR 登录、metadata 和 build-push actions，按已核对的 commit SHA 固定版本。构建 linux/amd64 镜像，各镜像使用独立 GitHub Actions 缓存 scope。
+`.github/workflows/docker-publish.yml` 使用官方 Checkout、Buildx、GHCR 登录、metadata 和 build-push actions，按已核对的 commit SHA 固定版本。构建 linux/amd64 镜像，BuildKit 缓存存放在 GHCR 的 registry cache（见下文），不占用 GitHub Actions cache。
 
 ## 触发与标签
 
@@ -44,9 +44,15 @@ gh workflow run docker-publish.yml --repo kongken/mono --ref <分支名>
 
 ## 缓存与构建记录
 
-Docker 构建继续读取每个镜像的 GHA cache；只有默认分支构建写入 `mode=max` 缓存。PR、手动非默认分支和 tag 构建不导出缓存，避免为各 ref 保留完整的 BuildKit 层副本；这些构建中新产生的层不会留给下次运行，因此部分分支构建可能变慢。GitHub 的缓存读取受 ref 隔离规则约束，PR 和其他分支可以回退读取默认分支缓存，具体见 [GitHub 缓存说明](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching)。
+BuildKit 缓存使用 GHCR registry cache，不再使用 `type=gha`（13 个镜像各自 `mode=max` 的 GHA 缓存会占满 10 GB 的 Actions cache 上限并持续触发驱逐）。每个镜像一个 tag，放在同一个 package 中：`ghcr.io/<owner>/<repo>-cache:<image>`（例如 `ghcr.io/kongken/mono-cache:tripmap`）。只有默认分支 `main` 的 push 以 `mode=max` 写入；PR、手动非默认分支和 tag 构建只读不写，避免为各 ref 保留完整的 BuildKit 层副本，这些构建新产生的层不会留给下次运行，因此部分分支构建可能变慢。
 
-Docker action 上传的 `.dockerbuild` 构建记录保留 7 天，job summary 继续生成。构建记录是 artifact，与镜像、BuildKit cache 分开；保留期设置使用 [Docker action 的 `DOCKER_BUILD_RECORD_RETENTION_DAYS`](https://github.com/docker/build-push-action#environment-variables)。本次策略不调整浏览器测试诊断产物的保留规则。
+读取缓存前，工作流用 `docker buildx imagetools inspect` 探测对应 tag：tag 尚不存在（首次在 `main` 构建之前）或当前 token 无权读取时，构建不带缓存继续，不会失败。PR 也会用 `GITHUB_TOKEN` 登录 GHCR（仅读取缓存，PR 不推送镜像）。
+
+首次在 `main` 构建会创建 `<repo>-cache` package。由 `GITHUB_TOKEN` 创建的 package 默认私有，并继承仓库的访问关系：同仓库 PR 的 `GITHUB_TOKEN` 可以读取；fork PR 和其他无法读取的场景则自动退化为无缓存构建。如果希望这些场景也命中缓存，可在首次 `main` 构建生成 package 后，到 Package 设置中把 `<repo>-cache` 的可见性改为 Public（缓存层来自已公开的源码构建，不应包含密钥）。可见性不影响是否能构建成功，只影响缓存命中。
+
+Docker action 不再上传 `.dockerbuild` 构建记录 artifact（`DOCKER_BUILD_RECORD_UPLOAD: 'false'`），job summary 继续生成。该记录此前每个镜像每次运行产生一个 artifact，是 Actions artifacts 存储的主要来源之一；设置见 [Docker action 的环境变量](https://github.com/docker/build-push-action#environment-variables)。
+
+`.github/workflows/ci.yml` 中浏览器 E2E 诊断产物（`admin-browser`、`tripmap-browser`、`flight-browser`、`flight-preview`、`metro-browser`、`gateway-browser`）仍以 `if: always()` 上传，但保留期从 14 天缩短为 5 天。
 
 这些设置影响后续构建，不会删除已有 artifacts/cache。Actions artifacts 与 Packages 共用存储额度，cache 使用独立额度；缩短保留期也不会抵消本账期已累计的存储用量，见 [GitHub Actions 计费说明](https://docs.github.com/en/billing/concepts/product-billing/github-actions)。
 
