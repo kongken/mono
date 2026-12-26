@@ -46,11 +46,11 @@ type ComposerProps = {
 };
 
 /**
- * 记一笔: the design's right-hand panel (420px, beside the timeline from 1280px up; a slide-over below that). Title,
- * date and time with the record's own time zone, category, place, amount and currency, note, and attachments — the
- * fields the records and media APIs actually have. The record is written first, then each file is signed, uploaded
- * straight to the object store, and completed; a file that fails leaves the record saved and offers a retry, so a
- * retry never writes the record twice. It is a non-modal dialog: the timeline stays readable beside it.
+ * 记一笔: a bottom sheet on a phone, a 420px slide-over from the right from 768px, and a panel beside the content from
+ * 1280px up. Title, date and time with the record's own time zone, category, place, amount and currency, note, and
+ * attachments — the fields the records and media APIs actually have. The record is written first, then each file is
+ * signed, uploaded straight to the object store, and completed; a file that fails leaves the record saved and offers
+ * a retry, so a retry never writes the record twice. It is a non-modal dialog: the page stays readable beside it.
  */
 export function Composer({ open, initial, categories, saving, error, uploads = [], onRetry, onClose, onSubmit, mode = "create" }: ComposerProps) {
   const [draft, setDraft] = useState<DraftEntry>(initial);
@@ -139,21 +139,22 @@ export function Composer({ open, initial, categories, saving, error, uploads = [
       <aside
         role="dialog"
         aria-label={mode === "edit" ? "编辑记录" : "记一笔"}
-        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[420px] flex-col overflow-y-auto bg-canvas p-5 shadow-float xl:sticky xl:top-[72px] xl:z-auto xl:max-h-[calc(100vh-88px)] xl:w-[420px] xl:max-w-none xl:shrink-0 xl:rounded-card"
+        className="fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] w-full flex-col overflow-y-auto rounded-t-[26px] border border-line bg-white p-5 shadow-float md:inset-x-auto md:inset-y-0 md:right-0 md:max-h-none md:max-w-[420px] md:rounded-l-[26px] md:rounded-tr-none xl:sticky xl:inset-auto xl:top-5 xl:z-auto xl:max-h-[calc(100dvh-40px)] xl:w-[420px] xl:max-w-none xl:shrink-0 xl:rounded-[26px]"
       >
-        <div className="flex items-center justify-between pb-3">
+        <div aria-hidden="true" className="mx-auto mb-3 h-1 w-10 shrink-0 rounded-full bg-line md:hidden" />
+        <div className="flex items-center justify-between pb-3.5">
           <div className="flex items-center gap-2">
-            <span className="grid size-6 place-items-center rounded-tag bg-subtle text-leaf">
+            <span className="grid size-9 place-items-center rounded-full bg-forest-tint text-forest">
               <NotePencil size={16} />
             </span>
-            <span className="text-lg leading-[26px] font-semibold text-ink">{mode === "edit" ? "编辑记录" : "记一笔"}</span>
+            <span className="text-xl leading-7 font-bold text-ink">{mode === "edit" ? "编辑记录" : "记一笔"}</span>
           </div>
           <button
             type="button"
             onClick={onClose}
             title="收起面板"
             aria-label="关闭"
-            className="grid size-7 place-items-center rounded-tag text-soft transition-colors hover:bg-subtle hover:text-ink"
+            className="grid size-9 place-items-center rounded-full text-soft transition-colors hover:bg-sand hover:text-ink"
           >
             <X size={18} />
           </button>
@@ -169,12 +170,12 @@ export function Composer({ open, initial, categories, saving, error, uploads = [
               maxLength={200}
               autoFocus
               aria-invalid={errors.title !== undefined}
-              className="field h-9 px-3"
+              className="field h-11 px-3.5"
             />
           </Field>
 
           <div className="flex flex-col gap-1">
-            <span className="text-[13px] leading-[18px] font-medium text-ink">日期与时间</span>
+            <span className="text-[13px] leading-5 font-semibold text-ink">日期与时间</span>
             <div className="grid grid-cols-2 gap-2">
               <input
                 type="date"
@@ -182,7 +183,7 @@ export function Composer({ open, initial, categories, saving, error, uploads = [
                 onChange={(event) => set({ date: event.target.value })}
                 aria-label="日期"
                 aria-invalid={errors.date !== undefined}
-                className="field meta-numeric h-9 px-2.5"
+                className="field tabular h-11 px-3"
               />
               <input
                 type="time"
@@ -190,10 +191,10 @@ export function Composer({ open, initial, categories, saving, error, uploads = [
                 onChange={(event) => set({ time: event.target.value })}
                 aria-label="时间（可留空）"
                 aria-invalid={errors.time !== undefined}
-                className="field meta-numeric h-9 px-2.5"
+                className="field tabular h-11 px-3"
               />
             </div>
-            {(errors.date ?? errors.time) !== undefined && <span className="text-[11px] text-required">{errors.date ?? errors.time}</span>}
+            {(errors.date ?? errors.time) !== undefined && <span className="text-[11px] text-danger">{errors.date ?? errors.time}</span>}
             <div className="flex items-center justify-between gap-2 px-1 text-[11px] leading-4 text-soft">
               <span className="min-w-0 truncate">
                 时区：<span className="tabular">{zone}</span> (
@@ -204,7 +205,7 @@ export function Composer({ open, initial, categories, saving, error, uploads = [
               </span>
               <span className="shrink-0 text-soft/80">时间可选留空</span>
             </div>
-            {errors.timezone !== undefined && <span className="text-[11px] text-required">{errors.timezone}</span>}
+            {errors.timezone !== undefined && <span className="text-[11px] text-danger">{errors.timezone}</span>}
             {zoneEditing && (
               <select
                 value={COMMON_ZONES.includes(draft.timezone) ? draft.timezone : ""}
@@ -212,7 +213,7 @@ export function Composer({ open, initial, categories, saving, error, uploads = [
                   if (event.target.value !== "") set({ timezone: event.target.value });
                 }}
                 aria-label="选择时区"
-                className="field h-9 px-2.5 text-sm"
+                className="field h-11 px-3 text-sm"
               >
                 <option value="">选择常用时区（当前：{draft.timezone}）</option>
                 {COMMON_ZONES.map((item) => (
@@ -226,7 +227,7 @@ export function Composer({ open, initial, categories, saving, error, uploads = [
 
           <Field id="timeline-category" label="分类" error={errors.category}>
             <div className="relative">
-              <SquaresFour size={16} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-leaf" />
+              <SquaresFour size={16} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-forest" />
               <input
                 id="timeline-category"
                 value={draft.category}
@@ -235,9 +236,9 @@ export function Composer({ open, initial, categories, saving, error, uploads = [
                 placeholder="其他"
                 maxLength={100}
                 aria-invalid={errors.category !== undefined}
-                className="field h-9 pr-8 pl-8"
+                className="field h-11 pr-9 pl-9"
               />
-              <CaretUpDown size={16} className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-soft" />
+              <CaretUpDown size={16} className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-soft" />
               <datalist id="timeline-categories">
                 {[...new Set(["外出就餐", "理发", "宠物开销", "运动", "清洁", "体检", "其他", ...categories])].map((category) => (
                   <option key={category} value={category} />
@@ -248,7 +249,7 @@ export function Composer({ open, initial, categories, saving, error, uploads = [
 
           <Field id="timeline-location" label="地点／店名" optional error={errors.location}>
             <div className="relative">
-              <MapPin size={16} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-soft" />
+              <MapPin size={16} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-soft" />
               <input
                 id="timeline-location"
                 value={draft.location}
@@ -256,7 +257,7 @@ export function Composer({ open, initial, categories, saving, error, uploads = [
                 placeholder="例如：梧桐树下咖啡馆"
                 maxLength={300}
                 aria-invalid={errors.location !== undefined}
-                className="field h-9 pr-3 pl-8"
+                className="field h-11 pr-3.5 pl-9"
               />
             </div>
           </Field>
@@ -267,7 +268,7 @@ export function Composer({ open, initial, categories, saving, error, uploads = [
                 value={draft.currency}
                 onChange={(event) => set({ currency: event.target.value })}
                 aria-label="币种"
-                className="field meta-numeric h-9 w-24 shrink-0 px-2"
+                className="field tabular h-11 w-24 shrink-0 px-2.5"
               >
                 {CURRENCIES.map((currency) => (
                   <option key={currency} value={currency}>
@@ -282,7 +283,7 @@ export function Composer({ open, initial, categories, saving, error, uploads = [
                 inputMode={digits === 0 ? "numeric" : "decimal"}
                 placeholder={amountPlaceholder(draft.currency)}
                 aria-invalid={errors.amount !== undefined}
-                className="field meta-numeric h-9 flex-1 px-3"
+                className="field tabular h-11 flex-1 px-3.5"
               />
             </div>
           </Field>
@@ -296,13 +297,13 @@ export function Composer({ open, initial, categories, saving, error, uploads = [
               maxLength={10000}
               placeholder="写下这一刻的心情、细节或随想..."
               aria-invalid={errors.note !== undefined}
-              className="field resize-none p-2.5"
+              className="field resize-none p-3"
             />
           </Field>
 
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[13px] leading-[18px] font-medium text-ink">附件区</span>
+              <span className="text-[13px] leading-5 font-semibold text-ink">附件区</span>
               <span className="text-[11px] text-soft">图片或 PDF，≤10 MiB，最多20个</span>
             </div>
             <label
@@ -312,9 +313,9 @@ export function Composer({ open, initial, categories, saving, error, uploads = [
                 event.preventDefault();
                 addFiles(Array.from(event.dataTransfer.files));
               }}
-              className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-field bg-paper p-3 transition-colors hover:bg-subtle"
+              className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-line bg-canvas p-3.5 transition-colors hover:bg-forest-tint"
             >
-              <CloudArrowUp size={20} className="text-leaf" />
+              <CloudArrowUp size={20} className="text-forest" />
               <span className="text-xs text-soft">点击或拖拽文件添加附件</span>
               <input
                 id="timeline-attachments"
@@ -330,21 +331,21 @@ export function Composer({ open, initial, categories, saving, error, uploads = [
                 }}
               />
             </label>
-            {fileError !== null && <p className="text-[11px] text-required">{fileError}</p>}
+            {fileError !== null && <p className="text-[11px] text-danger">{fileError}</p>}
             {rows.length > 0 && (
               <ul className="flex flex-col gap-1.5 pt-0.5">
                 {rows.map((row) => (
-                  <li key={row.key} className="flex flex-col gap-1 rounded-tag bg-subtle p-2">
+                  <li key={row.key} className="flex flex-col gap-1 rounded-xl bg-sand p-2.5">
                     <div className="flex items-center justify-between gap-2 text-[11px] leading-4">
                       <span className="min-w-0 truncate text-ink">{row.name}</span>
                       <span className="flex shrink-0 items-center gap-1">
-                        <span className={cn("text-soft", row.tone === "error" && "text-required", row.tone === "ok" && "text-leaf")}>{row.status}</span>
+                        <span className={cn("text-soft", row.tone === "error" && "text-danger", row.tone === "ok" && "text-forest")}>{row.status}</span>
                         {row.remove !== undefined && !saving && (
                           <button
                             type="button"
                             onClick={row.remove}
                             aria-label={`移除附件「${row.name}」`}
-                            className="grid size-4 place-items-center rounded-full text-soft transition-colors hover:bg-required-container hover:text-required"
+                            className="grid size-4 place-items-center rounded-full text-soft transition-colors hover:bg-danger-tint hover:text-danger"
                           >
                             <X size={10} />
                           </button>
@@ -353,7 +354,7 @@ export function Composer({ open, initial, categories, saving, error, uploads = [
                     </div>
                     {row.progress !== undefined && (
                       <div className="h-1 w-full overflow-hidden rounded-full bg-line">
-                        <div className="h-full rounded-full bg-leaf transition-[width]" style={{ width: `${row.progress}%` }} />
+                        <div className="h-full rounded-full bg-forest transition-[width]" style={{ width: `${row.progress}%` }} />
                       </div>
                     )}
                   </li>
@@ -365,16 +366,17 @@ export function Composer({ open, initial, categories, saving, error, uploads = [
                 type="button"
                 onClick={onRetry}
                 disabled={saving}
-                className="self-start rounded-lg bg-subtle px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:bg-line disabled:opacity-60"
+                className="self-start rounded-full bg-sand px-4 py-1.5 text-xs font-semibold text-ink transition-colors hover:bg-line disabled:opacity-60"
               >
                 重试上传（{failed} 个）
               </button>
             )}
           </div>
 
-          <div className="flex flex-col gap-2 pt-1">
+          {/* The actions stay at the foot of the sheet while the fields scroll under them. */}
+          <div className="sticky bottom-0 -mx-5 -mb-5 flex flex-col gap-2 border-t border-line bg-white px-5 pt-3 pb-[max(20px,env(safe-area-inset-bottom))]">
             {error !== null && (
-              <p className="flex items-start gap-1.5 rounded-field bg-required-container px-3 py-2 text-xs text-required" role="alert">
+              <p className="flex items-start gap-1.5 rounded-2xl bg-danger-tint px-3.5 py-2.5 text-xs text-danger" role="alert">
                 <WarningCircle size={14} className="mt-px shrink-0" />
                 {error}
               </p>
@@ -383,14 +385,14 @@ export function Composer({ open, initial, categories, saving, error, uploads = [
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-card bg-subtle px-4 py-2 text-[13px] leading-[18px] font-medium text-soft transition-colors hover:bg-line"
+                className="rounded-full border border-line bg-white px-5 py-2.5 text-[13px] leading-5 font-semibold text-soft transition-colors hover:bg-sand"
               >
                 取消
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-card bg-leaf px-5 py-2 text-[13px] leading-[18px] font-medium text-white transition-colors hover:bg-leaf-hover disabled:opacity-60"
+                className="rounded-full bg-forest px-6 py-2.5 text-[13px] leading-5 font-semibold text-white transition-colors hover:bg-forest-deep disabled:opacity-60"
               >
                 {saving ? "保存中…" : "保存记录"}
               </button>
@@ -419,15 +421,15 @@ function Field({
 }) {
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="flex items-center justify-between text-[13px] leading-[18px] font-medium text-ink">
+      <label htmlFor={id} className="flex items-center justify-between text-[13px] leading-5 font-semibold text-ink">
         <span>
           {label}
           {optional && <span className="ml-1 text-xs font-normal text-soft">(可选)</span>}
         </span>
-        {required && <span className="text-xs font-semibold text-required">必填</span>}
+        {required && <span className="text-xs font-semibold text-danger">必填</span>}
       </label>
       {children}
-      {error !== undefined && <span className="text-[11px] text-required">{error}</span>}
+      {error !== undefined && <span className="text-[11px] text-danger">{error}</span>}
     </div>
   );
 }

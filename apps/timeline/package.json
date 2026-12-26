@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "Timeline 手账：时间线列表与记一笔抽屉，按 Stitch 设计稿实现，只调用共用 BFF。",
+  "description": "Timeline 手账：今日、时间线、我的三个页面，暖纸白 × 深森翡翠的健康手账风格，只调用共用 BFF。",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

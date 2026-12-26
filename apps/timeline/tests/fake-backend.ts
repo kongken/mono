@@ -89,6 +89,8 @@ export async function fakeBackend(page: Page, opts: { signedIn?: boolean; entrie
     uploadFailures: 0,
     completeFailures: 0,
     calls: [] as string[],
+    /** The body of every ListEntries call, so a test can say which window of days a page asked for. */
+    lists: [] as Record<string, any>[],
     /** Every write that reached the service: the CSRF header and the message. */
     writes: [] as { procedure: string; csrf: string | undefined; body: Record<string, any> }[],
     /** Every PUT that reached the object store, with the headers the browser sent. */
@@ -134,6 +136,7 @@ export async function fakeBackend(page: Page, opts: { signedIn?: boolean; entrie
     "bff.v1.AuthService/Me": () => unauth() ?? { body: { user: { id: state.user!.id, displayName: state.user!.displayName }, roles: [] } },
     "bff.v1.AuthService/IssueCSRFToken": () => ({ body: { token: `csrf-${++state.csrfIssued}` } }),
     "bff.timeline.v1.TimelineService/ListEntries": (body) => {
+      state.lists.push(body);
       if (state.listFailures > 0) {
         state.listFailures -= 1;
         return failure(503, "unavailable", "timeline service unavailable");
