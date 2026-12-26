@@ -3,31 +3,36 @@ import { EMPTY_FILTERS } from "./directory.ts";
 import { directoryParams, parseDirectoryRoute, type DirectoryRoute } from "./directory-route.ts";
 
 // The app is one static page, so the state lives in the query string (no server rewrite rules are needed):
-//   /                          browse the pilot airports
-//   /?q=hong                   airport name or city search (a code typed in the box is also kept here)
-//   /?airport=HKG              one airport's detail; `airport` is an IATA or ICAO code
+//   /                          the airport entry: the global directory when the BFF has it open, the 20-station pilot otherwise
+//   /?q=hong                   the one search box of that entry (a name, a city, or a code the pilot resolves)
+//   /?scope=all&country=JP     the directory's own conditions; they all apply together
+//   /?dir=4170                 one directory record, by source id
+//   /?airport=HKG              one pilot airport's detail; `airport` is an IATA or ICAO code
 //   /?view=airlines            browse the airline lookup sample
 //   /?view=airlines&q=cathay   airline name search (a designator typed in the box is also kept here)
 //   /?airline=CX               one airline's detail; `airline` is an IATA or ICAO designator
-//   /?view=directory           the global airport directory (only in a build that has it; see directory-route.ts)
-//   /?dir=4170                 one directory record, by source id
+//   /?view=directory           the address older links use for the directory: read, never written (see directory-route.ts)
 // `airport` and `airline` are detail pages and win over everything else; `view` only chooses which list a `q` belongs to.
-export type View = "airports" | "airlines" | "directory";
+export type View = "airports" | "airlines";
 
 export interface Route {
   view: View;
   q: string;
   airport: string;
   airline: string;
-  /** Present only in the directory view (and then always): its conditions and, for a detail page, the source id. */
+  /** Present only when the address names a directory condition or a directory record (see directory-route.ts). */
   directory?: DirectoryRoute;
 }
 
+/** What a page calls to move to another address: a push (Back returns) or a replace (the same history entry). */
+export type Go = (next: Partial<Route>, mode?: "push" | "replace") => void;
+
 export function parseRoute(search: string): Route {
   const directory = parseDirectoryRoute(search);
-  if (directory) return { view: "directory", q: "", airport: "", airline: "", directory };
   const params = new URLSearchParams(search);
   const airport = params.get("airport") ?? "";
+  // A directory address is one of the airport entry's addresses: it is not a third tab.
+  if (directory) return { view: "airports", q: directory.filters.q, airport, airline: "", directory };
   const airline = airport ? "" : (params.get("airline") ?? "");
   const view: View = airline || (!airport && params.get("view") === "airlines") ? "airlines" : "airports";
   return { view, q: params.get("q") ?? "", airport, airline };
@@ -35,13 +40,13 @@ export function parseRoute(search: string): Route {
 
 export function routeUrl(route: Partial<Route>): string {
   let params = new URLSearchParams();
-  if (route.view === "directory" && !route.airport && !route.airline) params = directoryParams(route.directory ?? { dir: "", filters: EMPTY_FILTERS });
-  else if (route.airport) params.set("airport", route.airport);
+  if (route.airport) params.set("airport", route.airport);
   else if (route.airline) params.set("airline", route.airline);
-  else {
-    if (route.view === "airlines") params.set("view", "airlines");
+  else if (route.view === "airlines") {
+    params.set("view", "airlines");
     if (route.q) params.set("q", route.q);
-  }
+  } else if (route.directory) params = directoryParams(route.directory);
+  else if (route.q) params.set("q", route.q);
   const query = params.toString();
   return `${window.location.pathname}${query ? `?${query}` : ""}`;
 }
@@ -80,7 +85,7 @@ export function useRoute() {
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
-  const go = useCallback((next: Partial<Route>, mode: "push" | "replace" = "push") => {
+  const go = useCallback<Go>((next, mode = "push") => {
     const url = routeUrl(next);
     // A replacement is still the same history entry (an IATA address replacing the ICAO one the reader typed), so
     // it keeps what the entry knew about where it came from; a push starts a new entry that remembers the page it left.
@@ -90,3 +95,6 @@ export function useRoute() {
   }, []);
   return { route, go };
 }
+
+/** The conditions the entry's first page starts from, for a route that carries none of its own. */
+export const EMPTY_ROUTE_DIRECTORY: DirectoryRoute = { dir: "", filters: EMPTY_FILTERS };

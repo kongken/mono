@@ -1,11 +1,16 @@
 import { EMPTY_FILTERS, isSourceId, normalizeFilters, type DirectoryCodeField, type DirectoryFilters } from "./directory.ts";
 
 // The directory's part of the address (the app keeps all state in the query string):
-//   ?view=directory                         the first page of the default (passenger) scope
-//   ?view=directory&q=tokyo&country=JP      conditions; they all apply together
-//   ?view=directory&scope=all&type=closed   the explicit all-types scope
-//   ?dir=4170                               one record, by its source id
+//   ?q=tokyo&country=JP       conditions; they all apply together
+//   ?scope=all&type=closed    the explicit all-types scope
+//   ?dir=4170                 one record, by its source id
+//   ?view=directory&q=tokyo   the shape older links use for the same conditions: read, never written
 // The page token is never in the address: it is bound to the snapshot and the query, and lives in memory.
+//
+// A bare `?q=` is deliberately *not* a directory address: it is the one search box of the single airport entry, and
+// whether the global directory or the 20-station pilot answers it is decided at run time (useDirectory). Only a
+// parameter the pilot cannot honour (`dir`, `scope`, `country`, `region`, `type`, `code`) makes an address a
+// directory one.
 
 export interface DirectoryRoute {
   /** A source id for a detail page, or "". */
@@ -14,14 +19,18 @@ export interface DirectoryRoute {
 }
 
 const FIELDS: DirectoryCodeField[] = ["any", "iata", "icao"];
+/** The parameters only the global directory understands. One of them, with a value, makes the address a directory one. */
+const DIRECTORY_PARAMS = ["dir", "scope", "country", "region", "type", "code"] as const;
 
-/** The directory parts of an address, or null when it is not a directory address. */
+/** The directory parts of an address, or null when it names no directory condition. */
 export function parseDirectoryRoute(search: string): DirectoryRoute | null {
   const params = new URLSearchParams(search);
   // The other details win, exactly as they do for the airport and airline views.
   if (params.get("airport") || params.get("airline")) return null;
+  if (params.get("view") === "airlines") return null;
   const dir = params.get("dir") ?? "";
-  if (params.get("view") !== "directory" && !dir) return null;
+  const named = params.get("view") === "directory" || DIRECTORY_PARAMS.some((name) => (params.get(name) ?? "") !== "");
+  if (!named) return null;
   const field = params.get("field") as DirectoryCodeField | null;
   return {
     dir: dir && isSourceId(dir) ? dir : dir ? "invalid" : "",
@@ -38,14 +47,13 @@ export function parseDirectoryRoute(search: string): DirectoryRoute | null {
   };
 }
 
-/** The query string of a directory address (without the leading `?`). */
+/** The query string of a directory address (without the leading `?`). The older `view=directory` is never written. */
 export function directoryParams(route: DirectoryRoute): URLSearchParams {
   const params = new URLSearchParams();
   if (route.dir) {
     params.set("dir", route.dir);
     return params;
   }
-  params.set("view", "directory");
   const f = route.filters;
   if (f.scope === "all") params.set("scope", "all");
   if (f.q) params.set("q", f.q);

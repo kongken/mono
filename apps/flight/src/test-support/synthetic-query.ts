@@ -12,8 +12,10 @@ import { AirportQueryError, type AirportQuery } from "../lib/query.ts";
 export interface FakeControls {
   /** The next N calls (of any method) fail with UNAVAILABLE. */
   failNext?: number;
-  /** Every call fails with UNAVAILABLE while this is true. */
+  /** Every call fails with UNAVAILABLE while this is true (the directory's own service included). */
   down?: boolean;
+  /** The pilot airport service alone fails with UNAVAILABLE while this is true (the directory keeps answering). */
+  pilotDown?: boolean;
   /** Milliseconds every answer waits, to see the loading state. */
   delayMs?: number;
   /** Lower the result cap, to see the truncation note. */
@@ -51,27 +53,27 @@ declare global {
 }
 
 const SYNTHETIC_AIRPORTS: Airport[] = [
-  { iataCode: "HKG", icaoCode: "VHHH", name: "Synthetic Hong Kong International Airport", serviceCity: "Hong Kong", countryCode: "HK", latitudeDeg: 22.308, longitudeDeg: 113.9185, timezone: "Asia/Hong_Kong" },
-  { iataCode: "SZX", icaoCode: "ZGSZ", name: "Synthetic Shenzhen Bao'an International Airport", serviceCity: "Shenzhen", countryCode: "CN", latitudeDeg: 22.6393, longitudeDeg: 113.8107, timezone: "Asia/Shanghai" },
-  { iataCode: "CAN", icaoCode: "ZGGG", name: "Synthetic Guangzhou Baiyun International Airport", serviceCity: "Guangzhou", countryCode: "CN", latitudeDeg: 23.3924, longitudeDeg: 113.2988, timezone: "Asia/Shanghai" },
-  { iataCode: "SIN", icaoCode: "WSSS", name: "Synthetic Singapore Changi Airport", serviceCity: "Singapore", countryCode: "SG", latitudeDeg: 1.3502, longitudeDeg: 103.9944, timezone: "Asia/Singapore" },
-  { iataCode: "TPE", icaoCode: "RCTP", name: "Synthetic Taiwan Taoyuan International Airport", serviceCity: "Taipei", countryCode: "TW", latitudeDeg: 25.0777, longitudeDeg: 121.2328, timezone: "Asia/Taipei" },
+  { sourceId: "26535", iataCode: "HKG", icaoCode: "VHHH", name: "Synthetic Hong Kong International Airport", serviceCity: "Hong Kong", countryCode: "HK", latitudeDeg: 22.308, longitudeDeg: 113.9185, timezone: "Asia/Hong_Kong" },
+  { sourceId: "27198", iataCode: "SZX", icaoCode: "ZGSZ", name: "Synthetic Shenzhen Bao'an International Airport", serviceCity: "Shenzhen", countryCode: "CN", latitudeDeg: 22.6393, longitudeDeg: 113.8107, timezone: "Asia/Shanghai" },
+  { sourceId: "27194", iataCode: "CAN", icaoCode: "ZGGG", name: "Synthetic Guangzhou Baiyun International Airport", serviceCity: "Guangzhou", countryCode: "CN", latitudeDeg: 23.3924, longitudeDeg: 113.2988, timezone: "Asia/Shanghai" },
+  { sourceId: "26887", iataCode: "SIN", icaoCode: "WSSS", name: "Synthetic Singapore Changi Airport", serviceCity: "Singapore", countryCode: "SG", latitudeDeg: 1.3502, longitudeDeg: 103.9944, timezone: "Asia/Singapore" },
+  { sourceId: "5528", iataCode: "TPE", icaoCode: "RCTP", name: "Synthetic Taiwan Taoyuan International Airport", serviceCity: "Taipei", countryCode: "TW", latitudeDeg: 25.0777, longitudeDeg: 121.2328, timezone: "Asia/Taipei" },
   // Test data: no verified zone, no serving city, and a southern/western position for the sign handling.
-  { iataCode: "ZZA", icaoCode: "ZZZA", name: "Synthetic Unverified Zone Airfield", serviceCity: "", countryCode: "AR", latitudeDeg: -34.5592, longitudeDeg: -58.4156, timezone: "unknown" },
+  { sourceId: "900001", iataCode: "ZZA", icaoCode: "ZZZA", name: "Synthetic Unverified Zone Airfield", serviceCity: "", countryCode: "AR", latitudeDeg: -34.5592, longitudeDeg: -58.4156, timezone: "unknown" },
 ];
 
 // Test data for the same-city / regional groups (docs/flight/web.md), served only when a spec asks for them so the
 // six-airport catalogue the other specs count stays as it is.
 const MORE_AIRPORTS: Airport[] = [
-  { iataCode: "MFM", icaoCode: "VMMC", name: "Synthetic Macau International Airport", serviceCity: "Macau", countryCode: "MO", latitudeDeg: 22.1496, longitudeDeg: 113.5916, timezone: "Asia/Macau" },
-  { iataCode: "PEK", icaoCode: "ZBAA", name: "Synthetic Beijing Capital International Airport", serviceCity: "Beijing", countryCode: "CN", latitudeDeg: 40.0801, longitudeDeg: 116.5846, timezone: "Asia/Shanghai" },
-  { iataCode: "PKX", icaoCode: "ZBAD", name: "Synthetic Beijing Daxing International Airport", serviceCity: "Beijing", countryCode: "CN", latitudeDeg: 39.5098, longitudeDeg: 116.4105, timezone: "Asia/Shanghai" },
-  { iataCode: "PVG", icaoCode: "ZSPD", name: "Synthetic Shanghai Pudong International Airport", serviceCity: "Shanghai", countryCode: "CN", latitudeDeg: 31.1434, longitudeDeg: 121.8052, timezone: "Asia/Shanghai" },
-  { iataCode: "SHA", icaoCode: "ZSSS", name: "Synthetic Shanghai Hongqiao International Airport", serviceCity: "Shanghai", countryCode: "CN", latitudeDeg: 31.1979, longitudeDeg: 121.3363, timezone: "Asia/Shanghai" },
-  { iataCode: "NRT", icaoCode: "RJAA", name: "Synthetic Narita International Airport", serviceCity: "Tokyo", countryCode: "JP", latitudeDeg: 35.772, longitudeDeg: 140.3929, timezone: "Asia/Tokyo" },
-  { iataCode: "HND", icaoCode: "RJTT", name: "Synthetic Tokyo Haneda Airport", serviceCity: "Tokyo", countryCode: "JP", latitudeDeg: 35.5494, longitudeDeg: 139.7798, timezone: "Asia/Tokyo" },
-  { iataCode: "ICN", icaoCode: "RKSI", name: "Synthetic Incheon International Airport", serviceCity: "Seoul", countryCode: "KR", latitudeDeg: 37.4602, longitudeDeg: 126.4407, timezone: "Asia/Seoul" },
-  { iataCode: "GMP", icaoCode: "RKSS", name: "Synthetic Gimpo International Airport", serviceCity: "Seoul", countryCode: "KR", latitudeDeg: 37.5583, longitudeDeg: 126.7906, timezone: "Asia/Seoul" },
+  { sourceId: "27195", iataCode: "MFM", icaoCode: "VMMC", name: "Synthetic Macau International Airport", serviceCity: "Macau", countryCode: "MO", latitudeDeg: 22.1496, longitudeDeg: 113.5916, timezone: "Asia/Macau" },
+  { sourceId: "28627", iataCode: "PEK", icaoCode: "ZBAA", name: "Synthetic Beijing Capital International Airport", serviceCity: "Beijing", countryCode: "CN", latitudeDeg: 40.0801, longitudeDeg: 116.5846, timezone: "Asia/Shanghai" },
+  { sourceId: "28628", iataCode: "PKX", icaoCode: "ZBAD", name: "Synthetic Beijing Daxing International Airport", serviceCity: "Beijing", countryCode: "CN", latitudeDeg: 39.5098, longitudeDeg: 116.4105, timezone: "Asia/Shanghai" },
+  { sourceId: "28721", iataCode: "PVG", icaoCode: "ZSPD", name: "Synthetic Shanghai Pudong International Airport", serviceCity: "Shanghai", countryCode: "CN", latitudeDeg: 31.1434, longitudeDeg: 121.8052, timezone: "Asia/Shanghai" },
+  { sourceId: "28722", iataCode: "SHA", icaoCode: "ZSSS", name: "Synthetic Shanghai Hongqiao International Airport", serviceCity: "Shanghai", countryCode: "CN", latitudeDeg: 31.1979, longitudeDeg: 121.3363, timezone: "Asia/Shanghai" },
+  { sourceId: "28219", iataCode: "NRT", icaoCode: "RJAA", name: "Synthetic Narita International Airport", serviceCity: "Tokyo", countryCode: "JP", latitudeDeg: 35.772, longitudeDeg: 140.3929, timezone: "Asia/Tokyo" },
+  { sourceId: "28629", iataCode: "HND", icaoCode: "RJTT", name: "Synthetic Tokyo Haneda Airport", serviceCity: "Tokyo", countryCode: "JP", latitudeDeg: 35.5494, longitudeDeg: 139.7798, timezone: "Asia/Tokyo" },
+  { sourceId: "28725", iataCode: "ICN", icaoCode: "RKSI", name: "Synthetic Incheon International Airport", serviceCity: "Seoul", countryCode: "KR", latitudeDeg: 37.4602, longitudeDeg: 126.4407, timezone: "Asia/Seoul" },
+  { sourceId: "28726", iataCode: "GMP", icaoCode: "RKSS", name: "Synthetic Gimpo International Airport", serviceCity: "Seoul", countryCode: "KR", latitudeDeg: 37.5583, longitudeDeg: 126.7906, timezone: "Asia/Seoul" },
 ];
 
 /** The airports this call can see: the six, plus the group members when asked, with out-of-range positions when asked. */
@@ -119,7 +121,7 @@ export function createSyntheticAirportQuery(): AirportQuery {
       });
     }
     if (signal?.aborted) throw new DOMException("aborted", "AbortError");
-    if (c.down) throw new AirportQueryError("unavailable");
+    if (c.down || c.pilotDown) throw new AirportQueryError("unavailable");
     if (c.failNext && c.failNext > 0) {
       c.failNext -= 1;
       throw new AirportQueryError("unavailable");

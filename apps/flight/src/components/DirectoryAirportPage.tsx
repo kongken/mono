@@ -1,14 +1,27 @@
 import { ArrowLeft, Warning } from "@phosphor-icons/react";
 import { coordinate, httpsLink, isClosed, isSourceId, typeLabel, type DirectoryAirport, type DirectoryInfo, type DirectoryRecord } from "@/lib/directory";
-import { failureOf, type DirectoryQuery } from "@/lib/query";
+import { failureOf, type AirportQuery, type DirectoryQuery } from "@/lib/query";
 import { useAsync } from "@/lib/useAsync";
-import { CodeChips, TypeBadge } from "./DirectoryParts";
+import { usePilotLinkOnDetail, type PilotIndex } from "@/lib/usePilotIndex";
+import { CodeChips, PilotDetailLink, TypeBadge, pilotEntryWords } from "./DirectoryParts";
 import { Fact, LINK_CLASS, Loading, NoMatch, QuietButton, Unavailable } from "./parts";
 
 const DETAIL_NOTE = "目录里的记录不代表这个机场有航线或某天有直飞：定期航班标记是数据源的声明，没有核实。";
 
-/** One directory record by its source id. Whatever the source did not give is written out as such, never guessed. */
-export function DirectoryAirportPage({ query, sourceId, back }: { query: DirectoryQuery; sourceId: string; back: () => void }) {
+/** One directory record's page. The pilot entry is looked up for this one record only (see lib/usePilotIndex.ts). */
+export function DirectoryAirportPage({
+  query,
+  sourceId,
+  pilot,
+  pilotQuery,
+  back,
+}: {
+  query: DirectoryQuery;
+  sourceId: string;
+  pilot: PilotIndex;
+  pilotQuery: AirportQuery | null;
+  back: () => void;
+}) {
   const { state, retry } = useAsync<DirectoryRecord | "invalid">(`directory-airport:${sourceId}`, async (signal) => {
     if (!isSourceId(sourceId)) return "invalid";
     return query.getAirport(sourceId, signal);
@@ -33,17 +46,18 @@ export function DirectoryAirportPage({ query, sourceId, back }: { query: Directo
       ) : state.value === "invalid" ? (
         <NoMatch title="这个编号的格式不对" note={DETAIL_NOTE} />
       ) : (
-        <Detail record={state.value} />
+        <Detail record={state.value} pilot={pilot} pilotQuery={pilotQuery} />
       )}
     </div>
   );
 }
 
-function Detail({ record }: { record: DirectoryRecord }) {
+function Detail({ record, pilot, pilotQuery }: { record: DirectoryRecord; pilot: PilotIndex; pilotQuery: AirportQuery | null }) {
   const { airport: a, info } = record;
   const closed = isClosed(a);
   const lat = coordinate(a.latitudeDeg, "lat");
   const lon = coordinate(a.longitudeDeg, "lon");
+  const link = usePilotLinkOnDetail(pilotQuery, pilot, a);
   return (
     <article className={`pm-paper p-5 sm:p-6 ${closed ? "border-pm-danger-border" : ""}`} data-testid="directory-detail" data-source-id={a.sourceId} data-closed={closed ? "true" : undefined}>
       <header>
@@ -59,6 +73,17 @@ function Detail({ record }: { record: DirectoryRecord }) {
         <div role="alert" data-testid="closed-banner" className="mt-4 flex items-start gap-2 rounded-tile border border-pm-danger-border bg-pm-danger-surface px-4 py-3 text-body text-pm-danger">
           <Warning className="mt-0.5 size-5 shrink-0" weight="fill" aria-hidden />
           <span>数据源把这个机场标为“已关闭”。它不提供旅客服务，请不要把它当作可用的机场。</span>
+        </div>
+      ) : null}
+      {link ? (
+        <div className="pm-inset mt-4" data-testid="directory-pilot-entry" data-source-id={link.airport.sourceId}>
+          <div className="text-section font-medium text-pm-secondary">这个机场也在 20 站试点目录里</div>
+          <p className="mt-1.5 text-body text-pm-ink">
+            按上游源编号（source id）与试点目录的记录精确匹配，不按名称或代码推断。试点详细页有{pilotEntryWords()}。
+          </p>
+          <div className="mt-2">
+            <PilotDetailLink iataCode={link.iataCode} />
+          </div>
         </div>
       ) : null}
       <dl className="mt-4 divide-y divide-pm-hairline">

@@ -43,7 +43,7 @@ flight 故障只让机场查询返回脱敏 `UNAVAILABLE`，不进入全局 `/re
 
 ## 匿名全球机场目录（flight）
 
-`bff.flight.v1.AirportDirectoryService`（`proto/bff/flight/v1/directory.proto`）是第三个并列的浏览器契约，由同一个 `internal/bff/flight` 映射到签名内网 `flight.v1.AirportDirectoryService`（[目录索引](flight/airport-directory.md)），浏览器端是 [`apps/flight`](flight/web.md#全部机场目录运行时发现) 的“全部机场”页面，页面用 `GetDirectoryInfo` 在运行时发现它是否开放（没有前端构建开关）。随机场与航司路由一起挂载（不增加配置项、来源或 CORS 来源），三个 Connect POST，均匿名只读，登记在 `write_policy.go` 的只读清单里：
+`bff.flight.v1.AirportDirectoryService`（`proto/bff/flight/v1/directory.proto`）是第三个并列的浏览器契约，由同一个 `internal/bff/flight` 映射到签名内网 `flight.v1.AirportDirectoryService`（[目录索引](flight/airport-directory.md)），浏览器端是 [`apps/flight`](flight/web.md#机场入口一个-tab两种来源运行时发现) 的「机场」入口，页面用 `GetDirectoryInfo` 在运行时发现它是否开放（没有前端构建开关）。随机场与航司路由一起挂载（不增加配置项、来源或 CORS 来源），三个 Connect POST，均匿名只读，登记在 `write_policy.go` 的只读清单里：
 
 - `/api/bff.flight.v1.AirportDirectoryService/GetDirectoryInfo`：`state` 为 `NOT_CONFIGURED` / `UNAVAILABLE` / `READY`，就绪时带快照 ID、记录数、默认范围记录数与来源（表、许可、下载日期、输入摘要、行数）。
 - `/api/bff.flight.v1.AirportDirectoryService/SearchDirectoryAirports`：`scope`（默认 `PASSENGER`：源标定期航班的大/中/小型机场；`ALL`：全部记录，含关闭、直升机、水上和无代码记录）、`query`、`country_code`、`region_code`、`airport_types`、`code` + `code_field`（`IATA` / `ICAO`，不选则两者）与分页；**所有条件取交集**。全序为折叠名称、再按源 ID；`page_size=0` 默认 50，最大 100。返回 `total_matches`、`next_page_token` 与快照信息。

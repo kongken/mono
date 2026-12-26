@@ -1,53 +1,61 @@
 import { useCallback } from "react";
-import { EMPTY_FILTERS, type DirectoryFilters } from "@/lib/directory";
-import type { Route } from "@/lib/route";
-import type { DirectorySetup } from "@/lib/useDirectory";
+import type { DirectoryFilters, DirectoryInfo } from "@/lib/directory";
+import type { DirectoryRoute } from "@/lib/directory-route";
+import type { AirportQuery, DirectoryQuery } from "@/lib/query";
+import type { Go } from "@/lib/route";
+import type { PilotIndex } from "@/lib/usePilotIndex";
 import { DirectoryAirportPage } from "./DirectoryAirportPage";
 import { DirectorySearchPage } from "./DirectorySearchPage";
-import { Loading, NoMatch, SecondaryButton, Unavailable } from "./parts";
-
-type Go = (next: Partial<Route>, mode?: "push" | "replace") => void;
 
 /**
- * The global airport directory view, loaded as its own chunk when the directory address is opened (App.tsx). It
- * reads the run-time probe's answer (useDirectory) and never asks again by itself.
+ * The global airport directory view, loaded as its own chunk the first time the airport entry answers from the
+ * directory (App.tsx). The run-time probe has already answered `READY` by then: whether the directory is open is
+ * decided once, in App, so the two airport sources are never mixed and the pilot is never shown first and then
+ * replaced. A condition that stops being answerable later (a damaged version, a removed configuration) is still
+ * told apart from "no results" by the results themselves (DirectoryResults).
  *
- * The directory is a separate service state: not configured (or not offered by an older BFF), unavailable and
- * "could not ask" are told apart, none of them changes anything on the airport and airline pages, and none is shown
- * as "no results". Each can be re-checked in place, so a backend switch needs a refresh or a click, not a rebuild.
+ * The keyword box is the entry's own draft (App.tsx), handed in so that switching the entry between the pilot and
+ * the directory never clears what the reader typed. The pilot index (lib/usePilotIndex.ts) is what turns a record
+ * into a link to the pilot's own page; it is fetched once in App, never per card.
  */
-export default function DirectoryView({ setup, route, go, back }: { setup: DirectorySetup; route: Route; go: Go; back: () => void }) {
-  const directory = route.directory ?? { dir: "", filters: EMPTY_FILTERS };
-  const search = useCallback((filters: DirectoryFilters) => go({ view: "directory", directory: { dir: "", filters } }), [go]);
-  const open = useCallback((sourceId: string) => go({ view: "directory", directory: { dir: sourceId, filters: directory.filters } }), [go, directory.filters]);
+export default function DirectoryView({
+  query,
+  info,
+  directory,
+  pilot,
+  pilotQuery,
+  text,
+  setText,
+  go,
+  back,
+}: {
+  query: DirectoryQuery;
+  info: DirectoryInfo;
+  directory: DirectoryRoute;
+  pilot: PilotIndex;
+  /** The pilot service, for the one fallback lookup a detail page may make (see usePilotLinkOnDetail). */
+  pilotQuery: AirportQuery | null;
+  text: string;
+  setText: (text: string) => void;
+  go: Go;
+  back: () => void;
+}) {
+  const search = useCallback((filters: DirectoryFilters) => go({ directory: { dir: "", filters } }), [go]);
+  const open = useCallback((sourceId: string) => go({ directory: { dir: sourceId, filters: directory.filters } }), [go, directory.filters]);
 
-  if (setup.status === "loading" || (setup.status === "failed" && setup.busy)) return <Loading label="正在检查全部机场目录…" />;
-  if (setup.status === "failed") return <Unavailable onRetry={setup.recheck} subject="全部机场目录" missing="机场" />;
-  const { availability } = setup;
-  if (availability.kind === "not_configured" || availability.kind === "not_offered") {
-    return (
-      <div data-testid="directory-not-configured">
-        <NoMatch
-          title="全部机场目录暂未开放"
-          note={availability.kind === "not_offered" ? "这个服务版本还没有提供全球机场目录。试点机场和航司查询不受影响。" : "服务没有配置全球机场目录。试点机场和航司查询不受影响。"}
-        >
-          <div className="mt-3 flex flex-wrap gap-2">
-            <SecondaryButton onClick={() => go({})}>回到试点机场</SecondaryButton>
-            <SecondaryButton onClick={setup.recheck} disabled={setup.busy}>
-              重新检查
-            </SecondaryButton>
-          </div>
-        </NoMatch>
-      </div>
-    );
+  if (directory.dir) {
+    return <DirectoryAirportPage key={directory.dir} query={query} sourceId={directory.dir} pilot={pilot} pilotQuery={pilotQuery} back={back} />;
   }
-  if (availability.kind === "unavailable") {
-    return (
-      <div data-testid="directory-unavailable">
-        <Unavailable onRetry={setup.recheck} subject="全部机场目录" missing="机场" />
-      </div>
-    );
-  }
-  if (directory.dir) return <DirectoryAirportPage key={directory.dir} query={setup.query} sourceId={directory.dir} back={back} />;
-  return <DirectorySearchPage query={setup.query} info={availability.info} filters={directory.filters} search={search} open={open} />;
+  return (
+    <DirectorySearchPage
+      query={query}
+      info={info}
+      filters={directory.filters}
+      text={text}
+      setText={setText}
+      pilotBySourceId={pilot.bySourceId}
+      search={search}
+      open={open}
+    />
+  );
 }

@@ -13,6 +13,8 @@ import {
   type DirectoryFilters,
   type DirectoryInfo,
 } from "@/lib/directory";
+import type { Airport } from "@/lib/airport";
+import { directoryFiltersFromText } from "@/lib/directory-search";
 import type { DirectoryQuery } from "@/lib/query";
 import { DirectoryResults } from "./DirectoryResults";
 import { Disc, PrimaryButton } from "./parts";
@@ -21,19 +23,27 @@ const FIELD_CLASS =
   "h-(--pm-button-height) w-full rounded-(--pm-radius-button) border border-pm-outline bg-pm-surface px-4 text-body text-pm-ink shadow-none placeholder:text-pm-secondary focus-visible:border-pm-slate focus-visible:ring-pm-slate/30 focus-visible:outline-none focus-visible:ring-3";
 
 /**
- * The directory's search card and its answer. All the conditions apply together; the box keeps what was typed and
- * the address keeps what was searched. A condition that cannot be valid is refused here and never sent.
+ * The directory's search card and its answer, in the one airport entry: the keyword box is the entry's own (App.tsx
+ * owns the draft, so a re-check that changes the source never clears it), and this card adds the conditions only the
+ * directory understands. All of them apply together; a condition that cannot be valid is refused here and never sent.
  */
 export function DirectorySearchPage({
   query,
   info,
   filters,
+  text,
+  setText,
+  pilotBySourceId,
   search,
   open,
 }: {
   query: DirectoryQuery;
   info: DirectoryInfo;
   filters: DirectoryFilters;
+  text: string;
+  setText: (text: string) => void;
+  /** The pilot airports by source id: the pilot page entry on matching cards (see lib/pilot-link.ts). */
+  pilotBySourceId: ReadonlyMap<string, Airport>;
   search: (next: DirectoryFilters) => void;
   open: (sourceId: string) => void;
 }) {
@@ -45,15 +55,16 @@ export function DirectorySearchPage({
     setLastKey(key);
     setDraft(filters);
   }
-  const problem = filterProblem(draft);
+  const typed = directoryFiltersFromText(text, draft);
+  const problem = filterProblem(typed);
   const [touched, setTouched] = useState(false);
   const set = <K extends keyof DirectoryFilters>(name: K, value: DirectoryFilters[K]) => setDraft((d) => ({ ...d, [name]: value }));
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setTouched(true);
-    if (filterProblem(draft)) return;
+    if (filterProblem(typed)) return;
     setTouched(false);
-    search(normalizeFilters(draft));
+    search(normalizeFilters(typed));
   };
   const types = draft.scope === "all" ? ALL_SCOPE_TYPES : DEFAULT_SCOPE_TYPES;
   const total = info.airportCount.toLocaleString("zh-CN");
@@ -76,12 +87,12 @@ export function DirectorySearchPage({
         <form onSubmit={submit} role="search" aria-label="全部机场查询" className="mt-4 grid gap-3" noValidate>
           <Labelled label="名称或城市">
             <Input
-              value={draft.q}
-              onChange={(e) => set("q", e.target.value)}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
               maxLength={MAX_DIRECTORY_QUERY}
               className={FIELD_CLASS}
               placeholder="机场名称或服务城市，例如 Tokyo"
-              aria-label="搜索全部机场"
+              aria-label="搜索机场"
               enterKeyHint="search"
               autoCapitalize="none"
               autoCorrect="off"
@@ -141,7 +152,15 @@ export function DirectorySearchPage({
         </p>
       </div>
       <div className="mt-6">
-        <DirectoryResults key={key} query={query} filters={filters} open={open} onShowAll={() => search({ ...filters, scope: "all" })} />
+        <DirectoryResults
+          key={key}
+          query={query}
+          filters={filters}
+          open={open}
+          pilotBySourceId={pilotBySourceId}
+          onShowAll={() => search({ ...filters, scope: "all" })}
+          onSearchAsText={() => search({ ...filters, q: text, code: "", field: "any" })}
+        />
       </div>
     </div>
   );

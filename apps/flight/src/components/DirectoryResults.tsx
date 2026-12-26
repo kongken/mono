@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowClockwise, WarningCircle } from "@phosphor-icons/react";
+import type { Airport } from "@/lib/airport";
 import { failureOf, type DirectoryQuery } from "@/lib/query";
+import { pilotLinkFor } from "@/lib/pilot-link";
 import { useAsync } from "@/lib/useAsync";
 import type { DirectoryAirport, DirectoryFilters, DirectoryPage } from "@/lib/directory";
 import { DirectoryCard } from "./DirectoryParts";
@@ -26,12 +28,18 @@ export function DirectoryResults({
   query,
   filters,
   open,
+  pilotBySourceId,
   onShowAll,
+  onSearchAsText,
 }: {
   query: DirectoryQuery;
   filters: DirectoryFilters;
   open: (sourceId: string) => void;
+  /** The pilot airports by source id, for the pilot page entry on each matching card (see lib/pilot-link.ts). */
+  pilotBySourceId: ReadonlyMap<string, Airport>;
   onShowAll: () => void;
+  /** Re-run what was typed as a keyword, for a code the directory does not hold (it may be a name or a city). */
+  onSearchAsText: () => void;
 }) {
   const { state, retry } = useAsync<DirectoryPage>("directory-first-page", (signal) => query.search(filters, "", signal));
   const [extra, setExtra] = useState<Extra>({ forPage: null, airports: [], next: "", more: "idle" });
@@ -95,6 +103,12 @@ export function DirectoryResults({
       <>
         {banner}
         <NoMatch title="没有匹配这些条件的机场" note={NO_MATCH_NOTE}>
+          {filters.code ? (
+            // A code the directory does not hold may still be a name or a city: offered, never guessed at automatically.
+            <QuietButton className="mt-3 -ml-3" onClick={onSearchAsText} data-testid="try-as-text">
+              把“{filters.code}”按名称或城市再找一次
+            </QuietButton>
+          ) : null}
           {filters.scope === "passenger" ? (
             <QuietButton className="mt-3 -ml-3" onClick={onShowAll} data-testid="try-all">
               在全部类型里再找一次
@@ -120,7 +134,7 @@ export function DirectoryResults({
       <ul className="mt-3 grid gap-(--pm-card-gap)">
         {airports.map((airport) => (
           <li key={airport.sourceId}>
-            <DirectoryCard airport={airport} open={open} />
+            <DirectoryCard airport={airport} open={open} pilotIata={pilotLinkFor(airport, pilotBySourceId)?.iataCode} />
           </li>
         ))}
       </ul>

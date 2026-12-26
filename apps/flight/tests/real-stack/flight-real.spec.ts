@@ -8,6 +8,21 @@ const stack = JSON.parse(process.env.FLIGHT_REAL_STACK ?? "{}") as { flight: str
 const NOW = new Date("2026-12-10T08:00:00Z");
 const HKG_PAGE = "https://www.hongkongairport.com/en/flights/departures/passenger.page";
 
+type Mode = "ready" | "notconfigured";
+
+/**
+ * Switches the backend the test front forwards the API origin to (internal/e2e's front, no change to the page). The
+ * one airport entry answers from the global directory when the BFF reports it READY, so a spec that is about the
+ * 20-station pilot's own list and search puts the directory away first — exactly what a reader sees when the
+ * directory is not configured — and puts it back afterwards.
+ */
+async function backend(page: Page, mode: Mode) {
+  const control = await page.context().newPage();
+  await control.goto(`${stack.api}/__e2e/mode?m=${mode}`);
+  await expect(control.locator("body")).toContainText(`mode ${mode}`);
+  await control.close();
+}
+
 async function start(page: Page, path = "/") {
   const api: Request[] = [];
   // The page's own run-time probe for the global airport directory (one anonymous GetDirectoryInfo per load); the
@@ -39,8 +54,14 @@ async function search(page: Page, text: string) {
   await page.getByRole("button", { name: "查找" }).click();
 }
 
+// The front keeps its mode across pages and contexts, so every spec leaves it on the ready backend.
+test.afterEach(async ({ page }) => {
+  await backend(page, "ready");
+});
+
 test.describe("real BFF", () => {
   test("lists the catalogue's airports and says nothing about test mode", async ({ page }) => {
+    await backend(page, "notconfigured");
     const seen = await start(page);
     await expect(page.getByTestId("airport-card")).toHaveCount(6);
     await expect(page.getByTestId("test-mode-banner")).toHaveCount(0);
@@ -54,6 +75,7 @@ test.describe("real BFF", () => {
 
   for (const code of ["HKG", "VHHH", " vhhh "]) {
     test(`${code.trim()} opens the Hong Kong record the real catalogue holds`, async ({ page }) => {
+      await backend(page, "notconfigured");
       const seen = await start(page);
       await search(page, code);
       const detail = page.getByTestId("airport-detail");
@@ -81,6 +103,7 @@ test.describe("real BFF", () => {
   }
 
   test("the browser is anonymous: no Cookie, no Authorization, no CSRF or user header, only the two methods", async ({ page }) => {
+    await backend(page, "notconfigured");
     const seen = await start(page);
     await search(page, "hong");
     await expect(page.getByTestId("airport-card")).toHaveCount(1);
@@ -99,6 +122,7 @@ test.describe("real BFF", () => {
   });
 
   test("a code the catalogue does not hold is the real NOT_FOUND, then an empty search: no match, not unavailable", async ({ page }) => {
+    await backend(page, "notconfigured");
     await start(page);
     await search(page, "QQQ");
     await expect(page.getByTestId("no-match")).toContainText("没有匹配“QQQ”的机场");
@@ -114,6 +138,7 @@ test.describe("real BFF", () => {
   });
 
   test("name and city searches answer from the real catalogue", async ({ page }) => {
+    await backend(page, "notconfigured");
     await start(page);
     await search(page, "hong kong");
     await expect(page.getByTestId("airport-card")).toHaveAttribute("data-iata", "HKG");
@@ -249,6 +274,7 @@ test.describe("real BFF airlines", () => {
   });
 
   test("the airports are unaffected next to the airlines", async ({ page }) => {
+    await backend(page, "notconfigured");
     await start(page, "/?view=airlines");
     await page.getByTestId("nav-airports").click();
     await expect(page.getByTestId("airport-card")).toHaveCount(6);
@@ -268,6 +294,9 @@ test.describe("real BFF with flight stopped", () => {
 
   test("flight stopped: the page says the service is unavailable, which is not a no-match, and a retry stays honest", async ({ page }) => {
     await start(page);
+    // flight is down for the directory too: the entry falls back to the pilot, says why (the directory's answer is a
+    // failed check), and the pilot's own list says unavailable (never "no results").
+    await expect(page.getByTestId("pilot-scope")).toHaveAttribute("data-reason", /probe_failed|unavailable|probe_timeout/);
     await expect(page.getByTestId("unavailable")).toBeVisible();
     await expect(page.getByTestId("no-match")).toHaveCount(0);
     await page.getByRole("button", { name: "重试" }).click();

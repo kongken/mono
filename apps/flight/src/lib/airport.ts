@@ -5,6 +5,11 @@
 
 /** One catalogue airport. Values the catalogue does not have stay unset or `unknown`; nothing is inferred. */
 export interface Airport {
+  /**
+   * The upstream (OurAirports) id: the same number the global directory publishes as `sourceId`, and the only key
+   * the two catalogues can be joined on (names and codes are not reliable). Empty only if the source gave none.
+   */
+  sourceId: string;
   iataCode: string;
   icaoCode: string;
   name: string;

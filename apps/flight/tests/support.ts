@@ -4,6 +4,8 @@ import { expect, type Page } from "@playwright/test";
 export interface Fake {
   failNext?: number;
   down?: boolean;
+  /** The pilot airport service alone fails as unavailable (the global directory keeps answering). */
+  pilotDown?: boolean;
   delayMs?: number;
   maxResults?: number;
   withoutSource?: boolean;

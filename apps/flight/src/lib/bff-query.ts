@@ -70,6 +70,9 @@ function malformed() {
 
 function airportOf(wire: WireAirport): Airport {
   return {
+    // The directory publishes the same upstream id (`DirectoryAirport.sourceId`): it is the only key the two
+    // catalogues can be joined on, so it is carried through unchanged.
+    sourceId: wire.sourceId,
     iataCode: wire.iataCode,
     icaoCode: wire.icaoCode,
     name: wire.name,

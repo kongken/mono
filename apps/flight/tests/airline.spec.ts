@@ -8,7 +8,8 @@ const NOTICE = "样本目录，不代表完整名单或逐班实际承运";
 
 test.describe("airport / airline switch", () => {
   test("the airline tab opens the sample list and the airport tab goes back, each with its own address", async ({ page }) => {
-    const session = await open(page);
+    // The airport tab is the one entry: pin it to the pilot so its own list is what comes back.
+    const session = await open(page, "/", { directory: "not_configured" });
     await expect(page.getByTestId("nav-airports")).toHaveAttribute("aria-current", "page");
     await expect(page.getByTestId("airport-card")).toHaveCount(6);
     // The airline service is not opened (no airline call) until the airline tab is.
@@ -237,7 +238,7 @@ test.describe("when the airline service cannot answer", () => {
   });
 
   test("a service without an airline catalogue says so, shows nothing else, and leaves the airports alone", async ({ page }) => {
-    await open(page, "/?view=airlines", { airlinesNotConfigured: true });
+    await open(page, "/?view=airlines", { directory: "not_configured", airlinesNotConfigured: true });
     await expect(page.getByTestId("airlines-not-configured")).toContainText("航司查询样本暂未开放");
     await expect(page.getByTestId("airline-card")).toHaveCount(0);
     await expect(page.getByTestId("unavailable")).toHaveCount(0);
