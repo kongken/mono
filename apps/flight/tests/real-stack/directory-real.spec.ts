@@ -119,6 +119,29 @@ test.describe("real BFF, one production build, run-time discovery", () => {
     await expect(cards(page).first()).toBeVisible();
   });
 
+  test("a directory that closes while the page is open: the next search falls back to the pilot, and a re-check returns", async ({ page }) => {
+    for (const [mode, reason] of [
+      ["notconfigured", "not_configured"],
+      ["unavailable", "unavailable"],
+      ["network", "probe_failed"],
+    ] as const) {
+      await backend(page, "ready");
+      const seen = await start(page);
+      await expect(cards(page).first()).toBeVisible();
+      await backend(page, mode);
+      await page.getByLabel("搜索机场").fill("international");
+      await page.getByRole("button", { name: "查找" }).click();
+      await expect(page.getByTestId("pilot-scope")).toHaveAttribute("data-reason", reason);
+      await expect(page.getByTestId("airport-card").first()).toBeVisible();
+      await expect(page.getByTestId("unavailable")).toHaveCount(0);
+      expect(probes(seen)).toHaveLength(2);
+      await backend(page, "ready");
+      await page.getByTestId("pilot-scope-recheck").click();
+      await expect(cards(page).first()).toBeVisible();
+      await expect(page.getByLabel("搜索机场")).toHaveValue("international");
+    }
+  });
+
   test("a damaged version is 'unavailable' (not 'no results'), the pilot answers, and a retry after the fix recovers", async ({ page }) => {
     await backend(page, "unavailable");
     const seen = await start(page);
@@ -193,6 +216,14 @@ test.describe("real BFF, directory ready", () => {
     await page.getByLabel("搜索机场").fill("zaaa");
     await page.getByRole("button", { name: "查找" }).click();
     await expect(page).toHaveURL(/\?code=ZAAA&field=icao$/);
+    await expect(cards(page)).toHaveCount(1);
+    await expect(cards(page).first()).toContainText("Alpha International");
+    // The code does not narrow the search after it, and a bare ?q= with a code is that same code.
+    await page.getByLabel("搜索机场").fill("alpha");
+    await page.getByRole("button", { name: "查找" }).click();
+    await expect(page).toHaveURL(/\?q=alpha$/);
+    await expect(cards(page).first()).toContainText("Alpha International");
+    await page.goto(`${stack.flight}/?q=zaaa`);
     await expect(cards(page)).toHaveCount(1);
     await expect(cards(page).first()).toContainText("Alpha International");
     // The pilot's own page is its own address, and it is untouched by the directory.

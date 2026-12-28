@@ -5,15 +5,20 @@ import type { DirectoryAnswered } from "@/lib/useDirectory";
 import { Disc, SecondaryButton } from "./parts";
 
 /**
- * What the run-time probe learned, in the reader's words; null when the directory is open. The five non-ready
- * outcomes are told apart, because "not configured", "an older BFF", "a damaged version" and "could not ask (in
- * time)" are different facts and none of them is "no airports".
+ * Why the directory does not answer, in the reader's words; null when it is open. The outcomes are told apart, because
+ * "not configured", "an older BFF", "a damaged version", "could not ask (in time)" and "the directory's own page did
+ * not load" are different facts and none of them is "no airports".
  */
 export function scopeReason(setup: DirectoryAnswered): { key: string; text: string } | null {
   if (setup.status === "failed") {
-    return setup.reason === "timeout"
-      ? { key: "probe_timeout", text: "检查全球机场目录超时，5 秒内没有答复" }
-      : { key: "probe_failed", text: "没能检查全球机场目录：网络失败，或答复不符合约定" };
+    switch (setup.reason) {
+      case "timeout":
+        return { key: "probe_timeout", text: "检查全球机场目录超时，5 秒内没有答复" };
+      case "error":
+        return { key: "probe_failed", text: "没能检查全球机场目录：网络失败，或答复不符合约定" };
+      case "view":
+        return { key: "view_failed", text: "全球机场目录的页面没能加载，重新检查无效时请刷新页面" };
+    }
   }
   switch (setup.availability.kind) {
     case "ready":
@@ -83,7 +88,7 @@ export function PilotScopeNotice({ setup, filters }: { setup: DirectoryAnswered;
 export function DirectoryRecordClosed({ setup, sourceId, go }: { setup: DirectoryAnswered; sourceId: string; go: Go }) {
   const reason = scopeReason(setup);
   if (!reason) return null;
-  const unavailable = reason.key === "unavailable" || reason.key === "probe_failed" || reason.key === "probe_timeout";
+  const unavailable = setup.status === "failed" || reason.key === "unavailable";
   return (
     <div data-testid="directory-record-closed" data-reason={reason.key} className="pm-paper">
       <div className="flex items-start gap-3">

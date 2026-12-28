@@ -15,18 +15,20 @@ export interface PilotIndex {
 const EMPTY: PilotIndex = { bySourceId: new Map(), truncated: false };
 
 /**
- * Builds the pilot index once, for the lifetime of the page, and only when it is asked for: the directory view asks
- * on its first render (it is only mounted when the directory is open), so the airline pages, the pilot pages and a
- * page whose directory is closed never trigger it.
+ * Builds the pilot index once for the lifetime of the page, and only when it is asked for (`enabled`: App asks while
+ * the directory is open and is the view on screen), so the airline pages, the pilot pages and a page whose directory
+ * is closed never trigger it. Leaving the directory and coming back reuses the index.
  *
  * Everything here is best effort and isolated: a pilot service that is down, times out or is not configured leaves
  * the index empty and shows nothing — no banner, no empty state, no effect on the directory's own results, paging or
- * details. A missing index only means a record shows no pilot link, which is always the honest default.
+ * details. A missing index only means a record shows no pilot link, which is always the honest default; it is asked
+ * for again the next time the reader comes back to the directory.
  */
 export function usePilotIndex(query: AirportQuery | null, enabled: boolean): PilotIndex {
-  const [index, setIndex] = useState<PilotIndex>(EMPTY);
+  const [index, setIndex] = useState<PilotIndex | null>(null);
+  const wanted = enabled && index === null;
   useEffect(() => {
-    if (!enabled || !query) return;
+    if (!wanted || !query) return;
     const controller = new AbortController();
     query
       // The pilot catalogue is 20 stations; 100 is the service's cap and leaves room to grow several times over.
@@ -35,21 +37,11 @@ export function usePilotIndex(query: AirportQuery | null, enabled: boolean): Pil
         (list) => {
           if (!controller.signal.aborted) setIndex({ bySourceId: indexPilots(list.airports), truncated: list.truncated });
         },
-        () => {
-          if (!controller.signal.aborted) setIndex(EMPTY);
-        },
+        () => {},
       );
     return () => controller.abort();
-  }, [query, enabled]);
-  return index;
-}
-
-/**
- * The pilot page for one directory record from the index alone; null when it is not there. This is what result cards
- * use: no per-card request, so a list of 50 records never fans out into 50 pilot lookups.
- */
-export function pilotLinkIn(index: PilotIndex, record: DirectoryAirport): PilotLink | null {
-  return pilotLinkFor(record, index.bySourceId);
+  }, [query, wanted]);
+  return index ?? EMPTY;
 }
 
 /**

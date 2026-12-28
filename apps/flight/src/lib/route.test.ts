@@ -83,6 +83,9 @@ test("routeUrl writes clean root addresses and keeps the older ones readable", (
   assert.equal(routeUrl({ directory: { dir: "", filters: EMPTY_FILTERS } }), "/");
   assert.equal(routeUrl({ directory: { dir: "", filters: { ...EMPTY_FILTERS, q: "tokyo" } } }), "/?q=tokyo");
   assert.equal(routeUrl({ directory: { dir: "", filters: { ...EMPTY_FILTERS, scope: "all", country: "JP" } } }), "/?scope=all&country=JP");
+  // A keyword shaped like a code writes its scope out, or the bare `?q=` would be read as that code.
+  assert.equal(routeUrl({ directory: { dir: "", filters: { ...EMPTY_FILTERS, q: "hong" } } }), "/?scope=passenger&q=hong");
+  assert.equal(routeUrl({ directory: { dir: "", filters: { ...EMPTY_FILTERS, q: "oslo", country: "NO" } } }), "/?q=oslo&country=NO");
   assert.equal(routeUrl({ directory: { dir: "3", filters: EMPTY_FILTERS } }), "/?dir=3");
   assert.equal(routeUrl({ view: "airlines" }), "/?view=airlines");
   assert.equal(routeUrl({ view: "airlines", q: "cathay" }), "/?view=airlines&q=cathay");

@@ -57,7 +57,8 @@ test.describe("entry", () => {
     // airport" and not an empty page) with the one-click fallback the pilot's own box has always done implicitly.
     await expect(page.getByTestId("no-match")).toBeVisible();
     await page.getByTestId("try-as-text").click();
-    await expect(page).toHaveURL(/\?q=hong$/);
+    // The address says it is a keyword (a bare ?q=hong is the box, where it is a code first).
+    await expect(page).toHaveURL(/\?scope=passenger&q=HONG$/);
     await expect(page.locator('[data-source-id="26535"]')).toContainText("Synthetic Hong Kong International Airport");
     await expect(page.getByTestId("directory-card")).toHaveCount(3);
   });
@@ -87,7 +88,105 @@ test.describe("entry", () => {
     await page.getByLabel("机场代码").fill("SCC");
     await page.getByLabel("搜索机场").fill("hkg");
     await page.getByRole("button", { name: "查找" }).click();
-    await expect(page).toHaveURL(/\?q=hkg&code=SCC&field=icao$/);
+    await expect(page).toHaveURL(/\?q=hkg&code=SCC$/);
+  });
+});
+
+test.describe("one search after another", () => {
+  const box = (page: Page) => page.getByLabel("搜索机场");
+  const codeField = (page: Page) => page.getByLabel("机场代码");
+  const find = async (page: Page, text: string) => {
+    await box(page).fill(text);
+    await submit(page);
+  };
+
+  test("a code never narrows the search after it: another code, a name, or the same code again", async ({ page }) => {
+    await open(page, "/");
+    await find(page, "HKG");
+    await expect(page).toHaveURL(/\?code=HKG&field=iata$/);
+    expect(await ids(page)).toEqual(["26535"]);
+    // The code is still what the one box says; the code field holds only what is typed there.
+    await expect(box(page)).toHaveValue("HKG");
+    await expect(codeField(page)).toHaveValue("");
+    await submit(page);
+    await expect(page).toHaveURL(/\?code=HKG&field=iata$/);
+    await expect(cards(page)).toHaveCount(1);
+    await find(page, "SBB");
+    await expect(page).toHaveURL(/\?code=SBB&field=iata$/);
+    await expect(cards(page).first()).toContainText("Synthetic Beta Regional");
+    await find(page, "tokyo");
+    await expect(page).toHaveURL(/\?q=tokyo$/);
+    await expect(cards(page).first()).toContainText("Synthetic Tokyo Haneda");
+  });
+
+  test("a code found only in all types is found by widening the scope in the form", async ({ page }) => {
+    await open(page, "/");
+    await find(page, "SCC");
+    await expect(page.getByTestId("no-match")).toBeVisible();
+    await openAll(page);
+    await submit(page);
+    await expect(page).toHaveURL(/\?scope=all&code=SCC&field=iata$/);
+    await expect(cards(page).first()).toContainText("Synthetic Gamma Closed");
+  });
+
+  test("Back, Forward and a reload put the code back in the box, and take it out again", async ({ page }) => {
+    await open(page, "/");
+    await expect(cards(page)).toHaveCount(50);
+    await find(page, "HKG");
+    await expect(cards(page)).toHaveCount(1);
+    await page.goBack();
+    await expect(cards(page)).toHaveCount(50);
+    await expect(box(page)).toHaveValue("");
+    await page.goForward();
+    await expect(cards(page)).toHaveCount(1);
+    await expect(box(page)).toHaveValue("HKG");
+    await page.reload();
+    await expect(box(page)).toHaveValue("HKG");
+    await expect(codeField(page)).toHaveValue("");
+    await find(page, "SBB");
+    await expect(cards(page).first()).toContainText("Synthetic Beta Regional");
+  });
+
+  test("a code typed in the code field stays there after the search", async ({ page }) => {
+    await open(page, "/");
+    await expect(cards(page).first()).toBeVisible();
+    await codeField(page).fill("SBB");
+    await page.getByLabel("代码类型").selectOption("iata");
+    await submit(page);
+    await expect(page).toHaveURL(/\?code=SBB&field=iata$/);
+    await expect(cards(page)).toHaveCount(1);
+    await expect(codeField(page)).toHaveValue("SBB");
+    await expect(box(page)).toHaveValue("");
+  });
+
+  test("a code in a bare ?q= address is a code, and the address is left alone", async ({ page }) => {
+    for (const code of ["HKG", "vhhh"]) {
+      await open(page, `/?q=${code}`);
+      await expect(cards(page)).toHaveCount(1);
+      expect(await ids(page)).toEqual(["26535"]);
+      await expect(box(page)).toHaveValue(code);
+      await expect(page).toHaveURL(new RegExp(`\\?q=${code}$`));
+    }
+  });
+
+  test("\"search it as a name\" searches the code it names, whatever was in the box", async ({ page }) => {
+    // Straight from an address, after another search, and with a condition added afterwards.
+    await open(page, "/?code=HONG");
+    await page.getByTestId("try-as-text").click();
+    await expect(cards(page)).toHaveCount(3);
+    await open(page, "/");
+    await find(page, "tokyo");
+    await expect(cards(page)).toHaveCount(1);
+    await find(page, "hong");
+    await expect(page.getByTestId("try-as-text")).toContainText("HONG");
+    await page.getByTestId("try-as-text").click();
+    await expect(cards(page)).toHaveCount(3);
+    await openAll(page);
+    await submit(page);
+    await expect(page).toHaveURL(/\?scope=all&q=HONG$/);
+    await expect(cards(page)).toHaveCount(4);
+    await page.reload();
+    await expect(cards(page)).toHaveCount(4);
   });
 });
 
@@ -365,6 +464,12 @@ test.describe("the pilot page entry", () => {
     // Back returns to the directory results it came from.
     await page.goBack();
     await expect(cards(page)).toHaveCount(2);
+    // So does the page's own button: the link opened inside the app.
+    await linked.getByTestId("pilot-detail-link").click();
+    await expect(page.getByTestId("airport-detail")).toHaveAttribute("data-iata", "HKG");
+    await page.getByRole("button", { name: "返回搜索" }).click();
+    await expect(page).toHaveURL(/\?q=synthetic/);
+    await expect(cards(page)).toHaveCount(2);
   });
 
   test("a shared code or the pilot's ICAO ident is never enough: no link", async ({ page }) => {
@@ -432,6 +537,15 @@ test.describe("the pilot page entry", () => {
     await expect(cards(page)).toHaveCount(100);
     await cards(page).nth(0).click();
     await expect(page.getByTestId("directory-detail")).toBeVisible();
+    expect((await session.calls()).filter((c) => c === "ListAirports:")).toHaveLength(1);
+    // Leaving the directory and coming back reuses it, even when the pilot service has failed since.
+    await session.fake({ pilotDown: true });
+    await page.getByTestId("nav-airlines").click();
+    await expect(page.getByTestId("airline-card").first()).toBeVisible();
+    await page.getByTestId("nav-airports").click();
+    await page.getByLabel("搜索机场").fill("HKG");
+    await submit(page);
+    await expect(page.getByTestId("pilot-detail-link")).toHaveCount(1);
     expect((await session.calls()).filter((c) => c === "ListAirports:")).toHaveLength(1);
     // A pilot page or an airline page never asks for the index.
     await open(page, "/?airport=HKG");

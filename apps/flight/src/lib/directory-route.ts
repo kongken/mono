@@ -1,8 +1,10 @@
-import { EMPTY_FILTERS, isSourceId, normalizeFilters, type DirectoryCodeField, type DirectoryFilters } from "./directory.ts";
+import { EMPTY_FILTERS, hasAdvancedFilters, isSourceId, normalizeFilters, type DirectoryCodeField, type DirectoryFilters } from "./directory.ts";
+import { classifyCode } from "./search.ts";
 
 // The directory's part of the address (the app keeps all state in the query string):
 //   ?q=tokyo&country=JP       conditions; they all apply together
 //   ?scope=all&type=closed    the explicit all-types scope
+//   ?scope=passenger&q=hong   a keyword although it is shaped like a code (see directoryParams)
 //   ?dir=4170                 one record, by its source id
 //   ?view=directory&q=tokyo   the shape older links use for the same conditions: read, never written
 // The page token is never in the address: it is bound to the snapshot and the query, and lives in memory.
@@ -47,7 +49,12 @@ export function parseDirectoryRoute(search: string): DirectoryRoute | null {
   };
 }
 
-/** The query string of a directory address (without the leading `?`). The older `view=directory` is never written. */
+/**
+ * The query string of a directory address (without the leading `?`). The older `view=directory` is never written.
+ *
+ * A bare `?q=` is the one box, where "hong" is a code first. A search for it by name or city therefore writes its
+ * (default) scope out, which makes it a directory address whose `q` is the keyword condition and nothing else.
+ */
 export function directoryParams(route: DirectoryRoute): URLSearchParams {
   const params = new URLSearchParams();
   if (route.dir) {
@@ -55,7 +62,7 @@ export function directoryParams(route: DirectoryRoute): URLSearchParams {
     return params;
   }
   const f = route.filters;
-  if (f.scope === "all") params.set("scope", "all");
+  if (f.scope === "all" || (!hasAdvancedFilters(f) && classifyCode(f.q))) params.set("scope", f.scope);
   if (f.q) params.set("q", f.q);
   if (f.country) params.set("country", f.country);
   if (f.region) params.set("region", f.region);

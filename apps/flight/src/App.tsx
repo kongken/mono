@@ -1,5 +1,5 @@
 import { Airplane, Flask } from "@phosphor-icons/react";
-import { lazy, Suspense, useCallback, useState } from "react";
+import { useCallback } from "react";
 import { AirlinePage } from "@/components/AirlinePage";
 import { AirlineSearchPage } from "@/components/AirlineSearchPage";
 import { AirlinesNotConfigured } from "@/components/AirlineParts";
@@ -7,21 +7,22 @@ import { Disc, Loading, ValueStrip } from "@/components/parts";
 import { AirportPage } from "@/components/AirportPage";
 import { DirectoryRecordClosed, PilotScopeNotice } from "@/components/PilotScope";
 import { SearchPage } from "@/components/SearchPage";
-import { EMPTY_FILTERS, type DirectoryFilters, type DirectoryInfo } from "@/lib/directory";
+import type { DirectoryInfo } from "@/lib/directory";
+import { addressFilters, addressForm } from "@/lib/directory-search";
 import type { DirectoryQuery } from "@/lib/query";
 import { searchEntryBefore, useRoute } from "@/lib/route";
 import { usesSyntheticData } from "@/lib/source";
 import { useAirportQuery } from "@/lib/useAirportQuery";
 import { useAirlineQuery } from "@/lib/useAirlineQuery";
-import { useDirectory, type DirectorySetup } from "@/lib/useDirectory";
+import { useDirectory, type DirectoryAnswered, type DirectorySetup } from "@/lib/useDirectory";
+import { useDirectoryView } from "@/lib/useDirectoryView";
+import { useEntryForm } from "@/lib/useEntryForm";
 import { usePilotIndex } from "@/lib/usePilotIndex";
 import type { View } from "@/lib/route";
 
-// The global airport directory is its own chunk, fetched only when the airport entry actually answers from it.
-// Whether it does is decided at run time by the BFF (useDirectory): the page ships no data and has no build switch
-// for it, and there is no second airport tab either — one entry, two possible sources, never both at once.
-const DirectoryView = lazy(() => import("@/components/DirectoryView"));
-
+// The airport entry has two possible sources, never both at once and never two tabs: the global directory when the BFF
+// says at run time that it is open (useDirectory; the page ships no data and has no build switch for it), and the
+// 20-station pilot otherwise.
 export default function App() {
   const setup = useAirportQuery();
   const rawRoute = useRoute();
@@ -43,28 +44,33 @@ export default function App() {
     else go({ view: route.view });
   }, [go, route.view]);
 
-  // The one search box of the airport entry. It lives here, not in either list, so that a re-check switching the
-  // entry between the pilot and the global directory keeps the reader's draft instead of clearing or overwriting it.
-  const [entryText, setEntryText] = useState(route.q);
-  const [entryTextFor, setEntryTextFor] = useState(route.q);
-  if (route.q !== entryTextFor) {
-    setEntryTextFor(route.q);
-    setEntryText(route.q);
-  }
+  // The entry's form, shared by both sources, and what the address on screen asks for. The pilot understands the box
+  // alone; the conditions it cannot honour are named in its notice.
+  const entry = useEntryForm(route);
+  const asked = addressForm(route);
 
-  // The directory is open only when the BFF says READY; anything else (not configured, an older BFF, a damaged
-  // version, a failed or timed-out probe) leaves the entry on the 20-station pilot, and says so in place.
-  const directoryAnswered = directory.status === "loading" ? null : directory;
   const directoryReady = readyDirectory(directory);
   const directoryRecord = route.directory?.dir ?? "";
-  // A directory address carries its conditions; a plain `?q=` is the same box, and the source decides what it means.
-  const filters: DirectoryFilters = route.directory?.filters ?? { ...EMPTY_FILTERS, q: route.q };
-
-  // The pilot index for the pilot entry on directory cards and details (lib/pilot-link.ts): built once, and only when
-  // the directory is open AND is the view on screen (a directory list or record) — a pilot airport's page, the
-  // airlines and a page whose directory is closed never pay for it.
+  // The directory is open AND is the view on screen (its list or one record): only then are its own script and the
+  // pilot index behind its pilot links (lib/pilot-link.ts) worth a request. A pilot airport's page, the airlines and a
+  // page whose directory is closed never pay for them.
+  const onDirectory = directoryReady !== null && route.view === "airports" && !route.airport;
+  const view = useDirectoryView(onDirectory);
   const pilotQuery = setup.status === "ready" ? setup.query : null;
-  const pilot = usePilotIndex(pilotQuery, directoryReady !== null && !route.airport && route.view === "airports");
+  const pilot = usePilotIndex(pilotQuery, onDirectory);
+
+  // Why the directory does not answer, or null while it does or is still being asked. Anything but READY with a view
+  // to show it (not configured, an older BFF, a damaged version, a failed or timed-out probe, a view that did not
+  // load) leaves the entry on the pilot, and says so in place.
+  const closed: DirectoryAnswered | null =
+    directory.status === "loading"
+      ? null
+      : directoryReady === null
+        ? directory
+        : view.state.status === "failed"
+          ? { status: "failed", reason: "view", recheck: view.again, busy: view.busy }
+          : null;
+  const DirectoryView = view.state.status === "done" ? view.state.value : null;
 
   return (
     <div className="min-h-dvh bg-pm-canvas text-pm-ink">
@@ -123,40 +129,35 @@ export default function App() {
           ) : (
             <AirportPage key={route.airport} query={setup.query} code={route.airport} back={back} canonical={canonical} open={openPeer} />
           )
-        ) : directoryRecord ? (
-          // A directory record lives in the global directory: while it is not open the page says which of the five
-          // reasons applies instead of showing the pilot's "no such airport".
-          directoryReady ? (
-            <Suspense fallback={<Loading label="正在读取机场资料…" />}>
-              <DirectoryView query={directoryReady.query} info={directoryReady.info} directory={route.directory!} pilot={pilot} pilotQuery={pilotQuery} text={entryText} setText={setEntryText} go={go} back={back} />
-            </Suspense>
-          ) : directoryAnswered ? (
-            <DirectoryRecordClosed setup={directoryAnswered} sourceId={directoryRecord} go={go} />
+        ) : closed && directoryRecord ? (
+          // A directory record lives in the global directory: while it is not open the page says which of the reasons
+          // applies instead of showing the pilot's "no such airport".
+          <DirectoryRecordClosed setup={closed} sourceId={directoryRecord} go={go} />
+        ) : closed ? (
+          setup.status === "loading" ? null : setup.status === "not-configured" ? (
+            <NotConfigured />
           ) : (
-            <Loading label="正在检查全球机场目录…" />
+            <>
+              <PilotScopeNotice setup={closed} filters={asked.conditions} />
+              <SearchPage query={setup.query} q={asked.text} text={entry.form.text} setText={entry.setText} search={search} open={openAirport} />
+            </>
           )
-        ) : directory.status === "loading" ? (
-          // The one address that waits for the probe, bounded by PROBE_TIMEOUT_MS: a single stable loading state,
-          // never the pilot first and the directory a moment later.
-          <Loading label="正在准备机场查询…" />
-        ) : directoryReady ? (
-          <Suspense fallback={<Loading label="正在准备全球机场目录…" />}>
-            <DirectoryView query={directoryReady.query} info={directoryReady.info} directory={route.directory ?? { dir: "", filters }} pilot={pilot} pilotQuery={pilotQuery} text={entryText} setText={setEntryText} go={go} back={back} />
-          </Suspense>
-        ) : setup.status === "loading" ? null : setup.status === "not-configured" ? (
-          <NotConfigured />
+        ) : directoryReady && DirectoryView ? (
+          <DirectoryView
+            query={directoryReady.query}
+            info={directoryReady.info}
+            checking={directory.status === "ready" && directory.busy}
+            directory={route.directory ?? { dir: "", filters: addressFilters(route) }}
+            pilot={pilot}
+            pilotQuery={pilotQuery}
+            entry={entry}
+            go={go}
+            back={back}
+          />
         ) : (
-          <>
-            <PilotScopeNotice setup={directoryAnswered!} filters={filters} />
-            <SearchPage
-              query={setup.query}
-              q={route.q}
-              text={entryText}
-              setText={setEntryText}
-              search={search}
-              open={openAirport}
-            />
-          </>
+          // The list and a directory record wait for the probe and the view's script, each bounded by PROBE_TIMEOUT_MS:
+          // one stable loading state, never the pilot first and the directory a moment later.
+          <Loading label={directoryRecord ? "正在读取机场资料…" : "正在准备机场查询…"} />
         )}
       </main>
     </div>

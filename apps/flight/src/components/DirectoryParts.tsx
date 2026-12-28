@@ -1,5 +1,6 @@
 import { CaretRight } from "@phosphor-icons/react";
-import { isClosed, hasCodes, typeLabel, type DirectoryAirport } from "@/lib/directory";
+import type { MouseEvent } from "react";
+import { EMPTY_FILTERS, isClosed, hasCodes, typeLabel, type DirectoryAirport } from "@/lib/directory";
 import { routeUrl } from "@/lib/route";
 import { Chip } from "./parts";
 
@@ -44,17 +45,26 @@ export function pilotEntryWords(): string {
     : "已核对的时区与当地时间、地图、同城 / 区域机场、官方出港板";
 }
 
+/** Opens inside the app on a plain click; a modified click keeps the browser's own behaviour (a new tab). */
+function openInApp(event: MouseEvent, open: () => void) {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  open();
+}
+
 /**
  * The pilot page's own entry (`/?airport=<IATA>`) for a directory record the 20-station pilot also holds, matched by
- * source id (see lib/pilot-link.ts) — never by name or a shared code. It is a real link, so a modified click opens a
- * new tab, and it is always a *sibling* of the card's own link, never an `<a>` inside an `<a>`.
+ * source id (see lib/pilot-link.ts) — never by name or a shared code. It is a real link that a plain click opens
+ * inside the app, so that page's "返回搜索" leads back to these results, and it is always a *sibling* of the card's own
+ * link, never an `<a>` inside an `<a>`.
  */
-export function PilotDetailLink({ iataCode, className = "" }: { iataCode: string; className?: string }) {
+export function PilotDetailLink({ iataCode, open }: { iataCode: string; open: (iata: string) => void }) {
   return (
     <a
       href={routeUrl({ airport: iataCode })}
+      onClick={(event) => openInApp(event, () => open(iataCode))}
       data-testid="pilot-detail-link"
-      className={`inline-flex min-h-11 items-center rounded-(--pm-radius-button) text-body font-semibold text-pm-slate underline underline-offset-4 hover:text-pm-slate-deep ${className}`}
+      className="inline-flex min-h-11 items-center rounded-(--pm-radius-button) text-body font-semibold text-pm-slate underline underline-offset-4 hover:text-pm-slate-deep"
     >
       试点详细页（{iataCode}）
     </a>
@@ -66,10 +76,20 @@ export function PilotDetailLink({ iataCode, className = "" }: { iataCode: string
  * pilot holds the same airport, its pilot page. The card is never one `<a>` wrapping the other, so both keep the
  * browser's own new-tab behaviour and neither loses its accessible name.
  */
-export function DirectoryCard({ airport, open, pilotIata }: { airport: DirectoryAirport; open: (sourceId: string) => void; pilotIata?: string }) {
+export function DirectoryCard({
+  airport,
+  open,
+  openPilot,
+  pilotIata,
+}: {
+  airport: DirectoryAirport;
+  open: (sourceId: string) => void;
+  openPilot: (iata: string) => void;
+  pilotIata?: string;
+}) {
   const closed = isClosed(airport);
   const place = [airport.municipality || "服务城市未提供", airport.countryName ? `${airport.countryName}（${airport.isoCountry}）` : airport.isoCountry || "国家未提供"].join(" · ");
-  const href = routeUrl({ directory: { dir: airport.sourceId, filters: { scope: "passenger", q: "", country: "", region: "", type: "", code: "", field: "any" } } });
+  const href = routeUrl({ directory: { dir: airport.sourceId, filters: EMPTY_FILTERS } });
   return (
     <div
       data-testid="directory-card"
@@ -79,11 +99,7 @@ export function DirectoryCard({ airport, open, pilotIata }: { airport: Directory
     >
       <a
         href={href}
-        onClick={(event) => {
-          if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-          event.preventDefault();
-          open(airport.sourceId);
-        }}
+        onClick={(event) => openInApp(event, () => open(airport.sourceId))}
         className="pm-pressable flex items-center gap-3 no-underline"
       >
         <div className="min-w-0 flex-1">
@@ -103,7 +119,7 @@ export function DirectoryCard({ airport, open, pilotIata }: { airport: Directory
       </a>
       {pilotIata ? (
         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-pm-hairline pt-2" data-testid="pilot-detail-entry">
-          <PilotDetailLink iataCode={pilotIata} />
+          <PilotDetailLink iataCode={pilotIata} open={openPilot} />
           <span className="text-meta text-pm-secondary">：{pilotEntryWords()}</span>
         </div>
       ) : null}

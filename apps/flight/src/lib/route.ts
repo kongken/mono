@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { EMPTY_FILTERS } from "./directory.ts";
 import { directoryParams, parseDirectoryRoute, type DirectoryRoute } from "./directory-route.ts";
 
 // The app is one static page, so the state lives in the query string (no server rewrite rules are needed):
 //   /                          the airport entry: the global directory when the BFF has it open, the 20-station pilot otherwise
-//   /?q=hong                   the one search box of that entry (a name, a city, or a code the pilot resolves)
+//   /?q=hong                   the one search box of that entry (a name, a city, or a code), whichever source answers
 //   /?scope=all&country=JP     the directory's own conditions; they all apply together
 //   /?dir=4170                 one directory record, by source id
 //   /?airport=HKG              one pilot airport's detail; `airport` is an IATA or ICAO code
@@ -95,6 +94,3 @@ export function useRoute() {
   }, []);
   return { route, go };
 }
-
-/** The conditions the entry's first page starts from, for a route that carries none of its own. */
-export const EMPTY_ROUTE_DIRECTORY: DirectoryRoute = { dir: "", filters: EMPTY_FILTERS };

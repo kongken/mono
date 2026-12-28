@@ -8,7 +8,8 @@ import { expectNoHorizontalScroll, open } from "./support";
 //
 // The rules under test are the five non-ready outcomes, told apart in words, never shown as "no results"; the single
 // stable first screen (no pilot list flashing before the directory); a re-check that leaves the page alone (no
-// unmount, no cleared input) until it answers; and the entry's own box surviving a source switch.
+// unmount, no cleared input) until it answers; the entry's own box surviving a source switch; and a directory that
+// stops answering later, or whose scripts do not arrive, leaving the entry on the pilot too.
 
 const scope = (page: Page) => page.getByTestId("pilot-scope");
 const recheck = (page: Page) => page.getByTestId("pilot-scope-recheck");
@@ -156,6 +157,20 @@ test.describe("no flashing, and the reader's input is kept", () => {
     await expect(scope(page)).toHaveCount(0);
   });
 
+  test("a code searched on the pilot is still that code once the directory answers", async ({ page }) => {
+    const session = await open(page, "/", { directory: "not_configured" });
+    await expect(scope(page)).toBeVisible();
+    await entryBox(page).fill("SBB");
+    await page.getByRole("button", { name: "查找" }).click();
+    // The pilot does not hold it, and says so under its stated range.
+    await expect(page.getByTestId("no-match")).toContainText("SBB");
+    await session.fake({ directory: "ready" });
+    await recheck(page).click();
+    await expect(page.getByTestId("directory-card")).toHaveCount(1);
+    await expect(page.getByTestId("directory-card").first()).toContainText("Synthetic Beta Regional");
+    await expect(entryBox(page)).toHaveValue("SBB");
+  });
+
   test("a re-check that stays closed leaves the results alone", async ({ page }) => {
     await open(page, "/?q=synthetic", { directory: "not_configured" });
     await expect(page.getByTestId("airport-card")).toHaveCount(6);
@@ -177,6 +192,110 @@ test.describe("no flashing, and the reader's input is kept", () => {
     await recheck(page).click({ force: true });
     await expect(scope(page)).toBeVisible({ timeout: 10_000 });
     expect((await probes(session)).length - before).toBe(1);
+  });
+});
+
+test.describe("a directory that stops answering after it was READY", () => {
+  for (const [fake, reason] of [
+    [{ directory: "not_configured" }, "not_configured"],
+    [{ directory: "unavailable" }, "unavailable"],
+    [{ directory: "unavailable", directoryProbe: "fail" }, "probe_failed"],
+  ] as const) {
+    test(`${reason}: the next search falls back to the pilot, says why, and a re-check goes back`, async ({ page }) => {
+      const session = await open(page, "/");
+      await expect(page.getByTestId("directory-card").first()).toBeVisible();
+      await session.fake(fake);
+      await entryBox(page).fill("synthetic");
+      await page.getByRole("button", { name: "查找" }).click();
+      await expect(scope(page)).toHaveAttribute("data-reason", reason);
+      await expect(scope(page)).toContainText("当前查询范围：20 站试点机场");
+      // The pilot answers the same query; nothing reads as an outage of the page or as no results.
+      await expect(page.getByTestId("airport-card")).toHaveCount(6);
+      await expect(entryBox(page)).toHaveValue("synthetic");
+      await expect(page.getByTestId("unavailable")).toHaveCount(0);
+      await expect(page.getByTestId("no-match")).toHaveCount(0);
+      expect(await probes(session)).toHaveLength(2);
+      await session.fake({ directory: "ready", directoryProbe: undefined });
+      await recheck(page).click();
+      await expect(page.getByTestId("directory-card").first()).toBeVisible();
+      await expect(entryBox(page)).toHaveValue("synthetic");
+      await expect(scope(page)).toHaveCount(0);
+    });
+  }
+
+  test("a code in the box is looked up in the pilot; a condition the pilot has not is named", async ({ page }) => {
+    const session = await open(page, "/");
+    await expect(page.getByTestId("directory-card").first()).toBeVisible();
+    await session.fake({ directory: "unavailable" });
+    await entryBox(page).fill("HKG");
+    await page.getByRole("button", { name: "查找" }).click();
+    await expect(page.getByTestId("airport-detail")).toHaveAttribute("data-iata", "HKG");
+    await open(page, "/?country=JP&code=ZZ-0004", { directory: "unavailable" });
+    await expect(page.getByTestId("pilot-scope-skipped")).toContainText("国家或地区、机场代码");
+  });
+
+  test("a record that can no longer be read says the directory is closed, not that the record is missing", async ({ page }) => {
+    const session = await open(page, "/");
+    await expect(page.getByTestId("directory-card").first()).toBeVisible();
+    await session.fake({ directory: "not_configured" });
+    await page.getByTestId("directory-card").first().click();
+    await expect(page.getByTestId("directory-record-closed")).toHaveAttribute("data-reason", "not_configured");
+    await expect(page.getByTestId("no-match")).toHaveCount(0);
+  });
+
+  test("one failed read of a directory that is still open stays in the directory, with a retry", async ({ page }) => {
+    const session = await open(page, "/");
+    await expect(page.getByTestId("directory-card").first()).toBeVisible();
+    // While the page asks again it waits; it does not flash the failure or the pilot.
+    await session.fake({ failNext: 1, directoryProbeDelayMs: 700 });
+    await entryBox(page).fill("tokyo");
+    await page.getByRole("button", { name: "查找" }).click();
+    await expect(page.getByRole("status")).toContainText("正在重新检查全球机场目录");
+    await expect(page.getByTestId("unavailable")).toHaveCount(0);
+    await expect(page.getByTestId("unavailable")).toBeVisible();
+    await expect(scope(page)).toHaveCount(0);
+    await expect(page.getByTestId("airport-card")).toHaveCount(0);
+    expect(await probes(session)).toHaveLength(2);
+    await page.getByRole("button", { name: "重试" }).click();
+    await expect(page.getByTestId("directory-card")).toHaveCount(1);
+  });
+
+  test("a further page that fails keeps what is shown, whatever became of the directory", async ({ page }) => {
+    const session = await open(page, "/");
+    await expect(page.getByTestId("directory-card")).toHaveCount(50);
+    await session.fake({ directory: "unavailable" });
+    await page.getByTestId("directory-more").click();
+    await expect(page.getByTestId("directory-more-failed")).toBeVisible();
+    await expect(page.getByTestId("directory-card")).toHaveCount(50);
+    await expect(scope(page)).toHaveCount(0);
+    expect(await probes(session)).toHaveLength(1);
+  });
+});
+
+test.describe("a script of the directory that does not arrive", () => {
+  test("the view's script fails: the pilot answers, and a re-check loads it", async ({ page }) => {
+    await page.route(/\/DirectoryView-/, (route) => route.abort());
+    await open(page, "/?q=synthetic");
+    await expect(scope(page)).toHaveAttribute("data-reason", "view_failed");
+    await expect(scope(page)).toContainText("全球机场目录的页面没能加载");
+    await expect(page.getByTestId("airport-card")).toHaveCount(6);
+    await page.unroute(/\/DirectoryView-/);
+    await recheck(page).click();
+    await expect(page.getByTestId("directory-card").first()).toBeVisible();
+    await expect(entryBox(page)).toHaveValue("synthetic");
+  });
+
+  test("a script that never arrives is given up on in time, like a probe that never answers", async ({ page }) => {
+    await page.route(/\/DirectoryView-/, () => {});
+    await open(page, "/");
+    await expect(scope(page)).toHaveAttribute("data-reason", "view_failed", { timeout: 10_000 });
+    await expect(page.getByTestId("airport-card")).toHaveCount(6);
+    await page.unroute(/\/DirectoryView-/);
+    // The directory's client, before anything could be asked.
+    await page.route(/\/synthetic-directory-query-/, () => {});
+    await open(page, "/");
+    await expect(scope(page)).toHaveAttribute("data-reason", "probe_timeout", { timeout: 10_000 });
+    await expect(page.getByTestId("airport-card")).toHaveCount(6);
   });
 });
 

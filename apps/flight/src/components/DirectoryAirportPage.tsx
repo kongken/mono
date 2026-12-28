@@ -12,14 +12,18 @@ const DETAIL_NOTE = "目录里的记录不代表这个机场有航线或某天�
 export function DirectoryAirportPage({
   query,
   sourceId,
+  checking,
   pilot,
   pilotQuery,
+  openPilot,
   back,
 }: {
   query: DirectoryQuery;
   sourceId: string;
+  checking: boolean;
   pilot: PilotIndex;
   pilotQuery: AirportQuery | null;
+  openPilot: (iata: string) => void;
   back: () => void;
 }) {
   const { state, retry } = useAsync<DirectoryRecord | "invalid">(`directory-airport:${sourceId}`, async (signal) => {
@@ -38,21 +42,21 @@ export function DirectoryAirportPage({
           <NoMatch title={`目录快照里没有编号“${sourceId}”的记录`} note={DETAIL_NOTE} />
         ) : failureOf(state.error) === "invalid" ? (
           <NoMatch title="这个编号的格式不对" note={DETAIL_NOTE} />
-        ) : failureOf(state.error) === "not_configured" ? (
-          <NoMatch title="全部机场目录目前没有配置" note="试点机场、航司查询不受影响。" />
+        ) : checking ? (
+          <Loading label="正在重新检查全球机场目录…" />
         ) : (
-          <Unavailable onRetry={retry} subject="全部机场目录" missing="机场" />
+          <Unavailable onRetry={retry} subject="全球机场目录" missing="机场" />
         )
       ) : state.value === "invalid" ? (
         <NoMatch title="这个编号的格式不对" note={DETAIL_NOTE} />
       ) : (
-        <Detail record={state.value} pilot={pilot} pilotQuery={pilotQuery} />
+        <Detail record={state.value} pilot={pilot} pilotQuery={pilotQuery} openPilot={openPilot} />
       )}
     </div>
   );
 }
 
-function Detail({ record, pilot, pilotQuery }: { record: DirectoryRecord; pilot: PilotIndex; pilotQuery: AirportQuery | null }) {
+function Detail({ record, pilot, pilotQuery, openPilot }: { record: DirectoryRecord; pilot: PilotIndex; pilotQuery: AirportQuery | null; openPilot: (iata: string) => void }) {
   const { airport: a, info } = record;
   const closed = isClosed(a);
   const lat = coordinate(a.latitudeDeg, "lat");
@@ -82,7 +86,7 @@ function Detail({ record, pilot, pilotQuery }: { record: DirectoryRecord; pilot:
             按上游源编号（source id）与试点目录的记录精确匹配，不按名称或代码推断。试点详细页有{pilotEntryWords()}。
           </p>
           <div className="mt-2">
-            <PilotDetailLink iataCode={link.iataCode} />
+            <PilotDetailLink iataCode={link.iataCode} open={openPilot} />
           </div>
         </div>
       ) : null}

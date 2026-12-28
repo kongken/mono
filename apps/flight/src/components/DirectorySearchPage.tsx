@@ -7,15 +7,15 @@ import {
   MAX_DIRECTORY_QUERY,
   filterProblem,
   filtersKey,
-  normalizeFilters,
   typeLabel,
   type DirectoryCodeField,
   type DirectoryFilters,
   type DirectoryInfo,
 } from "@/lib/directory";
 import type { Airport } from "@/lib/airport";
-import { directoryFiltersFromText } from "@/lib/directory-search";
+import { formFilters } from "@/lib/directory-search";
 import type { DirectoryQuery } from "@/lib/query";
+import type { EntryFormState } from "@/lib/useEntryForm";
 import { DirectoryResults } from "./DirectoryResults";
 import { Disc, PrimaryButton } from "./parts";
 
@@ -23,48 +23,45 @@ const FIELD_CLASS =
   "h-(--pm-button-height) w-full rounded-(--pm-radius-button) border border-pm-outline bg-pm-surface px-4 text-body text-pm-ink shadow-none placeholder:text-pm-secondary focus-visible:border-pm-slate focus-visible:ring-pm-slate/30 focus-visible:outline-none focus-visible:ring-3";
 
 /**
- * The directory's search card and its answer, in the one airport entry: the keyword box is the entry's own (App.tsx
- * owns the draft, so a re-check that changes the source never clears it), and this card adds the conditions only the
- * directory understands. All of them apply together; a condition that cannot be valid is refused here and never sent.
+ * The directory's search card and its answer, in the one airport entry: the form is the entry's own (App.tsx owns the
+ * draft, so a re-check that changes the source never clears it), and this card shows the conditions only the directory
+ * understands beside the box. All of them apply together; a condition that cannot be valid is refused here and never
+ * sent.
  */
 export function DirectorySearchPage({
   query,
   info,
+  checking,
   filters,
-  text,
-  setText,
+  entry,
   pilotBySourceId,
   search,
   open,
+  openPilot,
 }: {
   query: DirectoryQuery;
   info: DirectoryInfo;
+  checking: boolean;
+  /** What the address asks for: the results shown. The form may already say something else. */
   filters: DirectoryFilters;
-  text: string;
-  setText: (text: string) => void;
+  entry: EntryFormState;
   /** The pilot airports by source id: the pilot page entry on matching cards (see lib/pilot-link.ts). */
   pilotBySourceId: ReadonlyMap<string, Airport>;
   search: (next: DirectoryFilters) => void;
   open: (sourceId: string) => void;
+  openPilot: (iata: string) => void;
 }) {
-  const key = filtersKey(filters);
-  const [draft, setDraft] = useState<DirectoryFilters>(filters);
-  const [lastKey, setLastKey] = useState(key);
-  // Back and Forward change the address; the form follows it.
-  if (key !== lastKey) {
-    setLastKey(key);
-    setDraft(filters);
-  }
-  const typed = directoryFiltersFromText(text, draft);
+  const { form, setText, setConditions } = entry;
+  const draft = form.conditions;
+  const typed = formFilters(form);
   const problem = filterProblem(typed);
   const [touched, setTouched] = useState(false);
-  const set = <K extends keyof DirectoryFilters>(name: K, value: DirectoryFilters[K]) => setDraft((d) => ({ ...d, [name]: value }));
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setTouched(true);
     if (filterProblem(typed)) return;
     setTouched(false);
-    search(normalizeFilters(typed));
+    search(typed);
   };
   const types = draft.scope === "all" ? ALL_SCOPE_TYPES : DEFAULT_SCOPE_TYPES;
   const total = info.airportCount.toLocaleString("zh-CN");
@@ -78,16 +75,16 @@ export function DirectorySearchPage({
             <MagnifyingGlass className="size-6" aria-hidden />
           </Disc>
           <div className="min-w-0">
-            <div className="text-card-title font-semibold text-pm-slate">查找全部机场</div>
+            <div className="text-card-title font-semibold text-pm-slate">查找全球机场</div>
             <div className="text-meta text-pm-secondary">
               全球开放数据快照，共 {total} 条记录，默认民航范围 {passenger} 个
             </div>
           </div>
         </div>
-        <form onSubmit={submit} role="search" aria-label="全部机场查询" className="mt-4 grid gap-3" noValidate>
+        <form onSubmit={submit} role="search" aria-label="全球机场查询" className="mt-4 grid gap-3" noValidate>
           <Labelled label="名称或城市">
             <Input
-              value={text}
+              value={form.text}
               onChange={(e) => setText(e.target.value)}
               maxLength={MAX_DIRECTORY_QUERY}
               className={FIELD_CLASS}
@@ -101,10 +98,10 @@ export function DirectorySearchPage({
           </Labelled>
           <div className="grid gap-3 sm:grid-cols-[1fr_9rem]">
             <Labelled label="机场代码">
-              <Input value={draft.code} onChange={(e) => set("code", e.target.value)} maxLength={20} className={FIELD_CLASS} placeholder="例如 HND、RJTT" aria-label="机场代码" autoCapitalize="characters" autoCorrect="off" spellCheck={false} />
+              <Input value={draft.code} onChange={(e) => setConditions({ code: e.target.value })} maxLength={20} className={FIELD_CLASS} placeholder="例如 HND、RJTT" aria-label="机场代码" autoCapitalize="characters" autoCorrect="off" spellCheck={false} />
             </Labelled>
             <Labelled label="代码类型">
-              <select value={draft.field} onChange={(e) => set("field", e.target.value as DirectoryCodeField)} className={FIELD_CLASS} aria-label="代码类型">
+              <select value={draft.field} onChange={(e) => setConditions({ field: e.target.value as DirectoryCodeField })} className={FIELD_CLASS} aria-label="代码类型">
                 <option value="any">IATA 或 ICAO</option>
                 <option value="iata">仅 IATA</option>
                 <option value="icao">仅 ICAO</option>
@@ -113,15 +110,15 @@ export function DirectorySearchPage({
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <Labelled label="国家或地区代码">
-              <Input value={draft.country} onChange={(e) => set("country", e.target.value)} maxLength={2} className={FIELD_CLASS} placeholder="两个字母，例如 JP" aria-label="国家或地区代码" autoCapitalize="characters" autoCorrect="off" spellCheck={false} />
+              <Input value={draft.country} onChange={(e) => setConditions({ country: e.target.value })} maxLength={2} className={FIELD_CLASS} placeholder="两个字母，例如 JP" aria-label="国家或地区代码" autoCapitalize="characters" autoCorrect="off" spellCheck={false} />
             </Labelled>
             <Labelled label="行政区代码">
-              <Input value={draft.region} onChange={(e) => set("region", e.target.value)} maxLength={20} className={FIELD_CLASS} placeholder="例如 JP-13、US-CA" aria-label="行政区代码" autoCapitalize="characters" autoCorrect="off" spellCheck={false} />
+              <Input value={draft.region} onChange={(e) => setConditions({ region: e.target.value })} maxLength={20} className={FIELD_CLASS} placeholder="例如 JP-13、US-CA" aria-label="行政区代码" autoCapitalize="characters" autoCorrect="off" spellCheck={false} />
             </Labelled>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <Labelled label="机场类型">
-              <select value={draft.type} onChange={(e) => set("type", e.target.value)} className={FIELD_CLASS} aria-label="机场类型">
+              <select value={draft.type} onChange={(e) => setConditions({ type: e.target.value })} className={FIELD_CLASS} aria-label="机场类型">
                 <option value="">不限类型</option>
                 {types.map((t) => (
                   <option key={t} value={t}>
@@ -133,8 +130,8 @@ export function DirectorySearchPage({
             <fieldset className="grid gap-1.5">
               <legend className="text-meta text-pm-secondary">范围</legend>
               <div className="flex h-(--pm-button-height) rounded-segment border border-pm-hairline bg-pm-surface p-1" role="radiogroup" aria-label="查询范围">
-                <ScopeOption checked={draft.scope === "passenger"} value="passenger" label="默认民航" onChange={() => setDraft((d) => ({ ...d, scope: "passenger", type: DEFAULT_SCOPE_TYPES.includes(d.type) ? d.type : "" }))} />
-                <ScopeOption checked={draft.scope === "all"} value="all" label="全部类型" onChange={() => set("scope", "all")} />
+                <ScopeOption checked={draft.scope === "passenger"} value="passenger" label="默认民航" onChange={() => setConditions({ scope: "passenger", type: DEFAULT_SCOPE_TYPES.includes(draft.type) ? draft.type : "" })} />
+                <ScopeOption checked={draft.scope === "all"} value="all" label="全部类型" onChange={() => setConditions({ scope: "all" })} />
               </div>
             </fieldset>
           </div>
@@ -153,13 +150,15 @@ export function DirectorySearchPage({
       </div>
       <div className="mt-6">
         <DirectoryResults
-          key={key}
+          key={filtersKey(filters)}
           query={query}
+          checking={checking}
           filters={filters}
           open={open}
+          openPilot={openPilot}
           pilotBySourceId={pilotBySourceId}
           onShowAll={() => search({ ...filters, scope: "all" })}
-          onSearchAsText={() => search({ ...filters, q: text, code: "", field: "any" })}
+          onSearchAsText={() => search({ ...filters, q: filters.code, code: "", field: "any" })}
         />
       </div>
     </div>
