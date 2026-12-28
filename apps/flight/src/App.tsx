@@ -1,22 +1,28 @@
 import { Airplane, Flask } from "@phosphor-icons/react";
-import { lazy, Suspense, useCallback } from "react";
+import { useCallback } from "react";
 import { AirlinePage } from "@/components/AirlinePage";
 import { AirlineSearchPage } from "@/components/AirlineSearchPage";
 import { AirlinesNotConfigured } from "@/components/AirlineParts";
 import { Disc, Loading, ValueStrip } from "@/components/parts";
 import { AirportPage } from "@/components/AirportPage";
+import { DirectoryRecordClosed, PilotScopeNotice } from "@/components/PilotScope";
 import { SearchPage } from "@/components/SearchPage";
+import type { DirectoryInfo } from "@/lib/directory";
+import { addressFilters, addressForm } from "@/lib/directory-search";
+import type { DirectoryQuery } from "@/lib/query";
 import { searchEntryBefore, useRoute } from "@/lib/route";
 import { usesSyntheticData } from "@/lib/source";
 import { useAirportQuery } from "@/lib/useAirportQuery";
 import { useAirlineQuery } from "@/lib/useAirlineQuery";
-import { offersEntry, useDirectory } from "@/lib/useDirectory";
+import { useDirectory, type DirectoryAnswered, type DirectorySetup } from "@/lib/useDirectory";
+import { useDirectoryView } from "@/lib/useDirectoryView";
+import { useEntryForm } from "@/lib/useEntryForm";
+import { usePilotIndex } from "@/lib/usePilotIndex";
 import type { View } from "@/lib/route";
 
-// The global airport directory page is its own chunk, fetched only when a reader opens it. Whether it is offered is
-// decided at run time by the BFF (useDirectory): the page ships no data and has no build switch for it.
-const DirectoryView = lazy(() => import("@/components/DirectoryView"));
-
+// The airport entry has two possible sources, never both at once and never two tabs: the global directory when the BFF
+// says at run time that it is open (useDirectory; the page ships no data and has no build switch for it), and the
+// 20-station pilot otherwise.
 export default function App() {
   const setup = useAirportQuery();
   const rawRoute = useRoute();
@@ -37,6 +43,34 @@ export default function App() {
     if (searchEntryBefore()) window.history.back();
     else go({ view: route.view });
   }, [go, route.view]);
+
+  // The entry's form, shared by both sources, and what the address on screen asks for. The pilot understands the box
+  // alone; the conditions it cannot honour are named in its notice.
+  const entry = useEntryForm(route);
+  const asked = addressForm(route);
+
+  const directoryReady = readyDirectory(directory);
+  const directoryRecord = route.directory?.dir ?? "";
+  // The directory is open AND is the view on screen (its list or one record): only then are its own script and the
+  // pilot index behind its pilot links (lib/pilot-link.ts) worth a request. A pilot airport's page, the airlines and a
+  // page whose directory is closed never pay for them.
+  const onDirectory = directoryReady !== null && route.view === "airports" && !route.airport;
+  const view = useDirectoryView(onDirectory);
+  const pilotQuery = setup.status === "ready" ? setup.query : null;
+  const pilot = usePilotIndex(pilotQuery, onDirectory);
+
+  // Why the directory does not answer, or null while it does or is still being asked. Anything but READY with a view
+  // to show it (not configured, an older BFF, a damaged version, a failed or timed-out probe, a view that did not
+  // load) leaves the entry on the pilot, and says so in place.
+  const closed: DirectoryAnswered | null =
+    directory.status === "loading"
+      ? null
+      : directoryReady === null
+        ? directory
+        : view.state.status === "failed"
+          ? { status: "failed", reason: "view", recheck: view.again, busy: view.busy }
+          : null;
+  const DirectoryView = view.state.status === "done" ? view.state.value : null;
 
   return (
     <div className="min-h-dvh bg-pm-canvas text-pm-ink">
@@ -65,7 +99,6 @@ export default function App() {
         <nav aria-label="查询类型" className="mt-4 flex gap-1 rounded-segment border border-pm-hairline bg-pm-surface p-1">
           <NavTab view="airports" current={route.view} label="机场" go={go} />
           <NavTab view="airlines" current={route.view} label="航司" go={go} />
-          {offersEntry(directory) ? <NavTab view="directory" current={route.view} label="全部机场" go={go} /> : null}
         </nav>
         {usesSyntheticData ? (
           <div
@@ -79,11 +112,7 @@ export default function App() {
         ) : null}
       </header>
       <main className="mx-auto max-w-(--pm-content-width) px-(--pm-margin) pt-6 pb-12">
-        {route.view === "directory" ? (
-          <Suspense fallback={<Loading label="正在准备全部机场目录…" />}>
-            <DirectoryView setup={directory} route={route} go={go} back={back} />
-          </Suspense>
-        ) : route.view === "airlines" ? (
+        {route.view === "airlines" ? (
           airlineSetup.status === "loading" ? (
             <Loading label="正在准备航司查询…" />
           ) : airlineSetup.status === "not-configured" ? (
@@ -93,24 +122,66 @@ export default function App() {
           ) : (
             <AirlineSearchPage query={airlineSetup.query} q={route.q} search={searchAirlines} open={openAirline} />
           )
-        ) : setup.status === "loading" ? null : setup.status === "not-configured" ? (
-          <div role="alert" data-testid="not-configured" className="pm-paper border-pm-danger-border bg-pm-danger-surface">
-            <div className="text-card-title font-semibold text-pm-danger">这个版本没有配置机场服务</div>
-            <p className="mt-2 text-body text-pm-secondary">页面不会用其他数据代替。请使用接入了真实机场服务的构建。</p>
-          </div>
         ) : route.airport ? (
-          <AirportPage key={route.airport} query={setup.query} code={route.airport} back={back} canonical={canonical} open={openPeer} />
+          // A pilot airport's page never waits for the directory probe and never depends on it.
+          setup.status === "loading" ? null : setup.status === "not-configured" ? (
+            <NotConfigured />
+          ) : (
+            <AirportPage key={route.airport} query={setup.query} code={route.airport} back={back} canonical={canonical} open={openPeer} />
+          )
+        ) : closed && directoryRecord ? (
+          // A directory record lives in the global directory: while it is not open the page says which of the reasons
+          // applies instead of showing the pilot's "no such airport".
+          <DirectoryRecordClosed setup={closed} sourceId={directoryRecord} go={go} />
+        ) : closed ? (
+          setup.status === "loading" ? null : setup.status === "not-configured" ? (
+            <NotConfigured />
+          ) : (
+            <>
+              <PilotScopeNotice setup={closed} filters={asked.conditions} />
+              <SearchPage query={setup.query} q={asked.text} text={entry.form.text} setText={entry.setText} search={search} open={openAirport} />
+            </>
+          )
+        ) : directoryReady && DirectoryView ? (
+          <DirectoryView
+            query={directoryReady.query}
+            info={directoryReady.info}
+            checking={directory.status === "ready" && directory.busy}
+            directory={route.directory ?? { dir: "", filters: addressFilters(route) }}
+            pilot={pilot}
+            pilotQuery={pilotQuery}
+            entry={entry}
+            go={go}
+            back={back}
+          />
         ) : (
-          <SearchPage query={setup.query} q={route.q} search={search} open={openAirport} />
+          // The list and a directory record wait for the probe and the view's script, each bounded by PROBE_TIMEOUT_MS:
+          // one stable loading state, never the pilot first and the directory a moment later.
+          <Loading label={directoryRecord ? "正在读取机场资料…" : "正在准备机场查询…"} />
         )}
       </main>
     </div>
   );
 }
 
+function NotConfigured() {
+  return (
+    <div role="alert" data-testid="not-configured" className="pm-paper border-pm-danger-border bg-pm-danger-surface">
+      <div className="text-card-title font-semibold text-pm-danger">这个版本没有配置机场服务</div>
+      <p className="mt-2 text-body text-pm-secondary">页面不会用其他数据代替。请使用接入了真实机场服务的构建。</p>
+    </div>
+  );
+}
+
+/** The directory's answer when it is open (`READY` with its snapshot), or null for every other outcome. */
+function readyDirectory(setup: DirectorySetup): { query: DirectoryQuery; info: DirectoryInfo } | null {
+  if (setup.status !== "ready" || setup.availability.kind !== "ready") return null;
+  return { query: setup.query, info: setup.availability.info };
+}
+
 function NavTab({ view, current, label, go }: { view: View; current: View; label: string; go: ReturnType<typeof useRoute>["go"] }) {
   const active = view === current;
-  const href = view === "airlines" ? `${window.location.pathname}?view=airlines` : view === "directory" ? `${window.location.pathname}?view=directory` : window.location.pathname;
+  const href = view === "airlines" ? `${window.location.pathname}?view=airlines` : window.location.pathname;
   return (
     <a
       href={href}

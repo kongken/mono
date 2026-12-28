@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowClockwise, WarningCircle } from "@phosphor-icons/react";
+import type { Airport } from "@/lib/airport";
 import { failureOf, type DirectoryQuery } from "@/lib/query";
+import { pilotLinkFor } from "@/lib/pilot-link";
 import { useAsync } from "@/lib/useAsync";
 import type { DirectoryAirport, DirectoryFilters, DirectoryPage } from "@/lib/directory";
 import { DirectoryCard } from "./DirectoryParts";
@@ -24,14 +26,24 @@ interface Extra {
  */
 export function DirectoryResults({
   query,
+  checking,
   filters,
   open,
+  openPilot,
+  pilotBySourceId,
   onShowAll,
+  onSearchAsText,
 }: {
   query: DirectoryQuery;
+  checking: boolean;
   filters: DirectoryFilters;
   open: (sourceId: string) => void;
+  openPilot: (iata: string) => void;
+  /** The pilot airports by source id, for the pilot page entry on each matching card (see lib/pilot-link.ts). */
+  pilotBySourceId: ReadonlyMap<string, Airport>;
   onShowAll: () => void;
+  /** Search the code itself as a keyword, for a code the directory does not hold (it may be a name or a city). */
+  onSearchAsText: () => void;
 }) {
   const { state, retry } = useAsync<DirectoryPage>("directory-first-page", (signal) => query.search(filters, "", signal));
   const [extra, setExtra] = useState<Extra>({ forPage: null, airports: [], next: "", more: "idle" });
@@ -79,8 +91,10 @@ export function DirectoryResults({
   if (state.status === "loading") return <>{banner}<Loading label="正在查找…" /></>;
   if (state.status === "failed") {
     if (failureOf(state.error) === "invalid") return <>{banner}<NoMatch title="查询条件的格式不对，请检查后再试" note={NO_MATCH_NOTE} /></>;
-    if (failureOf(state.error) === "not_configured") return <>{banner}<NoMatch title="全部机场目录目前没有配置" note="试点机场、航司查询不受影响。" /></>;
-    return <>{banner}<Unavailable onRetry={retry} subject="全部机场目录" missing="机场" /></>;
+    // The directory is being asked whether it is still open: the pilot takes over if not, and the retry is for a
+    // directory that is open and failed this one read.
+    if (checking) return <>{banner}<Loading label="正在重新检查全球机场目录…" /></>;
+    return <>{banner}<Unavailable onRetry={retry} subject="全球机场目录" missing="机场" /></>;
   }
 
   const page = state.value;
@@ -95,6 +109,12 @@ export function DirectoryResults({
       <>
         {banner}
         <NoMatch title="没有匹配这些条件的机场" note={NO_MATCH_NOTE}>
+          {filters.code ? (
+            // A code the directory does not hold may still be a name or a city: offered, never guessed at automatically.
+            <QuietButton className="mt-3 -ml-3" onClick={onSearchAsText} data-testid="try-as-text">
+              把“{filters.code}”按名称或城市再找一次
+            </QuietButton>
+          ) : null}
           {filters.scope === "passenger" ? (
             <QuietButton className="mt-3 -ml-3" onClick={onShowAll} data-testid="try-all">
               在全部类型里再找一次
@@ -120,7 +140,7 @@ export function DirectoryResults({
       <ul className="mt-3 grid gap-(--pm-card-gap)">
         {airports.map((airport) => (
           <li key={airport.sourceId}>
-            <DirectoryCard airport={airport} open={open} />
+            <DirectoryCard airport={airport} open={open} openPilot={openPilot} pilotIata={pilotLinkFor(airport, pilotBySourceId)?.iataCode} />
           </li>
         ))}
       </ul>

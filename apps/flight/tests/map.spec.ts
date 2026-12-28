@@ -269,9 +269,9 @@ test("the search page and the airline pages never contact the tile host or load 
   const origin = new URL(test.info().project.use.baseURL!).origin;
   const host = await serveTiles(context, origin);
   const session = await open(page, "/");
-  await expect(page.getByTestId("airport-card")).toHaveCount(6);
+  await expect(page.getByTestId("directory-card").first()).toBeVisible();
   await page.goto("/?q=Synthetic");
-  await expect(page.getByTestId("airport-card").first()).toBeVisible();
+  await expect(page.getByTestId("directory-card").first()).toBeVisible();
   await page.goto("/?view=airlines");
   await expect(page.getByTestId("airline-card")).toHaveCount(6);
   await page.goto("/?airline=ZL");
@@ -280,4 +280,19 @@ test("the search page and the airline pages never contact the tile host or load 
   expect(host.counts).toEqual({ style: 0, tilejson: 0, tiles: 0, control: 0 });
   expect(session.requests.filter((url) => /AirportMap|maplibre/i.test(url) || new URL(url).host === TILE_HOST)).toEqual([]);
   await expect(page.getByTestId("airport-map")).toHaveCount(0);
+});
+
+test("the pilot entry on a directory record promises the map only in this build, and the page it opens draws it", async ({ page }) => {
+  const { host } = await openAirport(page, "HKG");
+  await ready(page);
+  // The pilot page itself never shows the directory's own record, but the entry that leads here is worded for this
+  // build (see directory.spec.ts: the same wording in a build without the map must not mention it).
+  await page.goto("/?dir=26535");
+  const entry = page.getByTestId("directory-pilot-entry");
+  await expect(entry).toContainText("地图");
+  await entry.getByTestId("pilot-detail-link").click();
+  await expect(page).toHaveURL(/\?airport=HKG$/);
+  await expect(page.getByTestId("airport-map")).toHaveAttribute("data-map-state", "ready", { timeout: 30000 });
+  expect(host.counts.tiles).toBeGreaterThan(0);
+  expect(host.strays).toEqual([]);
 });

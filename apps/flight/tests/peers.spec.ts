@@ -138,7 +138,7 @@ test.describe("navigation", () => {
   });
 
   test("from a search result: candidate, Back, Back leads through the airport to the list", async ({ page }) => {
-    await open(page, "/?q=Synthetic");
+    await open(page, "/?q=Synthetic", { directory: "not_configured" });
     await page.locator('[data-iata="HKG"]').click();
     await detail(page, "HKG");
     await expect(page.getByTestId("peer-card").first()).toBeVisible();
@@ -152,7 +152,7 @@ test.describe("navigation", () => {
   });
 
   test("the back button on a candidate page opens the browse list rather than leaving the app", async ({ page }) => {
-    await open(page, "/?airport=HKG");
+    await open(page, "/?airport=HKG", { directory: "not_configured" });
     await page.locator('[data-peer-iata="SZX"]').click();
     await detail(page, "SZX");
     await page.getByRole("button", { name: "返回搜索" }).click();

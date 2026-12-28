@@ -4,28 +4,31 @@ import { Input } from "@kongken/ui/input";
 import { Disc, PrimaryButton } from "./parts";
 
 /**
- * The tonal primary card of a browse screen (DESIGN.md: one per screen): an icon disc, a title with a one-line
- * description, and the search box with its button. The box keeps what was typed; the caller keeps the address.
+ * The tonal primary card of the airport entry (DESIGN.md: one per screen): an icon disc, a title with a one-line
+ * description, and the search box with its button. The box is controlled by the entry, so what was typed survives
+ * the entry switching between the pilot and the global directory (a re-check) without being cleared or overwritten.
  */
-export function SearchCard({
+export function EntrySearchCard({
   title,
   description,
-  label,
   placeholder,
   hint,
   text,
   setText,
   maxLength,
+  label = "搜索机场",
+  formLabel = "机场查询",
   onSubmit,
 }: {
   title: string;
   description: string;
-  label: string;
   placeholder: string;
   hint: string;
   text: string;
   setText: (text: string) => void;
   maxLength: number;
+  label?: string;
+  formLabel?: string;
   onSubmit: () => void;
 }) {
   const submit = (event: FormEvent) => {
@@ -43,7 +46,7 @@ export function SearchCard({
           <div className="text-meta text-pm-secondary">{description}</div>
         </div>
       </div>
-      <form onSubmit={submit} role="search" className="mt-4 flex flex-col gap-2.5 sm:flex-row">
+      <form onSubmit={submit} role="search" aria-label={formLabel} className="mt-4 flex flex-col gap-2.5 sm:flex-row">
         <Input
           value={text}
           onChange={(event) => setText(event.target.value)}

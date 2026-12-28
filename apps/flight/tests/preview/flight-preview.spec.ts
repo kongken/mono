@@ -35,7 +35,7 @@ const METHODS = /\/api\/bff\.flight\.v1\.AirportService\/(GetAirport|ListAirport
 async function start(page: Page, origin: string, path = "/") {
   const api: Request[] = [];
   // The page's run-time probe of the global airport directory (one anonymous GetDirectoryInfo per load). The preview
-  // has no directory configured, so it is answered "not configured" and the page shows no entry for it; these specs
+  // has no directory configured, so the one airport entry answers from the 20-station pilot and says why; these specs
   // are about the airport methods.
   const probe: Request[] = [];
   const failed: string[] = [];
@@ -64,6 +64,9 @@ const degrees = (value: number) => Math.abs(value).toFixed(4);
 test.describe("preview, flight running", () => {
   test("the open catalogue's six pilot airports are listed, with no test-mode banner", async ({ page }) => {
     const seen = await start(page, stack.web);
+    // The preview has no global directory configured: the one airport entry answers from the pilot and says why.
+    await expect(page.getByTestId("pilot-scope")).toHaveAttribute("data-reason", "not_configured");
+    await expect(page.getByTestId("pilot-scope")).toContainText("当前查询范围：20 站试点机场");
     await expect(page.getByTestId("airport-card")).toHaveCount(6);
     await expect(page.getByTestId("test-mode-banner")).toHaveCount(0);
     const order = await page.getByTestId("airport-card").evaluateAll((cards) => cards.map((c) => c.getAttribute("data-iata")));
@@ -142,6 +145,7 @@ test.describe("preview, flight running", () => {
     expect(seen.probe).toHaveLength(1);
     const probeHeaders = await seen.probe[0].allHeaders();
     for (const name of ["cookie", "authorization", "x-csrf-token", "x-kongken-user"]) expect(probeHeaders[name], `probe ${name}`).toBeUndefined();
+    // One airport tab, and no third one in any state.
     await expect(page.getByTestId("nav-directory")).toHaveCount(0);
     // The planted Cookie is still there: it was kept back, not cleared.
     expect((await page.context().cookies(stack.api)).map((c) => c.name)).toEqual(["bff_session"]);

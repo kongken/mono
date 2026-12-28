@@ -6,7 +6,7 @@ import { expectNoHorizontalScroll, open, search } from "./support";
 
 test.describe("start page", () => {
   test("says it is test mode, lists the pilot airports and needs no sign-in", async ({ page }) => {
-    const session = await open(page);
+    const session = await open(page, "/", { directory: "not_configured" });
     await expect(page.getByTestId("test-mode-banner")).toContainText("合成数据");
     await expect(page.getByTestId("airport-card")).toHaveCount(6);
     await expect(page.getByTestId("result-heading")).toContainText("6 个");
@@ -28,7 +28,7 @@ test.describe("code search", () => {
     ["hkg", "IATA in lower case"],
   ] as const) {
     test(`${typed.trim()} (${label}) opens the one Hong Kong page`, async ({ page }) => {
-      const session = await open(page);
+      const session = await open(page, "/", { directory: "not_configured" });
       await search(page, typed);
       const detail = page.getByTestId("airport-detail");
       await expect(detail).toBeVisible();
@@ -59,7 +59,7 @@ test.describe("code search", () => {
   });
 
   test("a code the catalogue does not hold is a plain no-match, not an outage", async ({ page }) => {
-    const session = await open(page);
+    const session = await open(page, "/", { directory: "not_configured" });
     await search(page, "QQQ");
     await expect(page.getByTestId("no-match")).toContainText("没有匹配“QQQ”的机场");
     await expect(page.getByTestId("unavailable")).toHaveCount(0);
@@ -67,7 +67,7 @@ test.describe("code search", () => {
   });
 
   test("a code-shaped word is still searched as a name or city when it is not a code", async ({ page }) => {
-    await open(page);
+    await open(page, "/", { directory: "not_configured" });
     await search(page, "Sing"); // four letters, so tried as an ICAO code first; no such code, so it is searched as text
     await expect(page.getByTestId("airport-card")).toHaveCount(1);
     await expect(page.getByTestId("airport-card")).toHaveAttribute("data-iata", "SIN");
@@ -76,7 +76,7 @@ test.describe("code search", () => {
 
 test.describe("name and city search", () => {
   test("finds by name, by city and without regard to case", async ({ page }) => {
-    await open(page);
+    await open(page, "/", { directory: "not_configured" });
     await search(page, "hong kong international");
     await expect(page.getByTestId("airport-card")).toHaveCount(1);
     await search(page, "SHENZHEN");
@@ -87,7 +87,7 @@ test.describe("name and city search", () => {
   });
 
   test("several matches are ordered by IATA code and open from the list, and Back returns to the list", async ({ page }) => {
-    await open(page);
+    await open(page, "/", { directory: "not_configured" });
     await search(page, "Synthetic");
     await expect(page.getByTestId("airport-card")).toHaveCount(6);
     const order = await page.getByTestId("airport-card").evaluateAll((cards) => cards.map((c) => c.getAttribute("data-iata")));
@@ -102,7 +102,7 @@ test.describe("name and city search", () => {
   });
 
   test("no match is told apart from unavailable", async ({ page }) => {
-    await open(page);
+    await open(page, "/", { directory: "not_configured" });
     await search(page, "Atlantis");
     await expect(page.getByTestId("no-match")).toContainText("没有匹配“Atlantis”的机场");
     await expect(page.getByTestId("no-match")).toContainText("不代表这个机场不存在");
@@ -112,13 +112,13 @@ test.describe("name and city search", () => {
   });
 
   test("a result list that was cut says how many matched", async ({ page }) => {
-    await open(page, "/", { maxResults: 2 });
+    await open(page, "/", { directory: "not_configured", maxResults: 2 });
     await expect(page.getByTestId("airport-card")).toHaveCount(2);
     await expect(page.getByTestId("truncated")).toContainText("共 6 个匹配，这里只显示前 2 个");
   });
 
   test("a query over 100 characters is refused locally", async ({ page }) => {
-    const session = await open(page, `/?q=${"a".repeat(101)}`);
+    const session = await open(page, `/?q=${"a".repeat(101)}`, { directory: "not_configured" });
     await expect(page.getByTestId("no-match")).toContainText("太长");
     expect(await session.calls()).toEqual([]);
   });
@@ -126,7 +126,7 @@ test.describe("name and city search", () => {
 
 test.describe("unavailable and retry", () => {
   test("a failed search offers a retry that works once the service is back", async ({ page }) => {
-    await open(page);
+    await open(page, "/", { directory: "not_configured" });
     await search(page, "Singapore");
     await expect(page.getByTestId("airport-card")).toHaveCount(1);
     // Fail the next call only.
@@ -269,7 +269,7 @@ test.describe("返回搜索", () => {
   const back = (page: import("@playwright/test").Page) => page.getByRole("button", { name: "返回搜索" });
 
   test("an airport opened directly, then the header, then browser Back: 返回搜索 shows the search page", async ({ page }) => {
-    await open(page, "/?airport=HKG");
+    await open(page, "/?airport=HKG", { directory: "not_configured" });
     await expect(page.getByTestId("airport-detail")).toBeVisible();
     await page.getByRole("link", { name: "机场查询" }).click(); // the header: back to the browse page
     await expect(page.getByTestId("airport-card")).toHaveCount(6);
@@ -292,7 +292,7 @@ test.describe("返回搜索", () => {
   });
 
   test("a detail reached from keyword results returns to those results", async ({ page }) => {
-    await open(page);
+    await open(page, "/", { directory: "not_configured" });
     await search(page, "Synthetic");
     await expect(page.getByTestId("airport-card")).toHaveCount(6);
     await page.locator('[data-iata="SZX"]').click();
@@ -304,7 +304,7 @@ test.describe("返回搜索", () => {
   });
 
   test("the entry keeps its origin across a reload", async ({ page }) => {
-    await open(page);
+    await open(page, "/", { directory: "not_configured" });
     await search(page, "Taipei");
     await page.locator('[data-iata="TPE"]').click();
     await expect(page.getByTestId("airport-detail")).toBeVisible();
@@ -316,7 +316,7 @@ test.describe("返回搜索", () => {
   });
 
   test("an ICAO search becomes the IATA page in the same entry and still returns to the search it started from", async ({ page }) => {
-    await open(page);
+    await open(page, "/", { directory: "not_configured" });
     await search(page, "hong"); // a keyword search first, so the page it started from is not the start page
     await expect(page.getByTestId("airport-card")).toHaveCount(1);
     await search(page, "VHHH");

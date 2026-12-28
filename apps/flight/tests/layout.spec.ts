@@ -17,7 +17,7 @@ const tokenColour = (page: import("@playwright/test").Page, token: string) =>
 
 test.describe("no sideways scrolling in any state", () => {
   test("airports: browse, results, detail, unknown values, no match, truncation, outage, loading", async ({ page }) => {
-    await open(page);
+    await open(page, "/", { directory: "not_configured" });
     await expect(page.getByTestId("airport-card")).toHaveCount(6);
     await expectNoHorizontalScroll(page);
 
@@ -43,12 +43,12 @@ test.describe("no sideways scrolling in any state", () => {
   });
 
   test("airports: truncated list, outage and slow answer", async ({ page }) => {
-    await open(page, "/?q=Synthetic", { maxResults: 2 });
+    await open(page, "/?q=Synthetic", { directory: "not_configured", maxResults: 2 });
     await expect(page.getByTestId("truncated")).toBeVisible();
     await expectNoHorizontalScroll(page);
 
     const down = await page.context().newPage();
-    await open(down, "/?q=hong", { down: true });
+    await open(down, "/?q=hong", { directory: "not_configured", down: true });
     await expect(down.getByTestId("unavailable")).toBeVisible();
     await expectNoHorizontalScroll(down);
 
@@ -56,6 +56,22 @@ test.describe("no sideways scrolling in any state", () => {
     await open(slow, "/?airport=HKG", { delayMs: 1500 });
     await expect(slow.getByRole("status")).toBeVisible();
     await expectNoHorizontalScroll(slow);
+  });
+
+  test("the directory entry: the READY list, a record, the pilot notice and the pilot entry, at this width", async ({ page }) => {
+    await open(page, "/");
+    await expect(page.getByTestId("directory-card").first()).toBeVisible();
+    await expectNoHorizontalScroll(page);
+    await page.goto("/?dir=26535");
+    await expect(page.getByTestId("directory-pilot-entry")).toBeVisible();
+    await expectNoHorizontalScroll(page);
+    // The one entry while the directory is not open: the notice and its re-check sit above the pilot's own list.
+    await open(page, "/", { directory: "not_configured" });
+    await expect(page.getByTestId("pilot-scope")).toBeVisible();
+    await expectNoHorizontalScroll(page);
+    await page.goto("/?dir=26535");
+    await expect(page.getByTestId("directory-record-closed")).toBeVisible();
+    await expectNoHorizontalScroll(page);
   });
 
   test("airlines: browse, results, detail, no match, outage, not configured", async ({ page }) => {
@@ -91,7 +107,7 @@ test.describe("no sideways scrolling in any state", () => {
 
 test.describe("Pigment Mist surface", () => {
   test("the page, the primary card and the primary button take their colours from the tokens", async ({ page }) => {
-    await open(page);
+    await open(page, "/", { directory: "not_configured" });
     await expect(page.getByTestId("airport-card")).toHaveCount(6);
     await page.emulateMedia({ colorScheme: "light" });
     const body = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
@@ -103,14 +119,14 @@ test.describe("Pigment Mist surface", () => {
   });
 
   test("the style's signature is there: a nine-step value strip, a segmented mode switch and one tonal card", async ({ page }) => {
-    await open(page);
+    await open(page, "/", { directory: "not_configured" });
     await expect(page.getByTestId("value-strip").locator("span")).toHaveCount(9);
     await expect(page.getByTestId("nav-airports")).toHaveAttribute("aria-current", "page");
     await expect(page.locator(".pm-tonal")).toHaveCount(1);
   });
 
   test("no external font or script is requested", async ({ page }) => {
-    const session = await open(page);
+    const session = await open(page, "/", { directory: "not_configured" });
     await expect(page.getByTestId("airport-card")).toHaveCount(6);
     const origin = new URL(page.url()).origin;
     expect(session.requests.filter((url) => !url.startsWith(origin))).toEqual([]);

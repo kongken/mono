@@ -40,6 +40,8 @@ test("GetAirport goes to the BFF's absolute address, anonymously", async () => {
   for (const name of ["authorization", "cookie", "x-csrf-token", "x-kongken-user"]) assert.equal(seen[0].headers.has(name), false, name);
   assert.equal(answer.airport.iataCode, "HKG");
   assert.equal(answer.airport.timezone, "Asia/Hong_Kong");
+  // The upstream id is carried through unchanged: it is the only key the pilot and the global directory can be joined on.
+  assert.equal(answer.airport.sourceId, "3077");
   assert.equal(answer.catalog.sourceName, "OurAirports");
 });
 
@@ -56,6 +58,7 @@ test("ListAirports carries the query and limit and keeps the totals", async () =
   assert.deepEqual(JSON.parse(seen[0].body), { query: "hong", limit: 1 });
   assert.equal(seen[0].credentials, "omit");
   assert.equal(list.airports.length, 1);
+  assert.equal(list.airports[0].sourceId, "3077");
   assert.equal(list.totalMatches, 3);
   assert.equal(list.truncated, true);
 });

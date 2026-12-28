@@ -52,6 +52,15 @@ const NAMED: DirectoryAirport[] = [
   record(10, "Synthetic Tokyo Haneda", "large_airport", { municipality: "Tokyo", isoCountry: "JP", isoRegion: "JP-13", iataCode: "SHD", icaoCode: "RJTX", ident: "RJTX", countryName: "Japan", regionName: "Tokyo" }),
   record(11, "Synthetic Tokyo Water Heliport", "heliport", { municipality: "Tokyo", isoCountry: "JP", isoRegion: "JP-13", countryName: "Japan", regionName: "Tokyo" }),
   record(12, "Synthetic Tokyo Closed Strip", "closed", { municipality: "Tokyo", isoCountry: "JP", isoRegion: "JP-13", countryName: "Japan", regionName: "Tokyo" }),
+  // The pilot link's positive case: the same upstream id as the pilot's HKG (26535), so the two catalogues join on it
+  // even though every other field here is the directory's own.
+  record(26535, "Synthetic Hong Kong International Airport", "large_airport", { municipality: "Hong Kong", isoCountry: "HK", isoRegion: "HK-HK", iataCode: "HKG", icaoCode: "VHHH", ident: "VHHH", countryName: "Hong Kong", regionName: "Hong Kong" }),
+  // The interference the link must ignore: the pilot's name with another id, the pilot's IATA code with another id, a
+  // record whose ident is the pilot's ICAO code, and a closed record sharing the pilot's SZX id.
+  record(910001, "Synthetic Hong Kong International Airport (copy)", "large_airport", { municipality: "Hong Kong", isoCountry: "HK", isoRegion: "HK-HK", iataCode: "ZHK", icaoCode: "ZHKX", ident: "ZHKX", countryName: "Hong Kong", regionName: "Hong Kong" }),
+  record(910002, "Synthetic Kowloon Bay Heliport", "heliport", { municipality: "Hong Kong", isoCountry: "HK", isoRegion: "HK-HK", iataCode: "HKG", countryName: "Hong Kong", regionName: "Hong Kong" }),
+  record(910003, "Synthetic Tuen Mun Strip", "small_airport", { municipality: "Hong Kong", isoCountry: "HK", isoRegion: "HK-HK", ident: "VHHH", countryName: "Hong Kong", regionName: "Hong Kong" }),
+  record(27198, "Synthetic Shenzhen Closed Strip", "closed", { municipality: "Shenzhen", isoCountry: "CN", isoRegion: "CN-GD", iataCode: "SZX", icaoCode: "ZGSZ", ident: "ZGSZ", countryName: "China", regionName: "Guangdong" }),
 ];
 
 // A bulk of default-scope airports, to page: 120 + 5 named = 125 in the default scope, three pages of 50.

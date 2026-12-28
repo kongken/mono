@@ -2,7 +2,7 @@ import { useState } from "react";
 import { MAX_QUERY_LENGTH, normalizeQuery } from "@/lib/airline-search";
 import type { AirlineQuery } from "@/lib/query";
 import { AirlineResults } from "./AirlineResults";
-import { SearchCard } from "./SearchCard";
+import { EntrySearchCard } from "./SearchCard";
 
 /** The airline search box and its answer. The box keeps what was typed; the address keeps what was searched. */
 export function AirlineSearchPage({ query, q, search, open }: { query: AirlineQuery; q: string; search: (text: string) => void; open: (code: string, replace: boolean) => void }) {
@@ -15,7 +15,7 @@ export function AirlineSearchPage({ query, q, search, open }: { query: AirlineQu
   }
   return (
     <div>
-      <SearchCard
+      <EntrySearchCard
         title="查找航司"
         description="按代码或名称查找样本目录里的航司"
         label="搜索航司"

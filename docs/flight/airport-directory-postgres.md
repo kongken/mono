@@ -159,7 +159,7 @@ airport_directory:
 - 文本搜索是线性扫描（全范围 `tokyo` ≈54 ms，没有 `pg_trgm`/倒排）；`total_matches` 仍需对候选集计数（裸范围用版本已校验的计数，不扫描）。
 - 没有旧版本清理（每个版本约 46 MiB，累积由运维手工处理）；回滚只是“与上一发布版本切换”，不是任意版本回退（要回到更早版本，用 `publish -snapshot` 即可）。
 - 发布前请确认导入已完成 ANALYZE；DSN/`dsn_file` 只在启动时读取一次，换凭据需重启；分页令牌绑定版本，切换后旧令牌过期。
-- 没有热加载快照文件；`backend: postgres` 时 `airport_directory.path` 被禁止。BFF 与页面的接入（对两种后端相同，页面在运行时用 `GetDirectoryInfo` 发现，没有构建开关）见 [BFF](../bff.md#匿名全球机场目录flight) 与 [机场查询 Web](web.md#全部机场目录运行时发现)；预览与上线前置条件、两种后端的启用与回滚对照见 [机场查询预览](preview.md#全部机场目录预览与上线前置条件)。
+- 没有热加载快照文件；`backend: postgres` 时 `airport_directory.path` 被禁止。BFF 与页面的接入（对两种后端相同，页面在运行时用 `GetDirectoryInfo` 发现，没有构建开关）见 [BFF](../bff.md#匿名全球机场目录flight) 与 [机场查询 Web](web.md#机场入口一个-tab两种来源运行时发现)；预览与上线前置条件、两种后端的启用与回滚对照见 [机场查询预览](preview.md#全部机场目录预览与上线前置条件)。
 
 剩余迁移条件（**不在本 PR，也不是自动的**）：
 
