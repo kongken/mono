@@ -97,13 +97,16 @@ func (s *Service) Run(ctx context.Context) {
 	}
 }
 
-// Tick does one pass: ended orders, due deletions, then every due job, those the jobs themselves
+// Tick does one pass: ended orders, due deletions, purchases nobody paid for, then every due job, those the jobs themselves
 // ask for included. A job that has to be repeated is due later, so the loop ends.
 func (s *Service) Tick(ctx context.Context) error {
 	if _, err := s.ExpireDue(ctx); err != nil {
 		return err
 	}
 	if _, err := s.DeleteDue(ctx); err != nil {
+		return err
+	}
+	if _, err := s.CloseUnpaid(ctx); err != nil {
 		return err
 	}
 	for {
@@ -313,7 +316,17 @@ func (s *Service) provision(ctx context.Context, m *ent.Mailbox) (outcome, error
 }
 
 func (s *Service) giveUp(ctx context.Context, id, code string) error {
-	return s.tx(ctx, func(tx *ent.Tx) error { return s.failProvision(ctx, tx, id, code) })
+	return s.tx(ctx, func(tx *ent.Tx) error {
+		// The order is locked first, as everywhere: a mailbox that was paid for is ended with it.
+		_, o, err := lockMailbox(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if err = s.failProvision(ctx, tx, id, code); err != nil || code != codeAddressTaken {
+			return err
+		}
+		return s.undeliverable(ctx, tx, o, id, code)
+	})
 }
 
 func (s *Service) failProvision(ctx context.Context, tx *ent.Tx, id, code string) error {

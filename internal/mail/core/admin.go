@@ -145,10 +145,11 @@ func (s *Service) Pending(ctx context.Context, ids ...string) (map[string]bool, 
 	return out, err
 }
 
-// Usage is how full a configured mail domain is.
+// Usage is how full a configured mail domain is. Reserved is the part of Used that unpaid purchases hold.
 type Usage struct {
 	Domain      string
 	Used        int
+	Reserved    int
 	MaxAccounts int
 }
 
@@ -159,7 +160,11 @@ func (s *Service) DomainUsage(ctx context.Context) ([]Usage, error) {
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, Usage{Domain: d.Domain, Used: n, MaxAccounts: d.MaxAccounts})
+		held, err := s.reserved(ctx, s.db.Purchase, d.Domain, "")
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, Usage{Domain: d.Domain, Used: n + held, Reserved: held, MaxAccounts: d.MaxAccounts})
 	}
 	return out, nil
 }

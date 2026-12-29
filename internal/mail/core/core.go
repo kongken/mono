@@ -157,10 +157,11 @@ func (s *Service) refused(ctx context.Context, a Actor, action, target string, e
 	return err
 }
 
-func mailboxTarget(id string) string { return "mailbox:" + id }
-func orderTarget(id string) string   { return "order:" + id }
-func planTarget(id string) string    { return "plan:" + id }
-func domainTarget(id string) string  { return "domain:" + id }
+func mailboxTarget(id string) string  { return "mailbox:" + id }
+func orderTarget(id string) string    { return "order:" + id }
+func planTarget(id string) string     { return "plan:" + id }
+func domainTarget(id string) string   { return "domain:" + id }
+func purchaseTarget(id string) string { return "purchase:" + id }
 
 func validID(id string) bool {
 	u, err := uuid.Parse(id)
@@ -196,21 +197,7 @@ func requestHash(parts ...any) string {
 // same transaction; a repetition gets the ID of the record it made, and a different request under
 // the same mutation ID is refused. create gets the ID the new record must use.
 func (s *Service) once(ctx context.Context, a Actor, mutationID, operation, hash string, create func(tx *ent.Tx, id string) error) (string, error) {
-	if !mutationPattern.MatchString(mutationID) {
-		return "", invalid("invalid_mutation_id", "mutation_id must be 1-64 characters of A-Z a-z 0-9 . _ -")
-	}
-	replay := func() (string, bool, error) {
-		r, err := s.db.Receipt.Query().Where(receipt.ActorID(a.ID), receipt.MutationID(mutationID)).Only(ctx)
-		switch {
-		case ent.IsNotFound(err):
-			return "", false, nil
-		case err != nil:
-			return "", false, err
-		case r.Operation != operation || r.RequestHash != hash:
-			return "", true, refuse(codes.FailedPrecondition, "mutation_reused", "mutation_id was already used for another request")
-		}
-		return r.TargetID, true, nil
-	}
+	replay := func() (string, bool, error) { return s.replayed(ctx, a, mutationID, operation, hash) }
 	if id, found, err := replay(); found || err != nil {
 		return id, err
 	}
@@ -233,6 +220,23 @@ func (s *Service) once(ctx context.Context, a Actor, mutationID, operation, hash
 		return "", err
 	}
 	return id, nil
+}
+
+// replayed looks up what an earlier request with the same mutation ID made.
+func (s *Service) replayed(ctx context.Context, a Actor, mutationID, operation, hash string) (id string, found bool, err error) {
+	if !mutationPattern.MatchString(mutationID) {
+		return "", false, invalid("invalid_mutation_id", "mutation_id must be 1-64 characters of A-Z a-z 0-9 . _ -")
+	}
+	r, err := s.db.Receipt.Query().Where(receipt.ActorID(a.ID), receipt.MutationID(mutationID)).Only(ctx)
+	switch {
+	case ent.IsNotFound(err):
+		return "", false, nil
+	case err != nil:
+		return "", false, err
+	case r.Operation != operation || r.RequestHash != hash:
+		return "", true, refuse(codes.FailedPrecondition, "mutation_reused", "mutation_id was already used for another request")
+	}
+	return r.TargetID, true, nil
 }
 
 // enqueue asks for a job in the transaction that decided on it. A job that already waits is

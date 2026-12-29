@@ -173,6 +173,9 @@ func (s *Service) CreateDomainMailbox(ctx context.Context, userID, mutationID st
 		if used >= p.MaxMailboxes {
 			return errDomainFull
 		}
+		if err = s.addressFree(ctx, tx, local, d.Name, ""); err != nil {
+			return err
+		}
 		m := tx.Mailbox.Create().SetOrderID(d.OrderID).SetDomainID(d.ID).SetUserID(userID).SetGivenName(given).SetFamilyName(family)
 		if err = s.registerMailbox(ctx, tx, m, id, local, d.Name); err != nil {
 			return err

@@ -40,7 +40,7 @@ var orderStatusOut = map[order.Status]mailv1.OrderStatus{
 
 func planOut(p *ent.Plan) *mailv1.Plan {
 	return &mailv1.Plan{Id: p.ID, Kind: planKindOut[p.Kind], Name: p.Name, Domain: p.Domain, PriceMinor: p.PriceMinor, Currency: p.Currency,
-		MaxMailboxes: int32(p.MaxMailboxes), Active: p.Active, Revision: p.Revision}
+		MaxMailboxes: int32(p.MaxMailboxes), Active: p.Active, Revision: p.Revision, Purchasable: p.Purchasable, Renewable: p.Renewable}
 }
 
 func deref(s *string) string {
@@ -115,7 +115,8 @@ func (s *AdminService) UpdatePlan(ctx context.Context, req *mailv1.UpdatePlanReq
 		return nil, err
 	}
 	p, err := s.core.UpdatePlan(ctx, core.Admin(admin), req.GetPlanId(), req.GetExpectedRevision(), core.PlanInput{Name: req.GetName(),
-		PriceMinor: req.GetPriceMinor(), Currency: req.GetCurrency(), MaxMailboxes: int(req.GetMaxMailboxes()), Active: req.GetActive()})
+		PriceMinor: req.GetPriceMinor(), Currency: req.GetCurrency(), MaxMailboxes: int(req.GetMaxMailboxes()), Active: req.GetActive(),
+		Purchasable: req.GetPurchasable(), Renewable: req.GetRenewable()})
 	if err != nil {
 		return nil, toStatus(ctx, "UpdatePlan", err)
 	}
@@ -251,7 +252,7 @@ func (s *AdminService) ListDomainUsage(ctx context.Context, _ *mailv1.ListDomain
 	}
 	res := &mailv1.ListDomainUsageResponse{}
 	for _, u := range list {
-		res.Domains = append(res.Domains, &mailv1.DomainUsage{Domain: u.Domain, Used: int32(u.Used), MaxAccounts: int32(u.MaxAccounts)})
+		res.Domains = append(res.Domains, &mailv1.DomainUsage{Domain: u.Domain, Used: int32(u.Used), MaxAccounts: int32(u.MaxAccounts), Reserved: int32(u.Reserved)})
 	}
 	return res, nil
 }

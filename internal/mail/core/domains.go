@@ -86,7 +86,7 @@ func (s *Service) grantDomain(ctx context.Context, a Actor, mutationID string, i
 			return err
 		}
 		if _, ok := s.domains.Configured(p.Domain); !ok {
-			return refuse(codes.FailedPrecondition, "domain_not_configured", "the plan's domain is not a configured mail domain")
+			return errNotConfigured
 		}
 		taken, err := tx.Domain.Query().Where(domain.Name(name), domain.ReleasedAtIsNil()).Exist(ctx)
 		if err != nil {
@@ -96,7 +96,7 @@ func (s *Service) grantDomain(ctx context.Context, a Actor, mutationID string, i
 			return errDomainInUse
 		}
 		now, orderID := s.time(), newID()
-		if err = createOrder(ctx, tx, orderID, in.UserID, p, now, expires); err != nil {
+		if err = createOrder(ctx, tx, orderID, in.UserID, p, p.PriceMinor, now, expires); err != nil {
 			return err
 		}
 		if err = tx.Domain.Create().SetID(id).SetOrderID(orderID).SetUserID(in.UserID).SetName(name).SetHostDomain(p.Domain).Exec(ctx); err != nil {
