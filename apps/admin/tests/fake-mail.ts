@@ -23,7 +23,7 @@ const fail = (status: number, code: string, reason: string, message = reason): O
 });
 
 type Plan = { id: string; kind: string; name: string; domain: string; priceMinor: number; currency: string; maxMailboxes: number; active: boolean; revision: number };
-type Box = { id: string; email: string; status: string; userId: string; planId: string; expiresAt: string; suspendedAt?: string; deleteAfter?: string; autoDelete: boolean; lastErrorCode: string; pending: boolean; revision: number; orderStatus: string; orderRevision: number; createdAt: string };
+type Box = { id: string; email: string; status: string; userId: string; planId: string; expiresAt: string; suspendedAt?: string; deleteAfter?: string; autoDelete: boolean; lastErrorCode: string; pending: boolean; revision: number; orderStatus: string; orderRevision: number; createdAt: string; domainId?: string };
 type Dom = Omit<Box, "email"> & { name: string };
 type Log = { id: string; actorId: string; actorKind: string; action: string; target: string; result: string; createdAt: string };
 
@@ -46,6 +46,8 @@ export function createFakeMail(accounts: FakeAccounts) {
       box(13, "cid", "EXPIRED", { expiresAt: iso(-40), suspendedAt: iso(-40), deleteAfter: iso(-10), orderStatus: "EXPIRED" }),
       box(14, "dot", "EXPIRED", { expiresAt: iso(-3), suspendedAt: iso(-3), deleteAfter: iso(27), orderStatus: "EXPIRED" }),
       box(15, "eve", "SUSPENDED", { suspendedAt: iso(-1), deleteAfter: iso(29) }),
+      // Active itself, but its domain is suspended: no time of its own.
+      box(16, "fay", "SUSPENDED", { email: "fay@one.example.test", planId: mid(2), domainId: mid(31) }),
     ] as Box[],
     domains: [
       { ...box(31, "x", "ACTIVE", { planId: mid(2) }), name: "one.example.test" },
@@ -71,16 +73,16 @@ export function createFakeMail(accounts: FakeAccounts) {
     return {
       id: b.id, email: b.email, status: `MAILBOX_STATUS_${b.status}`, userId: b.userId, suspendedAt: b.suspendedAt, deleteAfter: b.deleteAfter, autoDelete: b.autoDelete,
       deletable: ["SUSPENDED", "EXPIRED", "CANCELLED"].includes(b.status) && !!b.deleteAfter && new Date(b.deleteAfter).getTime() <= Date.now(),
-      lastErrorCode: b.lastErrorCode, pending: b.pending, revision: String(b.revision), createdAt: b.createdAt,
+      lastErrorCode: b.lastErrorCode, domainId: b.domainId, pending: b.pending, revision: String(b.revision), createdAt: b.createdAt,
       order: { id: `${b.id.slice(0, -2)}9${b.id.slice(-1)}`, userId: b.userId, planId: p.id, planName: p.name, kind: p.kind, status: `ORDER_STATUS_${b.orderStatus}`, priceMinor: String(p.priceMinor), currency: p.currency, startsAt: b.createdAt, expiresAt: b.expiresAt, revision: String(b.orderRevision) },
     };
   };
   const domainOut = (d: Dom) => {
     const { email: _e, status: _s, ...rest } = out({ ...d, email: "" });
-    return { ...rest, name: d.name, status: `DOMAIN_STATUS_${d.status}`, hostDomain: "mail.example.test", mailboxesUsed: 2, mailboxesMax: 5 };
+    return { ...rest, name: d.name, status: `DOMAIN_STATUS_${d.status}`, hostDomain: "mail.example.test", verifiedAt: ["PROVISIONING", "PENDING_DNS", "FAILED"].includes(d.status) ? undefined : d.createdAt, mailboxesUsed: 2, mailboxesMax: 5 };
   };
   const planOut = (p: Plan) => ({ ...p, priceMinor: String(p.priceMinor), revision: String(p.revision) });
-  const used = () => state.boxes.filter((b) => b.status !== "DELETED").length;
+  const used = () => state.boxes.filter((b) => b.status !== "DELETED" && !b.domainId).length;
 
   function reads(method: string, b: Body): Out {
     switch (method) {

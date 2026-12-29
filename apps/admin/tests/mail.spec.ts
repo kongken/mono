@@ -218,8 +218,18 @@ test("custom domains: granted, waiting for DNS, suspended, and what each state o
   await page.goto(`/mail/domains/${mid(31)}`);
   await page.getByRole("button", { name: "停用", exact: true }).click();
   await expect(dialog.getByText(/域名下的全部邮箱立即不能使用/)).toBeVisible();
+  await expect(dialog.getByText(/群组不会停用/)).toBeVisible();
   await dialog.getByRole("button", { name: "停用", exact: true }).click();
   await expect(page.getByText("已停用", { exact: true })).toBeVisible();
+  await expect(page.getByText(/发给群组的邮件仍会转给成员/)).toBeVisible();
+  await page.getByRole("button", { name: "取消", exact: true }).click();
+  await expect(dialog.getByText(/群组立即删除/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  // A mailbox that stopped with its domain cannot be resumed on its own.
+  await page.goto(`/mail/mailboxes/${mid(16)}`);
+  await expect(page.getByText(/随所属域名停用/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "取消", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "恢复", exact: true })).toHaveCount(0);
   await page.goto(`/mail/domains/${mid(34)}`);
   await expect(page.getByText(/原域名没有任何改动/)).toBeVisible();
   await expect(page.getByRole("button", { name: "重试登记" })).toBeVisible();

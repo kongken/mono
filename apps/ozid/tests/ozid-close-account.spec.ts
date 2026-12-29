@@ -44,7 +44,7 @@ test.describe("what the page says", () => {
     // A mailbox stops at once and is gone for good after the retention: said before anything is asked.
     await expect(page.getByTestId("scope-mail")).toContainText("OzMail");
     await expect(page.getByTestId("scope-mail")).toContainText("全部邮箱和其中的邮件");
-    await expect(page.getByTestId("scope-mail")).toContainText("立即停用");
+    await expect(page.getByTestId("scope-mail")).toContainText("邮箱立即停用，群组立即删除");
     await expect(page.getByTestId("scope-mail")).toContainText("满 30 天后自动永久删除");
     await expect(page.getByTestId("scope-media")).toContainText("媒体文件");
     // What it does not touch, and what to do first.

@@ -54,7 +54,7 @@ const CODES: Record<string, string> = {
   address_conflict: "Google 说这个地址或域名已被占用（可能是群组、别名，或在别的 Workspace 里），正在重试。",
   domain_taken: "Workspace 里已经有这个域名，而且不是本服务添加的。原域名没有任何改动。",
   waiting_for_mailboxes: "正在等域名下的邮箱全部删除。",
-  ownership_mismatch: "Workspace 里的账号和这条记录对不上，已停止删除。请先在 Google 管理控制台核对，再重新确认删除。",
+  ownership_mismatch: "Workspace 里的账号或域名和这条记录对不上，没有改动它。请先在 Google 管理控制台核对；要删除的，核对后重新确认删除。",
   unmanaged_domain: "这个域名已不在服务配置里，不再对它做任何操作。",
   provider_unauthorized: "服务账号缺少这项操作的授权。",
   provider_unavailable: "Google 暂时不可用，会自动重试。",
@@ -62,17 +62,18 @@ const CODES: Record<string, string> = {
   provider_refused: "Google 拒绝了这次请求的内容。",
   account_missing: "Workspace 里找不到这个账号，会自动重试。",
   still_present: "删除后账号仍然存在，会再次核对。",
+  busy: "同一个域名的另一个修改正在进行，会自动重试。",
 };
 
 export const codeText = (code: string) => (code === "" ? "" : (CODES[code] ?? `错误代码：${code}`));
 
 export type BoxAction = "suspend" | "resume" | "cancel" | "delete" | "retry" | "extend";
 
-/** The changes a mailbox offers in its state. */
-export function boxActions(m: { status: BoxState; deletable: boolean; orderCancelled: boolean }): BoxAction[] {
+/** The changes a mailbox offers in its state. One that stopped only with its domain resumes with the domain, not on its own. */
+export function boxActions(m: { status: BoxState; deletable: boolean; orderCancelled: boolean; withDomain?: boolean }): BoxAction[] {
   const out: BoxAction[] = [];
   if (m.status === "active") out.push("suspend");
-  if (m.status === "suspended") out.push("resume");
+  if (m.status === "suspended" && !m.withDomain) out.push("resume");
   if (m.status === "failed") out.push("retry");
   if (!m.orderCancelled && m.status !== "deleted") out.push("extend");
   if (["failed", "active", "suspended", "expired"].includes(m.status)) out.push("cancel");
@@ -89,9 +90,9 @@ export function domainActions(d: { status: DomainState; deletable: boolean; orde
 export type ActionText = { label: string; title: string; body: string; danger: boolean };
 
 export const DOMAIN_ACTION_TEXT: Record<Exclude<BoxAction, "extend">, ActionText> = {
-  suspend: { label: "停用", title: "停用这个域名？", body: "域名下的全部邮箱立即不能使用，用户也不能管理它们。恢复后，原来可用的邮箱会一起恢复。", danger: false },
+  suspend: { label: "停用", title: "停用这个域名？", body: "域名下的全部邮箱立即不能使用，用户也不能管理它们。群组不会停用，仍会把邮件转给成员。恢复后，原来可用的邮箱会一起恢复。", danger: false },
   resume: { label: "恢复", title: "恢复这个域名？", body: "原来可用的邮箱会一起恢复；单独停用过的邮箱保持停用。", danger: false },
-  cancel: { label: "取消", title: "取消这个域名？", body: "域名和其中的全部邮箱立即停用，不能再恢复。保留 30 天，之后由管理员确认删除。还没有通过 DNS 验证的域名会立即清理。", danger: true },
+  cancel: { label: "取消", title: "取消这个域名？", body: "域名和其中的全部邮箱立即停用，群组立即删除，不能再恢复。邮箱保留 30 天，之后由管理员确认删除。还没有通过 DNS 验证的域名会立即清理。", danger: true },
   delete: { label: "确认删除", title: "永久删除这个域名？", body: "会删除域名下的全部邮箱、邮件和群组，并从 Workspace 移除域名，不能撤销。", danger: true },
   retry: { label: "重试登记", title: "重新登记？", body: "会再次核对并把域名添加到 Workspace。", danger: false },
 };
@@ -112,7 +113,7 @@ const AUDIT_ACTIONS: Record<string, string> = {
   "mailbox.vacation": "修改自动回复", "mailbox.sign_out": "退出所有设备", "mailbox.revoke_app": "撤销第三方应用",
   "mailbox.create": "新建域名邮箱", "mailbox.domain_cancelled": "随域名取消", "domain.grant": "发放域名", "domain.provision": "登记域名", "domain.verify": "通过 DNS 验证",
   "domain.suspend": "停用域名", "domain.resume": "恢复域名", "domain.cancel": "取消域名", "domain.confirm_delete": "确认删除域名", "domain.delete": "移除 Workspace 域名",
-  "domain.retry": "重试登记域名", "domain.expire": "域名到期", "domain.restore": "域名延期恢复", "domain.account_closed": "账号注销（域名）", "alias.create": "新建别名", "alias.delete": "删除别名",
+  "domain.groups_delete": "删除域名的全部群组", "domain.retry": "重试登记域名", "domain.expire": "域名到期", "domain.restore": "域名延期恢复", "domain.account_closed": "账号注销（域名）", "alias.create": "新建别名", "alias.delete": "删除别名",
   "group.create": "新建群组", "group.delete": "删除群组", "group.member_add": "添加群组成员", "group.member_remove": "移除群组成员",
   "order.extend": "订单延期",
 };

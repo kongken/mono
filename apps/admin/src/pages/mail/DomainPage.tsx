@@ -61,6 +61,9 @@ export default function DomainPage({ id }: { id: string }) {
         {d.pending ? <span role="status" className="text-sm text-muted-foreground">正在同步到 Workspace…</span> : null}
       </div>
       {d.lastErrorCode ? <Notice kind={d.pending ? "info" : "error"}>{codeText(d.lastErrorCode)}</Notice> : null}
+      {d.verifiedAt && (d.status === DomainStatus.SUSPENDED || d.status === DomainStatus.EXPIRED) ? (
+        <Notice kind="info">域名里的群组没有停用，发给群组的邮件仍会转给成员。取消域名会立即删除群组。</Notice>
+      ) : null}
       <dl className="grid gap-x-6 gap-y-3 rounded-lg border bg-card p-4 text-sm sm:grid-cols-2">
         <Item label="用户 ID">{d.userId ? <span className="font-mono text-xs">{d.userId}</span> : "（账号已注销）"}</Item>
         <Item label="套餐">{order.planName}</Item>

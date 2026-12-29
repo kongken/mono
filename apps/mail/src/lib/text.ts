@@ -26,9 +26,9 @@ export const DOMAIN_HINT: Record<DomainState, string> = {
   failed: "登记没有成功，请联系管理员处理。",
   pending_dns: "",
   active: "",
-  suspended: "管理员停用了这个域名，其中的邮箱暂时都不能使用。",
-  expired: "域名已到期，其中的邮箱已停用，邮件还在。请联系管理员延期，延期后会自动恢复。",
-  cancelled: "域名已取消，其中的邮箱已停用，之后会被删除。",
+  suspended: "管理员停用了这个域名，其中的邮箱暂时都不能使用。群组不受影响，仍会把邮件转给成员。",
+  expired: "域名已到期，其中的邮箱已停用，邮件还在。请联系管理员延期，延期后会自动恢复。群组不受影响，仍会把邮件转给成员。",
+  cancelled: "域名已取消，其中的群组已删除，邮箱已停用，之后会被删除。",
   deleted: "",
 };
 
@@ -61,6 +61,8 @@ const REASONS: Record<string, string> = {
   empty_vacation: "开启自动回复需要填写主题或内容。",
   invalid_period: "结束日期不能早于开始日期。",
   app_not_found: "没有找到这个应用，它可能已被撤销。",
+  ownership_mismatch: "这里的记录和 Google 里的账号或域名对不上，暂时不能使用，请联系管理员。",
+  account_missing: "Google 里暂时找不到这个邮箱账号，请稍后再试；如果一直这样，请联系管理员。",
   too_large: "文件超过 25 MB，请用 Gmail 或邮件客户端下载。",
   invalid_query: "搜索内容最长 500 个字符。",
   unmanaged_domain: "这个邮箱的域名已不由本服务管理，请联系管理员。",

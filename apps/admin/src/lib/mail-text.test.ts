@@ -32,6 +32,8 @@ test("a mailbox offers what its state allows", () => {
   assert.deepEqual(of("failed"), ["retry", "extend", "cancel"]);
   assert.deepEqual(of("active"), ["suspend", "extend", "cancel"]);
   assert.deepEqual(of("suspended", true), ["resume", "extend", "cancel", "delete"]);
+  // Stopped with its domain: the server would refuse to resume it on its own.
+  assert.deepEqual(boxActions({ status: "suspended", deletable: false, orderCancelled: false, withDomain: true }), ["extend", "cancel"]);
   assert.deepEqual(of("expired"), ["extend", "cancel"]);
   assert.deepEqual(of("cancelled", false, true), []);
   assert.deepEqual(of("cancelled", true, true), ["delete"]);

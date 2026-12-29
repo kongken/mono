@@ -50,7 +50,9 @@ export default function MailboxPage({ id }: { id: string }) {
     );
   const m = state.value;
   const order = m.order!;
-  const actions = boxActions({ status: stateOf(m.status), deletable: m.deletable, orderCancelled: order.status === OrderStatus.CANCELLED })
+  // Its own suspension has a time; without one the mailbox is only out of use because its domain is.
+  const withDomain = m.status === MailboxStatus.SUSPENDED && !m.suspendedAt;
+  const actions = boxActions({ status: stateOf(m.status), deletable: m.deletable, orderCancelled: order.status === OrderStatus.CANCELLED, withDomain })
     // The order of a domain is extended on the domain.
     .filter((a) => a !== "extend" || !m.domainId);
   const close = (changed: boolean) => {
@@ -66,6 +68,7 @@ export default function MailboxPage({ id }: { id: string }) {
         {m.pending ? <span role="status" className="text-sm text-muted-foreground">正在同步到 Workspace…</span> : null}
       </div>
       {m.lastErrorCode ? <Notice kind={m.pending ? "info" : "error"}>{codeText(m.lastErrorCode)}</Notice> : null}
+      {withDomain ? <Notice kind="info">这个邮箱随所属域名停用，恢复域名后会一起恢复。</Notice> : null}
       <dl className="grid gap-x-6 gap-y-3 rounded-lg border bg-card p-4 text-sm sm:grid-cols-2">
         <Item label="用户 ID">{m.userId ? <span className="font-mono text-xs">{m.userId}</span> : "（账号已注销）"}</Item>
         <Item label="套餐">{order.planName}</Item>

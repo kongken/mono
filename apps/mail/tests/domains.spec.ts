@@ -100,6 +100,7 @@ test("domains out of use explain themselves and offer nothing", async ({ page })
     await page.goto(`/domains/${id(n)}`);
     await expect(page.getByText(text)).toBeVisible();
     await expect(page.getByRole("button", { name: /新建|验证/ })).toHaveCount(0);
+    if (n !== 3) await expect(page.getByText(/群组不受影响，仍会把邮件转给成员/)).toBeVisible();
   }
   await page.goto(`/domains/${id(9)}`);
   await expect(page.getByText("没有找到这个域名。")).toBeVisible();
