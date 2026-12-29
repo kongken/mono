@@ -1,0 +1,15 @@
+syntax = "proto3";
+
+package mail.v1;
+
+option go_package = "github.com/kongken/mono/pkg/proto/mail/v1;mailv1";
+
+// ErrorDetail is attached to the domain failures of every mail method, so a client can act
+// on a stable reason instead of the message text.
+message ErrorDetail {
+  // reason is a lower_snake_case code such as "domain_full" or "revision_conflict"; the list
+  // is in docs/mail/spec.md.
+  string reason = 1;
+  // current_revision is set with "revision_conflict".
+  int64 current_revision = 2;
+}

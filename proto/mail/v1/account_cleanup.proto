@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+package mail.v1;
+
+option go_package = "github.com/kongken/mono/pkg/proto/mail/v1;mailv1";
+
+// AccountCleanupService is the mail step of closing an account: every mailbox of the
+// user is suspended, cancelled and detached from the user at once, and its Workspace
+// account is deleted 30 days later. It never waits for Google and is safe to retry.
+service AccountCleanupService {
+  rpc CleanupUserData(CleanupUserDataRequest) returns (CleanupUserDataResponse);
+}
+
+message CleanupUserDataRequest {
+  string user_id = 1;
+}
+
+message CleanupUserDataResponse {}

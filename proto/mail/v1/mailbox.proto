@@ -1,0 +1,67 @@
+syntax = "proto3";
+
+package mail.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/kongken/mono/pkg/proto/mail/v1;mailv1";
+
+// MailboxService is what the owner of a mailbox can do with it. Every method takes a mailbox
+// ID, never an address; a mailbox that does not exist and one that belongs to somebody else
+// are the same NOT_FOUND.
+service MailboxService {
+  rpc ListMailboxes(ListMailboxesRequest) returns (ListMailboxesResponse);
+  rpc GetMailbox(GetMailboxRequest) returns (GetMailboxResponse);
+  // SetPassword hands the password to Workspace. It is not stored, logged or returned.
+  rpc SetPassword(SetPasswordRequest) returns (SetPasswordResponse);
+}
+
+enum MailboxStatus {
+  MAILBOX_STATUS_UNSPECIFIED = 0;
+  // Registered, waiting for the Workspace account.
+  MAILBOX_STATUS_PROVISIONING = 1;
+  // Provisioning gave up; an administrator has to look at it.
+  MAILBOX_STATUS_FAILED = 2;
+  MAILBOX_STATUS_ACTIVE = 3;
+  // Suspended by an administrator.
+  MAILBOX_STATUS_SUSPENDED = 4;
+  // Suspended because the order ended.
+  MAILBOX_STATUS_EXPIRED = 5;
+  // Cancelled: the Workspace account is suspended and waits for its deletion.
+  MAILBOX_STATUS_CANCELLED = 6;
+  // The Workspace account is gone and the address is free again.
+  MAILBOX_STATUS_DELETED = 7;
+}
+
+message Mailbox {
+  string id = 1;
+  string email = 2;
+  MailboxStatus status = 3;
+  google.protobuf.Timestamp expires_at = 4;
+  // password_set is false until the owner has set a password for the first time.
+  bool password_set = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+message ListMailboxesRequest {}
+
+message ListMailboxesResponse {
+  repeated Mailbox mailboxes = 1;
+}
+
+message GetMailboxRequest {
+  string mailbox_id = 1;
+}
+
+message GetMailboxResponse {
+  Mailbox mailbox = 1;
+}
+
+message SetPasswordRequest {
+  string mailbox_id = 1;
+  string password = 2 [debug_redact = true];
+}
+
+message SetPasswordResponse {
+  Mailbox mailbox = 1;
+}
