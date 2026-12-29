@@ -596,6 +596,9 @@ type tapped struct {
 }
 
 func (t *tapped) RoundTrip(r *http.Request) (*http.Response, error) {
+	// Uncompressed: in a gzip body a leaked value would not be found.
+	r = r.Clone(r.Context())
+	r.Header.Set("Accept-Encoding", "identity")
 	res, err := t.next.RoundTrip(r)
 	if err != nil {
 		return res, err
@@ -653,6 +656,9 @@ func TestChainMailPasswordLeavesNoTrace(t *testing.T) {
 	logged, answered := sink.String(), tap.seen.String()
 	if !strings.Contains(answered, box.GetEmail()) || logged == "" {
 		t.Fatal("the recording is empty; the check below would prove nothing")
+	}
+	if strings.Contains(answered, "Content-Encoding: gzip") {
+		t.Fatal("a recorded response is compressed; a password in it would not be found")
 	}
 	for name, secret := range secrets {
 		secret = strings.TrimSpace(secret)
