@@ -45,11 +45,11 @@ func readJSON(c *http.Client, req *http.Request, dst any) (http.Header, error) {
 		return nil, ErrUnavailable
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, ErrRejected
+		return nil, rejected(req.Context())
 	}
 	mt, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 	if err != nil || mt != "application/json" {
-		return nil, ErrRejected
+		return nil, rejected(req.Context())
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
 	if err != nil {
@@ -57,9 +57,20 @@ func readJSON(c *http.Client, req *http.Request, dst any) (http.Header, error) {
 	}
 	defer clear(body)
 	if len(body) > maxResponseBytes || json.Unmarshal(body, dst) != nil {
-		return nil, ErrRejected
+		return nil, rejected(req.Context())
 	}
 	return resp.Header, nil
+}
+
+// rejected is for a response that cannot be used. Cancelling a request does not
+// always make Do fail: the peer sees the TLS close_notify before the socket is
+// closed, and what it answers then (an empty 200, say) can still be delivered.
+// That is an abandoned call, not the provider turning the user down.
+func rejected(ctx context.Context) error {
+	if ctx.Err() != nil {
+		return ErrUnavailable
+	}
+	return ErrRejected
 }
 
 // cacheTTL respects provider max-age/Age, but never retains keys beyond 6h.
