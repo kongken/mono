@@ -6,6 +6,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -30,6 +31,7 @@ import (
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -189,7 +191,13 @@ func TestChainMailGrantToFirstSignIn(t *testing.T) {
 	}
 }
 
-// ownerCalls is every method of the browser services a user calls with a mailbox ID.
+// ownerServices are the browser services an owner calls; every method of them takes a mailbox ID.
+var ownerServices = []protoreflect.ServiceDescriptor{
+	bffmailv1.File_bff_mail_v1_mailbox_proto.Services().ByName("MailboxService"),
+	bffmailv1.File_bff_mail_v1_message_proto.Services().ByName("MessageService"),
+}
+
+// ownerCalls is every method of ownerServices, and the downloads.
 func ownerCalls(b *Browser, id string) map[string]func(context.Context) error {
 	return map[string]func(context.Context) error{
 		"GetMailbox": func(ctx context.Context) error {
@@ -200,7 +208,60 @@ func ownerCalls(b *Browser, id string) map[string]func(context.Context) error {
 			_, err := b.Mailbox.SetPassword(ctx, mailWrite(b, &bffmailv1.SetPasswordRequest{MailboxId: id, Password: "chosen-By-0wner"}))
 			return err
 		},
+		"ListLabels": func(ctx context.Context) error {
+			_, err := b.Messages.ListLabels(ctx, connect.NewRequest(&bffmailv1.ListLabelsRequest{MailboxId: id}))
+			return err
+		},
+		"ListThreads": func(ctx context.Context) error {
+			_, err := b.Messages.ListThreads(ctx, connect.NewRequest(&bffmailv1.ListThreadsRequest{MailboxId: id}))
+			return err
+		},
+		"GetThread": func(ctx context.Context) error {
+			_, err := b.Messages.GetThread(ctx, connect.NewRequest(&bffmailv1.GetThreadRequest{MailboxId: id, ThreadId: "t1"}))
+			return err
+		},
+		"GET raw":        func(context.Context) error { return b.download(id, "m1/raw").asError() },
+		"GET attachment": func(context.Context) error { return b.download(id, "m1/attachments/1").asError() },
 	}
+}
+
+type downloaded struct {
+	status int
+	header http.Header
+	body   []byte
+	err    error
+}
+
+// asError makes a refused download comparable with a refused call.
+func (d downloaded) asError() error {
+	switch {
+	case d.err != nil:
+		return d.err
+	case d.status == http.StatusOK:
+		return nil
+	case d.status == http.StatusNotFound:
+		return connect.NewError(connect.CodeNotFound, errors.New(string(d.body)))
+	}
+	return fmt.Errorf("status %d: %s", d.status, d.body)
+}
+
+// download fetches a file of a mailbox the way the page does.
+func (b *Browser) download(mailbox, file string, headers ...string) downloaded {
+	req, err := http.NewRequest(http.MethodGet, b.APIURL+"/mail/mailboxes/"+mailbox+"/messages/"+file, nil)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	req.Header.Set("Origin", b.Origin)
+	for i := 0; i+1 < len(headers); i += 2 {
+		req.Header.Set(headers[i], headers[i+1])
+	}
+	res, err := b.HTTP.Do(req)
+	if err != nil {
+		return downloaded{err: err}
+	}
+	defer res.Body.Close()
+	body, err := io.ReadAll(res.Body)
+	return downloaded{status: res.StatusCode, header: res.Header, body: body, err: err}
 }
 
 // Scenario 5: every call with somebody else's mailbox ID is NOT_FOUND, exactly like a mailbox that
@@ -218,12 +279,12 @@ func TestChainMailForeignMailboxIsNotFoundEverywhere(t *testing.T) {
 		t.Fatal(err)
 	}
 	box := grantMailbox(t, h, admin, userID, "bee")
+	h.Google.Deliver(box.GetEmail(), mailfake.Mail{ID: "m1", Thread: "t1", Subject: "private", Text: "private", Files: []mailfake.File{{Name: "a", Data: []byte("a")}}, Raw: []byte("raw")})
 	covered := ownerCalls(stranger, "")
-	for _, services := range []string{"MailboxService"} {
-		methods := bffmailv1.File_bff_mail_v1_mailbox_proto.Services().ByName("MailboxService").Methods()
-		for i := range methods.Len() {
-			if name := string(methods.Get(i).Name()); name != "ListMailboxes" && covered[name] == nil {
-				t.Errorf("%s.%s is not covered", services, name)
+	for _, service := range ownerServices {
+		for i := range service.Methods().Len() {
+			if name := string(service.Methods().Get(i).Name()); name != "ListMailboxes" && covered[name] == nil {
+				t.Errorf("%s.%s is not covered", service.Name(), name)
 			}
 		}
 	}
@@ -233,7 +294,7 @@ func TestChainMailForeignMailboxIsNotFoundEverywhere(t *testing.T) {
 		missing := ownerCalls(stranger, uuid.NewString())[name](ctx)
 		byAddress := ownerCalls(stranger, box.GetEmail())[name](ctx)
 		for what, err := range map[string]error{"foreign": foreign, "missing": missing, "address": byAddress} {
-			if connect.CodeOf(err) != connect.CodeNotFound || err.Error() != foreign.Error() {
+			if err == nil || connect.CodeOf(err) != connect.CodeNotFound || err.Error() != foreign.Error() {
 				t.Errorf("%s with a %s mailbox: %v", name, what, err)
 			}
 		}

@@ -9,6 +9,7 @@ import { MailboxStatus } from "@kongken/api-client/bff/mail/v1/mailbox_pb";
 import { Button } from "@kongken/ui/button";
 import { cn } from "@kongken/ui/utils";
 import { goToOzid } from "@/lib/ozid";
+import { DownloadError } from "@/lib/rpc";
 import { useSession } from "@/lib/session";
 import { reasonText, STATE_LABEL, type BoxState } from "@/lib/text.ts";
 
@@ -35,15 +36,17 @@ const dayFmt = new Intl.DateTimeFormat("zh-CN", { dateStyle: "long" });
 export const day = (t: Timestamp | undefined) => (t ? dayFmt.format(timestampDate(t)) : "—");
 
 /** The machine-readable reason of a refusal, or "". */
-export const reasonOf = (e: unknown) => ConnectError.from(e).findDetails(ErrorDetailSchema)[0]?.reason ?? "";
+export const reasonOf = (e: unknown) => (e instanceof DownloadError ? e.reason : (ConnectError.from(e).findDetails(ErrorDetailSchema)[0]?.reason ?? ""));
+
+const isLost = (e: unknown) => (e instanceof DownloadError ? e.status === 401 : ConnectError.from(e).code === Code.Unauthenticated);
 
 /**
  * What a failed call looks like. A lost session makes the page look again (which leads to OzID);
  * a password check that is too old offers the confirmation at OzID, as a choice.
  */
-export function Problem({ error, retry }: { error: unknown; retry?: () => void }) {
+export function Problem({ error, retry, texts = {} }: { error: unknown; retry?: () => void; texts?: Record<string, string> }) {
   const { refresh } = useSession();
-  const lost = ConnectError.from(error).code === Code.Unauthenticated;
+  const lost = isLost(error);
   useEffect(() => {
     if (lost) void refresh(true);
   }, [lost, refresh]);
@@ -59,7 +62,7 @@ export function Problem({ error, retry }: { error: unknown; retry?: () => void }
     );
   return (
     <div className="grid gap-3" data-testid="problem">
-      <Notice kind="error">{reasonText(reasonOf(error)) || classifyAccountError(error).message}</Notice>
+      <Notice kind="error">{texts[reasonOf(error)] || reasonText(reasonOf(error)) || classifyAccountError(error).message}</Notice>
       {retry ? (
         <div>
           <Button type="button" variant="outline" onClick={retry}>重试</Button>

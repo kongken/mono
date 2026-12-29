@@ -298,6 +298,16 @@ func CheckWrite(h http.Header, allowedOrigins []string, host string) error {
 	return errors.New("origin not allowed")
 }
 
+// ReadAllowed reports whether a credentialed plain GET may be answered. It is the origin rule of
+// writes without the token: a named origin must be registered or the BFF's own, and a request another
+// site caused is refused. A navigation or a tool that names no origin passes.
+func ReadAllowed(h http.Header, allowedOrigins []string, host string) bool {
+	if strings.TrimSpace(h.Get("Origin")) != "" {
+		return originAllowed(h, allowedOrigins, host)
+	}
+	return !strings.EqualFold(strings.TrimSpace(h.Get("Sec-Fetch-Site")), "cross-site")
+}
+
 func originAllowed(h http.Header, allowedOrigins []string, host string) bool {
 	origin := strings.TrimSpace(h.Get("Origin"))
 	if origin != "" {

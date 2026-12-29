@@ -11,8 +11,9 @@ const freePort = `fuser -k ${port}/tcp 2>/dev/null || true`;
 export default defineConfig({
   testDir: "tests",
   timeout: 30000,
-  fullyParallel: false,
-  workers: 1,
+  // Every test brings its own fake BFF, so they can run side by side.
+  fullyParallel: true,
+  workers: 4,
   use: { baseURL: `http://${host}:${port}`, trace: "retain-on-failure" },
   projects: [
     { name: "desktop", use: { viewport: { width: 1280, height: 900 } } },

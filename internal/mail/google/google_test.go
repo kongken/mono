@@ -36,6 +36,14 @@ func operations(c *google.Client, email string) map[string]func(context.Context)
 		"SetSuspended": func(ctx context.Context) error { return c.SetSuspended(ctx, a, true) },
 		"SetPassword":  func(ctx context.Context) error { return c.SetPassword(ctx, a, "long enough") },
 		"DeleteUser":   func(ctx context.Context) error { return c.DeleteUser(ctx, a) },
+		"ListLabels":   func(ctx context.Context) error { _, err := c.ListLabels(ctx, a); return err },
+		"ListThreads": func(ctx context.Context) error {
+			_, _, err := c.ListThreads(ctx, a, provider.ThreadQuery{PageSize: 1})
+			return err
+		},
+		"GetThread":      func(ctx context.Context) error { _, err := c.GetThread(ctx, a, "t1"); return err },
+		"OpenAttachment": func(ctx context.Context) error { _, _, err := c.OpenAttachment(ctx, a, "m1", "1"); return err },
+		"OpenMessage":    func(ctx context.Context) error { _, err := c.OpenMessage(ctx, a, "m1"); return err },
 	}
 }
 

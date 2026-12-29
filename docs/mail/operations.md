@@ -19,6 +19,7 @@ BFF 侧：`upstreams.mail`、`grpc.services.mail`；如果显式写了 `auth.acc
 | Scope | 用途 |
 | --- | --- |
 | `https://www.googleapis.com/auth/admin.directory.user` | 建号、停用、恢复、设置密码、删除 |
+| `https://www.googleapis.com/auth/gmail.readonly` | 网页读信与下载。不要授予 `gmail.modify` 或 `gmail.send`，服务也不会申请 |
 
 ## 部署
 
@@ -52,4 +53,5 @@ Compose 示例里 `mail` 和 `mail-web` 在 `mail` profile 下，默认不启动
 1. 发放一个邮箱，建号成功，能用设置的密码登录 Gmail。
 2. 停用、恢复、延期都反映到 Workspace。
 3. 对一个已存在的地址发放，开通失败，原账号没有变化。
-4. 取消并确认删除后账号消失，同一地址可以再次发放（Google 可能需要一段时间才允许重新使用地址，期间会自动重试）。
+4. 网页能列出、搜索和打开邮件，下载的附件与原件一致，打开未读邮件后在 Gmail 里仍是未读。
+5. 取消并确认删除后账号消失，同一地址可以再次发放（Google 可能需要一段时间才允许重新使用地址，期间会自动重试）。

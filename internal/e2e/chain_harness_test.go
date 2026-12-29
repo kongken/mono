@@ -161,6 +161,7 @@ type Browser struct {
 	MetroRider bffmetrov1connect.RiderServiceClient
 	Mailbox    bffmailv1connect.MailboxServiceClient
 	MailAdmin  bffmailv1connect.MailAdminServiceClient
+	Messages   bffmailv1connect.MessageServiceClient
 	Foot       bfftripmapv1connect.FootprintServiceClient
 	Snap       bfftripmapv1connect.SnapshotServiceClient
 	Friends    bfftripmapv1connect.FriendServiceClient
@@ -682,6 +683,7 @@ func (h *ChainHarness) FreshBrowser() *Browser {
 		MetroAdmin: bffmetrov1connect.NewAdminServiceClient(hc, api, consoleOrigin),
 		MetroRider: bffmetrov1connect.NewRiderServiceClient(hc, api),
 		Mailbox:    bffmailv1connect.NewMailboxServiceClient(hc, api),
+		Messages:   bffmailv1connect.NewMessageServiceClient(hc, api),
 		MailAdmin:  bffmailv1connect.NewMailAdminServiceClient(hc, api, consoleOrigin),
 		Foot:       bfftripmapv1connect.NewFootprintServiceClient(hc, api),
 		Snap:       bfftripmapv1connect.NewSnapshotServiceClient(hc, api),

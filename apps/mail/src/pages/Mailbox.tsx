@@ -1,6 +1,7 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { MailboxStatus } from "@kongken/api-client/bff/mail/v1/mailbox_pb";
 import { Notice } from "@kongken/account/ui";
+import { MailboxTabs } from "@/components/MailboxTabs";
 import { Spinner } from "@/components/Layout";
 import { day, Problem, StateBadge, stateOf, useLoad, usePolling } from "@/components/mail";
 import { Link } from "@/lib/router";
@@ -31,6 +32,7 @@ export default function MailboxPage({ id }: { id: string }) {
         <StateBadge status={box.status} />
         <span className="text-sm text-muted-foreground">有效期到 {day(box.expiresAt)}</span>
       </div>
+      {s === "active" ? <MailboxTabs id={box.id} current="settings" /> : null}
       {STATE_HINT[s] ? <Notice kind={s === "failed" ? "error" : "info"}>{STATE_HINT[s]}</Notice> : null}
       {soon ? <Notice kind={soon.urgent ? "error" : "info"}>{soon.text}</Notice> : null}
       {s === "active" ? <PasswordCard box={box} onChanged={put} /> : null}

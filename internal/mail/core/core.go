@@ -32,10 +32,16 @@ const Retention = 30 * 24 * time.Hour
 // maxTerm bounds how far ahead an order may end.
 const maxTerm = 10 * 366 * 24 * time.Hour
 
+// Provider is everything the core needs from the mail host.
+type Provider interface {
+	provider.Directory
+	provider.Reader
+}
+
 // Service is the mail core.
 type Service struct {
 	db      *ent.Client
-	dir     provider.Directory
+	dir     Provider
 	domains *managed.Domains
 	now     func() time.Time
 	wake    chan struct{}
@@ -47,7 +53,7 @@ type Option func(*Service)
 // WithClock replaces the clock.
 func WithClock(now func() time.Time) Option { return func(s *Service) { s.now = now } }
 
-func New(db *ent.Client, dir provider.Directory, domains *managed.Domains, opts ...Option) *Service {
+func New(db *ent.Client, dir Provider, domains *managed.Domains, opts ...Option) *Service {
 	s := &Service{db: db, dir: dir, domains: domains, now: time.Now, wake: make(chan struct{}, 1)}
 	for _, o := range opts {
 		o(s)

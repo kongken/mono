@@ -21,6 +21,16 @@
 - 距离上次验证 OzID 密码超过 15 分钟时，页面提示去 OzID 验证，回来后需要重新填写。
 - 浏览器里的登录换成另一个账号后，旧账号的内容会立即消失，旧页面发出的请求也会被拒绝。
 
+### 读信（`/mailboxes/<ID>/mail`）
+
+- 左侧是标签（收件箱、已发送、垃圾邮件等，以及自己建的标签），右侧是会话列表，每次加载 20 条。未读的会话加粗并标出“未读”。
+- 搜索范围是全部邮件，支持 Gmail 的搜索写法。搜索词不出现在地址栏里。
+- 打开会话显示全部邮件，最后一封和未读的默认展开；返回后列表保持原样。
+- 读信不会把邮件标为已读。页面没有写信、回复、转发、归档、删除、标记或移动的功能。
+- HTML 邮件里的脚本不会执行，默认不加载远程图片。有远程图片时页面会说明原因，并提供“加载远程图片”按钮，只对这一封有效。
+- 可以下载附件和 .eml 原件，单个最大 25 MB，超过时会说明。
+- 服务没有读信授权时，这里给出明确说明，邮箱设置仍然可用。
+
 ## 控制台（`apps/admin` 的“邮箱”分区）
 
 见[控制台功能描述](../admin/features.md#邮箱管理mono-2)。
@@ -38,14 +48,19 @@
 | 7 | 不满 30 天不能确认删除，满 30 天没有确认也不删除 | `TestDeletionNeedsRetentionAndConfirmation` |
 | 8 | 账号注销后立即停用，满 30 天自动删除，地址可以重新发放 | `TestChainClosingTheAccountStopsTheMailbox`、`TestClosingTheAccount`、`TestClosingDuringProvisioning` |
 | 9 | 达到上限时拒绝且不留订单；并发争抢只成功一个；其他域名不受影响 | `TestDomainLimit` |
+| 10 | 浏览、搜索、读信、下载附件和 .eml；不标为已读；没有写操作 | `TestChainMailReading`、`TestChainMailDownloadRefusals`、`TestReadingIsReadOnly`、`TestContentStreamsUpToTheLimit`、`apps/mail/tests/reading.spec.ts` |
+| 11 | 含脚本和远程图片的 HTML 邮件不执行脚本，默认不发出远程请求 | `apps/mail/tests/reading.spec.ts`（“a hostile mail…”，分别在有和没有生产 CSP 时运行；“the frame alone holds…”） |
+| 12 | 缺少读信授权时设置仍可用，读信显示明确错误 | `TestChainMailWithoutReadScope`、`TestMissingReadScopeOnlyStopsReading`、`apps/mail/tests/reading.spec.ts` |
 | 13 | 没有 `mail-admin` 或不在来源白名单内不能调用管理接口 | `TestChainMailAdminNeedsRoleAndPerimeter`、`TestChainMailAdminOutsideTheAllowlist` |
 | 14 | 数据库、日志和响应里找不到邮箱密码 | `TestChainMailPasswordLeavesNoTrace`、`TestPasswordIsStoredNowhere` |
 | 15 | mail 未部署或不可用时其他产品不受影响 | `TestChainMailOutageStaysWithMail`、`TestChainWithoutMail` |
 
-场景 10 到 12 属于 P2。Go 测试在 `internal/mail/integration`、`internal/mail/google` 和 `internal/e2e`，只连本地的假 Google 服务。
+Go 测试在 `internal/mail/integration`、`internal/mail/google` 和 `internal/e2e`，只连本地的假 Google 服务。
 
 ## 当前限制
 
 - 没有对真实 Google Workspace 做过验证，上线前要按[运维说明](operations.md#上线前的手动验证)手动检查。
 - 到期提醒只在页面上显示，不发邮件。
+- 邮件里引用的内嵌图片（`cid:`）不在正文中显示，作为附件下载。
+- 正文区域高度固定，可以拖动调整：页面不读取沙箱里的内容，所以无法自动适应高度。
 - 用户不能自助申请邮箱，也不能自己取消。

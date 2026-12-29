@@ -34,12 +34,14 @@ type Authorizer interface {
 type Endpoints struct {
 	Token     string
 	Directory string
+	Gmail     string
 }
 
 // ProductionEndpoints are Google's.
 var ProductionEndpoints = Endpoints{
 	Token:     "https://oauth2.googleapis.com/token",
 	Directory: "https://admin.googleapis.com/admin/directory/v1",
+	Gmail:     "https://gmail.googleapis.com/gmail/v1",
 }
 
 const (
@@ -54,7 +56,9 @@ type Client struct {
 	auth      Authorizer
 	endpoints Endpoints
 	http      *http.Client
-	tokens    *tokenSource
+	// stream serves downloads: the caller's context bounds them instead of a fixed time.
+	stream *http.Client
+	tokens *tokenSource
 }
 
 // Option adjusts a Client in tests.
@@ -68,11 +72,9 @@ func New(key ServiceAccount, auth Authorizer, opts ...Option) (*Client, error) {
 	if auth == nil {
 		return nil, errors.New("an authorizer is required")
 	}
-	c := &Client{auth: auth, endpoints: ProductionEndpoints, http: &http.Client{
-		Timeout: callTimeout,
-		// An API answer is never a redirect; following one would carry the token elsewhere.
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}}
+	// An API answer is never a redirect; following one would carry the token elsewhere.
+	stay := func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	c := &Client{auth: auth, endpoints: ProductionEndpoints, http: &http.Client{Timeout: callTimeout, CheckRedirect: stay}, stream: &http.Client{CheckRedirect: stay}}
 	for _, o := range opts {
 		o(c)
 	}
@@ -127,6 +129,10 @@ type call struct {
 	subject string
 	in      any
 	out     any
+	// limit bounds the answer (maxResponse by default).
+	limit int64
+	// stream leaves the time limit to the context.
+	stream bool
 }
 
 // send performs a JSON call under a grant.
@@ -140,7 +146,15 @@ func (c *Client) send(ctx context.Context, g grant, r call) error {
 		_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 64<<10))
 		return nil
 	}
-	if err = json.NewDecoder(io.LimitReader(res.Body, maxResponse)).Decode(r.out); err != nil {
+	limit := r.limit
+	if limit == 0 {
+		limit = maxResponse
+	}
+	body := &io.LimitedReader{R: res.Body, N: limit}
+	if err = json.NewDecoder(body).Decode(r.out); err != nil {
+		if body.N <= 0 {
+			return &Error{Op: r.op, Status: res.StatusCode, Reason: "over_limit", kind: provider.ErrTooLarge}
+		}
 		return &Error{Op: r.op, Status: res.StatusCode, Reason: "unreadable_response", kind: provider.ErrTemporary}
 	}
 	return nil
@@ -176,7 +190,11 @@ func (c *Client) open(ctx context.Context, g grant, r call) (*http.Response, err
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	res, err := c.http.Do(req)
+	hc := c.http
+	if r.stream {
+		hc = c.stream
+	}
+	res, err := hc.Do(req)
 	if err != nil {
 		return nil, transportError(ctx, r.op, err)
 	}

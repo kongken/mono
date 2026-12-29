@@ -4,6 +4,7 @@ import { createAccountApi } from "@kongken/account/api";
 import { csrfRetry } from "@kongken/account/csrf-retry";
 import { parseApiBase, parseOrigin } from "@kongken/account/navigation";
 import { MailboxService } from "@kongken/api-client/bff/mail/v1/mailbox_pb";
+import { MessageService } from "@kongken/api-client/bff/mail/v1/message_pb";
 import { AuthService } from "@kongken/api-client/bff/v1/auth_pb";
 
 /** The stable app ID of OzMail in the BFF's navigation registry. Not a host name. */
@@ -55,6 +56,42 @@ async function ensureCsrf() {
 export const account = createAccountApi({ transport, appId: APP_ID, ensureCsrf });
 
 export const mailboxes = createClient(MailboxService, transport);
+
+/** Reading mail. The service has no method that changes anything. */
+export const messages = createClient(MessageService, transport);
+
+/** A download the server refused; `reason` is its machine-readable reason, "" when there is none. */
+export class DownloadError extends Error {
+  readonly status: number;
+  readonly reason: string;
+  constructor(status: number, reason: string) {
+    super("download refused");
+    this.status = status;
+    this.reason = reason;
+  }
+}
+
+/**
+ * Fetches a file of a message and hands it to the browser to save. `path` is "raw" for the .eml or
+ * "attachments/<id>". It is fetched, not linked: a refusal can then be explained on the page, and a
+ * connection that breaks leaves no half a file.
+ */
+export async function saveFile(mailboxId: string, messageId: string, path: string, filename: string): Promise<void> {
+  const res = await fetch(`${apiBase}/mail/mailboxes/${mailboxId}/messages/${encodeURIComponent(messageId)}/${path}`, {
+    credentials: "include",
+    headers: owner ? { "X-Kongken-User": owner } : {},
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { reason?: string };
+    throw new DownloadError(res.status, body.reason ?? "");
+  }
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
 
 /** Runs a state-changing call with a CSRF token fetched at that moment. Reads never need one. */
 export async function write<T>(call: () => Promise<T>): Promise<T> {

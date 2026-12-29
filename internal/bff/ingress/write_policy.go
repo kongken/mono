@@ -88,6 +88,11 @@ var readOnlyProcedures = map[string]bool{
 	bffmailv1connect.MailboxServiceListMailboxesProcedure: true,
 	bffmailv1connect.MailboxServiceGetMailboxProcedure:    true,
 
+	// Reading mail changes nothing, not even the unread mark.
+	bffmailv1connect.MessageServiceListLabelsProcedure:  true,
+	bffmailv1connect.MessageServiceListThreadsProcedure: true,
+	bffmailv1connect.MessageServiceGetThreadProcedure:   true,
+
 	// OzMail administrator reads: admin perimeter and the mail-admin role, no CSRF.
 	bffmailv1connect.MailAdminServiceListPlansProcedure:          true,
 	bffmailv1connect.MailAdminServiceListAdminMailboxesProcedure: true,

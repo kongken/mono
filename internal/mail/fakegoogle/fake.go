@@ -64,6 +64,11 @@ type Server struct {
 	fail         func(r Request) int // status to answer with instead, 0 for none
 	dropResponse func(r Request) bool
 	mux          *http.ServeMux
+
+	mail        map[string][]Mail // by address, oldest first
+	labels      map[string][]Label
+	attachments map[string][]byte
+	cut         bool
 }
 
 type grant struct{ subject, scope string }
@@ -89,8 +94,10 @@ func New(t testing.TB) *Server {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &Server{key: key, acct: acct, users: map[string]*User{}, tokens: map[string]grant{}, denied: map[string]bool{}, mux: http.NewServeMux()}
+	s := &Server{key: key, acct: acct, users: map[string]*User{}, tokens: map[string]grant{}, denied: map[string]bool{}, mux: http.NewServeMux(),
+		mail: map[string][]Mail{}, labels: map[string][]Label{}, attachments: map[string][]byte{}}
 	s.routes()
+	s.gmailRoutes()
 	s.http = httptest.NewServer(http.HandlerFunc(s.serve))
 	t.Cleanup(s.http.Close)
 	return s
@@ -101,7 +108,7 @@ func (s *Server) ServiceAccount() google.ServiceAccount { return s.acct }
 
 // Endpoints point the adapter at the fake.
 func (s *Server) Endpoints() google.Endpoints {
-	return google.Endpoints{Token: s.http.URL + "/token", Directory: s.http.URL + "/directory"}
+	return google.Endpoints{Token: s.http.URL + "/token", Directory: s.http.URL + "/directory", Gmail: s.http.URL + "/gmail"}
 }
 
 // Client builds the real adapter against the fake.

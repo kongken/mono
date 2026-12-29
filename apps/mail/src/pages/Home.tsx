@@ -5,7 +5,7 @@ import { Spinner } from "@/components/Layout";
 import { day, Problem, StateBadge, stateOf, useLoad, usePolling } from "@/components/mail";
 import { Link } from "@/lib/router";
 import { mailboxes } from "@/lib/rpc";
-import { mailboxPath } from "@/lib/routes.ts";
+import { mailboxPath, mailPath } from "@/lib/routes.ts";
 import { expiryNotice, STATE_HINT } from "@/lib/text.ts";
 
 export default function HomePage() {
@@ -43,6 +43,9 @@ function Card({ box }: { box: Mailbox }) {
       </div>
       <p className="text-sm text-muted-foreground">{s === "active" ? `有效期到 ${day(box.expiresAt)}` : STATE_HINT[s]}</p>
       {s === "active" && !box.passwordSet ? <p className="text-sm font-medium">还没有设置密码，设置后才能登录。</p> : null}
+      {s === "active" ? (
+        <Link to={mailPath(box.id)} className="justify-self-start rounded-sm text-sm text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50">读信</Link>
+      ) : null}
       {soon ? <p className={soon.urgent ? "text-sm text-destructive" : "text-sm"}>{soon.text}</p> : null}
     </li>
   );

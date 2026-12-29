@@ -9,7 +9,7 @@ OzMail 让用户用 OzID 账号获得一个由 Google Workspace 承载的邮箱�
 | 阶段 | 内容 | 状态 |
 | --- | --- | --- |
 | P1（MONO-2） | 服务骨架、Workspace 适配与托管域名限制、域名配置与账号上限、套餐、管理员发放、开通任务、设置密码、延期、到期停用、恢复、取消、确认删除、审计、账号注销清理；控制台管理页；邮箱列表与设置密码页 | 已实现 |
-| P2（MONO-3） | 网页邮箱（只读）：标签、会话列表、搜索、读信、附件与 .eml 下载 | 待实现 |
+| P2（MONO-3） | 网页邮箱（只读）：标签、会话列表、搜索、读信、附件与 .eml 下载 | 已实现 |
 | P3（MONO-4） | 自助设置：改姓名、别名（只读）、转发、自动回复、两步验证状态、强制登出、第三方令牌、存储用量 | 待实现 |
 | P4（MONO-5） | 自有域名：域名发放与 DNS 验证、域名下的邮箱、别名、群组和成员 | 待实现 |
 
@@ -68,6 +68,14 @@ OzMail 让用户用 OzID 账号获得一个由 Google Workspace 承载的邮箱�
 - **删除。** 停用满 30 天后才能由管理员确认删除，没有确认不会删除。账号注销的邮箱从注销起满 30 天自动删除。从未开通成功的邮箱取消后立即清理。
 - **删除前核对。** 用 `provider_user_id` 再查一次账号，ID、地址或域名有任何不一致就停止，记为 `ownership_mismatch`、写审计和错误日志，等管理员处理后重新确认。删除后再查一次确认账号不存在，才写 `released_at`。
 
+## 网页邮箱（只读）
+
+- `MessageService` 只有 `ListLabels`、`ListThreads`、`GetThread`，没有任何写方法；读信只申请 `gmail.readonly`，以邮箱主人的身份调用。读信不会把邮件标为已读。
+- 会话列表每页默认 20、最多 50；搜索词最长 500 个字符。每个用户每分钟最多 120 次读信请求、30 次下载。
+- 单个正文超过 2 MiB，或一个会话的正文合计超过 8 MiB 时，超出的正文不返回并标记 `body_truncated`，完整内容可以下载 .eml。
+- **下载。** 附件和 .eml 走 BFF 的 `GET /api/mail/mailboxes/{邮箱}/messages/{邮件}/raw` 与 `.../attachments/{附件}`，mail 服务以小块流式传给 BFF，不放宽内部 gRPC 的消息上限，也不在内存里保存整个文件。单个上限 25 MiB。响应一律是 `application/octet-stream` 附件，带 `nosniff`、`no-store` 和沙箱 CSP。传到一半失败时直接断开连接，浏览器会显示下载失败，不会留下残缺文件。附件按它在邮件里的位置编号，因为 Gmail 的附件 ID 每次都不同。
+- **HTML 正文不可信。** 页面把它放进 `sandbox` iframe：没有脚本、没有本站的 origin、不能提交表单，也不能改变外层页面。iframe 内的 CSP 默认禁止一切加载，只允许内联样式和 `data:` 图片；用户点“加载远程图片”后才允许 `https:` 图片。放入之前还会去掉脚本、表单控件、嵌入内容和事件属性，这是第二层保护。`mail-web` 镜像的 CSP 会被 iframe 继承，是第三层。
+
 ## 权限与安全
 
 - **托管域名限制。** 适配层的每个操作先用目标地址换取“托管域名许可”，请求函数只接受这个许可，所以不在托管域名上的目标不会产生任何请求，也不会去取令牌。域名必须完全相等，子域名是另一个域名。服务从不列举 Workspace 客户的域名。
@@ -80,7 +88,7 @@ OzMail 让用户用 OzID 账号获得一个由 Google Workspace 承载的邮箱�
 
 失败的业务调用带 `ErrorDetail.reason`：
 
-`domain_full`、`address_in_use`、`invalid_local_part`、`reserved_local_part`、`invalid_user_id`、`user_not_found`、`user_not_active`、`plan_not_found`、`plan_inactive`、`plan_kind_mismatch`、`domain_not_configured`、`invalid_expiry`、`invalid_plan_name`、`invalid_plan_kind`、`invalid_price`、`invalid_currency`、`invalid_max_mailboxes`、`invalid_state`、`order_expired`、`order_cancelled`、`retention_not_over`、`revision_conflict`（带 `current_revision`）、`mutation_reused`、`invalid_mutation_id`、`invalid_page_token`、`not_found`、`mailbox_not_active`、`invalid_password`、`password_rejected`、`rate_limited`、`reauth_required`、`unmanaged_domain`、`provider_unauthorized`、`provider_not_ready`、`provider_refused`、`provider_unavailable`、`too_large`、`unavailable`。
+`domain_full`、`address_in_use`、`invalid_local_part`、`reserved_local_part`、`invalid_user_id`、`user_not_found`、`user_not_active`、`plan_not_found`、`plan_inactive`、`plan_kind_mismatch`、`domain_not_configured`、`invalid_expiry`、`invalid_plan_name`、`invalid_plan_kind`、`invalid_price`、`invalid_currency`、`invalid_max_mailboxes`、`invalid_state`、`order_expired`、`order_cancelled`、`retention_not_over`、`revision_conflict`（带 `current_revision`）、`mutation_reused`、`invalid_mutation_id`、`invalid_page_token`、`invalid_label`、`invalid_query`、`not_found`、`mailbox_not_active`、`invalid_password`、`password_rejected`、`rate_limited`、`reauth_required`、`unmanaged_domain`、`provider_unauthorized`、`provider_not_ready`、`provider_refused`、`provider_unavailable`、`too_large`、`unavailable`。
 
 ## 实现时的选择
 

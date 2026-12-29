@@ -22,6 +22,10 @@ type Budget struct {
 var (
 	// Password bounds SetPassword: each call reaches the Workspace account.
 	Password = Budget{"password", 10, time.Hour}
+	// Read bounds reading mail: labels, conversation lists, searches and conversations.
+	Read = Budget{"read", 120, time.Minute}
+	// Download bounds attachments and .eml files.
+	Download = Budget{"download", 30, time.Minute}
 )
 
 type Limiter struct {

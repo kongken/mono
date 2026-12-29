@@ -418,6 +418,8 @@ update、trash、restore、purge 必须携带正数 `expected_revision`；业务
 
 - `bff.mail.v1.MailboxService`：登录用户管理自己的邮箱。`SetPassword` 要求 15 分钟内验证过密码，否则是 `FAILED_PRECONDITION`，`ErrorDetail.reason` 为 `reauth_required`。
 - `bff.mail.v1.MailAdminService`：在[管理周界](#管理周界与用户查询ozid-t4账号状态与角色修改t5)之内，每个方法要求 `mail-admin`。发放前 BFF 经 usersrv 核对目标账号存在且状态正常。
+- `bff.mail.v1.MessageService`：只读，不需要 CSRF；`ListThreads` 与 `GetThread` 使用较长的请求时限。
+- 下载：`GET /api/mail/mailboxes/{邮箱}/messages/{邮件}/raw` 与 `/attachments/{附件}`，由 BFF 直接提供，流式转发 mail 的 `ContentService`，单个上限 25 MiB，不受内部 gRPC 消息上限影响。要求会话 Cookie；`Origin` 必须已登记或是 BFF 自己，跨站请求被拒绝。路径在追踪里脱敏。失败时返回 `{"reason": ...}`；传输中途失败时断开连接。
 - 两边契约同形，经 `internal/bff/protorelay` 按 wire 格式转换（metro 也使用它）。
 - mail 保存账号数据，所以配置了 `upstreams.mail` 时 `auth.account_cleanup` 必须包含 `mail`；注销步骤只提交状态，不等待 Google。
 - 导航注册表接受应用 ID `mail`，允许的返回路径见 `config.bff.example.yaml`。

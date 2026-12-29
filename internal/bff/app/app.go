@@ -223,6 +223,9 @@ func heavyProcedures() map[string]bool {
 	for procedure := range bffmetro.HeavyProcedures() {
 		heavy[procedure] = true
 	}
+	for procedure := range bffmail.HeavyProcedures() {
+		heavy[procedure] = true
+	}
 	return heavy
 }
 
@@ -508,6 +511,21 @@ func (h *Handlers) mountMCP(r *gin.Engine) {
 	}
 }
 
+// mountMailDownloads serves attachments and .eml files of OzMail as streams (GET, browser session).
+func (h *Handlers) mountMailDownloads(r *gin.Engine) {
+	clients, auth := h.upstreams.Load(), h.auth.Load()
+	if clients == nil || auth == nil {
+		return
+	}
+	conn := clients.Conn(bffmail.Service)
+	if conn == nil {
+		return
+	}
+	handler := bffmail.NewDownloads(conn, auth.Authenticate, h.cfg.CORSAllowedOrigins, h.cfg.ClientIPHeader)
+	cors := func(c *gin.Context) { h.gateway.Load().CORS()(c) }
+	handler.Mount(r, cors)
+}
+
 func (h *Handlers) mountPublicHTTP(r *gin.Engine) {
 	clients := h.upstreams.Load()
 	if clients == nil {
@@ -582,6 +600,7 @@ func (h *Handlers) Routes(r *gin.Engine) {
 	}
 	h.mountPublicHTTP(r)
 	h.mountMCP(r)
+	h.mountMailDownloads(r)
 	h.mountFlightRelease(r)
 	r.NoRoute(func(c *gin.Context) {
 		gw := h.gateway.Load()

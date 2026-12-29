@@ -29,6 +29,15 @@ import (
 // Service is the upstream name in the gateway route table and BFF configuration.
 const Service = "mail"
 
+// HeavyProcedures get the long request deadline: a page of conversations takes one lookup per line,
+// and a conversation may carry many messages.
+func HeavyProcedures() map[string]bool {
+	return map[string]bool{
+		bffmailv1connect.MessageServiceListThreadsProcedure: true,
+		bffmailv1connect.MessageServiceGetThreadProcedure:   true,
+	}
+}
+
 // Accounts answers whether an OzID account exists and is active.
 type Accounts interface {
 	AuthState(ctx context.Context, userID string) (usersrv.AuthState, error)
@@ -39,6 +48,7 @@ type Accounts interface {
 func MountRPC(mux *http.ServeMux, conn grpc.ClientConnInterface, accounts Accounts, opts []connect.HandlerOption) {
 	mount := func(route string, handler http.Handler) { mux.Handle(route, ingress.ConnectOnly(handler)) }
 	mount(bffmailv1connect.NewMailboxServiceHandler(&mailboxHandler{client: mailv1.NewMailboxServiceClient(conn), now: time.Now}, opts...))
+	mount(bffmailv1connect.NewMessageServiceHandler(&messageHandler{client: mailv1.NewMessageServiceClient(conn)}, opts...))
 	mount(bffmailv1connect.NewMailAdminServiceHandler(&adminHandler{client: mailv1.NewMailAdminServiceClient(conn), accounts: accounts}, opts...))
 }
 
@@ -73,6 +83,21 @@ func failure(code connect.Code, reason, text string) error {
 		err.AddDetail(d)
 	}
 	return err
+}
+
+// reasonOf returns the reason of a mapped failure, or "".
+func reasonOf(err error) string {
+	var ce *connect.Error
+	if errors.As(err, &ce) {
+		for _, d := range ce.Details() {
+			if v, derr := d.Value(); derr == nil {
+				if e, ok := v.(*bffmailv1.ErrorDetail); ok {
+					return e.GetReason()
+				}
+			}
+		}
+	}
+	return ""
 }
 
 // mapError keeps the domain failures of the mail service with their reason; everything else goes
@@ -132,6 +157,24 @@ func (h *mailboxHandler) SetPassword(ctx context.Context, req *connect.Request[b
 		return nil, err
 	}
 	return relay[bffmailv1.SetPasswordResponse](ctx, req, h.client.SetPassword)
+}
+
+// messageHandler reads mail. There is nothing to protect against a double submit: no method changes anything.
+type messageHandler struct {
+	bffmailv1connect.UnimplementedMessageServiceHandler
+	client mailv1.MessageServiceClient
+}
+
+func (h *messageHandler) ListLabels(ctx context.Context, req *connect.Request[bffmailv1.ListLabelsRequest]) (*connect.Response[bffmailv1.ListLabelsResponse], error) {
+	return relay[bffmailv1.ListLabelsResponse](ctx, req, h.client.ListLabels)
+}
+
+func (h *messageHandler) ListThreads(ctx context.Context, req *connect.Request[bffmailv1.ListThreadsRequest]) (*connect.Response[bffmailv1.ListThreadsResponse], error) {
+	return relay[bffmailv1.ListThreadsResponse](ctx, req, h.client.ListThreads)
+}
+
+func (h *messageHandler) GetThread(ctx context.Context, req *connect.Request[bffmailv1.GetThreadRequest]) (*connect.Response[bffmailv1.GetThreadResponse], error) {
+	return relay[bffmailv1.GetThreadResponse](ctx, req, h.client.GetThread)
 }
 
 type adminHandler struct {

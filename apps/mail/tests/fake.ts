@@ -27,9 +27,13 @@ export type Box = { id: string; email: string; status: string; expiresAt: string
 
 export const box = (n: number, local: string, more: Partial<Box> = {}): Box => ({ id: id(n), email: `${local}@mail.example.test`, status: "ACTIVE", expiresAt: iso(90), passwordSet: true, createdAt: iso(-10), ...more });
 
-const READS = new Set(["ListMailboxes", "GetMailbox"]);
+const READS = new Set(["ListMailboxes", "GetMailbox", "ListLabels", "ListThreads", "GetThread"]);
 
-export async function setup(page: Page, opts: { signedIn?: boolean; boxes?: Box[] } = {}) {
+export type Mail = { id: string; thread: string; labels: string[]; from: string; subject: string; text?: string; html?: string; files?: { id: string; filename: string; size: number }[]; truncated?: boolean };
+
+export const mail = (n: number, more: Partial<Mail> = {}): Mail => ({ id: `m${n}`, thread: `t${n}`, labels: ["INBOX"], from: "安安", subject: `第 ${n} 封`, text: `正文 ${n}`, ...more });
+
+export async function setup(page: Page, opts: { signedIn?: boolean; boxes?: Box[]; mails?: Mail[] } = {}) {
   const accounts = createFakeAccounts({ navigation: { ozid: { origin: OZID, paths: ["/security"] }, mail: { origin: APP_ORIGIN, paths: ["/mailboxes/*", "/domains", "/domains/*"] } } });
   await installFakeAccounts(page, accounts);
   const account = accounts.addAccount({ email: "owner@example.com", password: "correct horse battery", displayName: "小林", roles: [] });
@@ -42,6 +46,11 @@ export async function setup(page: Page, opts: { signedIn?: boolean; boxes?: Box[
     reauthNeeded: false,
     /** One-shot refusals by method. */
     refuse: new Map<string, Out>(),
+    mails: opts.mails ?? [],
+    /** Paths of the downloads asked for. */
+    downloads: [] as string[],
+    /** What the next download answers instead of the file. */
+    refuseDownload: undefined as { status: number; reason: string } | undefined,
   };
   const out = (b: Box) => ({ ...b, status: `MAILBOX_STATUS_${b.status}` });
   const handlers: Record<string, (b: Body) => Out> = {
@@ -49,6 +58,39 @@ export async function setup(page: Page, opts: { signedIn?: boolean; boxes?: Box[
     GetMailbox: (b) => {
       const m = state.boxes.find((x) => x.id === b.mailboxId);
       return m ? { status: 200, body: { mailbox: out(m) } } : fail(404, "not_found", "not_found");
+    },
+    ListLabels: () => ({
+      status: 200,
+      body: { labels: [...["INBOX", "SENT", "TRASH"].map((l) => ({ id: l, name: l, system: true })), { id: "Label_1", name: "旅行" }] },
+    }),
+    ListThreads: (b) => {
+      const threads = new Map<string, Mail[]>();
+      for (const m of state.mails) threads.set(m.thread, [...(threads.get(m.thread) ?? []), m]);
+      const rows = [...threads.entries()].filter(([, ms]) => ms.some((m) => (!b.labelId || m.labels.includes(b.labelId)) && (!b.query || `${m.subject}${m.text}`.includes(b.query))));
+      const start = Number(b.pageToken || 0);
+      return {
+        status: 200,
+        body: {
+          threads: rows.slice(start, start + 20).map(([t, ms]) => ({
+            id: t, subject: ms[0]!.subject, senders: [...new Set(ms.map((m) => m.from))], snippet: ms.at(-1)!.text ?? "", date: iso(-1), unread: ms.some((m) => m.labels.includes("UNREAD")), messageCount: ms.length,
+          })),
+          nextPageToken: start + 20 < rows.length ? String(start + 20) : "",
+        },
+      };
+    },
+    GetThread: (b) => {
+      const ms = state.mails.filter((m) => m.thread === b.threadId);
+      if (ms.length === 0) return fail(404, "not_found", "not_found");
+      return {
+        status: 200,
+        body: {
+          id: b.threadId, subject: ms[0]!.subject,
+          messages: ms.map((m) => ({
+            id: m.id, from: { name: m.from, email: "sender@example.com" }, to: [{ email: "lin@mail.example.test" }], date: iso(-1), subject: m.subject, unread: m.labels.includes("UNREAD"),
+            textBody: m.text ?? "", htmlBody: m.html ?? "", bodyTruncated: m.truncated ?? false, attachments: (m.files ?? []).map((f) => ({ ...f, contentType: "application/pdf", size: String(f.size) })),
+          })),
+        },
+      };
     },
     SetPassword: (b) => {
       if (state.reauthNeeded) return fail(400, "failed_precondition", "reauth_required");
@@ -78,6 +120,13 @@ export async function setup(page: Page, opts: { signedIn?: boolean; boxes?: Box[
     };
     const res = answer();
     return route.fulfill({ status: res.status, contentType: "application/json", body: JSON.stringify(res.body) });
+  });
+  await page.route("**/api/mail/mailboxes/**", (route) => {
+    state.downloads.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`);
+    const refusal = state.refuseDownload;
+    state.refuseDownload = undefined;
+    if (refusal) return route.fulfill({ status: refusal.status, contentType: "application/json", body: JSON.stringify({ reason: refusal.reason }) });
+    return route.fulfill({ status: 200, contentType: "application/octet-stream", body: "file content" });
   });
   await page.route(`${OZID}/**`, (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<title>OzID stand-in</title>" }));
   return { accounts, account, state, handlers, reads: READS, calls: (...m: string[]) => state.calls.filter((c) => m.includes(c.method)) };

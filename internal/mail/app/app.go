@@ -144,6 +144,8 @@ func (h *Handlers) StartGRPC() error {
 	srv, err := grpcx.Start(h.cfg.GRPC, func(reg grpc.ServiceRegistrar) {
 		mailv1.RegisterSystemServiceServer(reg, application.NewSystemService(h.Check))
 		mailv1.RegisterMailboxServiceServer(reg, application.NewMailboxService(r.Core, r.Limits))
+		mailv1.RegisterMessageServiceServer(reg, application.NewMessageService(r.Core, r.Limits))
+		mailv1.RegisterContentServiceServer(reg, application.NewContentService(r.Core, r.Limits))
 		mailv1.RegisterMailAdminServiceServer(reg, application.NewAdminService(r.Core))
 		mailv1.RegisterAccountCleanupServiceServer(reg, application.NewAccountCleanupService(r.Core))
 	}, []grpc.UnaryServerInterceptor{rpcauth.UnaryServerInterceptor(v)}, []grpc.StreamServerInterceptor{rpcauth.StreamServerInterceptor(v)})

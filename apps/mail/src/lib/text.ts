@@ -28,6 +28,8 @@ const REASONS: Record<string, string> = {
   provider_unauthorized: "服务还没有获得这项功能的授权，请联系管理员。",
   provider_not_ready: "邮箱刚刚开通，Google 还在准备，请过几分钟再试。",
   provider_refused: "Google 没有接受这次修改的内容。",
+  too_large: "文件超过 25 MB，请用 Gmail 或邮件客户端下载。",
+  invalid_query: "搜索内容最长 500 个字符。",
   unmanaged_domain: "这个邮箱的域名已不由本服务管理，请联系管理员。",
 };
 
@@ -37,6 +39,30 @@ export const reasonText = (reason: string) => REASONS[reason] ?? "";
 export function passwordProblem(password: string, repeat: string): { password: string; repeat: string } {
   if (password.length < 8 || password.length > 100 || !/^[\x20-\x7e]+$/.test(password)) return { password: REASONS.invalid_password!, repeat: "" };
   return { password: "", repeat: password === repeat ? "" : "两次输入的密码不一致。" };
+}
+
+/** What the missing authorization means while reading; elsewhere it is about a setting. */
+export const READ_UNAUTHORIZED = "这个服务还没有获得读取邮件的授权，暂时不能在网页上读信。邮箱设置不受影响，也可以用 Gmail 或邮件客户端收信。请联系管理员。";
+
+const SYSTEM_LABELS: Record<string, string> = { INBOX: "收件箱", STARRED: "已加星标", IMPORTANT: "重要", SENT: "已发送", DRAFT: "草稿", SPAM: "垃圾邮件", TRASH: "已删除" };
+
+export const labelText = (l: { id: string; name: string; system: boolean }) => (l.system ? (SYSTEM_LABELS[l.id] ?? l.name) : l.name);
+
+export function fileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+/** When a mail came: the time for today, the day for this year, the date for anything older. */
+export function mailDate(at: Date, now: Date): string {
+  const sameDay = at.toDateString() === now.toDateString();
+  const opts: Intl.DateTimeFormatOptions = sameDay
+    ? { hour: "2-digit", minute: "2-digit", hour12: false }
+    : at.getFullYear() === now.getFullYear()
+      ? { month: "long", day: "numeric" }
+      : { year: "numeric", month: "long", day: "numeric" };
+  return new Intl.DateTimeFormat("zh-CN", opts).format(at);
 }
 
 const DAY = 24 * 60 * 60 * 1000;

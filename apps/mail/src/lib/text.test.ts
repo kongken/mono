@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { framePolicy, FRAME_SANDBOX, hasRemoteImages } from "./frame.ts";
 import { matchRoute, returnPathOf } from "./routes.ts";
-import { expiryNotice, passwordProblem, reasonText } from "./text.ts";
+import { expiryNotice, fileSize, labelText, mailDate, passwordProblem, reasonText } from "./text.ts";
 
 const ID = "00000000-0000-4000-8000-000000000001";
 const at = (s: string) => new Date(s);
@@ -12,6 +13,10 @@ test("pages are named by mailbox ID, never by address", () => {
   for (const p of ["/mailboxes", "/mailboxes/me@mail.example.test", "/nope", `/mailboxes/${ID.toUpperCase()}x`]) assert.deepEqual(matchRoute(p), { name: "not-found" }, p);
   assert.equal(returnPathOf(`/mailboxes/${ID}`), `/mailboxes/${ID}`);
   assert.equal(returnPathOf("/nope"), "/");
+  assert.deepEqual(matchRoute(`/mailboxes/${ID}/mail`), { name: "mail", id: ID, thread: "" });
+  assert.deepEqual(matchRoute(`/mailboxes/${ID}/mail/18f0a`), { name: "mail", id: ID, thread: "18f0a" });
+  assert.deepEqual(matchRoute(`/mailboxes/${ID}/mail/a.b`), { name: "not-found" });
+  assert.equal(returnPathOf(`/mailboxes/${ID}/mail/18f0a`), `/mailboxes/${ID}/mail/18f0a`);
 });
 
 test("the password rules are the ones Workspace has", () => {
@@ -32,4 +37,28 @@ test("the end is announced seven days and one day ahead", () => {
 test("an unknown reason is not invented", () => {
   assert.equal(reasonText("something_new"), "");
   assert.match(reasonText("provider_unauthorized"), /授权/);
+});
+
+test("the frame of a mail never gets scripts or this page's origin, and images only on request", () => {
+  for (const bad of ["allow-scripts", "allow-same-origin", "allow-forms", "allow-top-navigation"]) assert.ok(!FRAME_SANDBOX.includes(bad), bad);
+  assert.ok(!framePolicy(false).includes("https:"));
+  assert.match(framePolicy(true), /img-src data: https:;/);
+  for (const p of [framePolicy(false), framePolicy(true)]) assert.ok(p.startsWith("default-src 'none'") && !p.includes("script-src"));
+});
+
+test("remote images are noticed wherever they hide", () => {
+  for (const html of ['<img src="https://a.example/x">', "<img src=//a.example/x>", '<td background="http://a.example/x">', '<p style="background:url(https://a.example/x)">', '<img srcset="https://a.example/x 2x">']) assert.ok(hasRemoteImages(html), html);
+  for (const html of ["<p>https://a.example</p>", '<img src="data:image/gif;base64,AA">', '<a href="https://a.example">x</a>']) assert.ok(!hasRemoteImages(html), html);
+});
+
+test("labels, sizes and dates", () => {
+  assert.equal(labelText({ id: "INBOX", name: "INBOX", system: true }), "收件箱");
+  assert.equal(labelText({ id: "Label_1", name: "INBOX", system: false }), "INBOX");
+  assert.equal(fileSize(900), "900 B");
+  assert.equal(fileSize(2048), "2 KB");
+  assert.equal(fileSize(25 * 1024 * 1024), "25.0 MB");
+  const now = new Date(2026, 11, 29, 20, 0);
+  assert.equal(mailDate(new Date(2026, 11, 29, 9, 5), now), "09:05");
+  assert.equal(mailDate(new Date(2026, 0, 2), now), "1月2日");
+  assert.equal(mailDate(new Date(2025, 0, 2), now), "2025年1月2日");
 });

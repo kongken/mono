@@ -9,6 +9,8 @@ package provider
 import (
 	"context"
 	"errors"
+	"io"
+	"time"
 )
 
 // The ways a call can fail. Errors carry an operation, a status and a short reason code; they
@@ -68,4 +70,82 @@ type Directory interface {
 	SetSuspended(ctx context.Context, a Account, suspended bool) error
 	SetPassword(ctx context.Context, a Account, password string) error
 	DeleteUser(ctx context.Context, a Account) error
+}
+
+// Label is a mail label.
+type Label struct {
+	ID     string
+	Name   string
+	System bool
+}
+
+// ThreadQuery selects a page of conversations.
+type ThreadQuery struct {
+	LabelID   string
+	Query     string
+	PageSize  int
+	PageToken string
+}
+
+// ThreadSummary is one line of a conversation list.
+type ThreadSummary struct {
+	ID       string
+	Subject  string
+	Senders  []string
+	Snippet  string
+	Date     time.Time
+	Unread   bool
+	Messages int
+}
+
+// Address is a mail address with an optional display name.
+type Address struct {
+	Name  string
+	Email string
+}
+
+// Attachment describes a file of a message. ID is its position in the message and stays the same;
+// Gmail's own attachment IDs do not.
+type Attachment struct {
+	ID          string
+	Filename    string
+	ContentType string
+	Size        int64
+}
+
+// Message is one mail with its readable bodies. HTML is the sender's markup, untrusted.
+type Message struct {
+	ID          string
+	From        Address
+	To          []Address
+	Cc          []Address
+	Date        time.Time
+	Subject     string
+	Unread      bool
+	Text        string
+	HTML        string
+	Truncated   bool
+	Attachments []Attachment
+}
+
+// Thread is a conversation.
+type Thread struct {
+	ID       string
+	Subject  string
+	Messages []Message
+}
+
+// MaxContent is the largest attachment or message that can be downloaded.
+const MaxContent = 25 << 20
+
+// Reader reads mail as the owner of the account, with a read-only scope. It has no operation that
+// changes a mailbox.
+type Reader interface {
+	ListLabels(ctx context.Context, a Account) ([]Label, error)
+	ListThreads(ctx context.Context, a Account, q ThreadQuery) (threads []ThreadSummary, next string, err error)
+	GetThread(ctx context.Context, a Account, id string) (Thread, error)
+	// OpenAttachment and OpenMessage stream the content. The reader ends with an error when the
+	// content is incomplete or over MaxContent, never with a silent cut.
+	OpenAttachment(ctx context.Context, a Account, messageID, attachmentID string) (filename string, body io.ReadCloser, err error)
+	OpenMessage(ctx context.Context, a Account, messageID string) (io.ReadCloser, error)
 }

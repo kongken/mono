@@ -4,6 +4,7 @@ import { Link, useRoute } from "@/lib/router";
 import { SessionProvider } from "@/lib/session";
 import HomePage from "@/pages/Home";
 import MailboxPage from "@/pages/Mailbox";
+import MailPage from "@/pages/Mail";
 
 function Routes() {
   const route = useRoute();
@@ -14,7 +15,17 @@ function Routes() {
         <Link to="/" className="justify-self-start text-sm text-primary underline-offset-4 hover:underline">回到我的邮箱</Link>
       </section>
     );
-  return <Gate>{route.name === "home" ? <HomePage /> : <MailboxPage key={route.id} id={route.id} />}</Gate>;
+  return (
+    <Gate>
+      {route.name === "home" ? (
+        <HomePage />
+      ) : route.name === "mail" ? (
+        <MailPage key={route.id} id={route.id} thread={route.thread} />
+      ) : (
+        <MailboxPage key={route.id} id={route.id} />
+      )}
+    </Gate>
+  );
 }
 
 export default function App() {
