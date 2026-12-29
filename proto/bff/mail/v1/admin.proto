@@ -114,13 +114,17 @@ message Plan {
   // domain is the configured mail domain: the one mailboxes are created on, or for a
   // custom_domain plan the one whose Workspace tenant hosts the user's domain.
   string domain = 4;
-  // price_minor is in the smallest unit of currency. Nothing is charged in this version.
+  // price_minor is the price of one year in the smallest unit of currency.
   int64 price_minor = 5;
   string currency = 6;
   // max_mailboxes limits the mailboxes of one custom domain; 1 for a mailbox plan.
   int32 max_mailboxes = 7;
   bool active = 8;
   int64 revision = 9;
+  // purchasable lets users buy a new mailbox, renewable lets them renew one. Both are off until an
+  // administrator turns them on, and only a mailbox plan in USD with a price can have them.
+  bool purchasable = 10;
+  bool renewable = 11;
 }
 
 message ListPlansRequest {}
@@ -153,6 +157,8 @@ message UpdatePlanRequest {
   string currency = 5;
   int32 max_mailboxes = 6;
   bool active = 7;
+  bool purchasable = 8;
+  bool renewable = 9;
 }
 
 message UpdatePlanResponse {
@@ -303,9 +309,12 @@ message ListDomainUsageRequest {}
 
 message DomainUsage {
   string domain = 1;
-  // used counts every mailbox that still holds a Workspace account, whatever its state.
+  // used counts every mailbox that still holds a Workspace account, whatever its state, and the
+  // places held by unpaid purchases.
   int32 used = 2;
   int32 max_accounts = 3;
+  // reserved is how many of used are held by unpaid purchases.
+  int32 reserved = 4;
 }
 
 message ListDomainUsageResponse {

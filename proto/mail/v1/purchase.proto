@@ -1,0 +1,145 @@
+syntax = "proto3";
+
+package mail.v1;
+
+import "google/protobuf/timestamp.proto";
+import "mail/v1/mailbox.proto";
+
+option go_package = "github.com/kongken/mono/pkg/proto/mail/v1;mailv1";
+
+// PurchaseService is what a user does to buy or renew a mailbox. It knows nothing about how the
+// money is taken: a purchase fixes the amount and reserves the place, the BFF has it paid at the
+// billing service, and SettlementService hears about the result. Every method works on the
+// caller's own purchases; somebody else's is NOT_FOUND like one that does not exist.
+//
+// The browser contract (bff.mail.v1.PurchaseService) is not the same shape: the BFF adds what
+// billing knows about the payment.
+service PurchaseService {
+  // ListOffers lists what can be bought now or, for a mailbox, its renewal. No offer means there
+  // is nothing to buy.
+  rpc ListOffers(ListOffersRequest) returns (ListOffersResponse);
+  // CreatePurchase fixes the amount and reserves the address and the place of a new mailbox, or
+  // registers a renewal. The amount is computed here. Repeating a mutation_id returns the purchase
+  // the first request made.
+  rpc CreatePurchase(CreatePurchaseRequest) returns (CreatePurchaseResponse);
+  rpc GetPurchase(GetPurchaseRequest) returns (GetPurchaseResponse);
+  rpc ListPurchases(ListPurchasesRequest) returns (ListPurchasesResponse);
+  // CancelPurchase releases the reservation of an unpaid purchase. The caller has made sure that it
+  // can no longer be paid.
+  rpc CancelPurchase(CancelPurchaseRequest) returns (CancelPurchaseResponse);
+}
+
+enum PurchaseKind {
+  PURCHASE_KIND_UNSPECIFIED = 0;
+  PURCHASE_KIND_NEW = 1;
+  PURCHASE_KIND_RENEW = 2;
+}
+
+enum PurchaseStatus {
+  PURCHASE_STATUS_UNSPECIFIED = 0;
+  PURCHASE_STATUS_AWAITING_PAYMENT = 1;
+  // Paid and delivered: the order exists, or was extended.
+  PURCHASE_STATUS_FULFILLED = 2;
+  // Ended without a payment.
+  PURCHASE_STATUS_CLOSED = 3;
+  // Paid, but it could not be delivered; the money goes back.
+  PURCHASE_STATUS_REJECTED = 4;
+  PURCHASE_STATUS_REFUNDED = 5;
+}
+
+// OfferTerm is one length to choose, with what it costs and until when it runs.
+message OfferTerm {
+  int32 years = 1;
+  int64 amount_minor = 2;
+  google.protobuf.Timestamp expires_at = 3;
+}
+
+message Offer {
+  string plan_id = 1;
+  string name = 2;
+  // domain is where the mailbox is.
+  string domain = 3;
+  // price_minor is the price of one year.
+  int64 price_minor = 4;
+  string currency = 5;
+  bool available = 6;
+  // unavailable_reason says why it cannot be bought now, such as "domain_full".
+  string unavailable_reason = 7;
+  repeated OfferTerm terms = 8;
+}
+
+message ListOffersRequest {
+  // mailbox_id asks for the renewal of a mailbox; empty for new mailboxes.
+  string mailbox_id = 1;
+}
+
+message ListOffersResponse {
+  repeated Offer offers = 1;
+}
+
+message Purchase {
+  string id = 1;
+  PurchaseKind kind = 2;
+  PurchaseStatus status = 3;
+  string plan_id = 4;
+  string plan_name = 5;
+  string email = 6;
+  int32 years = 7;
+  int64 amount_minor = 8;
+  string currency = 9;
+  // reason says why it was closed or rejected.
+  string reason = 10;
+  // reserved_until is how long an unpaid purchase holds its place.
+  google.protobuf.Timestamp reserved_until = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp fulfilled_at = 13;
+  // period_ends_at is the end of the order this purchase led to.
+  google.protobuf.Timestamp period_ends_at = 14;
+  // mailbox_id is set for a renewal, and for a new mailbox once it exists.
+  string mailbox_id = 15;
+  MailboxStatus mailbox_status = 16;
+}
+
+message CreatePurchaseRequest {
+  string mutation_id = 1;
+  PurchaseKind kind = 2;
+  // plan_id and local_part describe a new mailbox.
+  string plan_id = 3;
+  string local_part = 4;
+  // mailbox_id is the mailbox to renew.
+  string mailbox_id = 5;
+  int32 years = 6;
+  // expected_amount_minor is the total the user was shown. It is never used to compute anything: when
+  // the price has changed since, the request is refused with "price_changed".
+  int64 expected_amount_minor = 7;
+}
+
+message CreatePurchaseResponse {
+  Purchase purchase = 1;
+}
+
+message GetPurchaseRequest {
+  string purchase_id = 1;
+}
+
+message GetPurchaseResponse {
+  Purchase purchase = 1;
+}
+
+message ListPurchasesRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+}
+
+message ListPurchasesResponse {
+  repeated Purchase purchases = 1;
+  string next_page_token = 2;
+}
+
+message CancelPurchaseRequest {
+  string purchase_id = 1;
+}
+
+message CancelPurchaseResponse {
+  Purchase purchase = 1;
+}

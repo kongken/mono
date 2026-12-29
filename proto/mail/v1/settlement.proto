@@ -1,0 +1,51 @@
+syntax = "proto3";
+
+package mail.v1;
+
+import "platform/v1/options.proto";
+
+option go_package = "github.com/kongken/mono/pkg/proto/mail/v1;mailv1";
+
+// SettlementService hears what became of the payment of a purchase. It is not a browser service.
+service SettlementService {
+  // SettlePurchase delivers a paid purchase, releases a closed one, or takes back a refunded one.
+  // Only the BFF's background identity may call it. It can be repeated and the results may arrive
+  // in any order: a purchase is delivered at most once, and never after its refund.
+  rpc SettlePurchase(SettlePurchaseRequest) returns (SettlePurchaseResponse) {
+    option (platform.v1.required_role) = "platform-worker";
+  }
+}
+
+enum SettlementKind {
+  SETTLEMENT_KIND_UNSPECIFIED = 0;
+  SETTLEMENT_KIND_PAID = 1;
+  SETTLEMENT_KIND_CLOSED = 2;
+  SETTLEMENT_KIND_REFUNDED = 3;
+}
+
+message SettlePurchaseRequest {
+  string purchase_id = 1;
+  string payment_id = 2;
+  SettlementKind kind = 3;
+  // amount_minor and currency are what was paid; they must be what the purchase says.
+  int64 amount_minor = 4;
+  string currency = 5;
+  // payer_gone says the account that paid is closed or being closed: nothing is delivered to it.
+  bool payer_gone = 6;
+}
+
+enum SettlementOutcome {
+  SETTLEMENT_OUTCOME_UNSPECIFIED = 0;
+  SETTLEMENT_OUTCOME_DELIVERED = 1;
+  // It cannot be delivered; the money has to go back.
+  SETTLEMENT_OUTCOME_REJECTED = 2;
+  // The mailbox is still being made; ask again.
+  SETTLEMENT_OUTCOME_DEFERRED = 3;
+  // The payment does not belong to the purchase; nothing was done.
+  SETTLEMENT_OUTCOME_MISMATCH = 4;
+}
+
+message SettlePurchaseResponse {
+  SettlementOutcome outcome = 1;
+  string reason = 2;
+}
