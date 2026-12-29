@@ -107,6 +107,10 @@ var readOnlyProcedures = map[string]bool{
 	bffmailv1connect.DomainServiceListGroupsProcedure:          true,
 	bffmailv1connect.DomainServiceListGroupMembersProcedure:    true,
 
+	bffmailv1connect.PurchaseServiceListOffersProcedure:    true,
+	bffmailv1connect.PurchaseServiceGetPurchaseProcedure:   true,
+	bffmailv1connect.PurchaseServiceListPurchasesProcedure: true,
+
 	// OzMail administrator reads: admin perimeter and the mail-admin role, no CSRF.
 	bffmailv1connect.MailAdminServiceListPlansProcedure:          true,
 	bffmailv1connect.MailAdminServiceListAdminMailboxesProcedure: true,

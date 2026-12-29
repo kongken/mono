@@ -193,7 +193,7 @@ cors_allowed_origins:
 #     trip-map: {origin: https://trip.example.com, paths: ["/status"]}   # /status: the public status page, a page a sign-in may return to
 #     metro:    {origin: https://metro.example.com, paths: ["/me", "/cities/*", "/topics", "/topics/*", "/u/*"]}   # the pages a sign-in may return to: personal page, city, topic and public profile pages
 #     admin:    {origin: https://admin.example.com, paths: ["/users", "/users/*", "/audit/users", "/metro", "/metro/*", "/mail", "/mail/*"]}
-#     mail:     {origin: https://ozmail.example.com, paths: ["/mailboxes/*", "/domains", "/domains/*"]}
+#     mail:     {origin: https://ozmail.example.com, paths: ["/mailboxes/*", "/domains", "/domains/*", "/plans", "/plans/*", "/purchases", "/purchases/*"]}
 #     timeline: {origin: https://timeline.example.com}   # the default path "/" is where a sign-in returns; add paths only for deeper pages
 # Required while upstreams.usersrv is configured (api_origin and apps.ozid); a BFF without accounts may omit it.
 navigation:
@@ -203,7 +203,7 @@ navigation:
     trip-map: {origin: http://localhost:5173, paths: ["/status"]}
     metro:    {origin: http://localhost:5174, paths: ["/me", "/cities/*", "/topics", "/topics/*", "/u/*"]}
     admin:    {origin: http://localhost:5176, paths: ["/users", "/users/*", "/audit/users", "/metro", "/metro/*", "/mail", "/mail/*"]}
-    mail:     {origin: http://localhost:5182, paths: ["/mailboxes/*", "/domains", "/domains/*"]}
+    mail:     {origin: http://localhost:5182, paths: ["/mailboxes/*", "/domains", "/domains/*", "/plans", "/plans/*", "/purchases", "/purchases/*"]}
     timeline: {origin: http://localhost:5178}
 
 # The unified management console's perimeter (apps/admin, deploy/admin-web, docs/admin/features.md).

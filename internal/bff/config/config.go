@@ -401,6 +401,15 @@ func (c *Config) Validate(services []string) error {
 	if _, err := navigation.New(c.Navigation, c.CORSAllowedOrigins, c.Auth.CookieSecure); err != nil {
 		return err
 	}
+	if c.Upstreams["billing"] != "" && c.Upstreams["mail"] != "" {
+		// A checkout page leads back to the page of the purchase: without it nobody could be sent to pay.
+		registry, _ := navigation.New(c.Navigation, c.CORSAllowedOrigins, c.Auth.CookieSecure)
+		for _, path := range []string{"/purchases/id", "/purchases/id/return"} {
+			if _, err := registry.Resolve(navigation.AppMail, path); err != nil {
+				return fmt.Errorf("upstreams.billing and upstreams.mail are set, so navigation.apps.%s must be registered and its paths must allow /purchases/*: the checkout page leads back there", navigation.AppMail)
+			}
+		}
+	}
 	if slices.Contains(services, AccountService) {
 		// The account procedures are answered for the user center's registered origin only, so a BFF that
 		// serves accounts without a registry would have nobody to name: it does not start. There is no

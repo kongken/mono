@@ -7,6 +7,7 @@ import (
 
 	"github.com/kongken/mono/internal/bff/protorelay"
 	bffmailv1 "github.com/kongken/mono/pkg/proto/bff/mail/v1"
+	billingv1 "github.com/kongken/mono/pkg/proto/billing/v1"
 	mailv1 "github.com/kongken/mono/pkg/proto/mail/v1"
 	platformv1 "github.com/kongken/mono/pkg/proto/platform/v1"
 	"google.golang.org/protobuf/proto"
@@ -61,12 +62,75 @@ func TestContractsStayWireCompatible(t *testing.T) {
 	}
 }
 
+// The purchase contracts differ on purpose; the enums that are converted by number must not. Buying
+// needs no role, and settling is for the background identity only.
+func TestPurchaseContracts(t *testing.T) {
+	in, out := mailv1.File_mail_v1_purchase_proto, bffmailv1.File_bff_mail_v1_purchase_proto
+	a, b := in.Enums().ByName("PurchaseKind").Values(), out.Enums().ByName("PurchaseKind").Values()
+	for i := range max(a.Len(), b.Len()) {
+		if a.Len() != b.Len() || a.Get(i).Name() != b.Get(i).Name() || a.Get(i).Number() != b.Get(i).Number() {
+			t.Fatal("PurchaseKind differs")
+		}
+	}
+	for file, want := range map[protoreflect.FileDescriptor]string{in: "", out: "", mailv1.File_mail_v1_settlement_proto: "platform-worker"} {
+		methods := file.Services().Get(0).Methods()
+		for i := range methods.Len() {
+			if got := role(methods.Get(i)); got != want {
+				t.Errorf("%s requires role %q, want %q", methods.Get(i).FullName(), got, want)
+			}
+		}
+	}
+}
+
+func TestPurchaseState(t *testing.T) {
+	const (
+		waiting  = mailv1.PurchaseStatus_PURCHASE_STATUS_AWAITING_PAYMENT
+		closed   = mailv1.PurchaseStatus_PURCHASE_STATUS_CLOSED
+		done     = mailv1.PurchaseStatus_PURCHASE_STATUS_FULFILLED
+		rejected = mailv1.PurchaseStatus_PURCHASE_STATUS_REJECTED
+		refunded = mailv1.PurchaseStatus_PURCHASE_STATUS_REFUNDED
+		isNew    = mailv1.PurchaseKind_PURCHASE_KIND_NEW
+		renew    = mailv1.PurchaseKind_PURCHASE_KIND_RENEW
+		making   = mailv1.MailboxStatus_MAILBOX_STATUS_PROVISIONING
+		failed   = mailv1.MailboxStatus_MAILBOX_STATUS_FAILED
+		active   = mailv1.MailboxStatus_MAILBOX_STATUS_ACTIVE
+		expired  = mailv1.MailboxStatus_MAILBOX_STATUS_EXPIRED
+	)
+	for _, c := range []struct {
+		status mailv1.PurchaseStatus
+		kind   mailv1.PurchaseKind
+		box    mailv1.MailboxStatus
+		pay    billingv1.PaymentStatus
+		want   bffmailv1.PurchaseState
+	}{
+		{waiting, isNew, 0, 0, bffmailv1.PurchaseState_PURCHASE_STATE_AWAITING_PAYMENT},
+		{waiting, isNew, 0, billingv1.PaymentStatus_PAYMENT_STATUS_OPEN, bffmailv1.PurchaseState_PURCHASE_STATE_AWAITING_PAYMENT},
+		{waiting, renew, active, billingv1.PaymentStatus_PAYMENT_STATUS_PAID, bffmailv1.PurchaseState_PURCHASE_STATE_CONFIRMING},
+		{waiting, isNew, 0, billingv1.PaymentStatus_PAYMENT_STATUS_CLOSED, bffmailv1.PurchaseState_PURCHASE_STATE_CLOSED},
+		{closed, isNew, 0, 0, bffmailv1.PurchaseState_PURCHASE_STATE_CLOSED},
+		{closed, isNew, 0, billingv1.PaymentStatus_PAYMENT_STATUS_PAID, bffmailv1.PurchaseState_PURCHASE_STATE_CONFIRMING},
+		{done, isNew, making, 0, bffmailv1.PurchaseState_PURCHASE_STATE_PROVISIONING},
+		{done, isNew, failed, 0, bffmailv1.PurchaseState_PURCHASE_STATE_PROVISIONING},
+		{done, isNew, active, 0, bffmailv1.PurchaseState_PURCHASE_STATE_COMPLETED},
+		{done, isNew, expired, 0, bffmailv1.PurchaseState_PURCHASE_STATE_COMPLETED},
+		{done, renew, active, 0, bffmailv1.PurchaseState_PURCHASE_STATE_COMPLETED},
+		{rejected, isNew, 0, billingv1.PaymentStatus_PAYMENT_STATUS_PAID, bffmailv1.PurchaseState_PURCHASE_STATE_REFUNDING},
+		{refunded, isNew, 0, 0, bffmailv1.PurchaseState_PURCHASE_STATE_REFUNDED},
+	} {
+		if got := purchaseState(&mailv1.Purchase{Status: c.status, Kind: c.kind, MailboxStatus: c.box}, c.pay); got != c.want {
+			t.Errorf("%s with a mailbox %s and a payment %s: %s", c.status, c.box, c.pay, got)
+		}
+	}
+}
+
 // The handlers embed the generated Unimplemented types; a method nobody wrote would answer
 // "unimplemented" in production instead of failing the build, so it fails here.
 func TestEveryBrowserMethodIsImplemented(t *testing.T) {
-	for service, handler := range map[string]any{"MailboxService": &mailboxHandler{}, "MessageService": &messageHandler{}, "DomainService": &domainHandler{}, "MailAdminService": &adminHandler{}} {
+	for service, handler := range map[string]any{"MailboxService": &mailboxHandler{}, "MessageService": &messageHandler{}, "DomainService": &domainHandler{}, "PurchaseService": &purchaseHandler{},
+		"MailAdminService": &adminHandler{}} {
 		typ := reflect.TypeOf(handler)
-		for _, file := range []protoreflect.FileDescriptor{bffmailv1.File_bff_mail_v1_mailbox_proto, bffmailv1.File_bff_mail_v1_message_proto, bffmailv1.File_bff_mail_v1_domain_proto, bffmailv1.File_bff_mail_v1_admin_proto} {
+		for _, file := range []protoreflect.FileDescriptor{bffmailv1.File_bff_mail_v1_mailbox_proto, bffmailv1.File_bff_mail_v1_message_proto, bffmailv1.File_bff_mail_v1_domain_proto,
+			bffmailv1.File_bff_mail_v1_purchase_proto, bffmailv1.File_bff_mail_v1_admin_proto} {
 			svc := file.Services().ByName(protoreflect.Name(service))
 			if svc == nil {
 				continue

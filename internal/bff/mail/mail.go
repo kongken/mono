@@ -30,13 +30,18 @@ import (
 const Service = "mail"
 
 // HeavyProcedures get the long request deadline: a page of conversations takes one lookup per line, a
-// conversation may carry many messages, and work on a domain takes several calls to Google.
+// conversation may carry many messages, work on a domain takes several calls to Google, and a purchase
+// asks Google and Stripe.
 func HeavyProcedures() map[string]bool {
 	return map[string]bool{
 		bffmailv1connect.MessageServiceListThreadsProcedure: true,
 		bffmailv1connect.MessageServiceGetThreadProcedure:   true,
 		bffmailv1connect.DomainServiceVerifyDomainProcedure: true,
 		bffmailv1connect.DomainServiceCreateGroupProcedure:  true,
+
+		bffmailv1connect.PurchaseServiceCreatePurchaseProcedure: true,
+		bffmailv1connect.PurchaseServiceResumeCheckoutProcedure: true,
+		bffmailv1connect.PurchaseServiceCancelPurchaseProcedure: true,
 	}
 }
 
@@ -46,12 +51,13 @@ type Accounts interface {
 }
 
 // MountRPC registers the mail Connect services on mux. Callers mount it only when the session
-// layer can authenticate the browser.
-func MountRPC(mux *http.ServeMux, conn grpc.ClientConnInterface, accounts Accounts, opts []connect.HandlerOption) {
+// layer can authenticate the browser. Without payments nothing is for sale.
+func MountRPC(mux *http.ServeMux, conn grpc.ClientConnInterface, accounts Accounts, payments Payments, opts []connect.HandlerOption) {
 	mount := func(route string, handler http.Handler) { mux.Handle(route, ingress.ConnectOnly(handler)) }
 	mount(bffmailv1connect.NewMailboxServiceHandler(&mailboxHandler{client: mailv1.NewMailboxServiceClient(conn), now: time.Now}, opts...))
 	mount(bffmailv1connect.NewMessageServiceHandler(&messageHandler{client: mailv1.NewMessageServiceClient(conn)}, opts...))
 	mount(bffmailv1connect.NewDomainServiceHandler(&domainHandler{client: mailv1.NewDomainServiceClient(conn)}, opts...))
+	mount(bffmailv1connect.NewPurchaseServiceHandler(newPurchaseHandler(conn, payments), opts...))
 	mount(bffmailv1connect.NewMailAdminServiceHandler(&adminHandler{client: mailv1.NewMailAdminServiceClient(conn), accounts: accounts}, opts...))
 }
 

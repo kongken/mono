@@ -13,12 +13,15 @@ OzMail 让用户用 OzID 账号获得一个由 Google Workspace 承载的邮箱�
 | P3（MONO-4） | 自助设置：改姓名、别名（只读）、转发、自动回复、两步验证状态、强制登出、第三方令牌、存储用量 | 已实现 |
 | P4（MONO-5） | 自有域名：域名发放与 DNS 验证、域名下的邮箱、别名、群组和成员 | 已实现 |
 
-不包含：网页发信、回复、转发邮件，标为已读、星标、归档、移入垃圾箱；支付、余额、折扣、兑换码和用户自助下单；历史数据迁移；管理员阅读用户邮件；组织单元、委派、群组策略等 Workspace 运维；邮件内容落库、全文索引和离线访问。
+| B2–B4（MONO-8 至 MONO-10） | 单个邮箱的自助购买和续费，见[购买与续费](#购买与续费)；收款由 [billing](../billing/spec.md) 负责 | 已实现 |
+
+不包含：网页发信、回复、转发邮件，标为已读、星标、归档、移入垃圾箱；自有域名的自助购买和续费、自动续费、升降级、余额、折扣和兑换码；历史数据迁移；管理员阅读用户邮件；组织单元、委派、群组策略等 Workspace 运维；邮件内容落库、全文索引和离线访问。
 
 ## 术语
 
 - **套餐（Plan）**：可发放的规格，`mailbox`（单个邮箱）或 `custom_domain`（自有域名）。`domain` 是一个配置里的邮箱域名：前者的邮箱开在它下面，后者的自有域名加到它所在的 Workspace。
-- **订单（Order）**：一次发放，含有效期和发放时的价格快照。第一版不收费。
+- **订单（Order）**：一次发放或购买，含有效期和当时的每年价格快照。
+- **购买单（Purchase）**：用户的一次新购或续费，含金额快照和预留。付款成功后才创建或延长订单。
 - **邮箱（Mailbox）**：一个 Workspace 账号，归属一个用户。
 - **托管域名**：配置里的邮箱域名，加上本服务自己登记的自有域名。其他域名即使在同一个 Workspace 客户里，本服务也不会碰。
 
@@ -35,8 +38,9 @@ OzMail 让用户用 OzID 账号获得一个由 Google Workspace 承载的邮箱�
 
 | 表 | 说明 |
 | --- | --- |
-| `plans` | 套餐；类型和域名创建后不能改 |
+| `plans` | 套餐；类型和域名创建后不能改；`price_minor` 是每年价格；`purchasable`、`renewable` 默认关闭 |
 | `orders` | 订单；`price_minor`/`currency` 是发放时的快照；账号注销后 `user_id` 清空 |
+| `purchases` | 购买单；金额和年数创建后不变；`payment_id` 是 billing 的支付单编号；账号注销后 `user_id` 清空 |
 | `mailboxes` | 邮箱；`email` 小写，未释放（`released_at` 为空）时唯一；`provider_user_id` 是 Workspace 账号的不变 ID；`auto_delete` 表示删除不需要再次确认 |
 | `domains` | 自有域名；`name` 小写，未释放时唯一；`host_domain` 是承载它的配置域名；`provider_claimed_at` 在加入 Workspace 之前写入，用来分辨域名是不是本服务添加的 |
 | `provider_jobs` | 还没有同步到 Workspace 的改动；同一对象同一动作只有一行 |
@@ -46,7 +50,7 @@ OzMail 让用户用 OzID 账号获得一个由 Google Workspace 承载的邮箱�
 
 不保存邮箱密码、邮件主题、正文或附件。金额是整数最小货币单位。
 
-**账号上限。** 所有仍占用 Workspace 账号的邮箱都计入（开通中、失败、停用、到期、已取消未删除）。计数与登记在同一事务内，由该域名的行锁串行化，所以并发发放不会超过上限；被拒绝时没有订单。调低上限只阻止新的发放。
+**账号上限。** 所有仍占用 Workspace 账号的邮箱都计入（开通中、失败、停用、到期、已取消未删除），未付款购买单的预留也计入。计数与登记在同一事务内，由该域名的行锁串行化，所以并发发放不会超过上限；被拒绝时没有订单。调低上限只阻止新的发放。
 
 ## 状态
 
@@ -69,6 +73,31 @@ OzMail 让用户用 OzID 账号获得一个由 Google Workspace 承载的邮箱�
 - **删除。** 停用满 30 天后才能由管理员确认删除，没有确认不会删除。账号注销的邮箱从注销起满 30 天自动删除。从未开通成功的邮箱取消后立即清理。
 - **删除前核对。** 用 `provider_user_id` 再查一次账号，ID、地址或域名有任何不一致就停止，记为 `ownership_mismatch`、写审计和错误日志，等管理员处理后重新确认。删除后再查一次确认账号不存在，才写 `released_at`。
 - **使用前核对。** 用户每次修改账号之前都先用 `provider_user_id` 查一次账号，ID 或地址不一致时拒绝（`ownership_mismatch`），找不到时返回 `account_missing`，不发出后续请求。读信和查看设置沿用一分钟内的核对结果。所以在 Google 管理控制台改名或重建的账号，不会再被原来的用户读取或修改。
+
+## 购买与续费
+
+只卖单个邮箱，只用美元，按年一次性付款。mail 只认识购买单和付款结果，不认识 Stripe；收银、到账确认和退款由 [billing](../billing/spec.md) 负责，两者由 BFF 编排。没有配置 billing 时不能购买，其他功能不变。
+
+**销售开关。** 套餐有 `purchasable`（可新购）和 `renewable`（可续费）两个开关，默认关闭，升级后已有套餐也是关闭的，由 `mail-admin` 打开。只有 `mailbox` 类型、币种为 USD 且价格大于 0 的套餐可以打开，数据库约束同样拒绝其他套餐。
+
+| 购买单状态 | 含义 | 可转到 |
+| --- | --- | --- |
+| `awaiting_payment` | 等待付款，占用地址和名额 | `fulfilled`、`closed`、`rejected`、`refunded` |
+| `fulfilled` | 已付款，订单已创建或延长 | `rejected`（开通时地址被占用，或开通前注销账号）、`refunded` |
+| `closed` | 没有付款就结束：`expired`、`cancelled`、`account_closed` | 迟到的付款仍可转为 `fulfilled` 或 `rejected` |
+| `rejected` | 已付款但无法交付，等待自动退款 | `refunded` |
+| `refunded` | 已退款 | — |
+
+- **金额** 由服务端按套餐当前价格乘以年数计算并固定在购买单上，之后改价不影响它。请求里的预期金额只用来比较，不一致时返回 `price_changed`。一次可以买 1 到 3 年。
+- **预留。** 创建购买单前先查 Workspace 是否已有这个地址，查不到结果时不卖。预留 60 分钟，到时自动释放。管理员发放和用户购买使用同一把锁、同一个计数，所以名额不会超发。
+- **并发限制。** 每个用户同时只有一个未付款的新购单，每个订单同时只有一个未付款的续费单，由数据库唯一索引保证；创建购买单每个用户每小时最多 10 次。
+- **取消** 时 BFF 先让收银页失效，再释放预留；如果已经付款，按付款成功处理。
+- **交付。** 只有 BFF 的后台身份可以调用 `SettlePurchase`。先核对支付单编号、金额和币种，不一致就不交付（`mismatch`）。在一个事务内把预留转为订单和邮箱，再按现有流程开通；重复调用结果不变。预留已经释放时重新占用，占不到就转为 `rejected`。
+- **开通。** 邮箱真正建好之前，交付一直保持未完成。开通时发现地址已被占用（`address_taken`），自动取消邮箱并退款；只是 Google 暂时不可用时不自动退款，由管理员重试或退款。
+- **有效期** 从交付时开始，按 UTC 日历年相加；2 月 29 日在非闰年取 2 月 28 日。
+- **续费** 只适用于 `active` 和 `expired` 的单个邮箱。从原到期日和当前时间中较晚的一个算起，总有效期不超过十年，`expired` 的邮箱自动恢复。付款期间被管理员停用或取消的，拒绝并退款。有未付款的续费单时不能确认删除（`renewal_pending`）。
+- **退款后收回。** Stripe 接受退款后才收回：新购退款取消邮箱，停用满 30 天后才能删除；续费退款把到期日退回到续费之前，已经过去时立即到期。退款结果早于付款结果到达时，不会再交付。
+- **账号注销** 时未付款的购买单结束并释放预留。已付款但还没有开通成功的转为 `rejected` 并退款，其余已付费用不退。
 
 ## 自有域名
 
@@ -128,7 +157,7 @@ OzMail 让用户用 OzID 账号获得一个由 Google Workspace 承载的邮箱�
 
 失败的业务调用带 `ErrorDetail.reason`：
 
-`domain_full`、`address_in_use`、`invalid_local_part`、`reserved_local_part`、`invalid_user_id`、`user_not_found`、`user_not_active`、`plan_not_found`、`plan_inactive`、`plan_kind_mismatch`、`domain_not_configured`、`invalid_expiry`、`invalid_plan_name`、`invalid_plan_kind`、`invalid_price`、`invalid_currency`、`invalid_max_mailboxes`、`invalid_state`、`order_expired`、`order_cancelled`、`retention_not_over`、`revision_conflict`（带 `current_revision`）、`mutation_reused`、`invalid_mutation_id`、`invalid_page_token`、`invalid_label`、`invalid_query`、`not_found`、`mailbox_not_active`、`invalid_password`、`password_rejected`、`invalid_name`、`invalid_forwarding_address`、`invalid_disposition`、`invalid_vacation`、`empty_vacation`、`invalid_period`、`app_not_found`、`rate_limited`、`reauth_required`、`unmanaged_domain`、`provider_unauthorized`、`provider_not_ready`、`provider_refused`、`provider_unavailable`、`invalid_domain`、`domain_reserved`、`domain_in_use`、`domain_not_active`、`dns_not_found`、`too_many_aliases`、`too_many_groups`、`invalid_group_name`、`invalid_member`、`busy`、`ownership_mismatch`、`account_missing`、`too_large`、`unavailable`。
+`domain_full`、`address_in_use`、`invalid_local_part`、`reserved_local_part`、`invalid_user_id`、`user_not_found`、`user_not_active`、`plan_not_found`、`plan_inactive`、`plan_kind_mismatch`、`domain_not_configured`、`invalid_expiry`、`invalid_plan_name`、`invalid_plan_kind`、`invalid_price`、`invalid_currency`、`invalid_max_mailboxes`、`invalid_state`、`order_expired`、`order_cancelled`、`retention_not_over`、`revision_conflict`（带 `current_revision`）、`mutation_reused`、`invalid_mutation_id`、`invalid_page_token`、`invalid_label`、`invalid_query`、`not_found`、`mailbox_not_active`、`invalid_password`、`password_rejected`、`invalid_name`、`invalid_forwarding_address`、`invalid_disposition`、`invalid_vacation`、`empty_vacation`、`invalid_period`、`app_not_found`、`rate_limited`、`reauth_required`、`unmanaged_domain`、`provider_unauthorized`、`provider_not_ready`、`provider_refused`、`provider_unavailable`、`invalid_domain`、`domain_reserved`、`domain_in_use`、`domain_not_active`、`dns_not_found`、`plan_not_sellable`、`plan_not_for_sale`、`not_renewable`、`purchase_pending`、`price_changed`、`term_too_long`、`invalid_years`、`invalid_purchase_kind`、`renewal_pending`、`too_many_aliases`、`too_many_groups`、`invalid_group_name`、`invalid_member`、`busy`、`ownership_mismatch`、`account_missing`、`too_large`、`unavailable`。
 
 ## 实现时的选择
 
@@ -138,4 +167,6 @@ OzMail 让用户用 OzID 账号获得一个由 Google Workspace 承载的邮箱�
 - 地址名 `abuse`、`postmaster`、`admin`、`administrator`、`hostmaster`、`webmaster`、`root` 是保留的，不能用于邮箱、别名或群组，自有域名也一样。前两个 Google 本身就不允许；其余大多会被证书机构用来确认域名的控制权。
 - 域名所有者移除的邮箱也要等 30 天并由管理员确认才删除，与其他取消的邮箱一致。
 - 发放前由 BFF 核对 OzID 账号存在且状态正常，避免发给不存在或正在注销的账号。
+- 查不到 Workspace 是否已有某个地址时（Google 不可用）不创建购买单，避免收款后再退款。
+- 新购已经续费过，之后又在 Stripe 后台退了第一次付款时，只减去第一次的年数，不取消邮箱：续费的钱已经付了。
 - 取消、停用后的 30 天从第一次停用算起，之后再取消不会重新计时；账号注销则从注销时重新计算。

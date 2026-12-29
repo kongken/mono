@@ -432,6 +432,9 @@ update、trash、restore、purge 必须携带正数 `expected_revision`；业务
 同时配置 `upstreams.billing` 与 `grpc.services.billing` 后启用；受众是 `billing`。健康状态单独在 `/readyz/billing`，全局 `/readyz` 不包含它。billing 不可用时只是不能新购和续费，其他功能不受影响。
 
 - **回调**：`POST /api/billing/webhooks/stripe` 由 BFF 直接提供。只接受 POST，不读取 Cookie、不需要 CSRF，请求体最多 256 KB；原始请求体与 `Stripe-Signature` 头原样交给 billing 验签。验签失败返回 400，没有落库返回 503，成功返回 200。
+- **`bff.mail.v1.PurchaseService`**：购买和续费。BFF 先让 mail 创建购买单（校验、预留、固定金额），再用购买单的金额让 billing 打开收银页；取消时先结束收银页再释放预留。它的契约与 `mail.v1.PurchaseService` 不同形：BFF 把购买单和付款状态合成一个 `state`。`CreatePurchase` 先确认 billing 可用，不可用时返回 `billing_unavailable`，不占用名额；没有配置 billing 时 `ListOffers` 返回 `enabled: false`，其余返回 `purchases_disabled`。
+- **返回地址** 由导航注册表生成，只含购买单 ID：`/purchases/<ID>/return`（付款后）与 `/purchases/<ID>`（取消）。同时配置 mail 与 billing 时，`navigation.apps.mail` 必须登记并允许 `/purchases/*`，否则 BFF 拒绝启动。
+- **后台交付**（`internal/bff/billing/settle.go`）每 3 秒领取一次结果，交给产品后确认；多个 BFF 实例靠 billing 的租约互斥。付款成功的结果在交付前会再核对付款账号，已注销或正在注销的不交付，由 billing 全额退款。
 - **后台身份**：BFF 后台任务以 `platform-worker` 角色和主体 `worker:bff` 调用内部接口（`internal/platform/rpcauth/worker.go`）。usersrv 没有这个角色，用户主体是 UUID，所以用户会话不能取得它；服务同时检查两者。
 - billing 保存付款人的用户 ID，所以配置了 `upstreams.billing` 时 `auth.account_cleanup` 必须包含 `billing`，放在 `filesrv` 之前；注销步骤不等待 Stripe。
 

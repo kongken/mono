@@ -82,6 +82,8 @@ type Handlers struct {
 	files         atomic.Pointer[bfffilesrv.Client]
 	outbox        atomic.Pointer[bfffilesrv.Outbox]
 	stopOutbox    atomic.Pointer[context.CancelFunc]
+	settler       atomic.Pointer[bffbilling.Settler]
+	stopSettler   atomic.Pointer[context.CancelFunc]
 	flightRelease atomic.Pointer[flightrelease.Handler]
 }
 
@@ -139,6 +141,7 @@ func (h *Handlers) Bootstrap() error {
 		}
 		h.public.Store(&public)
 		h.startDeletionRunner()
+		h.startSettler(clients)
 	}
 	probes := gw.Probes()
 	if r := h.resources.Load(); r != nil && r.DB != nil {
@@ -361,7 +364,11 @@ func (h *Handlers) publicAPI(clients *upstream.Clients) (http.Handler, error) {
 			bffmetro.MountRPC(mux, metroConn, opts)
 		}
 		if mailConn := clients.Conn(bffmail.Service); mailConn != nil {
-			bffmail.MountRPC(mux, mailConn, h.usersClient.Load(), opts)
+			payments, err := h.mailPayments(clients)
+			if err != nil {
+				return nil, err
+			}
+			bffmail.MountRPC(mux, mailConn, h.usersClient.Load(), payments, opts)
 		}
 		if timelineConn := clients.Conn(bfftimeline.Service); timelineConn != nil {
 			route, handler := bfftimelinev1connect.NewTimelineServiceHandler(bfftimeline.NewHandler(timelineConn, h.releaser()), opts...)
@@ -371,6 +378,48 @@ func (h *Handlers) publicAPI(clients *upstream.Clients) (http.Handler, error) {
 		}
 	}
 	return http.StripPrefix("/api", mux), nil
+}
+
+// mailPayments lets OzMail sell mailboxes when billing is deployed. The addresses a checkout page leads
+// back to come from the navigation registry.
+func (h *Handlers) mailPayments(clients *upstream.Clients) (bffmail.Payments, error) {
+	conn := clients.Conn(bffbilling.Service)
+	if conn == nil {
+		return bffmail.Payments{}, nil
+	}
+	registry, err := navigation.New(h.cfg.Navigation, h.cfg.CORSAllowedOrigins, h.cfg.Auth.CookieSecure)
+	if err != nil {
+		return bffmail.Payments{}, fmt.Errorf("navigation: %w", err)
+	}
+	return bffmail.Payments{Conn: conn, ReturnURL: func(path string) (string, error) {
+		target, err := registry.Resolve(navigation.AppMail, path)
+		return target.URL, err
+	}}, nil
+}
+
+// startSettler carries the results of payments from billing to OzMail in the background.
+func (h *Handlers) startSettler(clients *upstream.Clients) {
+	billingConn, mailConn, users := clients.Conn(bffbilling.Service), clients.Conn(bffmail.Service), h.usersClient.Load()
+	if billingConn == nil || mailConn == nil || users == nil {
+		return
+	}
+	settler := bffbilling.NewSettler(billingConn, users, map[string]bffbilling.Product{bffmail.Service: bffmail.NewSettlement(mailConn)})
+	h.settler.Store(settler)
+	ctx, cancel := context.WithCancel(context.Background())
+	if old := h.stopSettler.Swap(&cancel); old != nil {
+		(*old)()
+	}
+	go settler.Run(ctx, bffbilling.SettleInterval)
+}
+
+// Settler exposes the delivery of payment results for tests, and StopSettler ends its background runner
+// like a process that is gone.
+func (h *Handlers) Settler() *bffbilling.Settler { return h.settler.Load() }
+
+func (h *Handlers) StopSettler() {
+	if stop := h.stopSettler.Swap(nil); stop != nil {
+		(*stop)()
+	}
 }
 
 // cleaners builds the account-deletion cleaners of the products enabled by
@@ -564,6 +613,7 @@ func (h *Handlers) Shutdown() error {
 	if stop := h.stopOutbox.Swap(nil); stop != nil {
 		(*stop)()
 	}
+	h.StopSettler()
 	if c := h.upstreams.Swap(nil); c != nil {
 		errs = append(errs, c.Close())
 	}
