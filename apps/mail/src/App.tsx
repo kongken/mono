@@ -1,0 +1,28 @@
+import { Gate } from "@/components/Gate";
+import { Layout } from "@/components/Layout";
+import { Link, useRoute } from "@/lib/router";
+import { SessionProvider } from "@/lib/session";
+import HomePage from "@/pages/Home";
+import MailboxPage from "@/pages/Mailbox";
+
+function Routes() {
+  const route = useRoute();
+  if (route.name === "not-found")
+    return (
+      <section className="grid gap-3" data-testid="not-found">
+        <h1 className="text-xl font-semibold">没有这个页面</h1>
+        <Link to="/" className="justify-self-start text-sm text-primary underline-offset-4 hover:underline">回到我的邮箱</Link>
+      </section>
+    );
+  return <Gate>{route.name === "home" ? <HomePage /> : <MailboxPage key={route.id} id={route.id} />}</Gate>;
+}
+
+export default function App() {
+  return (
+    <SessionProvider>
+      <Layout>
+        <Routes />
+      </Layout>
+    </SessionProvider>
+  );
+}
