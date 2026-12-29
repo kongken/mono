@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/kongken/mono/pkg/proto/bff/flight/v1/bffflightv1connect"
+	"github.com/kongken/mono/pkg/proto/bff/mail/v1/bffmailv1connect"
 	"github.com/kongken/mono/pkg/proto/bff/metro/v1/bffmetrov1connect"
 	bfftripmapv1connect "github.com/kongken/mono/pkg/proto/bff/tripmap/v1/bfftripmapv1connect"
 	"github.com/kongken/mono/pkg/proto/bff/v1/bffv1connect"
@@ -83,6 +84,37 @@ var readOnlyProcedures = map[string]bool{
 	bffmetrov1connect.RiderServiceGetPublicProfileProcedure: true,
 	bffmetrov1connect.RiderServiceGetMyProfileProcedure:     true,
 	bffmetrov1connect.RiderServiceListMyLinesProcedure:      true,
+
+	bffmailv1connect.MailboxServiceListMailboxesProcedure: true,
+	bffmailv1connect.MailboxServiceGetMailboxProcedure:    true,
+
+	bffmailv1connect.MailboxServiceListAliasesProcedure:      true,
+	bffmailv1connect.MailboxServiceGetForwardingProcedure:    true,
+	bffmailv1connect.MailboxServiceGetVacationProcedure:      true,
+	bffmailv1connect.MailboxServiceGetTwoStepStatusProcedure: true,
+	bffmailv1connect.MailboxServiceListAppTokensProcedure:    true,
+	bffmailv1connect.MailboxServiceGetStorageUsageProcedure:  true,
+
+	// Reading mail changes nothing, not even the unread mark.
+	bffmailv1connect.MessageServiceListLabelsProcedure:  true,
+	bffmailv1connect.MessageServiceListThreadsProcedure: true,
+	bffmailv1connect.MessageServiceGetThreadProcedure:   true,
+
+	bffmailv1connect.DomainServiceListDomainsProcedure:         true,
+	bffmailv1connect.DomainServiceGetDomainProcedure:           true,
+	bffmailv1connect.DomainServiceListDomainMailboxesProcedure: true,
+	bffmailv1connect.DomainServiceListMailboxAliasesProcedure:  true,
+	bffmailv1connect.DomainServiceListGroupsProcedure:          true,
+	bffmailv1connect.DomainServiceListGroupMembersProcedure:    true,
+
+	// OzMail administrator reads: admin perimeter and the mail-admin role, no CSRF.
+	bffmailv1connect.MailAdminServiceListPlansProcedure:          true,
+	bffmailv1connect.MailAdminServiceListAdminMailboxesProcedure: true,
+	bffmailv1connect.MailAdminServiceGetAdminMailboxProcedure:    true,
+	bffmailv1connect.MailAdminServiceListDomainUsageProcedure:    true,
+	bffmailv1connect.MailAdminServiceListAdminDomainsProcedure:   true,
+	bffmailv1connect.MailAdminServiceGetAdminDomainProcedure:     true,
+	bffmailv1connect.MailAdminServiceListAuditLogsProcedure:      true,
 
 	// Administrator reads. They still need the metro-admin role.
 	bffmetrov1connect.AdminServiceListAdminCitiesProcedure:             true,

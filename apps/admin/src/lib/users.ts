@@ -73,4 +73,4 @@ export async function changeUser(kind: ChangeKind, user: UserRow, key: string, r
 }
 
 export const STATUS_LABEL: Record<AccountStatus, string> = { active: "正常", disabled: "已禁用", deleting: "注销中", unknown: "未知" };
-export const ROLE_LABEL: Record<string, string> = { "ozid-admin": "平台管理员", "metro-admin": "地铁目录管理员" };
+export const ROLE_LABEL: Record<string, string> = { "ozid-admin": "平台管理员", "metro-admin": "地铁目录管理员", "mail-admin": "邮箱管理员" };

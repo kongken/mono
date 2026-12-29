@@ -192,6 +192,16 @@ filesrv 是唯一持有 S3 配置、凭据、S3 客户端、图片处理和物�
 
 `cmd/flight` 只读一份本地机场目录 JSON（由 `cmd/flight-import-airports` 生成），启动时严格校验并建内存索引，通过内部 gRPC `flight.v1.AirportService`（`GetAirport`、`ListAirports`）和 `SystemService.GetStatus` 回答查询；HTTP 只有 `/ping`、`/readyz`（本地示例 `PORT=18092`，gRPC 18093，见 `config.flight.example.yaml`；与其他 Butterfly 服务一样，HTTP 实际监听所有网卡，只靠网络策略限制，详见 [flight 服务](flight/service.md#http-监听范围)）。试点机场与航司没有数据库、S3 凭证、BFF 公开路径或前端（全球目录的 PostgreSQL 后端是显式可选项，默认关闭），默认不部署（`make dev` 不包含，没有镜像）。凭证规则与其他服务相同（`aud=flight`，匿名凭证不能调用机场方法）。配置、校验规则、契约和限制见 [flight 服务](flight/service.md)。 目录快照可在 `catalog.mode: managed` 下经 BFF 受控发布（filesrv 保存版本、BFF 编排、flight 受保护加载与原子切换，可回滚；flight 仍不持有 S3 凭证也不 import filesrv 客户端），见 [目录快照的受控发布与回滚](flight/catalog-release.md)。
 
+## mail 服务（OzMail，可选）
+
+`cmd/mail`（`internal/mail`）是唯一持有 Google 凭证的服务，通过内部 gRPC `mail.v1` 提供 `MailboxService`（邮箱列表、密码与自助设置）、`MessageService`（只读读信）、`ContentService`（附件与 .eml 的流式下载）、`DomainService`（自有域名、别名与群组）、`MailAdminService`（要求 `mail-admin`）、`AccountCleanupService` 与 `SystemService`；HTTP 只有 `/ping`、`/readyz`（本地 18094，gRPC 18095）。需要自己的数据库（`migrations/mail`）和 Redis（只做限流与短期锁）。Google 不是就绪条件：它不可用时服务照常应答，改动留在 `provider_jobs` 里重试。
+
+- 启动时校验配置：每个域名必须有 `max_accounts`，缺失时拒绝启动（`config.mail.example.yaml`）。
+- 修改 `internal/mail/ent/schema` 后运行 `make ent-mail` 与 `make mail-migration NAME=... DEV_DSN=...`。
+- 测试用 `internal/mail/fakegoogle`（本地假 Google）和 `TRIPMAP_TEST_POSTGRES_DSN`、`TRIPMAP_TEST_REDIS_ADDR`：`make test-integration-mail`。
+
+规则见 [OzMail 规格](mail/spec.md)，配置与部署见[运维说明](mail/operations.md)。
+
 ## 前端独立运行
 
 后端是可选的。前端通过构建时环境变量 `VITE_API_BASE_URL` 决定是否连接后端：

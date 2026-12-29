@@ -1,0 +1,102 @@
+syntax = "proto3";
+
+// The browser contract of mail.v1 (message.proto): same messages, fields and methods.
+// internal/bff/mail converts between the two and a contract test keeps them equal.
+package bff.mail.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/kongken/mono/pkg/proto/bff/mail/v1;bffmailv1";
+
+// MessageService reads the mail of a mailbox for its owner. It is read-only by design: there is no
+// method that sends, marks, moves or deletes, and the service asks Google for a read-only scope.
+// Nothing it returns is stored. Attachments and .eml files are downloaded over HTTP, not here.
+service MessageService {
+  rpc ListLabels(ListLabelsRequest) returns (ListLabelsResponse);
+  rpc ListThreads(ListThreadsRequest) returns (ListThreadsResponse);
+  // GetThread returns a conversation. Reading it does not mark it as read.
+  rpc GetThread(GetThreadRequest) returns (GetThreadResponse);
+}
+
+message Label {
+  string id = 1;
+  string name = 2;
+  // system is true for Gmail's own labels (INBOX, SENT, ...), whose names clients translate.
+  bool system = 3;
+}
+
+message ListLabelsRequest {
+  string mailbox_id = 1;
+}
+
+message ListLabelsResponse {
+  repeated Label labels = 1;
+}
+
+message ListThreadsRequest {
+  string mailbox_id = 1;
+  // label_id narrows the list to one label; empty lists all mail.
+  string label_id = 2;
+  // query is a Gmail search expression, at most 500 characters.
+  string query = 3;
+  // page_size is 20 by default and 50 at most.
+  int32 page_size = 4;
+  string page_token = 5;
+}
+
+message ThreadSummary {
+  string id = 1;
+  string subject = 2;
+  // senders are the names (or addresses) of who wrote, oldest first, without repetitions.
+  repeated string senders = 3;
+  string snippet = 4;
+  google.protobuf.Timestamp date = 5;
+  bool unread = 6;
+  int32 message_count = 7;
+}
+
+message ListThreadsResponse {
+  repeated ThreadSummary threads = 1;
+  string next_page_token = 2;
+}
+
+message GetThreadRequest {
+  string mailbox_id = 1;
+  string thread_id = 2;
+}
+
+message Address {
+  string name = 1;
+  string email = 2;
+}
+
+message Attachment {
+  // id names the attachment within its message, for the download.
+  string id = 1;
+  string filename = 2;
+  string content_type = 3;
+  int64 size = 4;
+}
+
+message Message {
+  string id = 1;
+  Address from = 2;
+  repeated Address to = 3;
+  repeated Address cc = 4;
+  google.protobuf.Timestamp date = 5;
+  string subject = 6;
+  bool unread = 7;
+  string text_body = 8;
+  // html_body is untrusted: it is the sender's markup as it is. Show it only in a sandboxed frame
+  // without scripts and without the page's origin.
+  string html_body = 9;
+  // body_truncated says a body was too large to include; the .eml download has all of it.
+  bool body_truncated = 10;
+  repeated Attachment attachments = 11;
+}
+
+message GetThreadResponse {
+  string id = 1;
+  string subject = 2;
+  repeated Message messages = 3;
+}

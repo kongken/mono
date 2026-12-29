@@ -1,5 +1,5 @@
 import { useState, type ComponentType } from "react";
-import { ArrowUpRight, Mountains, Train, type IconProps } from "@phosphor-icons/react";
+import { ArrowUpRight, EnvelopeSimple, Mountains, Train, type IconProps } from "@phosphor-icons/react";
 import { Button } from "@kongken/ui/button";
 import { navQuery } from "@kongken/account/navigation";
 import { useTarget } from "@/lib/target";
@@ -44,6 +44,7 @@ export function ProductLinks() {
       <ul className="grid list-none gap-4 p-0 sm:grid-cols-2">
         <ProductEntry appId="trip-map" title="山海足迹" description="旅行记录与足迹探索" icon={Mountains} />
         <ProductEntry appId="metro" title="地铁足迹" description="城市轨道交通与乘车记录" icon={Train} />
+        <ProductEntry appId="mail" title="OzMail" description="邮箱、网页读信与自有域名" icon={EnvelopeSimple} />
       </ul>
     </section>
   );

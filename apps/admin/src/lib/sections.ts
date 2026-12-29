@@ -11,22 +11,31 @@ export const METRO_SECTION: Section = {
   hint: "城市、线路、车型、专题的维护，目录导入导出、审计日志和管理令牌。",
 };
 
+/** The OzMail administration; offered only while the mail service is deployed (see lib/mail.tsx). */
+export const MAIL_SECTION: Section = {
+  to: "/mail",
+  label: "邮箱",
+  role: "mail-admin",
+  hint: "套餐、邮箱的发放与延期、停用、取消和删除，域名用量和审计日志。看不到用户的邮件。",
+};
+
 export const SECTIONS: Section[] = [
   { to: "/users", label: "用户", role: "ozid-admin", hint: "按邮箱、用户 ID、昵称、状态和角色查询账号。" },
   { to: "/audit/users", label: "账号审计", role: "ozid-admin", hint: "查看账号安全与管理操作的记录：谁、对哪个账号、做了什么、结果如何。" },
   METRO_SECTION,
+  MAIL_SECTION,
 ];
 
 /**
- * What the menu and the home page offer: the sections of the roles the account holds, and the metro
- * administration only when metro is there to be administered (`metroAvailable`), so no section is a
+ * What the menu and the home page offer: the sections of the roles the account holds, and the metro and
+ * mail administration only when that product is there to be administered, so no section is a
  * pretence. This only decides what is shown; the server checks the role again on every call.
  */
-export function sectionsFor(roles: readonly string[], metroAvailable = true): Section[] {
-  return SECTIONS.filter((s) => roles.includes(s.role) && (s !== METRO_SECTION || metroAvailable));
+export function sectionsFor(roles: readonly string[], metroAvailable = true, mailAvailable = true): Section[] {
+  return SECTIONS.filter((s) => roles.includes(s.role) && (s !== METRO_SECTION || metroAvailable) && (s !== MAIL_SECTION || mailAvailable));
 }
 
 /** Roles the console knows how to describe; an account may hold others it has no section for. */
-export const ADMIN_ROLES = ["ozid-admin", "metro-admin"];
+export const ADMIN_ROLES = ["ozid-admin", "metro-admin", "mail-admin"];
 
 export const isAdmin = (roles: readonly string[]) => roles.some((r) => ADMIN_ROLES.includes(r));

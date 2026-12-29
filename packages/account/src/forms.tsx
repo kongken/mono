@@ -48,7 +48,7 @@ type AuthPanelProps = {
    * Default true. A front end that does not host them yet shows the sign-in form alone.
    */
   allowMail?: boolean;
-  /** The sentence under the title; the default names the two products. */
+  /** The sentence under the title; the default says that the account is shared. */
   intro?: ReactNode;
   /**
    * The return context mail requests bind to their challenge (default: the app of `api`;
@@ -132,7 +132,7 @@ function LoginForm({
     <form ref={form} noValidate onSubmit={(e) => void submit(e)} className={FORM_CLASS} aria-labelledby="account-login-title">
       <div>
         <h2 id="account-login-title" className="text-lg font-semibold">登录{appName}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">{intro ?? "使用邮箱和密码登录；同一个账号可在山海足迹和地铁足迹通用。"}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{intro ?? "使用邮箱和密码登录；同一个账号可在已接入的产品间通用。"}</p>
       </div>
       <TextField
         label="邮箱"
@@ -474,7 +474,7 @@ export function ProfileForm({
           autoComplete="nickname"
           value={displayName}
           error={errors.displayName}
-          hint="1 到 40 个字符，山海足迹和地铁足迹共用；不要求唯一。"
+          hint="1 到 40 个字符，在已接入的产品间共用；不要求唯一。"
           onChange={(e) => { setDisplayName(e.target.value); setNotice(null); }}
         />
         <p className="-mt-4 text-right text-xs tabular-nums text-muted-foreground" data-testid="profile-name-count">

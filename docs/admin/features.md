@@ -21,9 +21,10 @@
 | 无角色 | “没有权限”页（可退出换账号、可去 OzID），不跳转 | “没有权限”，不发起任何用户查询 | `PERMISSION_DENIED` |
 | 只有 `ozid-admin` | 用户与账号审计分区；`/metro/*`：“没有权限”，不发起任何 metro 调用 | 可用 | 用户管理允许，metro 管理 `PERMISSION_DENIED` |
 | 只有 `metro-admin` | “地铁目录”分区（T8；没有 metro 上游时不显示分区） | `/users`、`/audit/users`：“没有权限” | 用户管理 `PERMISSION_DENIED`（**不**继承），metro 管理允许 |
-| 两个角色都有 | 用户、账号审计与“地铁目录”分区 | 可用 | 允许 |
+| 只有 `mail-admin` | “邮箱”分区（没有部署 mail 服务时不显示） | “没有权限” | 只允许 OzMail 管理，其余 `PERMISSION_DENIED` |
+| `ozid-admin` 与 `metro-admin` 都有 | 用户、账号审计与“地铁目录”分区；没有“邮箱” | 可用 | 用户与 metro 管理允许，OzMail 管理 `PERMISSION_DENIED` |
 
-匿名访问任何页面：控制台整页跳到 `OzID /login?app_id=admin&return_path=<当前页>`，登录后由 BFF 注册表（`navigation.apps.admin`）决定返回地址。未知地址（不是 `/`、`/users`、`/users/<UUID>`、`/audit/users`、`/metro` 及其下的 metro 页面）显示控制台自己的“没有这个页面”，不要求登录、不展示数据。会话查询本身失败（网络、服务不可用）显示故障和“重试”，**不当成已退出**。
+匿名访问任何页面：控制台整页跳到 `OzID /login?app_id=admin&return_path=<当前页>`，登录后由 BFF 注册表（`navigation.apps.admin`）决定返回地址。未知地址（不是 `/`、`/users`、`/users/<UUID>`、`/audit/users`、`/metro`、`/mail` 及其下的页面）显示控制台自己的“没有这个页面”，不要求登录、不展示数据。会话查询本身失败（网络、服务不可用）显示故障和“重试”，**不当成已退出**。
 
 ## 页面与交互
 
@@ -162,6 +163,19 @@ metro 的城市、线路、车型、专题（增删改）、导入/导出、目�
 3. Go 链路（真实 BFF、usersrv、metro 与 PostgreSQL/Redis，`internal/e2e`）：`TestChainMetroAdminPerimeter*`（来源白名单、伪造头、受信代理、Origin、预检、路径写法、周界先于会话、metro 上游调用计数与令牌/城市数量证明被拒请求没有到达业务）、`TestChainMetroAdminRolesAndReauthentication`、`TestChainMetroAdminAbsentWithoutAnUpstream`、`TestChainMetroAdminPerimeterLeavesMCPAlone`，以及既有的 `TestChainMetroAdmin*`、`TestChainMCP*`（现经控制台 Origin 调用）。
 4. 真实浏览器与网关替身（`ADMIN_BROWSER_E2E=1 go test ./internal/e2e -run TestAdminBrowserChain`，桌面与手机各一遍；设置 `ADMIN_BROWSER_ARTIFACTS=<目录>` 时把浏览器运行日志、JSON 报告和失败用例的 trace、截图、视频留在该目录，CI 的 `admin-browser` 作业把它与完整 Go 测试日志作为构件上传，失败时用它定位，重跑通过不算证据）：真实 metro 上的城市/线路创建、字段错误、引用删除限制、另一个标签页造成的修订冲突、导入预览与确认、导出文件再导入无变化、审计的网页渠道与前后快照、令牌明文只显示一次、密码认证过旧经 OzID 往返回到 `/metro/tokens` 且表单内容恢复但不重放、另一个 metro 管理员在同一标签页登录时取不到上一个账号留下的草稿、控制台里创建/删除城市后匿名读者手里的目录版本立即过期并读到新数据、只有平台角色的账号没有 metro 分区也没有 metro 请求、来源移出白名单后已打开的页面读取被 BFF 拒绝且重新打开页面得到 403、外来产品页用 metro 管理员 Cookie 调用管理/导出/审计/令牌接口被拒。
 
+## 邮箱管理（MONO-2、MONO-5）
+
+`mail-admin` 的分区，`ozid-admin` 与 `metro-admin` 都看不到，直接输入地址也只显示“没有权限”。没有部署 mail 服务时不显示分区。角色只能由运维用 `usersrv-admin` 授予，网页没有授予入口。控制台看不到用户的邮件。
+
+- **邮箱**（`/mail`、`/mail/mailboxes`）：按地址开头、用户 ID 或状态查找；“待确认删除”列出停用满 30 天、等待确认的邮箱。“发放邮箱”需要用户 ID、单邮箱套餐、地址名和到期日，到期日当天结束时到期。提交没有收到回答时可以再点一次，不会重复发放。
+- **邮箱详情**（`/mail/mailboxes/<ID>`）：状态、订单、停用与最早删除时间、最近一次失败原因和操作记录。按状态提供停用、恢复、延期、取消、重试开通和确认删除；随所属域名停用的邮箱不能单独恢复，页面会说明。确认删除要输入完整地址。改动同步到 Workspace 期间页面自动更新。记录已被别人修改时不做任何改动，并提示刷新。
+- **自有域名**（`/mail/domains`、`/mail/domains/<ID>`）：查找、发放（用户 ID、自有域名套餐、域名和到期日）；详情页有状态、订单、邮箱数量、域名下的邮箱和操作记录，并按状态提供停用、恢复、延期、取消、重试登记和确认删除。停用和到期不影响群组，它们仍会把邮件转给成员，页面会提示；取消会立即删除群组。确认删除要输入域名，会删除其中的全部邮箱和剩下的群组。域名下的邮箱随域名延期，不单独延期。
+- **套餐**（`/mail/plans`）：新建、修改和停用。类型和域名不能修改，停用不影响已有邮箱。
+- **域名用量**（`/mail/usage`）：每个配置域名的已用数量与上限。
+- **审计日志**（`/mail/audit`）：按操作筛选。记录里只有编号，没有邮箱地址。
+
+验收：`apps/admin/tests/mail.spec.ts`（界面）、`internal/e2e` 的 `TestChainMailAdmin*`（真实链路上的角色与周界）。规则见 [OzMail 规格](../mail/spec.md)。
+
 ## 查询接口与审计
 
 `UserAdminService`（BFF 与 usersrv 同名，字段见 `proto/bff/v1/user_admin.proto`、`proto/usersrv/v1/admin.proto`）：
@@ -181,7 +195,7 @@ cors_allowed_origins: [https://admin.example.com]   # 控制台 origin 必须在
 navigation:
   api_origin: https://api.example.com
   apps:
-    admin: {origin: https://admin.example.com, paths: ["/users", "/users/*", "/audit/users", "/metro", "/metro/*"]}
+    admin: {origin: https://admin.example.com, paths: ["/users", "/users/*", "/audit/users", "/metro", "/metro/*", "/mail", "/mail/*"]}
 admin:
   allowed_cidrs: ["203.0.113.0/24"]      # 空 = 全部拒绝
   trusted_proxies: ["198.51.100.0/24"]   # 直连 BFF 的代理网段；空 = 不信任任何转发头

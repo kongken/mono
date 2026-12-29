@@ -286,6 +286,11 @@ jobs:
       - run: npm run build:ozid
         env:
           VITE_API_BASE_URL: https://api.example.com/api
+      # OzMail needs both public addresses like the other products (reserved example names).
+      - run: npm run build:mail
+        env:
+          VITE_API_BASE_URL: https://api.example.com/api
+          VITE_OZID_ORIGIN: https://id.example.com
       - run: npm run build:homepage
       # Timeline is the KON-90 application: it calls the BFF at the public origin like trip-map and
       # metro, and sends every account page to OzID, so it needs both reserved example addresses
@@ -324,6 +329,8 @@ jobs:
         run: npm run test:e2e:ozid
       - name: Browser acceptance for the admin console (mocked BFF)
         run: npm run test:e2e:admin
+      - name: Browser acceptance for OzMail (mocked BFF)
+        run: npm run test:e2e:mail
       # The design's own screens, driven against a fake RecordService: the rail, the month and day
       # rules, 检索/筛选, the 记一笔 drawer (including the refusal of an empty title) and 回收站.
       - name: Browser acceptance for Timeline (mocked BFF, the design's screen)
@@ -918,6 +925,19 @@ jobs:
           persist-credentials: false
       - name: Build the image and run the acceptance checks
         run: scripts/ozid-web-smoke.sh
+
+  # The mail-web image as a running container: it builds and starts only with usable addresses, and its
+  # Content-Security-Policy keeps the script of a mail from running (scripts/mail-web-smoke.sh).
+  mail-web-image:
+    name: mail-web container acceptance
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build the image and run the acceptance checks
+        run: scripts/mail-web-smoke.sh
 
   # The admin-web image as a running container: the source allowlist over the page, the assets and
   # the single-page fallback, forged forwarded headers, other Host values, the headers real Nginx

@@ -1,5 +1,6 @@
 import { Notice } from "@kongken/account/ui";
 import { Link } from "@/lib/router";
+import { mailOffered, useMail } from "@/lib/mail";
 import { metroOffered, useMetro } from "@/lib/metro";
 import { useRoles } from "@/lib/session";
 import { ROLE_LABEL } from "@/lib/users";
@@ -8,7 +9,8 @@ import { sectionsFor } from "@/lib/sections";
 export default function HomePage() {
   const roles = useRoles();
   const metro = useMetro();
-  const sections = sectionsFor(roles, metroOffered(metro));
+  const mail = useMail();
+  const sections = sectionsFor(roles, metroOffered(metro), mailOffered(mail));
   return (
     <div className="grid gap-6">
       <h1 className="text-xl font-semibold">管理控制台</h1>
@@ -33,7 +35,11 @@ export default function HomePage() {
             ? "这个环境没有部署地铁目录服务，所以没有可管理的分区。"
             : roles.includes("metro-admin") && metro === "checking"
               ? "正在确认可用的分区…"
-              : "你的角色在控制台里暂时没有可用的分区。"}
+              : roles.includes("mail-admin") && mail === "absent"
+                ? "这个环境没有部署邮箱服务，所以没有可管理的分区。"
+                : roles.includes("mail-admin") && mail === "checking"
+                  ? "正在确认可用的分区…"
+                  : "你的角色在控制台里暂时没有可用的分区。"}
         </Notice>
       )}
     </div>

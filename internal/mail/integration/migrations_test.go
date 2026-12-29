@@ -1,0 +1,113 @@
+package integration
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"testing"
+
+	"ariga.io/atlas/sql/migrate"
+	"entgo.io/ent/dialect"
+	entsql "entgo.io/ent/dialect/sql"
+	"github.com/kongken/mono/internal/mail/ent"
+	"github.com/kongken/mono/internal/mail/testutil"
+)
+
+const migrationsDir = "../../../migrations/mail"
+
+func TestMigrationDirectoryChecksum(t *testing.T) {
+	dir, err := migrate.NewLocalDir(migrationsDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = migrate.Validate(dir); err != nil {
+		t.Fatalf("atlas.sum does not match the files; regenerate with make mail-migration: %v", err)
+	}
+}
+
+// The versioned files must produce exactly the schema Ent expects, and the database itself must
+// refuse what would break the business: two unreleased mailboxes on one address, and an address
+// freed before its account is gone.
+func TestVersionedMigrationsMatchEntAndEnforceInvariants(t *testing.T) {
+	scoped := testutil.Schema(t)
+	ctx := t.Context()
+	files, err := filepath.Glob(filepath.Join(migrationsDir, "*.sql"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("migrations missing: %v %v", files, err)
+	}
+	sort.Strings(files)
+	for _, f := range files {
+		body, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = scoped.ExecContext(ctx, string(body)); err != nil {
+			t.Fatalf("%s: %v", filepath.Base(f), err)
+		}
+	}
+	reference, _ := testutil.DB(t)
+	if got, want := pending(t, ctx, ent.NewClient(ent.Driver(entsql.OpenDB(dialect.Postgres, scoped)))), pending(t, ctx, reference); got != want {
+		t.Fatalf("migrations differ from the Ent schema.\nmigrated database wants:\n%s\nEnt-created database wants:\n%s", got, want)
+	}
+
+	exec := func(q string, args ...any) error { _, err := scoped.ExecContext(ctx, q, args...); return err }
+	if err = exec(`INSERT INTO plans (id, kind, name, domain, currency, created_at, updated_at) VALUES ('p','mailbox','x','mail.example.test','CNY',now(),now())`); err != nil {
+		t.Fatal(err)
+	}
+	if err = exec(`INSERT INTO orders (id, kind, price_minor, currency, starts_at, expires_at, created_at, updated_at, plan_id) VALUES ('o','mailbox',0,'CNY',now(),now()+interval '1 day',now(),now(),'p')`); err != nil {
+		t.Fatal(err)
+	}
+	box := func(id, email, status, released string) error {
+		return exec(`INSERT INTO mailboxes (id, email, domain, status, released_at, created_at, updated_at, order_id) VALUES ($1,$2,'mail.example.test',$3,`+released+`,now(),now(),'o')`, id, email, status)
+	}
+	for i, id := range []string{"gone1", "gone2"} {
+		if err = box(id, "a@mail.example.test", "deleted", "now()"); err != nil {
+			t.Fatalf("released address %d: %v", i, err)
+		}
+	}
+	if err = box("live", "a@mail.example.test", "active", "NULL"); err != nil {
+		t.Fatal(err)
+	}
+	for i, id := range []string{"o1", "o2", "o3", "o4"} {
+		if err = exec(`INSERT INTO orders (id, kind, price_minor, currency, starts_at, expires_at, created_at, updated_at, plan_id) VALUES ($1,'custom_domain',0,'CNY',now(),now()+interval '1 day',now(),now(),'p')`, id); err != nil {
+			t.Fatalf("order %d: %v", i, err)
+		}
+	}
+	dom := func(id, order, name, status, released string) error {
+		return exec(`INSERT INTO domains (id, order_id, name, host_domain, status, released_at, created_at, updated_at) VALUES ($1,$2,$3,'mail.example.test',$4,`+released+`,now(),now())`, id, order, name, status)
+	}
+	if err = dom("dgone", "o1", "own.example.test", "deleted", "now()"); err != nil {
+		t.Fatal(err)
+	}
+	if err = dom("dlive", "o2", "own.example.test", "pending_dns", "NULL"); err != nil {
+		t.Fatal(err)
+	}
+	for what, err := range map[string]error{
+		"a second unreleased domain of one name":     dom("ddup", "o3", "own.example.test", "failed", "NULL"),
+		"a domain in use that was never verified":    dom("dact", "o4", "new.example.test", "active", "NULL"),
+		"a released domain that is not deleted":      dom("drel", "o4", "new.example.test", "cancelled", "now()"),
+		"two domains under one order":                dom("dtwo", "o2", "new.example.test", "failed", "NULL"),
+		"a second unreleased mailbox on one address": box("dup", "a@mail.example.test", "cancelled", "NULL"),
+		"an upper-case address":                      box("upper", "B@mail.example.test", "active", "NULL"),
+		"a released mailbox that is not deleted":     box("early", "b@mail.example.test", "cancelled", "now()"),
+		"a deleted mailbox that is not released":     box("late", "c@mail.example.test", "deleted", "NULL"),
+		"a negative price":                           exec(`UPDATE plans SET price_minor = -1`),
+		"an order that ends before it starts":        exec(`UPDATE orders SET expires_at = starts_at`),
+	} {
+		if err == nil {
+			t.Errorf("the database accepted %s", what)
+		}
+	}
+}
+
+func pending(t *testing.T, ctx context.Context, c *ent.Client) string {
+	t.Helper()
+	var b bytes.Buffer
+	if err := c.Schema.WriteTo(ctx, &b); err != nil {
+		t.Fatal(err)
+	}
+	return strings.TrimSpace(b.String())
+}

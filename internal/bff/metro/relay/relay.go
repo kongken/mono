@@ -4,17 +4,16 @@
 // separate files and separate Go packages, but for administration and rider data
 // they are deliberately identical in shape, so a client sees exactly the error
 // details and revisions metro produces. Instead of hundreds of hand-written field
-// copies, each call converts through the protobuf wire format. Compatible fails
-// the build (via each adapter's contract test) when the two definitions drift
-// apart, so a field added to one side cannot be silently lost.
+// copies, each call converts through the protobuf wire format (package protorelay,
+// whose Compatible backs each adapter's contract test).
 package relay
 
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"connectrpc.com/connect"
+	"github.com/kongken/mono/internal/bff/protorelay"
 	"github.com/kongken/mono/internal/bff/upstream"
 	bffmetrov1 "github.com/kongken/mono/pkg/proto/bff/metro/v1"
 	metrov1 "github.com/kongken/mono/pkg/proto/metro/v1"
@@ -22,34 +21,23 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/protoadapt"
-	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
 // Service is the upstream name used in errors and logs.
 const Service = "metro"
 
-// Convert copies src into dst through the wire format. The messages are
-// structurally identical, so nothing is lost.
-func Convert(src, dst proto.Message) error {
-	b, err := proto.Marshal(src)
-	if err != nil {
-		return err
-	}
-	return proto.Unmarshal(b, dst)
-}
-
 // Call forwards one call: browser request -> internal request, the call,
 // internal response -> browser response.
 func Call(ctx context.Context, browserReq, internalReq proto.Message,
 	call func(context.Context) (proto.Message, error), browserRes proto.Message) error {
-	if err := Convert(browserReq, internalReq); err != nil {
+	if err := protorelay.Convert(browserReq, internalReq); err != nil {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("malformed request"))
 	}
 	res, err := call(ctx)
 	if err != nil {
 		return MapError(err)
 	}
-	if err = Convert(res, browserRes); err != nil {
+	if err = protorelay.Convert(res, browserRes); err != nil {
 		return connect.NewError(connect.CodeInternal, errors.New("internal error"))
 	}
 	return nil
@@ -88,7 +76,7 @@ func MapError(err error) error {
 		default:
 			continue
 		}
-		if Convert(src, dst) != nil {
+		if protorelay.Convert(src, dst) != nil {
 			continue
 		}
 		if detail, derr := connect.NewErrorDetail(dst); derr == nil {
@@ -96,65 +84,4 @@ func MapError(err error) error {
 		}
 	}
 	return out
-}
-
-// Compatible lists the ways the internal and browser definitions of one service
-// differ: messages, fields (number, name, type, cardinality), enums and methods.
-// An empty result means the wire conversion is lossless.
-func Compatible(internal, browser protoreflect.FileDescriptor, service string) []string {
-	var problems []string
-	add := func(format string, args ...any) { problems = append(problems, fmt.Sprintf(format, args...)) }
-	inMsgs, brMsgs := internal.Messages(), browser.Messages()
-	if inMsgs.Len() != brMsgs.Len() {
-		add("metro.v1 has %d messages, bff.metro.v1 has %d", inMsgs.Len(), brMsgs.Len())
-	}
-	for i := range inMsgs.Len() {
-		in := inMsgs.Get(i)
-		br := brMsgs.ByName(in.Name())
-		if br == nil {
-			add("bff.metro.v1 has no message %s", in.Name())
-			continue
-		}
-		if in.Fields().Len() != br.Fields().Len() {
-			add("%s: %d fields vs %d", in.Name(), in.Fields().Len(), br.Fields().Len())
-			continue
-		}
-		for j := range in.Fields().Len() {
-			a := in.Fields().Get(j)
-			b := br.Fields().ByNumber(a.Number())
-			if b == nil {
-				add("%s.%s: field number %d missing on the browser side", in.Name(), a.Name(), a.Number())
-				continue
-			}
-			if a.Name() != b.Name() || a.Kind() != b.Kind() || a.Cardinality() != b.Cardinality() ||
-				a.HasOptionalKeyword() != b.HasOptionalKeyword() || a.IsMap() != b.IsMap() {
-				add("%s.%s differs from the browser definition", in.Name(), a.Name())
-			}
-			if (a.Message() == nil) != (b.Message() == nil) || (a.Message() != nil && a.Message().Name() != b.Message().Name()) {
-				add("%s.%s: message type differs", in.Name(), a.Name())
-			}
-			if (a.Enum() == nil) != (b.Enum() == nil) {
-				add("%s.%s: enum differs", in.Name(), a.Name())
-			}
-		}
-	}
-	inSvc, brSvc := internal.Services().ByName(protoreflect.Name(service)), browser.Services().ByName(protoreflect.Name(service))
-	if inSvc == nil || brSvc == nil {
-		return append(problems, "service "+service+" missing on one side")
-	}
-	if inSvc.Methods().Len() != brSvc.Methods().Len() {
-		add("%d internal methods vs %d browser methods", inSvc.Methods().Len(), brSvc.Methods().Len())
-	}
-	for i := range inSvc.Methods().Len() {
-		a := inSvc.Methods().Get(i)
-		b := brSvc.Methods().ByName(a.Name())
-		if b == nil {
-			add("browser %s has no %s", service, a.Name())
-			continue
-		}
-		if a.Input().Name() != b.Input().Name() || a.Output().Name() != b.Output().Name() {
-			add("%s: request or response type differs", a.Name())
-		}
-	}
-	return problems
 }

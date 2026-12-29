@@ -10,6 +10,7 @@ apps/
   metro/                前端应用“地铁足迹”：Vite + React，自己的路由与内存目录缓存，tests/（Playwright，模拟 BFF；`tests/real-stack` 是 `internal/e2e` `TestMetroBrowserChain` 的真实跨 origin 用例），没有账号表单（T11：账号入口都去 OzID），不含地图资源脚本
   admin/                前端应用“统一管理控制台”（T4）：Vite + React，匿名跳 OzID 登录、按真实角色分区、用户查询、（T5）普通账号状态/`metro-admin` 的受限修改与（T6）账号安全与管理审计查询页、（T8）metro 目录管理（城市、线路、车型、专题、导入/导出、目录审计、管理令牌，已从 `apps/metro` 迁入）；没有同源代理，构建必须给出绝对 `VITE_API_BASE_URL` 与 `VITE_OZID_ORIGIN`；tests/ 有模拟 BFF 的 Playwright 与真实 BFF 的 real-stack 用例（由 internal/e2e 的 `TestAdminBrowserChain` 启动）
   ozid/                 前端应用“OzID 用户中心”：Vite + React，登录、注册、找回密码、邮件落地页（注册验证、密码重置）、概览、密码重新认证，以及资料、改密码与设备会话页面（T3）；没有同源代理，构建必须给出绝对 `VITE_API_BASE_URL`；tests/ 有模拟 BFF 的 Playwright 与真实 BFF 的 real-stack 用例（由 internal/e2e 启动）
+  mail/                 前端应用 OzMail：邮箱列表、只读读信、邮箱设置与自有域名；只调用 BFF 的 `bff.mail.v1` 与账号契约，构建需要 `VITE_API_BASE_URL` 与 `VITE_OZID_ORIGIN`（见 [功能描述](mail/features.md)）
   timeline/             前端应用“Timeline 手账”：Vite + React，按 Stitch 设计稿“Timeline WebApp UI/UX Design”（设计系统 Quiet Chrono Journal，含 `DESIGN.md`、`screen.png`、`code.html`）实现时间线与右侧“记一笔”面板；只调用 BFF 的 `bff.timeline.v1.TimelineService`，账号入口都去 OzID，没有同源代理，构建必须给出绝对 `VITE_API_BASE_URL` 与 `VITE_OZID_ORIGIN`；tests/ 有模拟 BFF 的 Playwright（含按设计稿的版式与交互用例）
   flight/               前端应用“机场查询”：Vite + React，不登录，按代码/名称/城市查机场，只依赖 `@kongken/ui`、`@kongken/api-client` 与 `@kongken/map-core`（可选机场地图，构建变量 `VITE_FLIGHT_MAP_STYLE_URL`，默认不启用，未启用时产物不含 MapLibre）；`AirportQuery` 端口有两个实现：默认的 BFF 实现（生成的 `bff.flight.v1.AirportService` 客户端，匿名、`credentials: omit`，构建必须给出绝对 `VITE_API_BASE_URL`，没有 OzID 依赖）与只给测试用的合成实现（必须显式 `VITE_FLIGHT_SOURCE=test-fixture`，不会进入 BFF 构建）；tests/ 有合成服务的 Playwright 与真实 BFF 的 real-stack 用例（由 internal/e2e 的 `TestFlightBrowserChain` 启动）；没有部署，见 [机场查询 Web](flight/web.md)
   city-operator/        前端应用“城市经营原型”（Phase 0）：Vite + React + MapLibre GL + H3 的单人经营沙盘；经济引擎在 `src/engine/`（纯确定性 TypeScript，与 React/MapLibre 无关），上海中心城区与杭州湖滨—武林广场（可在界面里选城，存档按城市隔离）两个 H3 九级数据包由 `scripts/build-h3-city.mjs` 离线从 OSM 导出聚合并提交在 `src/data/`；使用 `@kongken/map-core`；没有后端、账号或 API Key，样式入口由构建变量 `VITE_CITY_OPERATOR_STYLE_URL` 给出（默认 OpenFreeMap Liberty，无效值使构建失败）；tests/ 有应答保留域名的 Playwright；没有部署，见 [城市经营原型](city-operator/spec.md)
@@ -23,6 +24,7 @@ packages/
   fixtures/             前端与 Go 后端共同验证的 JSON 夹具
   map-core/             地图应用可复用的纯 TypeScript（无 React、无 `maplibre-gl` 运行时依赖，仿 `metro-core`）：样式地址解析与校验、OpenFreeMap / OpenMapTiles / OpenStreetMap 署名常量、WebGL2 检测、样式与瓦片错误分类与慢加载判定、Haversine 直线距离：@kongken/map-core；目前 `apps/flight`、`apps/pulsegrid` 与 `apps/city-operator` 使用，`apps/maps` 与 `apps/trip-map` 尚未迁移
   metro-core/           metro 公开站与统一控制台共用的纯函数（线路状态文案、里程格式，无 React、无网络）：@kongken/metro-core；两个应用不互相 import，共用部分放这里（T8）
+  mail-core/            OzMail 用户端与统一控制台共用的部分（邮箱与域名状态、错误原因、页面读取 `useLoad`）：@kongken/mail-core；文案各自保留
   account/              trip-map、metro 与 OzID 共用的邮箱账号流程（T2 起新邮件的落地页在 OzID，产品对旧邮件只做向 OzID 的交接）：`createAccountApi`（经 `bff.v1` 的 Connect 客户端）、错误文案、登录/注册/资料/改密码/设备/注销表单（trip-map 自 T10、metro 自 T11 起不再使用，只用交接页 `handoff`；表单现只用于 OzID）、CSRF 重放（`csrf-retry`）与返回页确认（`navigation`）、邮件落地页（OzID）与产品的交接页、落地页响应头的 Vite 插件，以及测试用的假账号服务与 SMTP 接收器（`@kongken/account/<模块>`）
 cmd/ internal/ pkg/ proto/ migrations/   Go 后端，规则见 AGENTS.md 与 backend.md、bff.md
 deploy/                 Dockerfile、Nginx 与 Compose/K8s/反代示例（deployment.md）
@@ -122,6 +124,6 @@ Timeline 是单屏应用、没有前端路由，Pages 不需要额外的 SPA 回
 
 ## 当前限制
 
-- 每个前端镜像的 Dockerfile 都要复制**所有** workspace 的 `package.json`（`npm ci` 按锁文件校验各 workspace）；新增应用时同步改其他应用的 Dockerfile。
+- 每个前端镜像的 Dockerfile 都要在 `npm ci` 之前复制本应用和它直接或间接依赖的 `packages/*` 的 `package.json`；给应用增加 `packages/` 依赖时同步改它的 Dockerfile。不相关的应用不必复制。
 - CI 对前后端每次都全量运行，没有按路径过滤；应用增多后再考虑按路径触发或任务图工具。
 - `packages/ui` 只含现在用到的三个组件；新增 shadcn 组件时通过官方 CLI 加到 `packages/ui/src/` 并在其 `exports` 中登记（`apps/trip-map/components.json` 里的别名需要随之调整）。

@@ -148,7 +148,7 @@ function CompleteRegistration({ api, appName, loginHref }: { api: AccountApi; ap
     <form ref={form} noValidate onSubmit={(e) => void submit(e)} className={FORM_CLASS} aria-labelledby="landing-title">
       <div>
         <h1 id="landing-title" className="text-xl font-semibold">验证邮箱并设置密码</h1>
-        <p className="mt-1 text-sm text-muted-foreground">邮箱已经确认。设置一个密码，就能注册{appName}；同一个账号也可用于地铁足迹和山海足迹。</p>
+        <p className="mt-1 text-sm text-muted-foreground">邮箱已经确认。设置一个密码，就能注册{appName}；同一个账号可在已接入的产品间通用。</p>
       </div>
       <TextField
         label="昵称（可选）"

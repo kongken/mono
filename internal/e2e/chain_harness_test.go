@@ -53,6 +53,12 @@ import (
 	filesrvtestutil "github.com/kongken/mono/internal/filesrv/testutil"
 	flightapp "github.com/kongken/mono/internal/flight/app"
 	flightconfig "github.com/kongken/mono/internal/flight/config"
+	mailapp "github.com/kongken/mono/internal/mail/app"
+	mailconfig "github.com/kongken/mono/internal/mail/config"
+	mailent "github.com/kongken/mono/internal/mail/ent"
+	mailfake "github.com/kongken/mono/internal/mail/fakegoogle"
+	mailgoogle "github.com/kongken/mono/internal/mail/google"
+	mailtestutil "github.com/kongken/mono/internal/mail/testutil"
 	metroapp "github.com/kongken/mono/internal/metro/app"
 	metroconfig "github.com/kongken/mono/internal/metro/config"
 	metroent "github.com/kongken/mono/internal/metro/ent"
@@ -76,6 +82,7 @@ import (
 	usersrvmailer "github.com/kongken/mono/internal/usersrv/mailer"
 	usersrvoutbox "github.com/kongken/mono/internal/usersrv/outbox"
 	usersrvtestutil "github.com/kongken/mono/internal/usersrv/testutil"
+	"github.com/kongken/mono/pkg/proto/bff/mail/v1/bffmailv1connect"
 	bffmetrov1connect "github.com/kongken/mono/pkg/proto/bff/metro/v1/bffmetrov1connect"
 	bfftripmapv1 "github.com/kongken/mono/pkg/proto/bff/tripmap/v1"
 	bfftripmapv1connect "github.com/kongken/mono/pkg/proto/bff/tripmap/v1/bfftripmapv1connect"
@@ -122,6 +129,13 @@ type ChainHarness struct {
 	Metro   *metroapp.Handlers
 	MetroDB *metroent.Client
 
+	// Mail, its database and the fake Google behind it are set only with ChainMail.
+	Mail     *mailapp.Handlers
+	MailDB   *mailent.Client
+	MailSQL  *sql.DB
+	Google   *mailfake.Server
+	MailHTTP *httptest.Server
+
 	// bffCfg and bffRes are what BFF was built from; RestartBFF builds another one from them.
 	bffCfg *bffconfig.Config
 	bffRes *bffapp.Resources
@@ -145,6 +159,10 @@ type Browser struct {
 	Catalog    bffmetrov1connect.CatalogServiceClient
 	MetroAdmin bffmetrov1connect.AdminServiceClient
 	MetroRider bffmetrov1connect.RiderServiceClient
+	Mailbox    bffmailv1connect.MailboxServiceClient
+	MailAdmin  bffmailv1connect.MailAdminServiceClient
+	Messages   bffmailv1connect.MessageServiceClient
+	Domains    bffmailv1connect.DomainServiceClient
 	Foot       bfftripmapv1connect.FootprintServiceClient
 	Snap       bfftripmapv1connect.SnapshotServiceClient
 	Friends    bfftripmapv1connect.FriendServiceClient
@@ -175,6 +193,9 @@ type ChainHTTPOptions struct {
 // harness and registers it with the BFF as an optional product.
 type ChainMetro struct{}
 
+// ChainMail adds the mail service, with an isolated database and a local fake of Google.
+type ChainMail struct{}
+
 // ChainFlight adds the local airport catalog, without any new backing stores.
 // Empty Path uses the importer's pilot golden output.
 type ChainFlight struct{ Path string }
@@ -200,7 +221,7 @@ func NewChainHarness(t *testing.T, extras ...any) *ChainHarness {
 	var httpOptions ChainHTTPOptions
 	var mutate []func(*tripmapconfig.AppConfig)
 	var tripUnary []grpc.UnaryServerInterceptor
-	withMetro := false
+	withMetro, withMail := false, false
 	var flightOption *ChainFlight
 	var metroUnary []grpc.UnaryServerInterceptor
 	var filesUnary []grpc.UnaryServerInterceptor
@@ -216,6 +237,8 @@ func NewChainHarness(t *testing.T, extras ...any) *ChainHarness {
 			flightOption = &v
 		case ChainMetro:
 			withMetro = true
+		case ChainMail:
+			withMail = true
 		case ChainMetroUnary:
 			metroUnary = v
 		case ChainFilesrvUnary:
@@ -431,6 +454,43 @@ func NewChainHarness(t *testing.T, extras ...any) *ChainHarness {
 		}
 		bffCfg.GRPC.Services["metro"] = svc
 	}
+	if withMail {
+		h.MailDB, h.MailSQL = mailtestutil.DB(t)
+		mailRedis, mailPrefix := mailtestutil.Redis(t)
+		h.Google = mailfake.New(t)
+		mailGRPC := grpcx.ServerConfig{Transport: transport, Listen: "127.0.0.1:0"}
+		if transport == "tls" {
+			cert := ca.Issue(t, "mail.internal")
+			mailGRPC.CertFile, mailGRPC.KeyFile = cert.CertFile, cert.KeyFile
+		}
+		mailCfg := &mailconfig.AppConfig{
+			GRPC: mailGRPC, KeyPrefix: mailPrefix,
+			InternalAuth: servicetoken.VerifyConfig{Issuer: issuer, Audience: "mail", TrustedKeys: []servicetoken.TrustedKey{{KID: "k1", PublicKeyFile: keys.PublicFile}}},
+			Domains:      []mailconfig.Domain{{Domain: "mail.example.test", AdminSubject: mailfake.AdminSubject, MaxAccounts: 5}},
+		}
+		mailRes, err := mailapp.NewResources(mailCfg, h.MailDB, mailRedis, h.Google.ServiceAccount(), []health.Probe{{Name: "postgres", Check: h.MailSQL.PingContext}},
+			[]mailgoogle.Option{mailgoogle.WithEndpoints(h.Google.Endpoints())})
+		if err != nil {
+			t.Fatal(err)
+		}
+		h.Mail = mailapp.New(mailCfg)
+		h.Mail.SetResources(mailRes)
+		if err = h.Mail.StartGRPC(); err != nil {
+			t.Fatal(err)
+		}
+		h.Mail.StartWorker()
+		t.Cleanup(func() { _ = h.Mail.Shutdown() })
+		router := gin.New()
+		h.Mail.Routes(router)
+		h.MailHTTP = httptest.NewServer(router)
+		t.Cleanup(h.MailHTTP.Close)
+		bffCfg.Upstreams["mail"] = h.MailHTTP.URL
+		svc := bffconfig.GRPCService{Address: h.Mail.GRPCAddr(), ServerName: "mail.internal"}
+		if transport == "h2c" {
+			svc = bffconfig.GRPCService{Address: h.Mail.GRPCAddr(), Transport: "h2c"}
+		}
+		bffCfg.GRPC.Services["mail"] = svc
+	}
 	if flightOption != nil {
 		flightGRPC := grpcx.ServerConfig{Transport: transport, Listen: "127.0.0.1:0"}
 		if transport == "tls" {
@@ -623,6 +683,10 @@ func (h *ChainHarness) FreshBrowser() *Browser {
 		Catalog:    bffmetrov1connect.NewCatalogServiceClient(hc, api),
 		MetroAdmin: bffmetrov1connect.NewAdminServiceClient(hc, api, consoleOrigin),
 		MetroRider: bffmetrov1connect.NewRiderServiceClient(hc, api),
+		Mailbox:    bffmailv1connect.NewMailboxServiceClient(hc, api),
+		Domains:    bffmailv1connect.NewDomainServiceClient(hc, api),
+		Messages:   bffmailv1connect.NewMessageServiceClient(hc, api),
+		MailAdmin:  bffmailv1connect.NewMailAdminServiceClient(hc, api, consoleOrigin),
 		Foot:       bfftripmapv1connect.NewFootprintServiceClient(hc, api),
 		Snap:       bfftripmapv1connect.NewSnapshotServiceClient(hc, api),
 		Friends:    bfftripmapv1connect.NewFriendServiceClient(hc, api),
@@ -881,7 +945,7 @@ func (b *Browser) LoginWithRoles(ctx context.Context, subject string, roles ...s
 		return err
 	}
 	for _, role := range roles {
-		if role != "metro-admin" && role != "ozid-admin" {
+		if role != "metro-admin" && role != "ozid-admin" && role != "mail-admin" {
 			continue
 		}
 		if _, err := b.h.Accounts.GrantRole(ctx, usersrvaccount.Operator{Name: "e2e", Reason: "test"}, id, role); err != nil {

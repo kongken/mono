@@ -153,6 +153,28 @@ services:
       postgres: { condition: service_healthy }
     networks: [internal]
 
+  # OzMail is optional and needs a Google Workspace service account: `docker compose --profile mail up`, with
+  # upstreams.mail, grpc.services.mail and auth.account_cleanup set in config.bff.yaml. It is the only service
+  # with a Google credential and must NOT be published. See docs/mail/operations.md.
+  mail:
+    image: ghcr.io/kongken/mono-mail:main
+    profiles: ["mail"]
+    volumes:
+      - ./config.mail.yaml:/config/config.yaml:ro
+      - ./secrets/bff.pub:/secrets/bff.pub:ro
+      - ./secrets/mail-service-account.json:/secrets/mail-service-account.json:ro
+    environment:
+      BUTTERFLY_CONFIG_TYPE: file
+      BUTTERFLY_CONFIG_FILE_PATH: /config/config.yaml
+      PORT: "18094"
+    expose: ["18094", "18095"]
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+    # Outbound HTTPS to Google goes through the same bridge as account mail.
+    networks: [internal, mail-egress]
+
   bff:
     image: ghcr.io/kongken/mono-bff:main
     volumes:
@@ -219,6 +241,16 @@ services:
       BACKEND_UPSTREAM: bff:18081
     depends_on: [bff]
     networks: [internal, edge]
+
+  # OzMail's page is static; build it for your own addresses like the other front ends:
+  #   docker build -f deploy/mail-web/Dockerfile --build-arg VITE_API_BASE_URL=https://api.example.com/api \
+  #     --build-arg VITE_OZID_ORIGIN=https://id.example.com .
+  mail-web:
+    image: ghcr.io/kongken/mono-mail-web:main
+    profiles: ["mail"]
+    environment:
+      API_ORIGIN: https://api.example.com
+    networks: [edge]
 
   # OzID (the user center) is static. The image's default API base is "/" (this page's own origin;
   # leave API_ORIGIN empty). With the BFF on its own host, build the bundle for that canonical public

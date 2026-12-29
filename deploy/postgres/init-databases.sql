@@ -7,5 +7,7 @@
 CREATE DATABASE bff;
 CREATE DATABASE usersrv;
 CREATE DATABASE metro;
+-- mail (OzMail, optional) has a database of its own (migrations/mail).
+CREATE DATABASE mail;
 -- filesrv, the only holder of object storage, has a database of its own (migrations/filesrv).
 CREATE DATABASE filesrv;

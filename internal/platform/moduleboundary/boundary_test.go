@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-var businessTrees = []string{"bff", "tripmap", "timeline", "metro", "usersrv", "filesrv", "flight"}
+var businessTrees = []string{"bff", "tripmap", "timeline", "metro", "usersrv", "filesrv", "flight", "mail"}
 
 // Each service binary must only depend on its own business tree and platform:
 // no business tree may reach into another, and the BFF reaches products only
@@ -22,6 +22,7 @@ var boundaries = forbidOtherTrees(map[string]string{
 	"usersrv":  "usersrv",
 	"timeline": "timeline",
 	"filesrv":  "filesrv",
+	"mail":     "mail",
 	// The flight service and its offline catalog tools (airport importer, airline seed checker) share one business tree.
 	"flight":                    "flight",
 	"flight-import-airports":    "flight",

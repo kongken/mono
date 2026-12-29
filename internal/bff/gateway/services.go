@@ -73,6 +73,12 @@ var Services = []Service{{
 	GRPC:     true,
 	Optional: true,
 }, {
+	// OzMail is optional. Like flight, its health is reported separately (/readyz/mail): an
+	// unavailable mail service must not take the other products out of service.
+	Name:     "mail",
+	GRPC:     true,
+	Optional: true,
+}, {
 	// Flight is opt-in and its health is reported separately by the BFF app:
 	// a catalog outage must not remove other products from service.
 	Name:     "flight",
@@ -124,6 +130,9 @@ var BFFOwnedRoutes = []Route{
 	// The metro MCP endpoint (MCP Streamable HTTP, stateless). It takes a Bearer
 	// management token only and ignores Cookies; the handler is internal/bff/metro/mcp.
 	{Path: "/mcp/metro", Method: "POST"},
+	// OzMail downloads: attachments and .eml files, streamed for the session's own mailbox. The IDs in the
+	// path are not credentials, but say what somebody reads; the handler is internal/bff/mail.
+	{Path: "/api/mail/mailboxes/", Trace: "/api/mail/mailboxes/[redacted]"},
 }
 
 // BrowserHeaders supplements the shared Connect headers for BFF clients.

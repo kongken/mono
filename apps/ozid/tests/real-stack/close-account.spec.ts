@@ -44,7 +44,7 @@ test.describe("closing the account", () => {
     // The page lists the whole scope before anything happens.
     await page.getByRole("link", { name: "注销账号" }).first().click();
     await expect(page.getByRole("heading", { level: 1, name: "注销账号" })).toBeVisible();
-    for (const text of ["共用账号", "山海足迹", "地铁足迹", "媒体文件", "无法恢复", "先到对应产品里导出尚未同步的内容"]) await expect(page.getByTestId("close-scope")).toContainText(text);
+    for (const text of ["共用账号", "山海足迹", "地铁足迹", "OzMail", "媒体文件", "无法恢复", "先到对应产品里导出尚未同步的内容"]) await expect(page.getByTestId("close-scope")).toContainText(text);
     await expect(page.getByRole("button", { name: "退出登录" })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 

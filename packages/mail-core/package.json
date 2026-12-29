@@ -1,0 +1,20 @@
+{
+  "name": "@kongken/mail-core",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "OzMail 用户端与统一管理控制台共用的部分：邮箱与域名的状态、错误原因和页面读取。两个应用只依赖它，不互相 import。",
+  "exports": {
+    "./load": "./src/load.ts",
+    "./reason": "./src/reason.ts",
+    "./status": "./src/status.ts"
+  },
+  "dependencies": {
+    "@connectrpc/connect": "^2.2.0",
+    "@kongken/account": "*",
+    "@kongken/api-client": "*"
+  },
+  "peerDependencies": {
+    "react": "^19.2.8"
+  }
+}

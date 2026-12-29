@@ -30,7 +30,7 @@ export default function ProfilePage() {
             <div className="grid gap-1">
               <h2 className="text-sm font-semibold text-primary">共用范围说明</h2>
               <p className="text-sm leading-relaxed text-muted-foreground">
-                昵称和头像在山海足迹、地铁足迹间共用。地铁足迹里的骑行者主页、简介等资料仍在那个产品里单独编辑，这里不会改动。
+                昵称和头像在已接入的产品间共用。地铁足迹的骑行者主页与简介、OzMail 的发件人姓名等资料仍在各自的产品里单独编辑，这里不会改动。
               </p>
             </div>
           </section>

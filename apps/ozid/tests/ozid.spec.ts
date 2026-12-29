@@ -12,6 +12,7 @@ const REGISTRY = {
   metro: { origin: "https://metro.example.com", paths: ["/me", "/city/*"] },
   admin: { origin: "https://admin.example.com", defaultPath: "/users", paths: ["/metro/*"] },
   "trip-map": { origin: "https://trip.example.com" },
+  mail: { origin: "https://ozmail.example.com", paths: ["/mailboxes/*", "/domains", "/domains/*"] },
 };
 
 async function setup(page: Page, opts: { signedIn?: boolean } = {}) {
@@ -21,7 +22,7 @@ async function setup(page: Page, opts: { signedIn?: boolean } = {}) {
   if (opts.signedIn) accounts.signIn(account);
   // Other origins are stand-ins: only the address matters. Anything outside the registry is recorded.
   const visited: string[] = [];
-  for (const origin of ["https://metro.example.com", "https://admin.example.com", "https://trip.example.com"]) {
+  for (const origin of ["https://metro.example.com", "https://admin.example.com", "https://trip.example.com", "https://ozmail.example.com"]) {
     await page.route(`${origin}/**`, (route) => {
       visited.push(route.request().url());
       return route.fulfill({ status: 200, contentType: "text/html", body: "<title>stand-in</title><p>stand-in</p>" });
@@ -67,7 +68,7 @@ test.describe("direct visit", () => {
     await expect(page.getByRole("link", { name: "打开山海足迹" })).toBeVisible();
     await expect(page.getByRole("link", { name: "打开地铁足迹" })).toBeVisible();
     expect(accounts.state.bodies.get("ResolveNavigation")).toEqual([
-      { appId: "trip-map" }, { appId: "metro" },
+      { appId: "trip-map" }, { appId: "metro" }, { appId: "mail" },
     ]);
     // No password, token or CSRF value is kept by the page.
     const stored = await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }) + document.cookie);
@@ -117,6 +118,7 @@ test.describe("overview product entries", () => {
     await page.goto("/");
     await expect(page.getByRole("link", { name: "打开山海足迹" })).toHaveAttribute("href", "https://trip.example.com/");
     await expect(page.getByRole("link", { name: "打开地铁足迹" })).toHaveAttribute("href", "https://metro.example.com/");
+    await expect(page.getByRole("link", { name: "打开OzMail" })).toHaveAttribute("href", "https://ozmail.example.com/");
     await expect(page.getByTestId("overview")).not.toContainText("已连接");
     await page.getByRole("link", { name: "打开地铁足迹" }).click();
     await expect(page).toHaveURL("https://metro.example.com/");
@@ -126,7 +128,7 @@ test.describe("overview product entries", () => {
 
   test("a product entry failure can be retried without changing the session", async ({ page }) => {
     const { accounts } = await setup(page, { signedIn: true });
-    accounts.failNext("ResolveNavigation", FAILURES.unavailable, 2);
+    accounts.failNext("ResolveNavigation", FAILURES.unavailable, 3);
     await page.goto("/");
     await expect(page.getByRole("link", { name: "打开地铁足迹" })).toHaveCount(0);
     await page.getByRole("button", { name: "重试读取地铁足迹入口" }).click();
@@ -143,7 +145,7 @@ test.describe("overview product entries", () => {
       return route.fulfill({ contentType: "application/json", body: JSON.stringify({ appId: "metro", returnUrl: "javascript:alert(1)" }) });
     });
     await page.goto("/");
-    await expect(page.getByText("当前未提供此产品入口。", { exact: true })).toHaveCount(2);
+    await expect(page.getByText("当前未提供此产品入口。", { exact: true })).toHaveCount(3);
     await expect(page.getByRole("link", { name: /^打开/ })).toHaveCount(0);
   });
 

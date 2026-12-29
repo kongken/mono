@@ -1,6 +1,8 @@
+import type { ReactNode } from "react";
 import { Gate } from "@/components/Gate";
 import { Layout } from "@/components/Layout";
 import { Spinner } from "@/components/Layout";
+import { MailProvider, useMail } from "@/lib/mail";
 import { MetroProvider, useMetro } from "@/lib/metro";
 import { Link, useRoute } from "@/lib/router";
 import { roleOf, type MetroSection } from "@/lib/routes.ts";
@@ -8,6 +10,9 @@ import { Notice } from "@kongken/account/ui";
 import { SessionProvider } from "@/lib/session";
 import AuditUsersPage from "@/pages/AuditUsers";
 import HomePage from "@/pages/Home";
+import DomainPage from "@/pages/mail/DomainPage";
+import MailboxPage from "@/pages/mail/MailboxPage";
+import MailPage from "@/pages/mail/MailPage";
 import MetroPage from "@/pages/metro/MetroPage";
 import NotFound from "@/pages/NotFound";
 import UserDetailPage from "@/pages/UserDetail";
@@ -28,6 +33,21 @@ function MetroRoute({ section }: { section: MetroSection }) {
   return <MetroPage section={section} />;
 }
 
+/** An OzMail section, only while the mail service is deployed behind the BFF. */
+function MailRoute({ children }: { children: ReactNode }) {
+  const mail = useMail();
+  if (mail === "checking") return <Spinner />;
+  if (mail === "absent")
+    return (
+      <section className="grid max-w-lg gap-3" data-testid="mail-absent">
+        <h1 className="text-xl font-semibold">邮箱</h1>
+        <Notice kind="info">这个环境没有部署邮箱服务，这里没有可以管理的内容。</Notice>
+        <Link to="/" className="text-sm text-primary underline-offset-4 hover:underline">回到控制台首页</Link>
+      </section>
+    );
+  return children;
+}
+
 function Routes() {
   const route = useRoute();
   // An unknown address shows no management data and asks nobody to sign in.
@@ -42,6 +62,18 @@ function Routes() {
         <AuditUsersPage />
       ) : route.name === "metro" ? (
         <MetroRoute section={route.section} />
+      ) : route.name === "mail" ? (
+        <MailRoute>
+          <MailPage section={route.section} />
+        </MailRoute>
+      ) : route.name === "mailbox" ? (
+        <MailRoute>
+          <MailboxPage id={route.id} />
+        </MailRoute>
+      ) : route.name === "mail-domain" ? (
+        <MailRoute>
+          <DomainPage id={route.id} />
+        </MailRoute>
       ) : (
         <UserDetailPage id={route.id} />
       )}
@@ -53,9 +85,11 @@ export default function App() {
   return (
     <SessionProvider>
       <MetroProvider>
-        <Layout>
-          <Routes />
-        </Layout>
+        <MailProvider>
+          <Layout>
+            <Routes />
+          </Layout>
+        </MailProvider>
       </MetroProvider>
     </SessionProvider>
   );

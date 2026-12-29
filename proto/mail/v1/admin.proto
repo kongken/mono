@@ -1,0 +1,438 @@
+syntax = "proto3";
+
+package mail.v1;
+
+import "google/protobuf/timestamp.proto";
+import "mail/v1/domain.proto";
+import "mail/v1/mailbox.proto";
+import "platform/v1/options.proto";
+
+option go_package = "github.com/kongken/mono/pkg/proto/mail/v1;mailv1";
+
+// MailAdminService is the management side: plans, granting, the lifecycle of mailboxes, usage
+// and audit. Every method requires the mail-admin role; no other role implies it. Changes carry
+// expected_revision and are refused with "revision_conflict" when the record moved on. No method
+// reads a user's mail.
+service MailAdminService {
+  rpc ListPlans(ListPlansRequest) returns (ListPlansResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
+  rpc CreatePlan(CreatePlanRequest) returns (CreatePlanResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
+  // UpdatePlan replaces the editable fields. Kind and domain are fixed at creation; active = false
+  // stops new grants and changes nothing for existing ones.
+  rpc UpdatePlan(UpdatePlanRequest) returns (UpdatePlanResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
+  // GrantMailbox registers an order and its mailbox and queues the Workspace account. It is refused,
+  // without leaving an order, when the domain is full.
+  rpc GrantMailbox(GrantMailboxRequest) returns (GrantMailboxResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
+  rpc ListAdminMailboxes(ListAdminMailboxesRequest) returns (ListAdminMailboxesResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
+  rpc GetAdminMailbox(GetAdminMailboxRequest) returns (GetAdminMailboxResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
+  // ExtendOrder moves the end of an order and restores what had expired with it. A mailbox an
+  // administrator suspended stays suspended.
+  rpc ExtendOrder(ExtendOrderRequest) returns (ExtendOrderResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
+  rpc SuspendMailbox(SuspendMailboxRequest) returns (SuspendMailboxResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
+  rpc ResumeMailbox(ResumeMailboxRequest) returns (ResumeMailboxResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
+  rpc CancelMailbox(CancelMailboxRequest) returns (CancelMailboxResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
+  // ConfirmDeleteMailbox deletes the Workspace account for good. It is refused until the mailbox has
+  // been suspended for 30 days.
+  rpc ConfirmDeleteMailbox(ConfirmDeleteMailboxRequest) returns (ConfirmDeleteMailboxResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
+  rpc RetryProvision(RetryProvisionRequest) returns (RetryProvisionResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
+  // GrantDomain registers an order and the user's own domain and queues adding it to Workspace. The
+  // owner then proves control of it over DNS.
+  rpc GrantDomain(GrantDomainRequest) returns (GrantDomainResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
+  rpc ListAdminDomains(ListAdminDomainsRequest) returns (ListAdminDomainsResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
+  rpc GetAdminDomain(GetAdminDomainRequest) returns (GetAdminDomainResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
+  // SuspendDomain stops every mailbox of the domain; ResumeDomain restores them, except those an
+  // administrator suspended one by one.
+  rpc SuspendDomain(SuspendDomainRequest) returns (SuspendDomainResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
+  rpc ResumeDomain(ResumeDomainRequest) returns (ResumeDomainResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
+  // CancelDomain cancels the domain with all its mailboxes.
+  rpc CancelDomain(CancelDomainRequest) returns (CancelDomainResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
+  // ConfirmDeleteDomain deletes the domain, its mailboxes and groups for good. It is refused until all
+  // of them have been out of use for 30 days.
+  rpc ConfirmDeleteDomain(ConfirmDeleteDomainRequest) returns (ConfirmDeleteDomainResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
+  rpc RetryDomain(RetryDomainRequest) returns (RetryDomainResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
+  rpc ListDomainUsage(ListDomainUsageRequest) returns (ListDomainUsageResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
+  rpc ListAuditLogs(ListAuditLogsRequest) returns (ListAuditLogsResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
+}
+
+enum PlanKind {
+  PLAN_KIND_UNSPECIFIED = 0;
+  // One mailbox on a configured domain.
+  PLAN_KIND_MAILBOX = 1;
+  // A domain of the user's own.
+  PLAN_KIND_CUSTOM_DOMAIN = 2;
+}
+
+message Plan {
+  string id = 1;
+  PlanKind kind = 2;
+  string name = 3;
+  // domain is the configured mail domain: the one mailboxes are created on, or for a
+  // custom_domain plan the one whose Workspace tenant hosts the user's domain.
+  string domain = 4;
+  // price_minor is in the smallest unit of currency. Nothing is charged in this version.
+  int64 price_minor = 5;
+  string currency = 6;
+  // max_mailboxes limits the mailboxes of one custom domain; 1 for a mailbox plan.
+  int32 max_mailboxes = 7;
+  bool active = 8;
+  int64 revision = 9;
+}
+
+message ListPlansRequest {}
+
+message ListPlansResponse {
+  repeated Plan plans = 1;
+  // domains are the configured mail domains a plan can name.
+  repeated string domains = 2;
+}
+
+message CreatePlanRequest {
+  string mutation_id = 1;
+  PlanKind kind = 2;
+  string name = 3;
+  string domain = 4;
+  int64 price_minor = 5;
+  string currency = 6;
+  int32 max_mailboxes = 7;
+}
+
+message CreatePlanResponse {
+  Plan plan = 1;
+}
+
+message UpdatePlanRequest {
+  string plan_id = 1;
+  int64 expected_revision = 2;
+  string name = 3;
+  int64 price_minor = 4;
+  string currency = 5;
+  int32 max_mailboxes = 6;
+  bool active = 7;
+}
+
+message UpdatePlanResponse {
+  Plan plan = 1;
+}
+
+enum OrderStatus {
+  ORDER_STATUS_UNSPECIFIED = 0;
+  ORDER_STATUS_ACTIVE = 1;
+  ORDER_STATUS_EXPIRED = 2;
+  ORDER_STATUS_CANCELLED = 3;
+}
+
+message Order {
+  string id = 1;
+  // user_id is empty after the account was closed.
+  string user_id = 2;
+  string plan_id = 3;
+  string plan_name = 4;
+  PlanKind kind = 5;
+  OrderStatus status = 6;
+  // price_minor and currency are the plan's price when the order was granted.
+  int64 price_minor = 7;
+  string currency = 8;
+  google.protobuf.Timestamp starts_at = 9;
+  google.protobuf.Timestamp expires_at = 10;
+  int64 revision = 11;
+}
+
+message AdminMailbox {
+  string id = 1;
+  string email = 2;
+  MailboxStatus status = 3;
+  string user_id = 4;
+  Order order = 5;
+  google.protobuf.Timestamp suspended_at = 6;
+  // delete_after is the earliest moment the Workspace account may be deleted.
+  google.protobuf.Timestamp delete_after = 7;
+  // deletable says ConfirmDeleteMailbox would be accepted now.
+  bool deletable = 8;
+  // auto_delete says the deletion needs no further confirmation (a closed account, or one
+  // already confirmed).
+  bool auto_delete = 9;
+  string last_error_code = 10;
+  // pending says a change still has to reach Workspace.
+  bool pending = 11;
+  int64 revision = 12;
+  google.protobuf.Timestamp created_at = 13;
+  // domain_id is set for a mailbox on a user's own domain.
+  string domain_id = 14;
+}
+
+message GrantMailboxRequest {
+  string mutation_id = 1;
+  string user_id = 2;
+  string plan_id = 3;
+  // local_part is the part before the @; the domain is the plan's.
+  string local_part = 4;
+  google.protobuf.Timestamp expires_at = 5;
+}
+
+message GrantMailboxResponse {
+  AdminMailbox mailbox = 1;
+}
+
+message ListAdminMailboxesRequest {
+  // status filters by state; unspecified lists all but the deleted ones.
+  MailboxStatus status = 1;
+  // query matches the beginning of an address, or a whole user ID.
+  string query = 2;
+  string domain = 3;
+  // awaiting_deletion lists what an administrator may confirm for deletion now.
+  bool awaiting_deletion = 4;
+  int32 page_size = 5;
+  string page_token = 6;
+}
+
+message ListAdminMailboxesResponse {
+  repeated AdminMailbox mailboxes = 1;
+  string next_page_token = 2;
+}
+
+message GetAdminMailboxRequest {
+  string mailbox_id = 1;
+}
+
+message GetAdminMailboxResponse {
+  AdminMailbox mailbox = 1;
+}
+
+message ExtendOrderRequest {
+  string order_id = 1;
+  int64 expected_revision = 2;
+  // expires_at must be later than now and than the current end.
+  google.protobuf.Timestamp expires_at = 3;
+}
+
+message ExtendOrderResponse {
+  Order order = 1;
+}
+
+message SuspendMailboxRequest {
+  string mailbox_id = 1;
+  int64 expected_revision = 2;
+}
+
+message SuspendMailboxResponse {
+  AdminMailbox mailbox = 1;
+}
+
+message ResumeMailboxRequest {
+  string mailbox_id = 1;
+  int64 expected_revision = 2;
+}
+
+message ResumeMailboxResponse {
+  AdminMailbox mailbox = 1;
+}
+
+message CancelMailboxRequest {
+  string mailbox_id = 1;
+  int64 expected_revision = 2;
+}
+
+message CancelMailboxResponse {
+  AdminMailbox mailbox = 1;
+}
+
+message ConfirmDeleteMailboxRequest {
+  string mailbox_id = 1;
+  int64 expected_revision = 2;
+}
+
+message ConfirmDeleteMailboxResponse {
+  AdminMailbox mailbox = 1;
+}
+
+message RetryProvisionRequest {
+  string mailbox_id = 1;
+  int64 expected_revision = 2;
+}
+
+message RetryProvisionResponse {
+  AdminMailbox mailbox = 1;
+}
+
+message ListDomainUsageRequest {}
+
+message DomainUsage {
+  string domain = 1;
+  // used counts every mailbox that still holds a Workspace account, whatever its state.
+  int32 used = 2;
+  int32 max_accounts = 3;
+}
+
+message ListDomainUsageResponse {
+  repeated DomainUsage domains = 1;
+}
+
+message AuditLog {
+  string id = 1;
+  // actor_id is a user ID, or empty for the service itself and for closed accounts.
+  string actor_id = 2;
+  // actor_kind is "admin", "user" or "system".
+  string actor_kind = 3;
+  string action = 4;
+  // target is "<kind>:<id>"; it never holds an address.
+  string target = 5;
+  // result is "ok" or the reason of the failure.
+  string result = 6;
+  google.protobuf.Timestamp created_at = 7;
+}
+
+message ListAuditLogsRequest {
+  string target = 1;
+  string action = 2;
+  int32 page_size = 3;
+  string page_token = 4;
+}
+
+message ListAuditLogsResponse {
+  repeated AuditLog logs = 1;
+  string next_page_token = 2;
+}
+
+message AdminDomain {
+  string id = 1;
+  string name = 2;
+  DomainStatus status = 3;
+  string user_id = 4;
+  Order order = 5;
+  // host_domain is the configured mail domain whose Workspace holds this one.
+  string host_domain = 6;
+  int32 mailboxes_used = 7;
+  int32 mailboxes_max = 8;
+  google.protobuf.Timestamp verified_at = 9;
+  google.protobuf.Timestamp suspended_at = 10;
+  google.protobuf.Timestamp delete_after = 11;
+  bool deletable = 12;
+  bool auto_delete = 13;
+  string last_error_code = 14;
+  bool pending = 15;
+  int64 revision = 16;
+  google.protobuf.Timestamp created_at = 17;
+}
+
+message GrantDomainRequest {
+  string mutation_id = 1;
+  string user_id = 2;
+  string plan_id = 3;
+  // name is the domain itself, such as "example.org".
+  string name = 4;
+  google.protobuf.Timestamp expires_at = 5;
+}
+
+message GrantDomainResponse {
+  AdminDomain domain = 1;
+}
+
+message ListAdminDomainsRequest {
+  DomainStatus status = 1;
+  // query matches the beginning of a name, or a whole user ID.
+  string query = 2;
+  bool awaiting_deletion = 3;
+  int32 page_size = 4;
+  string page_token = 5;
+}
+
+message ListAdminDomainsResponse {
+  repeated AdminDomain domains = 1;
+  string next_page_token = 2;
+}
+
+message GetAdminDomainRequest {
+  string domain_id = 1;
+}
+
+message GetAdminDomainResponse {
+  AdminDomain domain = 1;
+}
+
+message SuspendDomainRequest {
+  string domain_id = 1;
+  int64 expected_revision = 2;
+}
+
+message SuspendDomainResponse {
+  AdminDomain domain = 1;
+}
+
+message ResumeDomainRequest {
+  string domain_id = 1;
+  int64 expected_revision = 2;
+}
+
+message ResumeDomainResponse {
+  AdminDomain domain = 1;
+}
+
+message CancelDomainRequest {
+  string domain_id = 1;
+  int64 expected_revision = 2;
+}
+
+message CancelDomainResponse {
+  AdminDomain domain = 1;
+}
+
+message ConfirmDeleteDomainRequest {
+  string domain_id = 1;
+  int64 expected_revision = 2;
+}
+
+message ConfirmDeleteDomainResponse {
+  AdminDomain domain = 1;
+}
+
+message RetryDomainRequest {
+  string domain_id = 1;
+  int64 expected_revision = 2;
+}
+
+message RetryDomainResponse {
+  AdminDomain domain = 1;
+}
