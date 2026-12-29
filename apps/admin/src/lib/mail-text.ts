@@ -81,6 +81,8 @@ const AUDIT_ACTIONS: Record<string, string> = {
   "plan.create": "新建套餐", "plan.update": "修改套餐", "mailbox.grant": "发放邮箱", "mailbox.provision": "开通邮箱", "mailbox.suspend": "停用邮箱",
   "mailbox.resume": "恢复邮箱", "mailbox.cancel": "取消邮箱", "mailbox.confirm_delete": "确认删除", "mailbox.delete": "删除 Workspace 账号",
   "mailbox.retry": "重试开通", "mailbox.expire": "到期停用", "mailbox.restore": "延期恢复", "mailbox.account_closed": "账号注销", "mailbox.set_password": "设置密码",
+  "mailbox.update_name": "修改姓名", "mailbox.forwarding_request": "申请转发", "mailbox.forwarding_on": "开启转发", "mailbox.forwarding_off": "关闭转发",
+  "mailbox.vacation": "修改自动回复", "mailbox.sign_out": "退出所有设备", "mailbox.revoke_app": "撤销第三方应用",
   "order.extend": "订单延期",
 };
 

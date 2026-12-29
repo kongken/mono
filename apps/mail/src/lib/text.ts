@@ -28,6 +28,12 @@ const REASONS: Record<string, string> = {
   provider_unauthorized: "服务还没有获得这项功能的授权，请联系管理员。",
   provider_not_ready: "邮箱刚刚开通，Google 还在准备，请过几分钟再试。",
   provider_refused: "Google 没有接受这次修改的内容。",
+  invalid_name: "姓和名都需要 1 到 60 个字符，不能包含尖括号。",
+  invalid_forwarding_address: "请填写另一个有效的邮箱地址。",
+  invalid_vacation: "主题最长 250 个字符且不能换行，内容最长 10000 个字符。",
+  empty_vacation: "开启自动回复需要填写主题或内容。",
+  invalid_period: "结束日期不能早于开始日期。",
+  app_not_found: "没有找到这个应用，它可能已被撤销。",
   too_large: "文件超过 25 MB，请用 Gmail 或邮件客户端下载。",
   invalid_query: "搜索内容最长 500 个字符。",
   unmanaged_domain: "这个邮箱的域名已不由本服务管理，请联系管理员。",
@@ -41,6 +47,25 @@ export function passwordProblem(password: string, repeat: string): { password: s
   return { password: "", repeat: password === repeat ? "" : "两次输入的密码不一致。" };
 }
 
+/** The day of a moment as a date input wants it, in the reader's time zone. */
+export function inputDay(at: Date): string {
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
+}
+
+/** The first moment of a chosen day, or undefined for an empty field. */
+export function dayStart(day: string): Date | undefined {
+  const at = new Date(`${day}T00:00:00`);
+  return Number.isNaN(at.getTime()) ? undefined : at;
+}
+
+/** The moment right after a chosen day, so that the day itself still counts. */
+export function dayEnd(day: string): Date | undefined {
+  const at = dayStart(day);
+  at?.setDate(at.getDate() + 1);
+  return at;
+}
+
 /** What the missing authorization means while reading; elsewhere it is about a setting. */
 export const READ_UNAUTHORIZED = "这个服务还没有获得读取邮件的授权，暂时不能在网页上读信。邮箱设置不受影响，也可以用 Gmail 或邮件客户端收信。请联系管理员。";
 
@@ -51,7 +76,8 @@ export const labelText = (l: { id: string; name: string; system: boolean }) => (
 export function fileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+  return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
 }
 
 /** When a mail came: the time for today, the day for this year, the date for anything older. */

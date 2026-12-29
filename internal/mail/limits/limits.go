@@ -22,6 +22,8 @@ type Budget struct {
 var (
 	// Password bounds SetPassword: each call reaches the Workspace account.
 	Password = Budget{"password", 10, time.Hour}
+	// Settings bounds looking at and changing the settings of mailboxes and domains.
+	Settings = Budget{"settings", 120, time.Minute}
 	// Read bounds reading mail: labels, conversation lists, searches and conversations.
 	Read = Budget{"read", 120, time.Minute}
 	// Download bounds attachments and .eml files.

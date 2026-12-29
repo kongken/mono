@@ -8,6 +8,11 @@ import { Link } from "@/lib/router";
 import { mailboxes } from "@/lib/rpc";
 import { expiryNotice, STATE_HINT } from "@/lib/text.ts";
 import PasswordCard from "./PasswordCard";
+import ForwardingCard from "./settings/ForwardingCard";
+import InfoCard from "./settings/InfoCard";
+import NameCard from "./settings/NameCard";
+import SecurityCard from "./settings/SecurityCard";
+import VacationCard from "./settings/VacationCard";
 
 export default function MailboxPage({ id }: { id: string }) {
   const { state, reload, put } = useLoad(async () => (await mailboxes.getMailbox({ mailboxId: id })).mailbox!, [id]);
@@ -35,7 +40,16 @@ export default function MailboxPage({ id }: { id: string }) {
       {s === "active" ? <MailboxTabs id={box.id} current="settings" /> : null}
       {STATE_HINT[s] ? <Notice kind={s === "failed" ? "error" : "info"}>{STATE_HINT[s]}</Notice> : null}
       {soon ? <Notice kind={soon.urgent ? "error" : "info"}>{soon.text}</Notice> : null}
-      {s === "active" ? <PasswordCard box={box} onChanged={put} /> : null}
+      {s === "active" ? (
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 md:grid-cols-2">
+          <PasswordCard box={box} onChanged={put} />
+          <NameCard box={box} onChanged={put} />
+          <ForwardingCard mailboxId={box.id} />
+          <VacationCard mailboxId={box.id} />
+          <SecurityCard mailboxId={box.id} />
+          <InfoCard mailboxId={box.id} />
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -159,6 +159,62 @@ func (h *mailboxHandler) SetPassword(ctx context.Context, req *connect.Request[b
 	return relay[bffmailv1.SetPasswordResponse](ctx, req, h.client.SetPassword)
 }
 
+func (h *mailboxHandler) UpdateName(ctx context.Context, req *connect.Request[bffmailv1.UpdateNameRequest]) (*connect.Response[bffmailv1.UpdateNameResponse], error) {
+	return relay[bffmailv1.UpdateNameResponse](ctx, req, h.client.UpdateName)
+}
+
+func (h *mailboxHandler) ListAliases(ctx context.Context, req *connect.Request[bffmailv1.ListAliasesRequest]) (*connect.Response[bffmailv1.ListAliasesResponse], error) {
+	return relay[bffmailv1.ListAliasesResponse](ctx, req, h.client.ListAliases)
+}
+
+func (h *mailboxHandler) GetForwarding(ctx context.Context, req *connect.Request[bffmailv1.GetForwardingRequest]) (*connect.Response[bffmailv1.GetForwardingResponse], error) {
+	return relay[bffmailv1.GetForwardingResponse](ctx, req, h.client.GetForwarding)
+}
+
+func (h *mailboxHandler) UpdateForwarding(ctx context.Context, req *connect.Request[bffmailv1.UpdateForwardingRequest]) (*connect.Response[bffmailv1.UpdateForwardingResponse], error) {
+	// Turning it off only makes the mailbox safer.
+	if req.Msg.GetEnabled() {
+		if err := h.recent(ctx); err != nil {
+			return nil, err
+		}
+	}
+	return relay[bffmailv1.UpdateForwardingResponse](ctx, req, h.client.UpdateForwarding)
+}
+
+func (h *mailboxHandler) GetVacation(ctx context.Context, req *connect.Request[bffmailv1.GetVacationRequest]) (*connect.Response[bffmailv1.GetVacationResponse], error) {
+	return relay[bffmailv1.GetVacationResponse](ctx, req, h.client.GetVacation)
+}
+
+func (h *mailboxHandler) UpdateVacation(ctx context.Context, req *connect.Request[bffmailv1.UpdateVacationRequest]) (*connect.Response[bffmailv1.UpdateVacationResponse], error) {
+	return relay[bffmailv1.UpdateVacationResponse](ctx, req, h.client.UpdateVacation)
+}
+
+func (h *mailboxHandler) GetTwoStepStatus(ctx context.Context, req *connect.Request[bffmailv1.GetTwoStepStatusRequest]) (*connect.Response[bffmailv1.GetTwoStepStatusResponse], error) {
+	return relay[bffmailv1.GetTwoStepStatusResponse](ctx, req, h.client.GetTwoStepStatus)
+}
+
+func (h *mailboxHandler) SignOut(ctx context.Context, req *connect.Request[bffmailv1.SignOutRequest]) (*connect.Response[bffmailv1.SignOutResponse], error) {
+	if err := h.recent(ctx); err != nil {
+		return nil, err
+	}
+	return relay[bffmailv1.SignOutResponse](ctx, req, h.client.SignOut)
+}
+
+func (h *mailboxHandler) ListAppTokens(ctx context.Context, req *connect.Request[bffmailv1.ListAppTokensRequest]) (*connect.Response[bffmailv1.ListAppTokensResponse], error) {
+	return relay[bffmailv1.ListAppTokensResponse](ctx, req, h.client.ListAppTokens)
+}
+
+func (h *mailboxHandler) RevokeAppToken(ctx context.Context, req *connect.Request[bffmailv1.RevokeAppTokenRequest]) (*connect.Response[bffmailv1.RevokeAppTokenResponse], error) {
+	if err := h.recent(ctx); err != nil {
+		return nil, err
+	}
+	return relay[bffmailv1.RevokeAppTokenResponse](ctx, req, h.client.RevokeAppToken)
+}
+
+func (h *mailboxHandler) GetStorageUsage(ctx context.Context, req *connect.Request[bffmailv1.GetStorageUsageRequest]) (*connect.Response[bffmailv1.GetStorageUsageResponse], error) {
+	return relay[bffmailv1.GetStorageUsageResponse](ctx, req, h.client.GetStorageUsage)
+}
+
 // messageHandler reads mail. There is nothing to protect against a double submit: no method changes anything.
 type messageHandler struct {
 	bffmailv1connect.UnimplementedMessageServiceHandler

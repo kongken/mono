@@ -36,6 +36,7 @@ const maxTerm = 10 * 366 * 24 * time.Hour
 type Provider interface {
 	provider.Directory
 	provider.Reader
+	provider.Settings
 }
 
 // Service is the mail core.

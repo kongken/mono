@@ -35,6 +35,7 @@ type Endpoints struct {
 	Token     string
 	Directory string
 	Gmail     string
+	Reports   string
 }
 
 // ProductionEndpoints are Google's.
@@ -42,6 +43,7 @@ var ProductionEndpoints = Endpoints{
 	Token:     "https://oauth2.googleapis.com/token",
 	Directory: "https://admin.googleapis.com/admin/directory/v1",
 	Gmail:     "https://gmail.googleapis.com/gmail/v1",
+	Reports:   "https://admin.googleapis.com/admin/reports/v1",
 }
 
 const (

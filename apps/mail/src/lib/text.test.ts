@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { framePolicy, FRAME_SANDBOX, hasRemoteImages } from "./frame.ts";
 import { matchRoute, returnPathOf } from "./routes.ts";
-import { expiryNotice, fileSize, labelText, mailDate, passwordProblem, reasonText } from "./text.ts";
+import { dayEnd, dayStart, expiryNotice, fileSize, inputDay, labelText, mailDate, passwordProblem, reasonText } from "./text.ts";
 
 const ID = "00000000-0000-4000-8000-000000000001";
 const at = (s: string) => new Date(s);
@@ -57,8 +57,17 @@ test("labels, sizes and dates", () => {
   assert.equal(fileSize(900), "900 B");
   assert.equal(fileSize(2048), "2 KB");
   assert.equal(fileSize(25 * 1024 * 1024), "25.0 MB");
+  assert.equal(fileSize(30 * 1024 ** 3), "30.0 GB");
   const now = new Date(2026, 11, 29, 20, 0);
   assert.equal(mailDate(new Date(2026, 11, 29, 9, 5), now), "09:05");
   assert.equal(mailDate(new Date(2026, 0, 2), now), "1月2日");
   assert.equal(mailDate(new Date(2025, 0, 2), now), "2025年1月2日");
+});
+
+test("an automatic reply covers its last day", () => {
+  assert.equal(inputDay(dayStart("2027-02-28")!), "2027-02-28");
+  assert.equal(inputDay(dayEnd("2027-02-28")!), "2027-03-01");
+  assert.equal(inputDay(new Date(dayEnd("2027-02-28")!.getTime() - 1)), "2027-02-28");
+  assert.equal(dayStart(""), undefined);
+  assert.equal(dayEnd("nonsense"), undefined);
 });

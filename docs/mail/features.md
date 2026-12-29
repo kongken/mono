@@ -19,6 +19,13 @@
 - 可用的邮箱可以设置密码：8 到 100 个字符，英文字母、数字和半角符号，输入两次。成功后可以用它登录 Gmail 或邮件客户端。
 - 密码只转交给 Google。页面提交后立即清空输入，不写进地址栏或浏览器存储。
 - 距离上次验证 OzID 密码超过 15 分钟时，页面提示去 OzID 验证，回来后需要重新填写。
+- 页面上还有这些设置，各自独立加载，某一项不可用不影响其他项：
+  - **姓名**：收件人看到的发件人名字。
+  - **自动转发**：填写目标地址并选择如何处理原邮件。对方没有确认之前显示“还没有确认”，转发不会生效。
+  - **自动回复**：主题、内容、起止日期（包含结束当天），可以只回复通讯录或同一组织的人。
+  - **安全**：两步验证状态（只读）、退出所有设备（先确认）、查看和撤销第三方应用。
+  - **别名与存储**：别名列表（只读）和存储用量。
+- 开启转发、退出所有设备和撤销应用与设置密码一样，要求最近验证过 OzID 密码；关闭转发不需要。
 - 浏览器里的登录换成另一个账号后，旧账号的内容会立即消失，旧页面发出的请求也会被拒绝。
 
 ### 读信（`/mailboxes/<ID>/mail`）
@@ -44,6 +51,7 @@
 | 3 | 地址已存在时开通失败，原账号没有变化 | `TestExistingAccountIsNeverTakenOver` |
 | 4 | 非托管域名的操作都被拒绝，且没有发出请求 | `TestUnmanagedTargetsAreRefusedBeforeAnyRequest`（用反射检查适配层的每个方法）、`TestUnmanagedDomainIsRefusedWithoutARequest` |
 | 5 | 用别人的邮箱 ID 调用任一接口都是 `NOT_FOUND` | `TestChainMailForeignMailboxIsNotFoundEverywhere`（检查每个方法）、`TestForeignMailboxIsNotFound` |
+| 5（P3） | 设置类接口同样覆盖 | 同上，另有 `TestSettingsNeedAnActiveMailboxOfOnesOwn` |
 | 6 | 到期立即停用，延期自动恢复，管理员停用的保持停用 | `TestExpiryExtensionAndSuspension` |
 | 7 | 不满 30 天不能确认删除，满 30 天没有确认也不删除 | `TestDeletionNeedsRetentionAndConfirmation` |
 | 8 | 账号注销后立即停用，满 30 天自动删除，地址可以重新发放 | `TestChainClosingTheAccountStopsTheMailbox`、`TestClosingTheAccount`、`TestClosingDuringProvisioning` |
@@ -54,6 +62,8 @@
 | 13 | 没有 `mail-admin` 或不在来源白名单内不能调用管理接口 | `TestChainMailAdminNeedsRoleAndPerimeter`、`TestChainMailAdminOutsideTheAllowlist` |
 | 14 | 数据库、日志和响应里找不到邮箱密码 | `TestChainMailPasswordLeavesNoTrace`、`TestPasswordIsStoredNowhere` |
 | 15 | mail 未部署或不可用时其他产品不受影响 | `TestChainMailOutageStaysWithMail`、`TestChainWithoutMail` |
+
+自助设置的测试：`TestChainMailSettings`（含重新认证）、`internal/mail/integration/settings_test.go`（转发确认、自动回复、用量、每个 scope 缺失只影响自己的功能）、`apps/mail/tests/settings.spec.ts`。
 
 Go 测试在 `internal/mail/integration`、`internal/mail/google` 和 `internal/e2e`，只连本地的假 Google 服务。
 

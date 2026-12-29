@@ -208,6 +208,50 @@ func ownerCalls(b *Browser, id string) map[string]func(context.Context) error {
 			_, err := b.Mailbox.SetPassword(ctx, mailWrite(b, &bffmailv1.SetPasswordRequest{MailboxId: id, Password: "chosen-By-0wner"}))
 			return err
 		},
+		"ListAliases": func(ctx context.Context) error {
+			_, err := b.Mailbox.ListAliases(ctx, connect.NewRequest(&bffmailv1.ListAliasesRequest{MailboxId: id}))
+			return err
+		},
+		"GetForwarding": func(ctx context.Context) error {
+			_, err := b.Mailbox.GetForwarding(ctx, connect.NewRequest(&bffmailv1.GetForwardingRequest{MailboxId: id}))
+			return err
+		},
+		"GetVacation": func(ctx context.Context) error {
+			_, err := b.Mailbox.GetVacation(ctx, connect.NewRequest(&bffmailv1.GetVacationRequest{MailboxId: id}))
+			return err
+		},
+		"GetTwoStepStatus": func(ctx context.Context) error {
+			_, err := b.Mailbox.GetTwoStepStatus(ctx, connect.NewRequest(&bffmailv1.GetTwoStepStatusRequest{MailboxId: id}))
+			return err
+		},
+		"ListAppTokens": func(ctx context.Context) error {
+			_, err := b.Mailbox.ListAppTokens(ctx, connect.NewRequest(&bffmailv1.ListAppTokensRequest{MailboxId: id}))
+			return err
+		},
+		"GetStorageUsage": func(ctx context.Context) error {
+			_, err := b.Mailbox.GetStorageUsage(ctx, connect.NewRequest(&bffmailv1.GetStorageUsageRequest{MailboxId: id}))
+			return err
+		},
+		"UpdateName": func(ctx context.Context) error {
+			_, err := b.Mailbox.UpdateName(ctx, mailWrite(b, &bffmailv1.UpdateNameRequest{MailboxId: id, GivenName: "A", FamilyName: "B"}))
+			return err
+		},
+		"UpdateForwarding": func(ctx context.Context) error {
+			_, err := b.Mailbox.UpdateForwarding(ctx, mailWrite(b, &bffmailv1.UpdateForwardingRequest{MailboxId: id, Enabled: true, Address: "me@example.com", Disposition: bffmailv1.ForwardingDisposition_FORWARDING_DISPOSITION_KEEP}))
+			return err
+		},
+		"UpdateVacation": func(ctx context.Context) error {
+			_, err := b.Mailbox.UpdateVacation(ctx, mailWrite(b, &bffmailv1.UpdateVacationRequest{MailboxId: id, Vacation: &bffmailv1.Vacation{Subject: "away"}}))
+			return err
+		},
+		"SignOut": func(ctx context.Context) error {
+			_, err := b.Mailbox.SignOut(ctx, mailWrite(b, &bffmailv1.SignOutRequest{MailboxId: id}))
+			return err
+		},
+		"RevokeAppToken": func(ctx context.Context) error {
+			_, err := b.Mailbox.RevokeAppToken(ctx, mailWrite(b, &bffmailv1.RevokeAppTokenRequest{MailboxId: id, ClientId: "client"}))
+			return err
+		},
 		"ListLabels": func(ctx context.Context) error {
 			_, err := b.Messages.ListLabels(ctx, connect.NewRequest(&bffmailv1.ListLabelsRequest{MailboxId: id}))
 			return err

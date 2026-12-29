@@ -66,7 +66,10 @@ func (s *Server) getUser(w http.ResponseWriter, r *http.Request) {
 		apiError(w, http.StatusNotFound, "notFound")
 		return
 	}
-	writeJSON(w, userJSON(u))
+	out := userJSON(u)
+	set := s.settingsOf(u.Email)
+	out["isEnrolledIn2Sv"], out["isEnforcedIn2Sv"] = set.TwoStep, set.Enforced
+	writeJSON(w, out)
 }
 
 func (s *Server) insertUser(w http.ResponseWriter, r *http.Request) {

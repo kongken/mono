@@ -10,7 +10,7 @@ OzMail 让用户用 OzID 账号获得一个由 Google Workspace 承载的邮箱�
 | --- | --- | --- |
 | P1（MONO-2） | 服务骨架、Workspace 适配与托管域名限制、域名配置与账号上限、套餐、管理员发放、开通任务、设置密码、延期、到期停用、恢复、取消、确认删除、审计、账号注销清理；控制台管理页；邮箱列表与设置密码页 | 已实现 |
 | P2（MONO-3） | 网页邮箱（只读）：标签、会话列表、搜索、读信、附件与 .eml 下载 | 已实现 |
-| P3（MONO-4） | 自助设置：改姓名、别名（只读）、转发、自动回复、两步验证状态、强制登出、第三方令牌、存储用量 | 待实现 |
+| P3（MONO-4） | 自助设置：改姓名、别名（只读）、转发、自动回复、两步验证状态、强制登出、第三方令牌、存储用量 | 已实现 |
 | P4（MONO-5） | 自有域名：域名发放与 DNS 验证、域名下的邮箱、别名、群组和成员 | 待实现 |
 
 不包含：网页发信、回复、转发邮件，标为已读、星标、归档、移入垃圾箱；支付、余额、折扣、兑换码和用户自助下单；历史数据迁移；管理员阅读用户邮件；组织单元、委派、群组策略等 Workspace 运维；邮件内容落库、全文索引和离线访问。
@@ -76,19 +76,30 @@ OzMail 让用户用 OzID 账号获得一个由 Google Workspace 承载的邮箱�
 - **下载。** 附件和 .eml 走 BFF 的 `GET /api/mail/mailboxes/{邮箱}/messages/{邮件}/raw` 与 `.../attachments/{附件}`，mail 服务以小块流式传给 BFF，不放宽内部 gRPC 的消息上限，也不在内存里保存整个文件。单个上限 25 MiB。响应一律是 `application/octet-stream` 附件，带 `nosniff`、`no-store` 和沙箱 CSP。传到一半失败时直接断开连接，浏览器会显示下载失败，不会留下残缺文件。附件按它在邮件里的位置编号，因为 Gmail 的附件 ID 每次都不同。
 - **HTML 正文不可信。** 页面把它放进 `sandbox` iframe：没有脚本、没有本站的 origin、不能提交表单，也不能改变外层页面。iframe 内的 CSP 默认禁止一切加载，只允许内联样式和 `data:` 图片；用户点“加载远程图片”后才允许 `https:` 图片。放入之前还会去掉脚本、表单控件、嵌入内容和事件属性，这是第二层保护。`mail-web` 镜像的 CSP 会被 iframe 继承，是第三层。
 
+## 自助设置
+
+- 只有可用的邮箱可以查看和修改设置，每个用户每分钟最多 120 次。
+- **转发。** 目标地址要先由它的主人确认：第一次填写时只登记，Google 给对方发确认邮件，转发保持原状；确认之后再次开启才生效。不能转发给自己。可以选择原邮件保留、标为已读、归档或移到已删除。
+- **自动回复。** 只编辑纯文本；Gmail 里设置过格式时会提示保存将替换它。开启时主题和内容至少填一项。
+- **存储用量** 来自 Google 的每日报告，通常晚两到三天，新邮箱暂时没有数据。
+- **别名** 只读。
+- 设置密码、退出所有设备、开启转发和撤销第三方应用要求 15 分钟内验证过 OzID 密码；关闭转发不需要。
+- 设置密码、改姓名、转发、自动回复、退出所有设备和撤销应用都写审计，成功和失败都记录，不含地址。
+- 每类设置单独申请 scope，缺少某一项授权时只有对应的功能不可用。
+
 ## 权限与安全
 
 - **托管域名限制。** 适配层的每个操作先用目标地址换取“托管域名许可”，请求函数只接受这个许可，所以不在托管域名上的目标不会产生任何请求，也不会去取令牌。域名必须完全相等，子域名是另一个域名。服务从不列举 Workspace 客户的域名。
 - **按 ID 操作。** 接口只接受邮箱 ID，由服务端核对归属后取得地址。别人的邮箱、不存在的邮箱和已删除的邮箱都是同一个 `NOT_FOUND`。修改账号时用 `provider_user_id`，不用地址。
 - **角色。** 管理接口要求 `mail-admin`，BFF 和 mail 服务各检查一次，`ozid-admin` 不包含它；同时要求控制台的来源白名单和 `Origin`。这个角色只能由 `usersrv-admin` 授予。
-- **重新认证。** 设置密码要求 15 分钟内验证过 OzID 密码，由 BFF 检查。
+- **重新认证。** 敏感操作要求 15 分钟内验证过 OzID 密码，由 BFF 检查，见[自助设置](#自助设置)。
 - **日志。** 不记录地址、密码、令牌、主题、正文、附件名和搜索词。Google 的错误只保留操作名、状态码和原因代码。
 
 ## 错误原因
 
 失败的业务调用带 `ErrorDetail.reason`：
 
-`domain_full`、`address_in_use`、`invalid_local_part`、`reserved_local_part`、`invalid_user_id`、`user_not_found`、`user_not_active`、`plan_not_found`、`plan_inactive`、`plan_kind_mismatch`、`domain_not_configured`、`invalid_expiry`、`invalid_plan_name`、`invalid_plan_kind`、`invalid_price`、`invalid_currency`、`invalid_max_mailboxes`、`invalid_state`、`order_expired`、`order_cancelled`、`retention_not_over`、`revision_conflict`（带 `current_revision`）、`mutation_reused`、`invalid_mutation_id`、`invalid_page_token`、`invalid_label`、`invalid_query`、`not_found`、`mailbox_not_active`、`invalid_password`、`password_rejected`、`rate_limited`、`reauth_required`、`unmanaged_domain`、`provider_unauthorized`、`provider_not_ready`、`provider_refused`、`provider_unavailable`、`too_large`、`unavailable`。
+`domain_full`、`address_in_use`、`invalid_local_part`、`reserved_local_part`、`invalid_user_id`、`user_not_found`、`user_not_active`、`plan_not_found`、`plan_inactive`、`plan_kind_mismatch`、`domain_not_configured`、`invalid_expiry`、`invalid_plan_name`、`invalid_plan_kind`、`invalid_price`、`invalid_currency`、`invalid_max_mailboxes`、`invalid_state`、`order_expired`、`order_cancelled`、`retention_not_over`、`revision_conflict`（带 `current_revision`）、`mutation_reused`、`invalid_mutation_id`、`invalid_page_token`、`invalid_label`、`invalid_query`、`not_found`、`mailbox_not_active`、`invalid_password`、`password_rejected`、`invalid_name`、`invalid_forwarding_address`、`invalid_disposition`、`invalid_vacation`、`empty_vacation`、`invalid_period`、`app_not_found`、`rate_limited`、`reauth_required`、`unmanaged_domain`、`provider_unauthorized`、`provider_not_ready`、`provider_refused`、`provider_unavailable`、`too_large`、`unavailable`。
 
 ## 实现时的选择
 

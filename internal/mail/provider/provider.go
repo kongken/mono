@@ -149,3 +149,77 @@ type Reader interface {
 	OpenAttachment(ctx context.Context, a Account, messageID, attachmentID string) (filename string, body io.ReadCloser, err error)
 	OpenMessage(ctx context.Context, a Account, messageID string) (io.ReadCloser, error)
 }
+
+// Profile is what the owner can see of the account itself.
+type Profile struct {
+	TwoStepEnrolled bool
+	TwoStepEnforced bool
+}
+
+// Disposition is what happens to the copy of a forwarded mail in the mailbox.
+type Disposition string
+
+const (
+	DispositionKeep     Disposition = "leaveInInbox"
+	DispositionMarkRead Disposition = "markRead"
+	DispositionArchive  Disposition = "archive"
+	DispositionTrash    Disposition = "trash"
+)
+
+// ForwardingAddress is a target of forwarding; mail goes there only once its owner confirmed.
+type ForwardingAddress struct {
+	Email    string
+	Verified bool
+}
+
+// Forwarding is the automatic forwarding of a mailbox.
+type Forwarding struct {
+	Enabled     bool
+	Address     string
+	Disposition Disposition
+	Addresses   []ForwardingAddress
+}
+
+// Vacation is the automatic reply. Formatted says the reply has HTML the plain body does not show.
+type Vacation struct {
+	Enabled      bool
+	Subject      string
+	Body         string
+	Formatted    bool
+	Start, End   time.Time
+	ContactsOnly bool
+	DomainOnly   bool
+}
+
+// AppToken is the access a third-party application was given.
+type AppToken struct {
+	ClientID string
+	Name     string
+	Scopes   []string
+}
+
+// Storage is what the account uses, from a report of the day AsOf. Total is 0 without a limit.
+type Storage struct {
+	Used, Mail, Total int64
+	AsOf              time.Time
+}
+
+// Settings are the self-service functions. They need different scopes, so one of them can be
+// refused (ErrUnauthorized) while the others work.
+type Settings interface {
+	GetProfile(ctx context.Context, a Account) (Profile, error)
+	UpdateName(ctx context.Context, a Account, given, family string) error
+	ListAliases(ctx context.Context, a Account) ([]string, error)
+	GetForwarding(ctx context.Context, a Account) (Forwarding, error)
+	// AddForwardingAddress registers a target. Google mails it a confirmation link unless it
+	// needs none; the result says whether it can be used now.
+	AddForwardingAddress(ctx context.Context, a Account, address string) (ForwardingAddress, error)
+	SetForwarding(ctx context.Context, a Account, f Forwarding) error
+	GetVacation(ctx context.Context, a Account) (Vacation, error)
+	SetVacation(ctx context.Context, a Account, v Vacation) (Vacation, error)
+	SignOut(ctx context.Context, a Account) error
+	ListAppTokens(ctx context.Context, a Account) ([]AppToken, error)
+	RevokeAppToken(ctx context.Context, a Account, clientID string) error
+	// GetStorage returns ErrNotReady while there is no report yet.
+	GetStorage(ctx context.Context, a Account) (Storage, error)
+}

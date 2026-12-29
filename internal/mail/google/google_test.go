@@ -43,6 +43,21 @@ func operations(c *google.Client, email string) map[string]func(context.Context)
 		},
 		"GetThread":      func(ctx context.Context) error { _, err := c.GetThread(ctx, a, "t1"); return err },
 		"OpenAttachment": func(ctx context.Context) error { _, _, err := c.OpenAttachment(ctx, a, "m1", "1"); return err },
+		"GetProfile":     func(ctx context.Context) error { _, err := c.GetProfile(ctx, a); return err },
+		"UpdateName":     func(ctx context.Context) error { return c.UpdateName(ctx, a, "A", "B") },
+		"ListAliases":    func(ctx context.Context) error { _, err := c.ListAliases(ctx, a); return err },
+		"GetForwarding":  func(ctx context.Context) error { _, err := c.GetForwarding(ctx, a); return err },
+		"AddForwardingAddress": func(ctx context.Context) error {
+			_, err := c.AddForwardingAddress(ctx, a, "x@example.com")
+			return err
+		},
+		"SetForwarding":  func(ctx context.Context) error { return c.SetForwarding(ctx, a, provider.Forwarding{}) },
+		"GetVacation":    func(ctx context.Context) error { _, err := c.GetVacation(ctx, a); return err },
+		"SetVacation":    func(ctx context.Context) error { _, err := c.SetVacation(ctx, a, provider.Vacation{}); return err },
+		"SignOut":        func(ctx context.Context) error { return c.SignOut(ctx, a) },
+		"ListAppTokens":  func(ctx context.Context) error { _, err := c.ListAppTokens(ctx, a); return err },
+		"RevokeAppToken": func(ctx context.Context) error { return c.RevokeAppToken(ctx, a, "client") },
+		"GetStorage":     func(ctx context.Context) error { _, err := c.GetStorage(ctx, a); return err },
 		"OpenMessage":    func(ctx context.Context) error { _, err := c.OpenMessage(ctx, a, "m1"); return err },
 	}
 }

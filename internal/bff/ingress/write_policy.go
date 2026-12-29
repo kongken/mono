@@ -88,6 +88,13 @@ var readOnlyProcedures = map[string]bool{
 	bffmailv1connect.MailboxServiceListMailboxesProcedure: true,
 	bffmailv1connect.MailboxServiceGetMailboxProcedure:    true,
 
+	bffmailv1connect.MailboxServiceListAliasesProcedure:      true,
+	bffmailv1connect.MailboxServiceGetForwardingProcedure:    true,
+	bffmailv1connect.MailboxServiceGetVacationProcedure:      true,
+	bffmailv1connect.MailboxServiceGetTwoStepStatusProcedure: true,
+	bffmailv1connect.MailboxServiceListAppTokensProcedure:    true,
+	bffmailv1connect.MailboxServiceGetStorageUsageProcedure:  true,
+
 	// Reading mail changes nothing, not even the unread mark.
 	bffmailv1connect.MessageServiceListLabelsProcedure:  true,
 	bffmailv1connect.MessageServiceListThreadsProcedure: true,

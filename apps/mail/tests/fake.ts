@@ -23,11 +23,11 @@ export const fail = (status: number, code: string, reason: string): Out => ({
   body: { code, message: reason, details: [{ type: "bff.mail.v1.ErrorDetail", value: Buffer.from(toBinary(ErrorDetailSchema, create(ErrorDetailSchema, { reason }))).toString("base64") }] },
 });
 
-export type Box = { id: string; email: string; status: string; expiresAt: string; passwordSet: boolean; createdAt: string };
+export type Box = { id: string; email: string; status: string; expiresAt: string; passwordSet: boolean; createdAt: string; givenName: string; familyName: string };
 
-export const box = (n: number, local: string, more: Partial<Box> = {}): Box => ({ id: id(n), email: `${local}@mail.example.test`, status: "ACTIVE", expiresAt: iso(90), passwordSet: true, createdAt: iso(-10), ...more });
+export const box = (n: number, local: string, more: Partial<Box> = {}): Box => ({ id: id(n), email: `${local}@mail.example.test`, status: "ACTIVE", expiresAt: iso(90), passwordSet: true, createdAt: iso(-10), givenName: "小林", familyName: "林", ...more });
 
-const READS = new Set(["ListMailboxes", "GetMailbox", "ListLabels", "ListThreads", "GetThread"]);
+const READS = new Set(["ListMailboxes", "GetMailbox", "ListLabels", "ListThreads", "GetThread", "ListAliases", "GetForwarding", "GetVacation", "GetTwoStepStatus", "ListAppTokens", "GetStorageUsage"]);
 
 export type Mail = { id: string; thread: string; labels: string[]; from: string; subject: string; text?: string; html?: string; files?: { id: string; filename: string; size: number }[]; truncated?: boolean };
 
@@ -47,6 +47,14 @@ export async function setup(page: Page, opts: { signedIn?: boolean; boxes?: Box[
     /** One-shot refusals by method. */
     refuse: new Map<string, Out>(),
     mails: opts.mails ?? [],
+    settings: {
+      aliases: ["hi@mail.example.test"],
+      forwarding: { enabled: false, address: "", disposition: "FORWARDING_DISPOSITION_KEEP", addresses: [] as { email: string; verified: boolean }[] },
+      vacation: { enabled: false, subject: "", body: "" } as Body,
+      twoStep: { enrolled: false, enforced: true },
+      apps: [{ clientId: "cal", name: "日历同步", scopes: ["a", "b"] }],
+      storage: { usedBytes: "3221225472", mailBytes: "1073741824", totalBytes: "32212254720", asOf: "2026-12-26" },
+    },
     /** Paths of the downloads asked for. */
     downloads: [] as string[],
     /** What the next download answers instead of the file. */
@@ -91,6 +99,39 @@ export async function setup(page: Page, opts: { signedIn?: boolean; boxes?: Box[
           })),
         },
       };
+    },
+    ListAliases: () => ({ status: 200, body: { aliases: state.settings.aliases } }),
+    GetForwarding: () => ({ status: 200, body: { forwarding: state.settings.forwarding } }),
+    UpdateForwarding: (b) => {
+      const f = state.settings.forwarding;
+      if (b.enabled && state.reauthNeeded) return fail(400, "failed_precondition", "reauth_required");
+      if (!b.enabled) f.enabled = false;
+      else {
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(b.address ?? "")) return fail(400, "invalid_argument", "invalid_forwarding_address");
+        const known = f.addresses.find((a) => a.email === b.address);
+        if (!known) f.addresses.push({ email: b.address, verified: false });
+        else if (known.verified) Object.assign(f, { enabled: true, address: b.address, disposition: b.disposition });
+      }
+      return { status: 200, body: { forwarding: f } };
+    },
+    GetVacation: () => ({ status: 200, body: { vacation: state.settings.vacation } }),
+    UpdateVacation: (b) => {
+      if (b.vacation?.enabled && !b.vacation.subject && !b.vacation.body) return fail(400, "invalid_argument", "empty_vacation");
+      state.settings.vacation = b.vacation ?? {};
+      return { status: 200, body: { vacation: state.settings.vacation } };
+    },
+    GetTwoStepStatus: () => ({ status: 200, body: state.settings.twoStep }),
+    SignOut: () => (state.reauthNeeded ? fail(400, "failed_precondition", "reauth_required") : { status: 200, body: {} }),
+    ListAppTokens: () => ({ status: 200, body: { tokens: state.settings.apps } }),
+    RevokeAppToken: (b) => {
+      state.settings.apps = state.settings.apps.filter((a) => a.clientId !== b.clientId);
+      return { status: 200, body: {} };
+    },
+    GetStorageUsage: () => ({ status: 200, body: state.settings.storage }),
+    UpdateName: (b) => {
+      const m = state.boxes.find((x) => x.id === b.mailboxId)!;
+      Object.assign(m, { givenName: b.givenName, familyName: b.familyName });
+      return { status: 200, body: { mailbox: out(m) } };
     },
     SetPassword: (b) => {
       if (state.reauthNeeded) return fail(400, "failed_precondition", "reauth_required");
