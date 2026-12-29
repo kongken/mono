@@ -1,0 +1,161 @@
+syntax = "proto3";
+
+package billing.v1;
+
+import "google/protobuf/timestamp.proto";
+import "platform/v1/options.proto";
+
+option go_package = "github.com/kongken/mono/pkg/proto/billing/v1;billingv1";
+
+// PaymentService takes payments for the products. It knows a product name, the product's
+// reference, an amount and a user ID, and nothing about what is sold. A payment is only ever
+// "paid" because Stripe says so when asked; no caller can report it.
+service PaymentService {
+  // CreatePayment registers the payment of a reference and opens its checkout page. Repeating it
+  // for the same reference answers with the same payment and the same page. A different amount or
+  // currency under a known reference is refused.
+  rpc CreatePayment(CreatePaymentRequest) returns (CreatePaymentResponse);
+  // GetPayment returns the caller's payment of a reference as billing knows it; it does not ask
+  // Stripe.
+  rpc GetPayment(GetPaymentRequest) returns (GetPaymentResponse);
+  // ClosePayment ends the checkout page of a payment nobody has paid. The answer is the state
+  // afterwards: "closed", or "paid" when the payment was faster.
+  rpc ClosePayment(ClosePaymentRequest) returns (ClosePaymentResponse);
+  // IngestStripeEvent takes a webhook exactly as it arrived. The signature is checked here; a
+  // refused event changes nothing.
+  rpc IngestStripeEvent(IngestStripeEventRequest) returns (IngestStripeEventResponse) {
+    option (platform.v1.anonymous) = true;
+  }
+  // ClaimSettlements leases results the products have not confirmed yet. Only the BFF's background
+  // identity may call it.
+  rpc ClaimSettlements(ClaimSettlementsRequest) returns (ClaimSettlementsResponse) {
+    option (platform.v1.required_role) = "platform-worker";
+  }
+  // AckSettlement records what the product did with a result. "rejected" also requests the full
+  // refund, in the same transaction.
+  rpc AckSettlement(AckSettlementRequest) returns (AckSettlementResponse) {
+    option (platform.v1.required_role) = "platform-worker";
+  }
+}
+
+enum PaymentStatus {
+  PAYMENT_STATUS_UNSPECIFIED = 0;
+  // Registered; the checkout page has not been handed out.
+  PAYMENT_STATUS_CREATED = 1;
+  // The checkout page can be paid.
+  PAYMENT_STATUS_OPEN = 2;
+  PAYMENT_STATUS_PAID = 3;
+  // Ended without money: expired, cancelled or failed.
+  PAYMENT_STATUS_CLOSED = 4;
+  // Stripe accepted the full refund.
+  PAYMENT_STATUS_REFUNDED = 5;
+}
+
+message Payment {
+  string id = 1;
+  string product = 2;
+  string reference = 3;
+  int64 amount_minor = 4;
+  string currency = 5;
+  PaymentStatus status = 6;
+  // expires_at is when the checkout page stops taking the payment.
+  google.protobuf.Timestamp expires_at = 7;
+  google.protobuf.Timestamp paid_at = 8;
+}
+
+message CreatePaymentRequest {
+  string product = 1;
+  string reference = 2;
+  int64 amount_minor = 3;
+  string currency = 4;
+  // description is the only text about the purchase Stripe gets, such as the plan's name.
+  string description = 5;
+  // success_url and cancel_url are where Stripe sends the browser back to.
+  string success_url = 6;
+  string cancel_url = 7;
+  // pay_by is the latest moment the checkout page may end; without room for a whole page the
+  // payment is refused.
+  google.protobuf.Timestamp pay_by = 8;
+}
+
+message CreatePaymentResponse {
+  Payment payment = 1;
+  // checkout_url is set while the payment can be paid.
+  string checkout_url = 2;
+}
+
+message GetPaymentRequest {
+  string product = 1;
+  string reference = 2;
+}
+
+message GetPaymentResponse {
+  Payment payment = 1;
+}
+
+message ClosePaymentRequest {
+  string product = 1;
+  string reference = 2;
+}
+
+message ClosePaymentResponse {
+  Payment payment = 1;
+}
+
+message IngestStripeEventRequest {
+  // payload is the raw request body: the signature covers these bytes.
+  bytes payload = 1;
+  // signature is the value of the Stripe-Signature header.
+  string signature = 2;
+}
+
+message IngestStripeEventResponse {}
+
+enum SettlementKind {
+  SETTLEMENT_KIND_UNSPECIFIED = 0;
+  SETTLEMENT_KIND_PAID = 1;
+  SETTLEMENT_KIND_CLOSED = 2;
+  SETTLEMENT_KIND_REFUNDED = 3;
+}
+
+// Settlement is one result a product has to be told about.
+message Settlement {
+  string id = 1;
+  SettlementKind kind = 2;
+  Payment payment = 3;
+  // user_id is empty once the account of the payer is closed.
+  string user_id = 4;
+  int32 attempts = 5;
+}
+
+message ClaimSettlementsRequest {
+  // products are the ones the caller can deliver to.
+  repeated string products = 1;
+  int32 limit = 2;
+}
+
+message ClaimSettlementsResponse {
+  repeated Settlement settlements = 1;
+}
+
+enum SettlementOutcome {
+  SETTLEMENT_OUTCOME_UNSPECIFIED = 0;
+  // The product has taken the result; nothing is left to do.
+  SETTLEMENT_OUTCOME_DELIVERED = 1;
+  // The product cannot deliver what was paid for: refund it in full.
+  SETTLEMENT_OUTCOME_REJECTED = 2;
+  // Not final yet, or the product could not be reached: try again later.
+  SETTLEMENT_OUTCOME_DEFERRED = 3;
+  // Amount, currency or reference do not match. Nothing was delivered and nothing is refunded
+  // until an administrator decides.
+  SETTLEMENT_OUTCOME_MISMATCH = 4;
+}
+
+message AckSettlementRequest {
+  string settlement_id = 1;
+  SettlementOutcome outcome = 2;
+  // reason is a code of the product, such as "domain_full".
+  string reason = 3;
+}
+
+message AckSettlementResponse {}

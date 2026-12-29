@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+package billing.v1;
+
+option go_package = "github.com/kongken/mono/pkg/proto/billing/v1;billingv1";
+
+// AccountCleanupService is the billing step of closing an account: the user is removed from every
+// payment, and checkout pages that are still open are queued to be closed. The payments
+// themselves are kept. It never waits for Stripe and is safe to retry.
+service AccountCleanupService {
+  rpc CleanupUserData(CleanupUserDataRequest) returns (CleanupUserDataResponse);
+}
+
+message CleanupUserDataRequest {
+  string user_id = 1;
+}
+
+message CleanupUserDataResponse {}
