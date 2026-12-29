@@ -1,0 +1,41 @@
+syntax = "proto3";
+
+package mail.v1;
+
+option go_package = "github.com/kongken/mono/pkg/proto/mail/v1;mailv1";
+
+// ContentService streams the downloads of a mailbox to the BFF, which serves them over plain HTTP.
+// It has no browser counterpart. Content is passed through in chunks, never stored, and limited to
+// 25 MiB; the size limit of a single gRPC message does not have to grow for it.
+service ContentService {
+  rpc OpenAttachment(OpenAttachmentRequest) returns (stream OpenAttachmentResponse);
+  // OpenMessage streams the original message (.eml).
+  rpc OpenMessage(OpenMessageRequest) returns (stream OpenMessageResponse);
+}
+
+message OpenAttachmentRequest {
+  string mailbox_id = 1;
+  string message_id = 2;
+  string attachment_id = 3;
+}
+
+message OpenAttachmentResponse {
+  oneof part {
+    // info comes first and exactly once.
+    AttachmentInfo info = 1;
+    bytes data = 2;
+  }
+}
+
+message AttachmentInfo {
+  string filename = 1;
+}
+
+message OpenMessageRequest {
+  string mailbox_id = 1;
+  string message_id = 2;
+}
+
+message OpenMessageResponse {
+  bytes data = 1;
+}
