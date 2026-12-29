@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"path"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -29,6 +30,7 @@ import (
 	"github.com/kongken/mono/internal/bff/flightrelease"
 	"github.com/kongken/mono/internal/bff/gateway"
 	"github.com/kongken/mono/internal/bff/ingress"
+	bffmail "github.com/kongken/mono/internal/bff/mail"
 	bffmetro "github.com/kongken/mono/internal/bff/metro"
 	"github.com/kongken/mono/internal/bff/metro/mcp"
 	"github.com/kongken/mono/internal/bff/navigation"
@@ -67,7 +69,7 @@ type Handlers struct {
 	services      []gateway.Service
 	gateway       atomic.Pointer[gateway.Gateway]
 	health        atomic.Pointer[health.Checker]
-	productHealth atomic.Pointer[health.Checker]
+	productHealth atomic.Pointer[map[string]*health.Checker]
 	public        atomic.Pointer[http.Handler]
 	upstreams     atomic.Pointer[upstream.Clients]
 	resources     atomic.Pointer[Resources]
@@ -81,6 +83,10 @@ type Handlers struct {
 	stopOutbox    atomic.Pointer[context.CancelFunc]
 	flightRelease atomic.Pointer[flightrelease.Handler]
 }
+
+// isolatedProducts report their health on their own endpoint (/readyz/<name>) instead of the global
+// readiness, so an outage of one of them never takes the others out of service.
+var isolatedProducts = []string{bffflight.Service, bffmail.Service}
 
 // OutboxInterval is how often undelivered file releases are retried.
 const OutboxInterval = 30 * time.Second
@@ -149,18 +155,23 @@ func (h *Handlers) Bootstrap() error {
 		probes = append(probes, upstream.GRPCProbes(clients, grpcServices)...)
 	}
 	h.gateway.Store(gw)
-	// Only flight is isolated. Existing products retain their aggregate readiness
+	// Only flight and mail are isolated. Existing products retain their aggregate readiness
 	// semantics, including optional metro/timeline once configured.
-	var required, products []health.Probe
+	var required []health.Probe
+	products := map[string][]health.Probe{}
 	for _, probe := range probes {
-		if probe.Name == bffflight.Service || probe.Name == bffflight.Service+"_grpc" {
-			products = append(products, probe)
+		if name := strings.TrimSuffix(probe.Name, "_grpc"); slices.Contains(isolatedProducts, name) {
+			products[name] = append(products[name], probe)
 		} else {
 			required = append(required, probe)
 		}
 	}
 	h.health.Store(health.New(required...))
-	h.productHealth.Store(health.New(products...))
+	checkers := map[string]*health.Checker{}
+	for name, list := range products {
+		checkers[name] = health.New(list...)
+	}
+	h.productHealth.Store(&checkers)
 	return nil
 }
 
@@ -345,6 +356,9 @@ func (h *Handlers) publicAPI(clients *upstream.Clients) (http.Handler, error) {
 		if metroConn := clients.Conn(bffmetro.Service); metroConn != nil {
 			bffmetro.MountRPC(mux, metroConn, opts)
 		}
+		if mailConn := clients.Conn(bffmail.Service); mailConn != nil {
+			bffmail.MountRPC(mux, mailConn, h.usersClient.Load(), opts)
+		}
 		if timelineConn := clients.Conn(bfftimeline.Service); timelineConn != nil {
 			route, handler := bfftimelinev1connect.NewTimelineServiceHandler(bfftimeline.NewHandler(timelineConn, h.releaser()), opts...)
 			mux.Handle(route, ingress.ConnectOnly(handler))
@@ -371,6 +385,8 @@ func (h *Handlers) cleaners(clients *upstream.Clients) []bffauth.UserDataCleaner
 			out = append(out, bffmetro.NewCleaner(conn))
 		case bfftimeline.Service:
 			out = append(out, bfftimeline.NewCleaner(conn))
+		case bffmail.Service:
+			out = append(out, bffmail.NewCleaner(conn))
 		case bfffilesrv.Service:
 			out = append(out, bfffilesrv.NewCleaner(conn))
 		}
@@ -546,13 +562,16 @@ func (h *Handlers) Routes(r *gin.Engine) {
 		}
 		c.JSON(code, gin.H{"ready": health.Ready(statuses), "dependencies": statuses})
 	})
-	// Probe flight only on its own endpoint: even a hung flight probe cannot
-	// delay global readiness. Disabled flight has no product health route.
-	if h.cfg.Upstreams[bffflight.Service] != "" {
-		r.GET("/readyz/flight", func(c *gin.Context) {
+	// Probe an isolated product only on its own endpoint: even a hung probe of it cannot
+	// delay global readiness. A product that is not deployed has no health route.
+	for _, name := range isolatedProducts {
+		if h.cfg.Upstreams[name] == "" {
+			continue
+		}
+		r.GET("/readyz/"+name, func(c *gin.Context) {
 			var statuses []health.Status
-			if checker := h.productHealth.Load(); checker != nil {
-				statuses = checker.Check(c.Request.Context())
+			if checkers := h.productHealth.Load(); checkers != nil && (*checkers)[name] != nil {
+				statuses = (*checkers)[name].Check(c.Request.Context())
 			}
 			code := http.StatusOK
 			if !health.Ready(statuses) {

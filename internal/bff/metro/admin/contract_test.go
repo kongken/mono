@@ -3,7 +3,7 @@ package admin
 import (
 	"testing"
 
-	"github.com/kongken/mono/internal/bff/metro/relay"
+	"github.com/kongken/mono/internal/bff/protorelay"
 	bffmetrov1 "github.com/kongken/mono/pkg/proto/bff/metro/v1"
 	metrov1 "github.com/kongken/mono/pkg/proto/metro/v1"
 	platformv1 "github.com/kongken/mono/pkg/proto/platform/v1"
@@ -17,7 +17,7 @@ import (
 // and types. This test is the guard: change one side without the other and it fails.
 func TestContractsStayWireCompatible(t *testing.T) {
 	internal, browser := metrov1.File_metro_v1_admin_proto, bffmetrov1.File_bff_metro_v1_admin_proto
-	for _, p := range relay.Compatible(internal, browser, "AdminService") {
+	for _, p := range protorelay.Compatible(internal, browser, "AdminService") {
 		t.Error(p)
 	}
 	// The shared enum keeps its numbers across the two packages.

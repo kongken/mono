@@ -73,6 +73,12 @@ var Services = []Service{{
 	GRPC:     true,
 	Optional: true,
 }, {
+	// OzMail is optional. Like flight, its health is reported separately (/readyz/mail): an
+	// unavailable mail service must not take the other products out of service.
+	Name:     "mail",
+	GRPC:     true,
+	Optional: true,
+}, {
 	// Flight is opt-in and its health is reported separately by the BFF app:
 	// a catalog outage must not remove other products from service.
 	Name:     "flight",

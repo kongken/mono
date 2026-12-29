@@ -27,8 +27,13 @@ const RoleMetroAdmin = "metro-admin"
 // from the web (see BeginDeletion).
 const RolePlatformAdmin = "ozid-admin"
 
+// RoleMailAdmin is the role of the OzMail administrators: plans, granting mailboxes and their
+// lifecycle. No other role implies it, and it is granted and revoked only through the operator
+// CLI.
+const RoleMailAdmin = "mail-admin"
+
 // Roles is the whitelist of grantable roles.
-var Roles = []string{RoleMetroAdmin, RolePlatformAdmin}
+var Roles = []string{RoleMetroAdmin, RolePlatformAdmin, RoleMailAdmin}
 
 // Operator identifies who runs an operator-CLI change and why. Both are recorded
 // in the audit row of the change, whatever its result. The CLI is the only path to

@@ -7,6 +7,7 @@ import (
 	"github.com/kongken/mono/internal/platform/health"
 	filesrvv1 "github.com/kongken/mono/pkg/proto/filesrv/v1"
 	flightv1 "github.com/kongken/mono/pkg/proto/flight/v1"
+	mailv1 "github.com/kongken/mono/pkg/proto/mail/v1"
 	metrov1 "github.com/kongken/mono/pkg/proto/metro/v1"
 	tripmapv1 "github.com/kongken/mono/pkg/proto/tripmap/v1"
 	usersrvv1 "github.com/kongken/mono/pkg/proto/usersrv/v1"
@@ -36,6 +37,17 @@ func GRPCProbes(clients *Clients, serviceNames []string) []health.Probe {
 				}
 				if !res.GetReady() {
 					return errors.New("flight reports it is not ready")
+				}
+				return nil
+			}
+		case "mail":
+			check = func(ctx context.Context) error {
+				res, err := mailv1.NewSystemServiceClient(conn).GetStatus(ctx, &mailv1.GetStatusRequest{})
+				if err != nil {
+					return err
+				}
+				if !res.GetReady() {
+					return errors.New("mail reports it is not ready")
 				}
 				return nil
 			}

@@ -3,6 +3,7 @@ package app
 import (
 	"strings"
 
+	"github.com/kongken/mono/pkg/proto/bff/mail/v1/bffmailv1connect"
 	"github.com/kongken/mono/pkg/proto/bff/metro/v1/bffmetrov1connect"
 	"github.com/kongken/mono/pkg/proto/bff/v1/bffv1connect"
 )
@@ -10,7 +11,7 @@ import (
 const accessTokenServicePrefix = "/" + bffv1connect.AccessTokenServiceName + "/"
 
 // adminServices are the browser services whose every procedure is a management procedure of the
-// unified console: user management and the metro catalogue administration.
+// unified console: user management, the metro catalogue administration and OzMail administration.
 // The admin perimeter (source allowlist and the console's exact Origin) applies to each of their
 // procedures and public paths, whatever the method, so a procedure added to one of them later is
 // covered without being listed anywhere, and a service is added here by name (a test fails when a
@@ -19,6 +20,7 @@ const accessTokenServicePrefix = "/" + bffv1connect.AccessTokenServiceName + "/"
 var adminServices = []string{
 	bffv1connect.UserAdminServiceName,
 	bffmetrov1connect.AdminServiceName,
+	bffmailv1connect.MailAdminServiceName,
 }
 
 // isAdminProcedure reports whether procedure ("/bff.v1.UserAdminService/ListUsers") belongs to an
