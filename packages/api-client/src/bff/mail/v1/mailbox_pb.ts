@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file bff/mail/v1/mailbox.proto.
  */
 export const file_bff_mail_v1_mailbox: GenFile = /*@__PURE__*/
-  fileDesc("ChliZmYvbWFpbC92MS9tYWlsYm94LnByb3RvEgtiZmYubWFpbC52MSLGAQoHTWFpbGJveBIKCgJpZBgBIAEoCRINCgVlbWFpbBgCIAEoCRIqCgZzdGF0dXMYAyABKA4yGi5iZmYubWFpbC52MS5NYWlsYm94U3RhdHVzEi4KCmV4cGlyZXNfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDHBhc3N3b3JkX3NldBgFIAEoCBIuCgpjcmVhdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIWChRMaXN0TWFpbGJveGVzUmVxdWVzdCJAChVMaXN0TWFpbGJveGVzUmVzcG9uc2USJwoJbWFpbGJveGVzGAEgAygLMhQuYmZmLm1haWwudjEuTWFpbGJveCInChFHZXRNYWlsYm94UmVxdWVzdBISCgptYWlsYm94X2lkGAEgASgJIjsKEkdldE1haWxib3hSZXNwb25zZRIlCgdtYWlsYm94GAEgASgLMhQuYmZmLm1haWwudjEuTWFpbGJveCI/ChJTZXRQYXNzd29yZFJlcXVlc3QSEgoKbWFpbGJveF9pZBgBIAEoCRIVCghwYXNzd29yZBgCIAEoCUIDgAEBIjwKE1NldFBhc3N3b3JkUmVzcG9uc2USJQoHbWFpbGJveBgBIAEoCzIULmJmZi5tYWlsLnYxLk1haWxib3gq+gEKDU1haWxib3hTdGF0dXMSHgoaTUFJTEJPWF9TVEFUVVNfVU5TUEVDSUZJRUQQABIfChtNQUlMQk9YX1NUQVRVU19QUk9WSVNJT05JTkcQARIZChVNQUlMQk9YX1NUQVRVU19GQUlMRUQQAhIZChVNQUlMQk9YX1NUQVRVU19BQ1RJVkUQAxIcChhNQUlMQk9YX1NUQVRVU19TVVNQRU5ERUQQBBIaChZNQUlMQk9YX1NUQVRVU19FWFBJUkVEEAUSHAoYTUFJTEJPWF9TVEFUVVNfQ0FOQ0VMTEVEEAYSGgoWTUFJTEJPWF9TVEFUVVNfREVMRVRFRBAHMokCCg5NYWlsYm94U2VydmljZRJWCg1MaXN0TWFpbGJveGVzEiEuYmZmLm1haWwudjEuTGlzdE1haWxib3hlc1JlcXVlc3QaIi5iZmYubWFpbC52MS5MaXN0TWFpbGJveGVzUmVzcG9uc2USTQoKR2V0TWFpbGJveBIeLmJmZi5tYWlsLnYxLkdldE1haWxib3hSZXF1ZXN0Gh8uYmZmLm1haWwudjEuR2V0TWFpbGJveFJlc3BvbnNlElAKC1NldFBhc3N3b3JkEh8uYmZmLm1haWwudjEuU2V0UGFzc3dvcmRSZXF1ZXN0GiAuYmZmLm1haWwudjEuU2V0UGFzc3dvcmRSZXNwb25zZUI5WjdnaXRodWIuY29tL2tvbmdrZW4vbW9uby9wa2cvcHJvdG8vYmZmL21haWwvdjE7YmZmbWFpbHYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
+  fileDesc("ChliZmYvbWFpbC92MS9tYWlsYm94LnByb3RvEgtiZmYubWFpbC52MSLvAQoHTWFpbGJveBIKCgJpZBgBIAEoCRINCgVlbWFpbBgCIAEoCRIqCgZzdGF0dXMYAyABKA4yGi5iZmYubWFpbC52MS5NYWlsYm94U3RhdHVzEi4KCmV4cGlyZXNfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDHBhc3N3b3JkX3NldBgFIAEoCBIuCgpjcmVhdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgpnaXZlbl9uYW1lGAcgASgJEhMKC2ZhbWlseV9uYW1lGAggASgJIhYKFExpc3RNYWlsYm94ZXNSZXF1ZXN0IkAKFUxpc3RNYWlsYm94ZXNSZXNwb25zZRInCgltYWlsYm94ZXMYASADKAsyFC5iZmYubWFpbC52MS5NYWlsYm94IicKEUdldE1haWxib3hSZXF1ZXN0EhIKCm1haWxib3hfaWQYASABKAkiOwoSR2V0TWFpbGJveFJlc3BvbnNlEiUKB21haWxib3gYASABKAsyFC5iZmYubWFpbC52MS5NYWlsYm94Ij8KElNldFBhc3N3b3JkUmVxdWVzdBISCgptYWlsYm94X2lkGAEgASgJEhUKCHBhc3N3b3JkGAIgASgJQgOAAQEiPAoTU2V0UGFzc3dvcmRSZXNwb25zZRIlCgdtYWlsYm94GAEgASgLMhQuYmZmLm1haWwudjEuTWFpbGJveCJQChFVcGRhdGVOYW1lUmVxdWVzdBISCgptYWlsYm94X2lkGAEgASgJEhIKCmdpdmVuX25hbWUYAiABKAkSEwoLZmFtaWx5X25hbWUYAyABKAkiOwoSVXBkYXRlTmFtZVJlc3BvbnNlEiUKB21haWxib3gYASABKAsyFC5iZmYubWFpbC52MS5NYWlsYm94IigKEkxpc3RBbGlhc2VzUmVxdWVzdBISCgptYWlsYm94X2lkGAEgASgJIiYKE0xpc3RBbGlhc2VzUmVzcG9uc2USDwoHYWxpYXNlcxgBIAMoCSI0ChFGb3J3YXJkaW5nQWRkcmVzcxINCgVlbWFpbBgBIAEoCRIQCgh2ZXJpZmllZBgCIAEoCCKaAQoKRm9yd2FyZGluZxIPCgdlbmFibGVkGAEgASgIEg8KB2FkZHJlc3MYAiABKAkSNwoLZGlzcG9zaXRpb24YAyABKA4yIi5iZmYubWFpbC52MS5Gb3J3YXJkaW5nRGlzcG9zaXRpb24SMQoJYWRkcmVzc2VzGAQgAygLMh4uYmZmLm1haWwudjEuRm9yd2FyZGluZ0FkZHJlc3MiKgoUR2V0Rm9yd2FyZGluZ1JlcXVlc3QSEgoKbWFpbGJveF9pZBgBIAEoCSJEChVHZXRGb3J3YXJkaW5nUmVzcG9uc2USKwoKZm9yd2FyZGluZxgBIAEoCzIXLmJmZi5tYWlsLnYxLkZvcndhcmRpbmciiAEKF1VwZGF0ZUZvcndhcmRpbmdSZXF1ZXN0EhIKCm1haWxib3hfaWQYASABKAkSDwoHZW5hYmxlZBgCIAEoCBIPCgdhZGRyZXNzGAMgASgJEjcKC2Rpc3Bvc2l0aW9uGAQgASgOMiIuYmZmLm1haWwudjEuRm9yd2FyZGluZ0Rpc3Bvc2l0aW9uIkcKGFVwZGF0ZUZvcndhcmRpbmdSZXNwb25zZRIrCgpmb3J3YXJkaW5nGAEgASgLMhcuYmZmLm1haWwudjEuRm9yd2FyZGluZyLVAQoIVmFjYXRpb24SDwoHZW5hYmxlZBgBIAEoCBIPCgdzdWJqZWN0GAIgASgJEgwKBGJvZHkYAyABKAkSEQoJZm9ybWF0dGVkGAQgASgIEi0KCXN0YXJ0c19hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKwoHZW5kc19hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFQoNY29udGFjdHNfb25seRgHIAEoCBITCgtkb21haW5fb25seRgIIAEoCCIoChJHZXRWYWNhdGlvblJlcXVlc3QSEgoKbWFpbGJveF9pZBgBIAEoCSI+ChNHZXRWYWNhdGlvblJlc3BvbnNlEicKCHZhY2F0aW9uGAEgASgLMhUuYmZmLm1haWwudjEuVmFjYXRpb24iVAoVVXBkYXRlVmFjYXRpb25SZXF1ZXN0EhIKCm1haWxib3hfaWQYASABKAkSJwoIdmFjYXRpb24YAiABKAsyFS5iZmYubWFpbC52MS5WYWNhdGlvbiJBChZVcGRhdGVWYWNhdGlvblJlc3BvbnNlEicKCHZhY2F0aW9uGAEgASgLMhUuYmZmLm1haWwudjEuVmFjYXRpb24iLQoXR2V0VHdvU3RlcFN0YXR1c1JlcXVlc3QSEgoKbWFpbGJveF9pZBgBIAEoCSI+ChhHZXRUd29TdGVwU3RhdHVzUmVzcG9uc2USEAoIZW5yb2xsZWQYASABKAgSEAoIZW5mb3JjZWQYAiABKAgiJAoOU2lnbk91dFJlcXVlc3QSEgoKbWFpbGJveF9pZBgBIAEoCSIRCg9TaWduT3V0UmVzcG9uc2UiOwoIQXBwVG9rZW4SEQoJY2xpZW50X2lkGAEgASgJEgwKBG5hbWUYAiABKAkSDgoGc2NvcGVzGAMgAygJIioKFExpc3RBcHBUb2tlbnNSZXF1ZXN0EhIKCm1haWxib3hfaWQYASABKAkiPgoVTGlzdEFwcFRva2Vuc1Jlc3BvbnNlEiUKBnRva2VucxgBIAMoCzIVLmJmZi5tYWlsLnYxLkFwcFRva2VuIj4KFVJldm9rZUFwcFRva2VuUmVxdWVzdBISCgptYWlsYm94X2lkGAEgASgJEhEKCWNsaWVudF9pZBgCIAEoCSIYChZSZXZva2VBcHBUb2tlblJlc3BvbnNlIiwKFkdldFN0b3JhZ2VVc2FnZVJlcXVlc3QSEgoKbWFpbGJveF9pZBgBIAEoCSJlChdHZXRTdG9yYWdlVXNhZ2VSZXNwb25zZRISCgp1c2VkX2J5dGVzGAEgASgDEhIKCm1haWxfYnl0ZXMYAiABKAMSEwoLdG90YWxfYnl0ZXMYAyABKAMSDQoFYXNfb2YYBCABKAkq+gEKDU1haWxib3hTdGF0dXMSHgoaTUFJTEJPWF9TVEFUVVNfVU5TUEVDSUZJRUQQABIfChtNQUlMQk9YX1NUQVRVU19QUk9WSVNJT05JTkcQARIZChVNQUlMQk9YX1NUQVRVU19GQUlMRUQQAhIZChVNQUlMQk9YX1NUQVRVU19BQ1RJVkUQAxIcChhNQUlMQk9YX1NUQVRVU19TVVNQRU5ERUQQBBIaChZNQUlMQk9YX1NUQVRVU19FWFBJUkVEEAUSHAoYTUFJTEJPWF9TVEFUVVNfQ0FOQ0VMTEVEEAYSGgoWTUFJTEJPWF9TVEFUVVNfREVMRVRFRBAHKswBChVGb3J3YXJkaW5nRGlzcG9zaXRpb24SJgoiRk9SV0FSRElOR19ESVNQT1NJVElPTl9VTlNQRUNJRklFRBAAEh8KG0ZPUldBUkRJTkdfRElTUE9TSVRJT05fS0VFUBABEiQKIEZPUldBUkRJTkdfRElTUE9TSVRJT05fTUFSS19SRUFEEAISIgoeRk9SV0FSRElOR19ESVNQT1NJVElPTl9BUkNISVZFEAMSIAocRk9SV0FSRElOR19ESVNQT1NJVElPTl9UUkFTSBAEMsgJCg5NYWlsYm94U2VydmljZRJWCg1MaXN0TWFpbGJveGVzEiEuYmZmLm1haWwudjEuTGlzdE1haWxib3hlc1JlcXVlc3QaIi5iZmYubWFpbC52MS5MaXN0TWFpbGJveGVzUmVzcG9uc2USTQoKR2V0TWFpbGJveBIeLmJmZi5tYWlsLnYxLkdldE1haWxib3hSZXF1ZXN0Gh8uYmZmLm1haWwudjEuR2V0TWFpbGJveFJlc3BvbnNlElAKC1NldFBhc3N3b3JkEh8uYmZmLm1haWwudjEuU2V0UGFzc3dvcmRSZXF1ZXN0GiAuYmZmLm1haWwudjEuU2V0UGFzc3dvcmRSZXNwb25zZRJNCgpVcGRhdGVOYW1lEh4uYmZmLm1haWwudjEuVXBkYXRlTmFtZVJlcXVlc3QaHy5iZmYubWFpbC52MS5VcGRhdGVOYW1lUmVzcG9uc2USUAoLTGlzdEFsaWFzZXMSHy5iZmYubWFpbC52MS5MaXN0QWxpYXNlc1JlcXVlc3QaIC5iZmYubWFpbC52MS5MaXN0QWxpYXNlc1Jlc3BvbnNlElYKDUdldEZvcndhcmRpbmcSIS5iZmYubWFpbC52MS5HZXRGb3J3YXJkaW5nUmVxdWVzdBoiLmJmZi5tYWlsLnYxLkdldEZvcndhcmRpbmdSZXNwb25zZRJfChBVcGRhdGVGb3J3YXJkaW5nEiQuYmZmLm1haWwudjEuVXBkYXRlRm9yd2FyZGluZ1JlcXVlc3QaJS5iZmYubWFpbC52MS5VcGRhdGVGb3J3YXJkaW5nUmVzcG9uc2USUAoLR2V0VmFjYXRpb24SHy5iZmYubWFpbC52MS5HZXRWYWNhdGlvblJlcXVlc3QaIC5iZmYubWFpbC52MS5HZXRWYWNhdGlvblJlc3BvbnNlElkKDlVwZGF0ZVZhY2F0aW9uEiIuYmZmLm1haWwudjEuVXBkYXRlVmFjYXRpb25SZXF1ZXN0GiMuYmZmLm1haWwudjEuVXBkYXRlVmFjYXRpb25SZXNwb25zZRJfChBHZXRUd29TdGVwU3RhdHVzEiQuYmZmLm1haWwudjEuR2V0VHdvU3RlcFN0YXR1c1JlcXVlc3QaJS5iZmYubWFpbC52MS5HZXRUd29TdGVwU3RhdHVzUmVzcG9uc2USRAoHU2lnbk91dBIbLmJmZi5tYWlsLnYxLlNpZ25PdXRSZXF1ZXN0GhwuYmZmLm1haWwudjEuU2lnbk91dFJlc3BvbnNlElYKDUxpc3RBcHBUb2tlbnMSIS5iZmYubWFpbC52MS5MaXN0QXBwVG9rZW5zUmVxdWVzdBoiLmJmZi5tYWlsLnYxLkxpc3RBcHBUb2tlbnNSZXNwb25zZRJZCg5SZXZva2VBcHBUb2tlbhIiLmJmZi5tYWlsLnYxLlJldm9rZUFwcFRva2VuUmVxdWVzdBojLmJmZi5tYWlsLnYxLlJldm9rZUFwcFRva2VuUmVzcG9uc2USXAoPR2V0U3RvcmFnZVVzYWdlEiMuYmZmLm1haWwudjEuR2V0U3RvcmFnZVVzYWdlUmVxdWVzdBokLmJmZi5tYWlsLnYxLkdldFN0b3JhZ2VVc2FnZVJlc3BvbnNlQjlaN2dpdGh1Yi5jb20va29uZ2tlbi9tb25vL3BrZy9wcm90by9iZmYvbWFpbC92MTtiZmZtYWlsdjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message bff.mail.v1.Mailbox
@@ -52,6 +52,16 @@ export type Mailbox = Message<"bff.mail.v1.Mailbox"> & {
    * @generated from field: google.protobuf.Timestamp created_at = 6;
    */
   createdAt?: Timestamp;
+
+  /**
+   * @generated from field: string given_name = 7;
+   */
+  givenName: string;
+
+  /**
+   * @generated from field: string family_name = 8;
+   */
+  familyName: string;
 };
 
 /**
@@ -165,6 +175,572 @@ export const SetPasswordResponseSchema: GenMessage<SetPasswordResponse> = /*@__P
   messageDesc(file_bff_mail_v1_mailbox, 6);
 
 /**
+ * @generated from message bff.mail.v1.UpdateNameRequest
+ */
+export type UpdateNameRequest = Message<"bff.mail.v1.UpdateNameRequest"> & {
+  /**
+   * @generated from field: string mailbox_id = 1;
+   */
+  mailboxId: string;
+
+  /**
+   * @generated from field: string given_name = 2;
+   */
+  givenName: string;
+
+  /**
+   * @generated from field: string family_name = 3;
+   */
+  familyName: string;
+};
+
+/**
+ * Describes the message bff.mail.v1.UpdateNameRequest.
+ * Use `create(UpdateNameRequestSchema)` to create a new message.
+ */
+export const UpdateNameRequestSchema: GenMessage<UpdateNameRequest> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_mailbox, 7);
+
+/**
+ * @generated from message bff.mail.v1.UpdateNameResponse
+ */
+export type UpdateNameResponse = Message<"bff.mail.v1.UpdateNameResponse"> & {
+  /**
+   * @generated from field: bff.mail.v1.Mailbox mailbox = 1;
+   */
+  mailbox?: Mailbox;
+};
+
+/**
+ * Describes the message bff.mail.v1.UpdateNameResponse.
+ * Use `create(UpdateNameResponseSchema)` to create a new message.
+ */
+export const UpdateNameResponseSchema: GenMessage<UpdateNameResponse> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_mailbox, 8);
+
+/**
+ * @generated from message bff.mail.v1.ListAliasesRequest
+ */
+export type ListAliasesRequest = Message<"bff.mail.v1.ListAliasesRequest"> & {
+  /**
+   * @generated from field: string mailbox_id = 1;
+   */
+  mailboxId: string;
+};
+
+/**
+ * Describes the message bff.mail.v1.ListAliasesRequest.
+ * Use `create(ListAliasesRequestSchema)` to create a new message.
+ */
+export const ListAliasesRequestSchema: GenMessage<ListAliasesRequest> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_mailbox, 9);
+
+/**
+ * @generated from message bff.mail.v1.ListAliasesResponse
+ */
+export type ListAliasesResponse = Message<"bff.mail.v1.ListAliasesResponse"> & {
+  /**
+   * @generated from field: repeated string aliases = 1;
+   */
+  aliases: string[];
+};
+
+/**
+ * Describes the message bff.mail.v1.ListAliasesResponse.
+ * Use `create(ListAliasesResponseSchema)` to create a new message.
+ */
+export const ListAliasesResponseSchema: GenMessage<ListAliasesResponse> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_mailbox, 10);
+
+/**
+ * @generated from message bff.mail.v1.ForwardingAddress
+ */
+export type ForwardingAddress = Message<"bff.mail.v1.ForwardingAddress"> & {
+  /**
+   * @generated from field: string email = 1;
+   */
+  email: string;
+
+  /**
+   * @generated from field: bool verified = 2;
+   */
+  verified: boolean;
+};
+
+/**
+ * Describes the message bff.mail.v1.ForwardingAddress.
+ * Use `create(ForwardingAddressSchema)` to create a new message.
+ */
+export const ForwardingAddressSchema: GenMessage<ForwardingAddress> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_mailbox, 11);
+
+/**
+ * @generated from message bff.mail.v1.Forwarding
+ */
+export type Forwarding = Message<"bff.mail.v1.Forwarding"> & {
+  /**
+   * @generated from field: bool enabled = 1;
+   */
+  enabled: boolean;
+
+  /**
+   * address is where mail goes; empty when forwarding is off and was never set up.
+   *
+   * @generated from field: string address = 2;
+   */
+  address: string;
+
+  /**
+   * @generated from field: bff.mail.v1.ForwardingDisposition disposition = 3;
+   */
+  disposition: ForwardingDisposition;
+
+  /**
+   * addresses are all the targets registered so far, confirmed or not.
+   *
+   * @generated from field: repeated bff.mail.v1.ForwardingAddress addresses = 4;
+   */
+  addresses: ForwardingAddress[];
+};
+
+/**
+ * Describes the message bff.mail.v1.Forwarding.
+ * Use `create(ForwardingSchema)` to create a new message.
+ */
+export const ForwardingSchema: GenMessage<Forwarding> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_mailbox, 12);
+
+/**
+ * @generated from message bff.mail.v1.GetForwardingRequest
+ */
+export type GetForwardingRequest = Message<"bff.mail.v1.GetForwardingRequest"> & {
+  /**
+   * @generated from field: string mailbox_id = 1;
+   */
+  mailboxId: string;
+};
+
+/**
+ * Describes the message bff.mail.v1.GetForwardingRequest.
+ * Use `create(GetForwardingRequestSchema)` to create a new message.
+ */
+export const GetForwardingRequestSchema: GenMessage<GetForwardingRequest> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_mailbox, 13);
+
+/**
+ * @generated from message bff.mail.v1.GetForwardingResponse
+ */
+export type GetForwardingResponse = Message<"bff.mail.v1.GetForwardingResponse"> & {
+  /**
+   * @generated from field: bff.mail.v1.Forwarding forwarding = 1;
+   */
+  forwarding?: Forwarding;
+};
+
+/**
+ * Describes the message bff.mail.v1.GetForwardingResponse.
+ * Use `create(GetForwardingResponseSchema)` to create a new message.
+ */
+export const GetForwardingResponseSchema: GenMessage<GetForwardingResponse> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_mailbox, 14);
+
+/**
+ * @generated from message bff.mail.v1.UpdateForwardingRequest
+ */
+export type UpdateForwardingRequest = Message<"bff.mail.v1.UpdateForwardingRequest"> & {
+  /**
+   * @generated from field: string mailbox_id = 1;
+   */
+  mailboxId: string;
+
+  /**
+   * @generated from field: bool enabled = 2;
+   */
+  enabled: boolean;
+
+  /**
+   * @generated from field: string address = 3;
+   */
+  address: string;
+
+  /**
+   * @generated from field: bff.mail.v1.ForwardingDisposition disposition = 4;
+   */
+  disposition: ForwardingDisposition;
+};
+
+/**
+ * Describes the message bff.mail.v1.UpdateForwardingRequest.
+ * Use `create(UpdateForwardingRequestSchema)` to create a new message.
+ */
+export const UpdateForwardingRequestSchema: GenMessage<UpdateForwardingRequest> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_mailbox, 15);
+
+/**
+ * @generated from message bff.mail.v1.UpdateForwardingResponse
+ */
+export type UpdateForwardingResponse = Message<"bff.mail.v1.UpdateForwardingResponse"> & {
+  /**
+   * @generated from field: bff.mail.v1.Forwarding forwarding = 1;
+   */
+  forwarding?: Forwarding;
+};
+
+/**
+ * Describes the message bff.mail.v1.UpdateForwardingResponse.
+ * Use `create(UpdateForwardingResponseSchema)` to create a new message.
+ */
+export const UpdateForwardingResponseSchema: GenMessage<UpdateForwardingResponse> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_mailbox, 16);
+
+/**
+ * @generated from message bff.mail.v1.Vacation
+ */
+export type Vacation = Message<"bff.mail.v1.Vacation"> & {
+  /**
+   * @generated from field: bool enabled = 1;
+   */
+  enabled: boolean;
+
+  /**
+   * @generated from field: string subject = 2;
+   */
+  subject: string;
+
+  /**
+   * @generated from field: string body = 3;
+   */
+  body: string;
+
+  /**
+   * formatted says the reply in Gmail has formatting this plain body does not show; saving replaces it.
+   *
+   * @generated from field: bool formatted = 4;
+   */
+  formatted: boolean;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp starts_at = 5;
+   */
+  startsAt?: Timestamp;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp ends_at = 6;
+   */
+  endsAt?: Timestamp;
+
+  /**
+   * @generated from field: bool contacts_only = 7;
+   */
+  contactsOnly: boolean;
+
+  /**
+   * @generated from field: bool domain_only = 8;
+   */
+  domainOnly: boolean;
+};
+
+/**
+ * Describes the message bff.mail.v1.Vacation.
+ * Use `create(VacationSchema)` to create a new message.
+ */
+export const VacationSchema: GenMessage<Vacation> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_mailbox, 17);
+
+/**
+ * @generated from message bff.mail.v1.GetVacationRequest
+ */
+export type GetVacationRequest = Message<"bff.mail.v1.GetVacationRequest"> & {
+  /**
+   * @generated from field: string mailbox_id = 1;
+   */
+  mailboxId: string;
+};
+
+/**
+ * Describes the message bff.mail.v1.GetVacationRequest.
+ * Use `create(GetVacationRequestSchema)` to create a new message.
+ */
+export const GetVacationRequestSchema: GenMessage<GetVacationRequest> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_mailbox, 18);
+
+/**
+ * @generated from message bff.mail.v1.GetVacationResponse
+ */
+export type GetVacationResponse = Message<"bff.mail.v1.GetVacationResponse"> & {
+  /**
+   * @generated from field: bff.mail.v1.Vacation vacation = 1;
+   */
+  vacation?: Vacation;
+};
+
+/**
+ * Describes the message bff.mail.v1.GetVacationResponse.
+ * Use `create(GetVacationResponseSchema)` to create a new message.
+ */
+export const GetVacationResponseSchema: GenMessage<GetVacationResponse> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_mailbox, 19);
+
+/**
+ * @generated from message bff.mail.v1.UpdateVacationRequest
+ */
+export type UpdateVacationRequest = Message<"bff.mail.v1.UpdateVacationRequest"> & {
+  /**
+   * @generated from field: string mailbox_id = 1;
+   */
+  mailboxId: string;
+
+  /**
+   * @generated from field: bff.mail.v1.Vacation vacation = 2;
+   */
+  vacation?: Vacation;
+};
+
+/**
+ * Describes the message bff.mail.v1.UpdateVacationRequest.
+ * Use `create(UpdateVacationRequestSchema)` to create a new message.
+ */
+export const UpdateVacationRequestSchema: GenMessage<UpdateVacationRequest> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_mailbox, 20);
+
+/**
+ * @generated from message bff.mail.v1.UpdateVacationResponse
+ */
+export type UpdateVacationResponse = Message<"bff.mail.v1.UpdateVacationResponse"> & {
+  /**
+   * @generated from field: bff.mail.v1.Vacation vacation = 1;
+   */
+  vacation?: Vacation;
+};
+
+/**
+ * Describes the message bff.mail.v1.UpdateVacationResponse.
+ * Use `create(UpdateVacationResponseSchema)` to create a new message.
+ */
+export const UpdateVacationResponseSchema: GenMessage<UpdateVacationResponse> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_mailbox, 21);
+
+/**
+ * @generated from message bff.mail.v1.GetTwoStepStatusRequest
+ */
+export type GetTwoStepStatusRequest = Message<"bff.mail.v1.GetTwoStepStatusRequest"> & {
+  /**
+   * @generated from field: string mailbox_id = 1;
+   */
+  mailboxId: string;
+};
+
+/**
+ * Describes the message bff.mail.v1.GetTwoStepStatusRequest.
+ * Use `create(GetTwoStepStatusRequestSchema)` to create a new message.
+ */
+export const GetTwoStepStatusRequestSchema: GenMessage<GetTwoStepStatusRequest> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_mailbox, 22);
+
+/**
+ * @generated from message bff.mail.v1.GetTwoStepStatusResponse
+ */
+export type GetTwoStepStatusResponse = Message<"bff.mail.v1.GetTwoStepStatusResponse"> & {
+  /**
+   * @generated from field: bool enrolled = 1;
+   */
+  enrolled: boolean;
+
+  /**
+   * enforced says the Workspace administrator demands it.
+   *
+   * @generated from field: bool enforced = 2;
+   */
+  enforced: boolean;
+};
+
+/**
+ * Describes the message bff.mail.v1.GetTwoStepStatusResponse.
+ * Use `create(GetTwoStepStatusResponseSchema)` to create a new message.
+ */
+export const GetTwoStepStatusResponseSchema: GenMessage<GetTwoStepStatusResponse> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_mailbox, 23);
+
+/**
+ * @generated from message bff.mail.v1.SignOutRequest
+ */
+export type SignOutRequest = Message<"bff.mail.v1.SignOutRequest"> & {
+  /**
+   * @generated from field: string mailbox_id = 1;
+   */
+  mailboxId: string;
+};
+
+/**
+ * Describes the message bff.mail.v1.SignOutRequest.
+ * Use `create(SignOutRequestSchema)` to create a new message.
+ */
+export const SignOutRequestSchema: GenMessage<SignOutRequest> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_mailbox, 24);
+
+/**
+ * @generated from message bff.mail.v1.SignOutResponse
+ */
+export type SignOutResponse = Message<"bff.mail.v1.SignOutResponse"> & {
+};
+
+/**
+ * Describes the message bff.mail.v1.SignOutResponse.
+ * Use `create(SignOutResponseSchema)` to create a new message.
+ */
+export const SignOutResponseSchema: GenMessage<SignOutResponse> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_mailbox, 25);
+
+/**
+ * @generated from message bff.mail.v1.AppToken
+ */
+export type AppToken = Message<"bff.mail.v1.AppToken"> & {
+  /**
+   * @generated from field: string client_id = 1;
+   */
+  clientId: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: repeated string scopes = 3;
+   */
+  scopes: string[];
+};
+
+/**
+ * Describes the message bff.mail.v1.AppToken.
+ * Use `create(AppTokenSchema)` to create a new message.
+ */
+export const AppTokenSchema: GenMessage<AppToken> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_mailbox, 26);
+
+/**
+ * @generated from message bff.mail.v1.ListAppTokensRequest
+ */
+export type ListAppTokensRequest = Message<"bff.mail.v1.ListAppTokensRequest"> & {
+  /**
+   * @generated from field: string mailbox_id = 1;
+   */
+  mailboxId: string;
+};
+
+/**
+ * Describes the message bff.mail.v1.ListAppTokensRequest.
+ * Use `create(ListAppTokensRequestSchema)` to create a new message.
+ */
+export const ListAppTokensRequestSchema: GenMessage<ListAppTokensRequest> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_mailbox, 27);
+
+/**
+ * @generated from message bff.mail.v1.ListAppTokensResponse
+ */
+export type ListAppTokensResponse = Message<"bff.mail.v1.ListAppTokensResponse"> & {
+  /**
+   * @generated from field: repeated bff.mail.v1.AppToken tokens = 1;
+   */
+  tokens: AppToken[];
+};
+
+/**
+ * Describes the message bff.mail.v1.ListAppTokensResponse.
+ * Use `create(ListAppTokensResponseSchema)` to create a new message.
+ */
+export const ListAppTokensResponseSchema: GenMessage<ListAppTokensResponse> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_mailbox, 28);
+
+/**
+ * @generated from message bff.mail.v1.RevokeAppTokenRequest
+ */
+export type RevokeAppTokenRequest = Message<"bff.mail.v1.RevokeAppTokenRequest"> & {
+  /**
+   * @generated from field: string mailbox_id = 1;
+   */
+  mailboxId: string;
+
+  /**
+   * @generated from field: string client_id = 2;
+   */
+  clientId: string;
+};
+
+/**
+ * Describes the message bff.mail.v1.RevokeAppTokenRequest.
+ * Use `create(RevokeAppTokenRequestSchema)` to create a new message.
+ */
+export const RevokeAppTokenRequestSchema: GenMessage<RevokeAppTokenRequest> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_mailbox, 29);
+
+/**
+ * @generated from message bff.mail.v1.RevokeAppTokenResponse
+ */
+export type RevokeAppTokenResponse = Message<"bff.mail.v1.RevokeAppTokenResponse"> & {
+};
+
+/**
+ * Describes the message bff.mail.v1.RevokeAppTokenResponse.
+ * Use `create(RevokeAppTokenResponseSchema)` to create a new message.
+ */
+export const RevokeAppTokenResponseSchema: GenMessage<RevokeAppTokenResponse> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_mailbox, 30);
+
+/**
+ * @generated from message bff.mail.v1.GetStorageUsageRequest
+ */
+export type GetStorageUsageRequest = Message<"bff.mail.v1.GetStorageUsageRequest"> & {
+  /**
+   * @generated from field: string mailbox_id = 1;
+   */
+  mailboxId: string;
+};
+
+/**
+ * Describes the message bff.mail.v1.GetStorageUsageRequest.
+ * Use `create(GetStorageUsageRequestSchema)` to create a new message.
+ */
+export const GetStorageUsageRequestSchema: GenMessage<GetStorageUsageRequest> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_mailbox, 31);
+
+/**
+ * @generated from message bff.mail.v1.GetStorageUsageResponse
+ */
+export type GetStorageUsageResponse = Message<"bff.mail.v1.GetStorageUsageResponse"> & {
+  /**
+   * @generated from field: int64 used_bytes = 1;
+   */
+  usedBytes: bigint;
+
+  /**
+   * @generated from field: int64 mail_bytes = 2;
+   */
+  mailBytes: bigint;
+
+  /**
+   * total_bytes is 0 when the Workspace has no limit per account.
+   *
+   * @generated from field: int64 total_bytes = 3;
+   */
+  totalBytes: bigint;
+
+  /**
+   * as_of is the day of the report (YYYY-MM-DD).
+   *
+   * @generated from field: string as_of = 4;
+   */
+  asOf: string;
+};
+
+/**
+ * Describes the message bff.mail.v1.GetStorageUsageResponse.
+ * Use `create(GetStorageUsageResponseSchema)` to create a new message.
+ */
+export const GetStorageUsageResponseSchema: GenMessage<GetStorageUsageResponse> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_mailbox, 32);
+
+/**
  * @generated from enum bff.mail.v1.MailboxStatus
  */
 export enum MailboxStatus {
@@ -228,6 +804,44 @@ export const MailboxStatusSchema: GenEnum<MailboxStatus> = /*@__PURE__*/
   enumDesc(file_bff_mail_v1_mailbox, 0);
 
 /**
+ * ForwardingDisposition is what happens to the copy in the mailbox.
+ *
+ * @generated from enum bff.mail.v1.ForwardingDisposition
+ */
+export enum ForwardingDisposition {
+  /**
+   * @generated from enum value: FORWARDING_DISPOSITION_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: FORWARDING_DISPOSITION_KEEP = 1;
+   */
+  KEEP = 1,
+
+  /**
+   * @generated from enum value: FORWARDING_DISPOSITION_MARK_READ = 2;
+   */
+  MARK_READ = 2,
+
+  /**
+   * @generated from enum value: FORWARDING_DISPOSITION_ARCHIVE = 3;
+   */
+  ARCHIVE = 3,
+
+  /**
+   * @generated from enum value: FORWARDING_DISPOSITION_TRASH = 4;
+   */
+  TRASH = 4,
+}
+
+/**
+ * Describes the enum bff.mail.v1.ForwardingDisposition.
+ */
+export const ForwardingDispositionSchema: GenEnum<ForwardingDisposition> = /*@__PURE__*/
+  enumDesc(file_bff_mail_v1_mailbox, 1);
+
+/**
  * MailboxService is what the owner of a mailbox can do with it. Every method takes a mailbox
  * ID, never an address; a mailbox that does not exist and one that belongs to somebody else
  * are the same NOT_FOUND.
@@ -260,6 +874,106 @@ export const MailboxService: GenService<{
     methodKind: "unary";
     input: typeof SetPasswordRequestSchema;
     output: typeof SetPasswordResponseSchema;
+  },
+  /**
+   * @generated from rpc bff.mail.v1.MailboxService.UpdateName
+   */
+  updateName: {
+    methodKind: "unary";
+    input: typeof UpdateNameRequestSchema;
+    output: typeof UpdateNameResponseSchema;
+  },
+  /**
+   * ListAliases is read-only: aliases are managed by administrators or by the owner of a custom domain.
+   *
+   * @generated from rpc bff.mail.v1.MailboxService.ListAliases
+   */
+  listAliases: {
+    methodKind: "unary";
+    input: typeof ListAliasesRequestSchema;
+    output: typeof ListAliasesResponseSchema;
+  },
+  /**
+   * @generated from rpc bff.mail.v1.MailboxService.GetForwarding
+   */
+  getForwarding: {
+    methodKind: "unary";
+    input: typeof GetForwardingRequestSchema;
+    output: typeof GetForwardingResponseSchema;
+  },
+  /**
+   * UpdateForwarding turns forwarding on or off. A new address has to be confirmed by its owner
+   * first: Google mails it a link, and until then the answer has enabled = false and the address
+   * is listed as not verified.
+   *
+   * @generated from rpc bff.mail.v1.MailboxService.UpdateForwarding
+   */
+  updateForwarding: {
+    methodKind: "unary";
+    input: typeof UpdateForwardingRequestSchema;
+    output: typeof UpdateForwardingResponseSchema;
+  },
+  /**
+   * @generated from rpc bff.mail.v1.MailboxService.GetVacation
+   */
+  getVacation: {
+    methodKind: "unary";
+    input: typeof GetVacationRequestSchema;
+    output: typeof GetVacationResponseSchema;
+  },
+  /**
+   * @generated from rpc bff.mail.v1.MailboxService.UpdateVacation
+   */
+  updateVacation: {
+    methodKind: "unary";
+    input: typeof UpdateVacationRequestSchema;
+    output: typeof UpdateVacationResponseSchema;
+  },
+  /**
+   * @generated from rpc bff.mail.v1.MailboxService.GetTwoStepStatus
+   */
+  getTwoStepStatus: {
+    methodKind: "unary";
+    input: typeof GetTwoStepStatusRequestSchema;
+    output: typeof GetTwoStepStatusResponseSchema;
+  },
+  /**
+   * SignOut ends every web and device session of the Workspace account.
+   *
+   * @generated from rpc bff.mail.v1.MailboxService.SignOut
+   */
+  signOut: {
+    methodKind: "unary";
+    input: typeof SignOutRequestSchema;
+    output: typeof SignOutResponseSchema;
+  },
+  /**
+   * ListAppTokens lists the third-party applications the owner gave access to.
+   *
+   * @generated from rpc bff.mail.v1.MailboxService.ListAppTokens
+   */
+  listAppTokens: {
+    methodKind: "unary";
+    input: typeof ListAppTokensRequestSchema;
+    output: typeof ListAppTokensResponseSchema;
+  },
+  /**
+   * @generated from rpc bff.mail.v1.MailboxService.RevokeAppToken
+   */
+  revokeAppToken: {
+    methodKind: "unary";
+    input: typeof RevokeAppTokenRequestSchema;
+    output: typeof RevokeAppTokenResponseSchema;
+  },
+  /**
+   * GetStorageUsage comes from Google's daily report, which is a few days behind.
+   *
+   * @generated from rpc bff.mail.v1.MailboxService.GetStorageUsage
+   */
+  getStorageUsage: {
+    methodKind: "unary";
+    input: typeof GetStorageUsageRequestSchema;
+    output: typeof GetStorageUsageResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_bff_mail_v1_mailbox, 0);

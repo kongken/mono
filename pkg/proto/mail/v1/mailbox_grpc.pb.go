@@ -19,9 +19,20 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	MailboxService_ListMailboxes_FullMethodName = "/mail.v1.MailboxService/ListMailboxes"
-	MailboxService_GetMailbox_FullMethodName    = "/mail.v1.MailboxService/GetMailbox"
-	MailboxService_SetPassword_FullMethodName   = "/mail.v1.MailboxService/SetPassword"
+	MailboxService_ListMailboxes_FullMethodName    = "/mail.v1.MailboxService/ListMailboxes"
+	MailboxService_GetMailbox_FullMethodName       = "/mail.v1.MailboxService/GetMailbox"
+	MailboxService_SetPassword_FullMethodName      = "/mail.v1.MailboxService/SetPassword"
+	MailboxService_UpdateName_FullMethodName       = "/mail.v1.MailboxService/UpdateName"
+	MailboxService_ListAliases_FullMethodName      = "/mail.v1.MailboxService/ListAliases"
+	MailboxService_GetForwarding_FullMethodName    = "/mail.v1.MailboxService/GetForwarding"
+	MailboxService_UpdateForwarding_FullMethodName = "/mail.v1.MailboxService/UpdateForwarding"
+	MailboxService_GetVacation_FullMethodName      = "/mail.v1.MailboxService/GetVacation"
+	MailboxService_UpdateVacation_FullMethodName   = "/mail.v1.MailboxService/UpdateVacation"
+	MailboxService_GetTwoStepStatus_FullMethodName = "/mail.v1.MailboxService/GetTwoStepStatus"
+	MailboxService_SignOut_FullMethodName          = "/mail.v1.MailboxService/SignOut"
+	MailboxService_ListAppTokens_FullMethodName    = "/mail.v1.MailboxService/ListAppTokens"
+	MailboxService_RevokeAppToken_FullMethodName   = "/mail.v1.MailboxService/RevokeAppToken"
+	MailboxService_GetStorageUsage_FullMethodName  = "/mail.v1.MailboxService/GetStorageUsage"
 )
 
 // MailboxServiceClient is the client API for MailboxService service.
@@ -36,6 +47,24 @@ type MailboxServiceClient interface {
 	GetMailbox(ctx context.Context, in *GetMailboxRequest, opts ...grpc.CallOption) (*GetMailboxResponse, error)
 	// SetPassword hands the password to Workspace. It is not stored, logged or returned.
 	SetPassword(ctx context.Context, in *SetPasswordRequest, opts ...grpc.CallOption) (*SetPasswordResponse, error)
+	UpdateName(ctx context.Context, in *UpdateNameRequest, opts ...grpc.CallOption) (*UpdateNameResponse, error)
+	// ListAliases is read-only: aliases are managed by administrators or by the owner of a custom domain.
+	ListAliases(ctx context.Context, in *ListAliasesRequest, opts ...grpc.CallOption) (*ListAliasesResponse, error)
+	GetForwarding(ctx context.Context, in *GetForwardingRequest, opts ...grpc.CallOption) (*GetForwardingResponse, error)
+	// UpdateForwarding turns forwarding on or off. A new address has to be confirmed by its owner
+	// first: Google mails it a link, and until then the answer has enabled = false and the address
+	// is listed as not verified.
+	UpdateForwarding(ctx context.Context, in *UpdateForwardingRequest, opts ...grpc.CallOption) (*UpdateForwardingResponse, error)
+	GetVacation(ctx context.Context, in *GetVacationRequest, opts ...grpc.CallOption) (*GetVacationResponse, error)
+	UpdateVacation(ctx context.Context, in *UpdateVacationRequest, opts ...grpc.CallOption) (*UpdateVacationResponse, error)
+	GetTwoStepStatus(ctx context.Context, in *GetTwoStepStatusRequest, opts ...grpc.CallOption) (*GetTwoStepStatusResponse, error)
+	// SignOut ends every web and device session of the Workspace account.
+	SignOut(ctx context.Context, in *SignOutRequest, opts ...grpc.CallOption) (*SignOutResponse, error)
+	// ListAppTokens lists the third-party applications the owner gave access to.
+	ListAppTokens(ctx context.Context, in *ListAppTokensRequest, opts ...grpc.CallOption) (*ListAppTokensResponse, error)
+	RevokeAppToken(ctx context.Context, in *RevokeAppTokenRequest, opts ...grpc.CallOption) (*RevokeAppTokenResponse, error)
+	// GetStorageUsage comes from Google's daily report, which is a few days behind.
+	GetStorageUsage(ctx context.Context, in *GetStorageUsageRequest, opts ...grpc.CallOption) (*GetStorageUsageResponse, error)
 }
 
 type mailboxServiceClient struct {
@@ -76,6 +105,116 @@ func (c *mailboxServiceClient) SetPassword(ctx context.Context, in *SetPasswordR
 	return out, nil
 }
 
+func (c *mailboxServiceClient) UpdateName(ctx context.Context, in *UpdateNameRequest, opts ...grpc.CallOption) (*UpdateNameResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateNameResponse)
+	err := c.cc.Invoke(ctx, MailboxService_UpdateName_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *mailboxServiceClient) ListAliases(ctx context.Context, in *ListAliasesRequest, opts ...grpc.CallOption) (*ListAliasesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListAliasesResponse)
+	err := c.cc.Invoke(ctx, MailboxService_ListAliases_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *mailboxServiceClient) GetForwarding(ctx context.Context, in *GetForwardingRequest, opts ...grpc.CallOption) (*GetForwardingResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetForwardingResponse)
+	err := c.cc.Invoke(ctx, MailboxService_GetForwarding_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *mailboxServiceClient) UpdateForwarding(ctx context.Context, in *UpdateForwardingRequest, opts ...grpc.CallOption) (*UpdateForwardingResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateForwardingResponse)
+	err := c.cc.Invoke(ctx, MailboxService_UpdateForwarding_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *mailboxServiceClient) GetVacation(ctx context.Context, in *GetVacationRequest, opts ...grpc.CallOption) (*GetVacationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetVacationResponse)
+	err := c.cc.Invoke(ctx, MailboxService_GetVacation_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *mailboxServiceClient) UpdateVacation(ctx context.Context, in *UpdateVacationRequest, opts ...grpc.CallOption) (*UpdateVacationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateVacationResponse)
+	err := c.cc.Invoke(ctx, MailboxService_UpdateVacation_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *mailboxServiceClient) GetTwoStepStatus(ctx context.Context, in *GetTwoStepStatusRequest, opts ...grpc.CallOption) (*GetTwoStepStatusResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetTwoStepStatusResponse)
+	err := c.cc.Invoke(ctx, MailboxService_GetTwoStepStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *mailboxServiceClient) SignOut(ctx context.Context, in *SignOutRequest, opts ...grpc.CallOption) (*SignOutResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SignOutResponse)
+	err := c.cc.Invoke(ctx, MailboxService_SignOut_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *mailboxServiceClient) ListAppTokens(ctx context.Context, in *ListAppTokensRequest, opts ...grpc.CallOption) (*ListAppTokensResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListAppTokensResponse)
+	err := c.cc.Invoke(ctx, MailboxService_ListAppTokens_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *mailboxServiceClient) RevokeAppToken(ctx context.Context, in *RevokeAppTokenRequest, opts ...grpc.CallOption) (*RevokeAppTokenResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RevokeAppTokenResponse)
+	err := c.cc.Invoke(ctx, MailboxService_RevokeAppToken_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *mailboxServiceClient) GetStorageUsage(ctx context.Context, in *GetStorageUsageRequest, opts ...grpc.CallOption) (*GetStorageUsageResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetStorageUsageResponse)
+	err := c.cc.Invoke(ctx, MailboxService_GetStorageUsage_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // MailboxServiceServer is the server API for MailboxService service.
 // All implementations must embed UnimplementedMailboxServiceServer
 // for forward compatibility.
@@ -88,6 +227,24 @@ type MailboxServiceServer interface {
 	GetMailbox(context.Context, *GetMailboxRequest) (*GetMailboxResponse, error)
 	// SetPassword hands the password to Workspace. It is not stored, logged or returned.
 	SetPassword(context.Context, *SetPasswordRequest) (*SetPasswordResponse, error)
+	UpdateName(context.Context, *UpdateNameRequest) (*UpdateNameResponse, error)
+	// ListAliases is read-only: aliases are managed by administrators or by the owner of a custom domain.
+	ListAliases(context.Context, *ListAliasesRequest) (*ListAliasesResponse, error)
+	GetForwarding(context.Context, *GetForwardingRequest) (*GetForwardingResponse, error)
+	// UpdateForwarding turns forwarding on or off. A new address has to be confirmed by its owner
+	// first: Google mails it a link, and until then the answer has enabled = false and the address
+	// is listed as not verified.
+	UpdateForwarding(context.Context, *UpdateForwardingRequest) (*UpdateForwardingResponse, error)
+	GetVacation(context.Context, *GetVacationRequest) (*GetVacationResponse, error)
+	UpdateVacation(context.Context, *UpdateVacationRequest) (*UpdateVacationResponse, error)
+	GetTwoStepStatus(context.Context, *GetTwoStepStatusRequest) (*GetTwoStepStatusResponse, error)
+	// SignOut ends every web and device session of the Workspace account.
+	SignOut(context.Context, *SignOutRequest) (*SignOutResponse, error)
+	// ListAppTokens lists the third-party applications the owner gave access to.
+	ListAppTokens(context.Context, *ListAppTokensRequest) (*ListAppTokensResponse, error)
+	RevokeAppToken(context.Context, *RevokeAppTokenRequest) (*RevokeAppTokenResponse, error)
+	// GetStorageUsage comes from Google's daily report, which is a few days behind.
+	GetStorageUsage(context.Context, *GetStorageUsageRequest) (*GetStorageUsageResponse, error)
 	mustEmbedUnimplementedMailboxServiceServer()
 }
 
@@ -106,6 +263,39 @@ func (UnimplementedMailboxServiceServer) GetMailbox(context.Context, *GetMailbox
 }
 func (UnimplementedMailboxServiceServer) SetPassword(context.Context, *SetPasswordRequest) (*SetPasswordResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method SetPassword not implemented")
+}
+func (UnimplementedMailboxServiceServer) UpdateName(context.Context, *UpdateNameRequest) (*UpdateNameResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method UpdateName not implemented")
+}
+func (UnimplementedMailboxServiceServer) ListAliases(context.Context, *ListAliasesRequest) (*ListAliasesResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListAliases not implemented")
+}
+func (UnimplementedMailboxServiceServer) GetForwarding(context.Context, *GetForwardingRequest) (*GetForwardingResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetForwarding not implemented")
+}
+func (UnimplementedMailboxServiceServer) UpdateForwarding(context.Context, *UpdateForwardingRequest) (*UpdateForwardingResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method UpdateForwarding not implemented")
+}
+func (UnimplementedMailboxServiceServer) GetVacation(context.Context, *GetVacationRequest) (*GetVacationResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetVacation not implemented")
+}
+func (UnimplementedMailboxServiceServer) UpdateVacation(context.Context, *UpdateVacationRequest) (*UpdateVacationResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method UpdateVacation not implemented")
+}
+func (UnimplementedMailboxServiceServer) GetTwoStepStatus(context.Context, *GetTwoStepStatusRequest) (*GetTwoStepStatusResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetTwoStepStatus not implemented")
+}
+func (UnimplementedMailboxServiceServer) SignOut(context.Context, *SignOutRequest) (*SignOutResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SignOut not implemented")
+}
+func (UnimplementedMailboxServiceServer) ListAppTokens(context.Context, *ListAppTokensRequest) (*ListAppTokensResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListAppTokens not implemented")
+}
+func (UnimplementedMailboxServiceServer) RevokeAppToken(context.Context, *RevokeAppTokenRequest) (*RevokeAppTokenResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method RevokeAppToken not implemented")
+}
+func (UnimplementedMailboxServiceServer) GetStorageUsage(context.Context, *GetStorageUsageRequest) (*GetStorageUsageResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetStorageUsage not implemented")
 }
 func (UnimplementedMailboxServiceServer) mustEmbedUnimplementedMailboxServiceServer() {}
 func (UnimplementedMailboxServiceServer) testEmbeddedByValue()                        {}
@@ -182,6 +372,204 @@ func _MailboxService_SetPassword_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _MailboxService_UpdateName_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateNameRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MailboxServiceServer).UpdateName(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MailboxService_UpdateName_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MailboxServiceServer).UpdateName(ctx, req.(*UpdateNameRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MailboxService_ListAliases_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListAliasesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MailboxServiceServer).ListAliases(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MailboxService_ListAliases_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MailboxServiceServer).ListAliases(ctx, req.(*ListAliasesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MailboxService_GetForwarding_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetForwardingRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MailboxServiceServer).GetForwarding(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MailboxService_GetForwarding_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MailboxServiceServer).GetForwarding(ctx, req.(*GetForwardingRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MailboxService_UpdateForwarding_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateForwardingRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MailboxServiceServer).UpdateForwarding(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MailboxService_UpdateForwarding_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MailboxServiceServer).UpdateForwarding(ctx, req.(*UpdateForwardingRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MailboxService_GetVacation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetVacationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MailboxServiceServer).GetVacation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MailboxService_GetVacation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MailboxServiceServer).GetVacation(ctx, req.(*GetVacationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MailboxService_UpdateVacation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateVacationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MailboxServiceServer).UpdateVacation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MailboxService_UpdateVacation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MailboxServiceServer).UpdateVacation(ctx, req.(*UpdateVacationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MailboxService_GetTwoStepStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetTwoStepStatusRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MailboxServiceServer).GetTwoStepStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MailboxService_GetTwoStepStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MailboxServiceServer).GetTwoStepStatus(ctx, req.(*GetTwoStepStatusRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MailboxService_SignOut_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SignOutRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MailboxServiceServer).SignOut(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MailboxService_SignOut_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MailboxServiceServer).SignOut(ctx, req.(*SignOutRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MailboxService_ListAppTokens_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListAppTokensRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MailboxServiceServer).ListAppTokens(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MailboxService_ListAppTokens_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MailboxServiceServer).ListAppTokens(ctx, req.(*ListAppTokensRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MailboxService_RevokeAppToken_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RevokeAppTokenRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MailboxServiceServer).RevokeAppToken(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MailboxService_RevokeAppToken_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MailboxServiceServer).RevokeAppToken(ctx, req.(*RevokeAppTokenRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MailboxService_GetStorageUsage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetStorageUsageRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MailboxServiceServer).GetStorageUsage(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MailboxService_GetStorageUsage_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MailboxServiceServer).GetStorageUsage(ctx, req.(*GetStorageUsageRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // MailboxService_ServiceDesc is the grpc.ServiceDesc for MailboxService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -200,6 +588,50 @@ var MailboxService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SetPassword",
 			Handler:    _MailboxService_SetPassword_Handler,
+		},
+		{
+			MethodName: "UpdateName",
+			Handler:    _MailboxService_UpdateName_Handler,
+		},
+		{
+			MethodName: "ListAliases",
+			Handler:    _MailboxService_ListAliases_Handler,
+		},
+		{
+			MethodName: "GetForwarding",
+			Handler:    _MailboxService_GetForwarding_Handler,
+		},
+		{
+			MethodName: "UpdateForwarding",
+			Handler:    _MailboxService_UpdateForwarding_Handler,
+		},
+		{
+			MethodName: "GetVacation",
+			Handler:    _MailboxService_GetVacation_Handler,
+		},
+		{
+			MethodName: "UpdateVacation",
+			Handler:    _MailboxService_UpdateVacation_Handler,
+		},
+		{
+			MethodName: "GetTwoStepStatus",
+			Handler:    _MailboxService_GetTwoStepStatus_Handler,
+		},
+		{
+			MethodName: "SignOut",
+			Handler:    _MailboxService_SignOut_Handler,
+		},
+		{
+			MethodName: "ListAppTokens",
+			Handler:    _MailboxService_ListAppTokens_Handler,
+		},
+		{
+			MethodName: "RevokeAppToken",
+			Handler:    _MailboxService_RevokeAppToken_Handler,
+		},
+		{
+			MethodName: "GetStorageUsage",
+			Handler:    _MailboxService_GetStorageUsage_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
