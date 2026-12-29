@@ -93,6 +93,7 @@ func (Order) Edges() []ent.Edge {
 	return []ent.Edge{
 		edge.From("plan", Plan.Type).Ref("orders").Field("plan_id").Unique().Required().Immutable(),
 		edge.To("mailboxes", Mailbox.Type),
+		edge.To("domains", Domain.Type),
 	}
 }
 
@@ -115,6 +116,8 @@ func (Mailbox) Fields() []ent.Field {
 	return append([]ent.Field{
 		id(),
 		field.String("order_id").NotEmpty().MaxLen(36).Immutable(),
+		// domain_id is set for a mailbox on the user's own domain.
+		field.String("domain_id").Optional().Nillable().MaxLen(36).Immutable(),
 		// user_id is the owner; cleared when the OzID account is closed.
 		field.String("user_id").Optional().Nillable().MaxLen(36),
 		field.String("email").NotEmpty().MaxLen(320).Immutable(),
@@ -141,13 +144,70 @@ func (Mailbox) Fields() []ent.Field {
 }
 
 func (Mailbox) Edges() []ent.Edge {
-	return []ent.Edge{edge.From("order", Order.Type).Ref("mailboxes").Field("order_id").Unique().Required().Immutable()}
+	return []ent.Edge{
+		edge.From("order", Order.Type).Ref("mailboxes").Field("order_id").Unique().Required().Immutable(),
+		edge.From("own_domain", Domain.Type).Ref("mailboxes").Field("domain_id").Unique().Immutable(),
+	}
 }
 
 func (Mailbox) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("email").Unique().Annotations(entsql.IndexWhere("released_at IS NULL")),
 		index.Fields("domain").Annotations(entsql.IndexWhere("released_at IS NULL")),
+		index.Fields("user_id"),
+		index.Fields("domain_id"),
+		index.Fields("status", "delete_after"),
+		index.Fields("created_at", "id"),
+	}
+}
+
+// Domain is a user's own mail domain, added to the Workspace of host_domain.
+type Domain struct{ ent.Schema }
+
+func (Domain) Annotations() []schema.Annotation {
+	return table("domains", map[string]string{
+		"domains_name_lowercase":      "name = lower(name)",
+		"domains_released_is_deleted": "(released_at IS NULL) = (status <> 'deleted')",
+		// A domain can only be in use after it was verified.
+		"domains_active_is_verified": "status <> 'active' OR verified_at IS NOT NULL",
+	})
+}
+
+func (Domain) Fields() []ent.Field {
+	return append([]ent.Field{
+		id(),
+		field.String("order_id").NotEmpty().MaxLen(36).Immutable(),
+		field.String("user_id").Optional().Nillable().MaxLen(36),
+		field.String("name").NotEmpty().MaxLen(253).Immutable(),
+		// host_domain is the configured mail domain whose Workspace and administrator serve this one.
+		field.String("host_domain").NotEmpty().MaxLen(253).Immutable(),
+		field.Enum("status").Values("provisioning", "failed", "pending_dns", "active", "suspended", "expired", "cancelled", "deleted").Default("provisioning"),
+		// verification_token is the public TXT value that proves control of the domain.
+		field.String("verification_token").Default("").MaxLen(255),
+		field.Time("verified_at").Optional().Nillable(),
+		// provider_claimed_at is written right before the domain is added to Workspace, after a look
+		// that did not find it there: a domain found later without it is somebody else's.
+		field.Time("provider_claimed_at").Optional().Nillable(),
+		field.Time("suspended_at").Optional().Nillable(),
+		field.Time("delete_after").Optional().Nillable(),
+		field.Bool("auto_delete").Default(false),
+		field.Time("released_at").Optional().Nillable(),
+		field.String("last_error_code").Default("").MaxLen(64),
+		field.Int64("revision").Default(1),
+	}, timestamps()...)
+}
+
+func (Domain) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("order", Order.Type).Ref("domains").Field("order_id").Unique().Required().Immutable(),
+		edge.To("mailboxes", Mailbox.Type),
+	}
+}
+
+func (Domain) Indexes() []ent.Index {
+	return []ent.Index{
+		index.Fields("name").Unique().Annotations(entsql.IndexWhere("released_at IS NULL")),
+		index.Fields("order_id").Unique(),
 		index.Fields("user_id"),
 		index.Fields("status", "delete_after"),
 		index.Fields("created_at", "id"),
@@ -163,7 +223,7 @@ func (ProviderJob) Annotations() []schema.Annotation { return table("provider_jo
 func (ProviderJob) Fields() []ent.Field {
 	return append([]ent.Field{
 		id(),
-		field.Enum("target_kind").Values("mailbox").Immutable(),
+		field.Enum("target_kind").Values("mailbox", "domain").Immutable(),
 		field.String("target_id").NotEmpty().MaxLen(36).Immutable(),
 		field.Enum("action").Values("provision", "sync", "delete").Immutable(),
 		// generation grows whenever the job is requested again; a runner removes the row only at

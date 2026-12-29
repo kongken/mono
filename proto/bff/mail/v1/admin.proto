@@ -4,6 +4,7 @@ syntax = "proto3";
 // internal/bff/mail converts between the two and a contract test keeps them equal.
 package bff.mail.v1;
 
+import "bff/mail/v1/domain.proto";
 import "bff/mail/v1/mailbox.proto";
 import "google/protobuf/timestamp.proto";
 import "platform/v1/options.proto";
@@ -57,6 +58,37 @@ service MailAdminService {
     option (platform.v1.required_role) = "mail-admin";
   }
   rpc RetryProvision(RetryProvisionRequest) returns (RetryProvisionResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
+  // GrantDomain registers an order and the user's own domain and queues adding it to Workspace. The
+  // owner then proves control of it over DNS.
+  rpc GrantDomain(GrantDomainRequest) returns (GrantDomainResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
+  rpc ListAdminDomains(ListAdminDomainsRequest) returns (ListAdminDomainsResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
+  rpc GetAdminDomain(GetAdminDomainRequest) returns (GetAdminDomainResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
+  // SuspendDomain stops every mailbox of the domain; ResumeDomain restores them, except those an
+  // administrator suspended one by one.
+  rpc SuspendDomain(SuspendDomainRequest) returns (SuspendDomainResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
+  rpc ResumeDomain(ResumeDomainRequest) returns (ResumeDomainResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
+  // CancelDomain cancels the domain with all its mailboxes.
+  rpc CancelDomain(CancelDomainRequest) returns (CancelDomainResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
+  // ConfirmDeleteDomain deletes the domain, its mailboxes and groups for good. It is refused until all
+  // of them have been out of use for 30 days.
+  rpc ConfirmDeleteDomain(ConfirmDeleteDomainRequest) returns (ConfirmDeleteDomainResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
+  rpc RetryDomain(RetryDomainRequest) returns (RetryDomainResponse) {
     option (platform.v1.required_role) = "mail-admin";
   }
   rpc ListDomainUsage(ListDomainUsageRequest) returns (ListDomainUsageResponse) {
@@ -169,6 +201,8 @@ message AdminMailbox {
   bool pending = 11;
   int64 revision = 12;
   google.protobuf.Timestamp created_at = 13;
+  // domain_id is set for a mailbox on a user's own domain.
+  string domain_id = 14;
 }
 
 message GrantMailboxRequest {
@@ -302,4 +336,105 @@ message ListAuditLogsRequest {
 message ListAuditLogsResponse {
   repeated AuditLog logs = 1;
   string next_page_token = 2;
+}
+
+message AdminDomain {
+  string id = 1;
+  string name = 2;
+  DomainStatus status = 3;
+  string user_id = 4;
+  Order order = 5;
+  // host_domain is the configured mail domain whose Workspace holds this one.
+  string host_domain = 6;
+  int32 mailboxes_used = 7;
+  int32 mailboxes_max = 8;
+  google.protobuf.Timestamp verified_at = 9;
+  google.protobuf.Timestamp suspended_at = 10;
+  google.protobuf.Timestamp delete_after = 11;
+  bool deletable = 12;
+  bool auto_delete = 13;
+  string last_error_code = 14;
+  bool pending = 15;
+  int64 revision = 16;
+  google.protobuf.Timestamp created_at = 17;
+}
+
+message GrantDomainRequest {
+  string mutation_id = 1;
+  string user_id = 2;
+  string plan_id = 3;
+  // name is the domain itself, such as "example.org".
+  string name = 4;
+  google.protobuf.Timestamp expires_at = 5;
+}
+
+message GrantDomainResponse {
+  AdminDomain domain = 1;
+}
+
+message ListAdminDomainsRequest {
+  DomainStatus status = 1;
+  // query matches the beginning of a name, or a whole user ID.
+  string query = 2;
+  bool awaiting_deletion = 3;
+  int32 page_size = 4;
+  string page_token = 5;
+}
+
+message ListAdminDomainsResponse {
+  repeated AdminDomain domains = 1;
+  string next_page_token = 2;
+}
+
+message GetAdminDomainRequest {
+  string domain_id = 1;
+}
+
+message GetAdminDomainResponse {
+  AdminDomain domain = 1;
+}
+
+message SuspendDomainRequest {
+  string domain_id = 1;
+  int64 expected_revision = 2;
+}
+
+message SuspendDomainResponse {
+  AdminDomain domain = 1;
+}
+
+message ResumeDomainRequest {
+  string domain_id = 1;
+  int64 expected_revision = 2;
+}
+
+message ResumeDomainResponse {
+  AdminDomain domain = 1;
+}
+
+message CancelDomainRequest {
+  string domain_id = 1;
+  int64 expected_revision = 2;
+}
+
+message CancelDomainResponse {
+  AdminDomain domain = 1;
+}
+
+message ConfirmDeleteDomainRequest {
+  string domain_id = 1;
+  int64 expected_revision = 2;
+}
+
+message ConfirmDeleteDomainResponse {
+  AdminDomain domain = 1;
+}
+
+message RetryDomainRequest {
+  string domain_id = 1;
+  int64 expected_revision = 2;
+}
+
+message RetryDomainResponse {
+  AdminDomain domain = 1;
 }

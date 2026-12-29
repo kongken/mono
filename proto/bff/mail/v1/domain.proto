@@ -1,0 +1,220 @@
+syntax = "proto3";
+
+// The browser contract of mail.v1 (domain.proto): same messages, fields and methods.
+// internal/bff/mail converts between the two and a contract test keeps them equal.
+package bff.mail.v1;
+
+import "bff/mail/v1/mailbox.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/kongken/mono/pkg/proto/bff/mail/v1;bffmailv1";
+
+// DomainService is what the owner of a custom domain can do with it. Domains are granted by an
+// administrator. Every method takes the domain's ID; what lies inside it (a mailbox, a group, a
+// member) is named by ID as well and must belong to that domain, otherwise it is NOT_FOUND. New
+// addresses are given as the part before the @, the domain is always the one of the ID.
+service DomainService {
+  rpc ListDomains(ListDomainsRequest) returns (ListDomainsResponse);
+  rpc GetDomain(GetDomainRequest) returns (GetDomainResponse);
+  // VerifyDomain looks for the DNS record now and activates the domain when it is there.
+  rpc VerifyDomain(VerifyDomainRequest) returns (VerifyDomainResponse);
+
+  rpc ListDomainMailboxes(ListDomainMailboxesRequest) returns (ListDomainMailboxesResponse);
+  rpc CreateDomainMailbox(CreateDomainMailboxRequest) returns (CreateDomainMailboxResponse);
+  // DeleteDomainMailbox cancels a mailbox: it stops at once and is deleted after the retention.
+  rpc DeleteDomainMailbox(DeleteDomainMailboxRequest) returns (DeleteDomainMailboxResponse);
+
+  rpc ListMailboxAliases(ListMailboxAliasesRequest) returns (ListMailboxAliasesResponse);
+  rpc CreateMailboxAlias(CreateMailboxAliasRequest) returns (CreateMailboxAliasResponse);
+  rpc DeleteMailboxAlias(DeleteMailboxAliasRequest) returns (DeleteMailboxAliasResponse);
+
+  rpc ListGroups(ListGroupsRequest) returns (ListGroupsResponse);
+  // CreateGroup is limited to 50 groups per domain.
+  rpc CreateGroup(CreateGroupRequest) returns (CreateGroupResponse);
+  rpc DeleteGroup(DeleteGroupRequest) returns (DeleteGroupResponse);
+  rpc ListGroupMembers(ListGroupMembersRequest) returns (ListGroupMembersResponse);
+  rpc AddGroupMember(AddGroupMemberRequest) returns (AddGroupMemberResponse);
+  rpc RemoveGroupMember(RemoveGroupMemberRequest) returns (RemoveGroupMemberResponse);
+}
+
+enum DomainStatus {
+  DOMAIN_STATUS_UNSPECIFIED = 0;
+  // Registered, being added to Workspace.
+  DOMAIN_STATUS_PROVISIONING = 1;
+  DOMAIN_STATUS_FAILED = 2;
+  // Waiting for the owner's DNS record.
+  DOMAIN_STATUS_PENDING_DNS = 3;
+  DOMAIN_STATUS_ACTIVE = 4;
+  DOMAIN_STATUS_SUSPENDED = 5;
+  DOMAIN_STATUS_EXPIRED = 6;
+  DOMAIN_STATUS_CANCELLED = 7;
+  DOMAIN_STATUS_DELETED = 8;
+}
+
+message DnsRecord {
+  string type = 1;
+  // name is "@" for the domain itself.
+  string name = 2;
+  string value = 3;
+  int32 priority = 4;
+}
+
+message Domain {
+  string id = 1;
+  string name = 2;
+  DomainStatus status = 3;
+  google.protobuf.Timestamp expires_at = 4;
+  // dns_records are the records the owner has to set: the proof of control and the mail server.
+  repeated DnsRecord dns_records = 5;
+  int32 mailboxes_used = 6;
+  int32 mailboxes_max = 7;
+  google.protobuf.Timestamp created_at = 8;
+}
+
+message ListDomainsRequest {}
+
+message ListDomainsResponse {
+  repeated Domain domains = 1;
+}
+
+message GetDomainRequest {
+  string domain_id = 1;
+}
+
+message GetDomainResponse {
+  Domain domain = 1;
+}
+
+message VerifyDomainRequest {
+  string domain_id = 1;
+}
+
+message VerifyDomainResponse {
+  Domain domain = 1;
+}
+
+message ListDomainMailboxesRequest {
+  string domain_id = 1;
+}
+
+message ListDomainMailboxesResponse {
+  repeated Mailbox mailboxes = 1;
+}
+
+message CreateDomainMailboxRequest {
+  string mutation_id = 1;
+  string domain_id = 2;
+  string local_part = 3;
+  string given_name = 4;
+  string family_name = 5;
+}
+
+message CreateDomainMailboxResponse {
+  Mailbox mailbox = 1;
+}
+
+message DeleteDomainMailboxRequest {
+  string domain_id = 1;
+  string mailbox_id = 2;
+}
+
+message DeleteDomainMailboxResponse {
+  Mailbox mailbox = 1;
+}
+
+message ListMailboxAliasesRequest {
+  string domain_id = 1;
+  string mailbox_id = 2;
+}
+
+message ListMailboxAliasesResponse {
+  repeated string aliases = 1;
+}
+
+message CreateMailboxAliasRequest {
+  string mutation_id = 1;
+  string domain_id = 2;
+  string mailbox_id = 3;
+  string local_part = 4;
+}
+
+message CreateMailboxAliasResponse {
+  string alias = 1;
+}
+
+message DeleteMailboxAliasRequest {
+  string domain_id = 1;
+  string mailbox_id = 2;
+  // alias must be one of the mailbox's aliases.
+  string alias = 3;
+}
+
+message DeleteMailboxAliasResponse {}
+
+message Group {
+  string id = 1;
+  string email = 2;
+  string name = 3;
+  int32 member_count = 4;
+}
+
+message GroupMember {
+  string id = 1;
+  string email = 2;
+}
+
+message ListGroupsRequest {
+  string domain_id = 1;
+}
+
+message ListGroupsResponse {
+  repeated Group groups = 1;
+  int32 max_groups = 2;
+}
+
+message CreateGroupRequest {
+  string mutation_id = 1;
+  string domain_id = 2;
+  string local_part = 3;
+  string name = 4;
+}
+
+message CreateGroupResponse {
+  Group group = 1;
+}
+
+message DeleteGroupRequest {
+  string domain_id = 1;
+  string group_id = 2;
+}
+
+message DeleteGroupResponse {}
+
+message ListGroupMembersRequest {
+  string domain_id = 1;
+  string group_id = 2;
+}
+
+message ListGroupMembersResponse {
+  repeated GroupMember members = 1;
+}
+
+message AddGroupMemberRequest {
+  string mutation_id = 1;
+  string domain_id = 2;
+  string group_id = 3;
+  // email may be any address, also outside the domain.
+  string email = 4;
+}
+
+message AddGroupMemberResponse {
+  GroupMember member = 1;
+}
+
+message RemoveGroupMemberRequest {
+  string domain_id = 1;
+  string group_id = 2;
+  string member_id = 3;
+}
+
+message RemoveGroupMemberResponse {}
