@@ -1,0 +1,51 @@
+# OzMail：功能描述
+
+规则与状态见[规格](spec.md)，部署见[运维说明](operations.md)。
+
+## 用户端（`apps/mail`）
+
+登录、注册和重新认证都在 OzID 完成，回来后停在原来的页面。
+
+### 我的邮箱（`/`）
+
+- 列出自己的邮箱、状态和有效期。没有邮箱时说明邮箱由管理员发放。
+- 状态有：开通中、开通失败、可用、已停用、已到期、已取消。已删除的不显示。不可用的状态都有一句说明。
+- 有邮箱在开通中时，页面每 5 秒自动更新。
+- 可用的邮箱到期前 7 天起提示剩余天数，最后 24 小时用更醒目的提示。
+
+### 邮箱页（`/mailboxes/<ID>`）
+
+- 地址栏里是邮箱 ID，不是邮箱地址。别人的邮箱和不存在的邮箱都显示“没有找到这个邮箱”。
+- 可用的邮箱可以设置密码：8 到 100 个字符，英文字母、数字和半角符号，输入两次。成功后可以用它登录 Gmail 或邮件客户端。
+- 密码只转交给 Google。页面提交后立即清空输入，不写进地址栏或浏览器存储。
+- 距离上次验证 OzID 密码超过 15 分钟时，页面提示去 OzID 验证，回来后需要重新填写。
+- 浏览器里的登录换成另一个账号后，旧账号的内容会立即消失，旧页面发出的请求也会被拒绝。
+
+## 控制台（`apps/admin` 的“邮箱”分区）
+
+见[控制台功能描述](../admin/features.md#邮箱管理mono-2)。
+
+## 验收场景
+
+| # | 场景 | 自动化测试 |
+| --- | --- | --- |
+| 1 | 管理员发放后用户看到“开通中”，成功后“可用”，设置密码后可以登录邮箱 | `TestChainMailGrantToFirstSignIn`、`TestGrantedMailboxBecomesUsable`、`apps/mail/tests/mailboxes.spec.ts` |
+| 2 | Google 暂时不可用时自动重试，重启后继续，不重复建号 | `TestProvisioningSurvivesOutageAndRestart`、`TestLeasedJobIsTakenOverAfterItsLease`、`TestProvisioningGivesUpAndCanBeRetried` |
+| 3 | 地址已存在时开通失败，原账号没有变化 | `TestExistingAccountIsNeverTakenOver` |
+| 4 | 非托管域名的操作都被拒绝，且没有发出请求 | `TestUnmanagedTargetsAreRefusedBeforeAnyRequest`（用反射检查适配层的每个方法）、`TestUnmanagedDomainIsRefusedWithoutARequest` |
+| 5 | 用别人的邮箱 ID 调用任一接口都是 `NOT_FOUND` | `TestChainMailForeignMailboxIsNotFoundEverywhere`（检查每个方法）、`TestForeignMailboxIsNotFound` |
+| 6 | 到期立即停用，延期自动恢复，管理员停用的保持停用 | `TestExpiryExtensionAndSuspension` |
+| 7 | 不满 30 天不能确认删除，满 30 天没有确认也不删除 | `TestDeletionNeedsRetentionAndConfirmation` |
+| 8 | 账号注销后立即停用，满 30 天自动删除，地址可以重新发放 | `TestChainClosingTheAccountStopsTheMailbox`、`TestClosingTheAccount`、`TestClosingDuringProvisioning` |
+| 9 | 达到上限时拒绝且不留订单；并发争抢只成功一个；其他域名不受影响 | `TestDomainLimit` |
+| 13 | 没有 `mail-admin` 或不在来源白名单内不能调用管理接口 | `TestChainMailAdminNeedsRoleAndPerimeter`、`TestChainMailAdminOutsideTheAllowlist` |
+| 14 | 数据库、日志和响应里找不到邮箱密码 | `TestChainMailPasswordLeavesNoTrace`、`TestPasswordIsStoredNowhere` |
+| 15 | mail 未部署或不可用时其他产品不受影响 | `TestChainMailOutageStaysWithMail`、`TestChainWithoutMail` |
+
+场景 10 到 12 属于 P2。Go 测试在 `internal/mail/integration`、`internal/mail/google` 和 `internal/e2e`，只连本地的假 Google 服务。
+
+## 当前限制
+
+- 没有对真实 Google Workspace 做过验证，上线前要按[运维说明](operations.md#上线前的手动验证)手动检查。
+- 到期提醒只在页面上显示，不发邮件。
+- 用户不能自助申请邮箱，也不能自己取消。

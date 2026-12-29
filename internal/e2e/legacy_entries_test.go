@@ -302,6 +302,8 @@ var thirdParty = map[string]bool{
 	"www.twilio.com": true, "documentation.mailgun.com": true, "developers.smtp2go.com": true,
 	"docs.rustfs.com": true, "docs.aws.amazon.com": true, "www.adobe.com": true,
 	"www.instagram.com": true, "weibo.com": true, "www.facebook.com": true, "x.com": true,
+	// Google's OAuth scopes are URLs on this host; docs/mail/operations.md lists the ones OzMail asks for.
+	"www.googleapis.com": true,
 	"fcm.googleapis.com": true, "updates.push.services.mozilla.com": true,
 	"caddyserver.com": true, "nginx.org": true, "playwright.dev": true,
 	// The flight airport import (docs/flight/airport-catalog.md) cites its two official data sources:

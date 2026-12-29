@@ -379,7 +379,7 @@ metro 的专题总览 `/topics` 是单独的登录返回页；部署注册表需
 
 `bff.v1.AuthService/ResolveNavigation` 是匿名、只读的过程（不要求 CSRF，不读取或建立会话，不签发票据）：请求为稳定 `app_id` 与可选的 `return_path`，响应 `return_url` 由配置 `navigation.apps.<id>.origin` 加已校验的 pathname 拼成，另含 OzID 的 origin。客户端给出的绝对地址、`//`、反斜线、点段、百分号编码、query、fragment、未登记路径或未知应用都得到 `INVALID_ARGUMENT`；未配置 `navigation` 时得到 `FAILED_PRECONDITION`。
 
-配置段（`config.bff.example.yaml`）：`navigation.api_origin` 与 `navigation.apps`（`ozid` 必需；ID 取 `ozid`、`admin`、`trip-map`、`metro`、`timeline`；每项 `origin`、可选 `default_path` 与 `paths`）。BFF 启动时校验并在出错时拒绝启动：origin 必须精确且在 `cors_allowed_origins` 内、`auth.cookie_secure` 为 true 时必须 https、各 origin 与 `api_origin` 须在同一 schemeful site、origin 不重复。**同站点不等于授权**：未登记的兄弟子域名拿不到 CORS，写请求也过不了 Origin/CSRF 校验（`session_test`/`app_test` 与浏览器测试有覆盖）。Cookie 默认 host-only；只有显式配置并通过校验的 `auth.cookie_domain` 才设置 `Domain`，不因同站点自动扩大作用域。
+配置段（`config.bff.example.yaml`）：`navigation.api_origin` 与 `navigation.apps`（`ozid` 必需；ID 取 `ozid`、`admin`、`trip-map`、`metro`、`timeline`、`mail`；每项 `origin`、可选 `default_path` 与 `paths`）。BFF 启动时校验并在出错时拒绝启动：origin 必须精确且在 `cors_allowed_origins` 内、`auth.cookie_secure` 为 true 时必须 https、各 origin 与 `api_origin` 须在同一 schemeful site、origin 不重复。**同站点不等于授权**：未登记的兄弟子域名拿不到 CORS，写请求也过不了 Origin/CSRF 校验（`session_test`/`app_test` 与浏览器测试有覆盖）。Cookie 默认 host-only；只有显式配置并通过校验的 `auth.cookie_domain` 才设置 `Domain`，不因同站点自动扩大作用域。
 
 **注册与重置的返回上下文（T2）。** `RequestRegistration` / `RequestPasswordReset` 的请求可带 `app_id` 与 `return_path`：BFF 在调 usersrv 之前用注册表按 T1 的同一规则校验（不合法为 `INVALID_ARGUMENT`，不创建挑战、不发邮件；没有配置注册表时，携带非空应用 ID 或路径的申请返回 `FAILED_PRECONDITION`，同样发生在调用 usersrv 之前，无上下文的申请照常处理）；`CompleteRegistration` / `ResetPassword` 的响应带回挑战保存的上下文，BFF 出口处再校验一次，应用已下线或路径不再允许就静默丢弃。完成接口不建立会话。因为产品的账号弹窗默认带自己的应用 ID，发布 T2 时 BFF 必须配置 `navigation`。邮件链接指向 usersrv 的 `auth.apps.ozid`，与申请来自哪个应用无关。
 
@@ -411,6 +411,18 @@ Timeline 浏览器只调用 `/api/bff.timeline.v1.TimelineService/<Method>`，BF
 Timeline 的附件使用同一上游连接下的 `bff.timeline.v1.MediaService`，经 filesrv 编排（与山海足迹同构，命名空间 `timeline`）：PrepareUpload 返回 filesrv 签发的短时预签名 PUT 和必须原样发送的请求头，CompleteUpload 在 filesrv 校验对象内容并认领后才进入 `ready`；ReadMedia 返回短时 `url` 与 `expires_at`；永久删除条目（purge）批量释放其附件的认领；List/Read/Delete 均按当前账号和 opaque `media_ref` 隔离。`POST /mcp/timeline` 是独立的无状态 Streamable HTTP MCP 入口，只认 audience 为 `timeline` 的 Bearer PAT，工具调用映射到同一 TimelineService，且每次调用重新校验账号状态、认证版本、scope 和令牌撤销状态。
 
 update、trash、restore、purge 必须携带正数 `expected_revision`；业务服务以账号、opaque ref 和 revision 条件执行原子变更，冲突不转发成功回执。相同 `mutation_id` 的重放返回首次结果快照；并发请求通过 `(user_id, mutation_id)` 唯一约束抢占，唯一键冲突会回滚业务事务并读取已提交的首次回执，因此不会返回数据库唯一键错误。快照不会暴露内部数据库 UUID。
+
+## OzMail（可选）
+
+同时配置 `upstreams.mail` 与 `grpc.services.mail` 后启用；mail 的受众是 `mail`。与 flight 一样单独报告健康：`/readyz/mail` 反映 mail 的 HTTP 与 gRPC 探针，全局 `/readyz` 不包含它，所以 mail 不可用不会影响其他产品。未配置时没有 `/readyz/mail` 和 `bff.mail.v1` 路由。
+
+- `bff.mail.v1.MailboxService`：登录用户管理自己的邮箱。`SetPassword` 要求 15 分钟内验证过密码，否则是 `FAILED_PRECONDITION`，`ErrorDetail.reason` 为 `reauth_required`。
+- `bff.mail.v1.MailAdminService`：在[管理周界](#管理周界与用户查询ozid-t4账号状态与角色修改t5)之内，每个方法要求 `mail-admin`。发放前 BFF 经 usersrv 核对目标账号存在且状态正常。
+- 两边契约同形，经 `internal/bff/protorelay` 按 wire 格式转换（metro 也使用它）。
+- mail 保存账号数据，所以配置了 `upstreams.mail` 时 `auth.account_cleanup` 必须包含 `mail`；注销步骤只提交状态，不等待 Google。
+- 导航注册表接受应用 ID `mail`，允许的返回路径见 `config.bff.example.yaml`。
+
+规则见 [OzMail 规格](mail/spec.md)。
 
 ## 集中账号的来源策略与旧邮件过渡（OzID T12）
 

@@ -27,6 +27,17 @@
 | 签名地址 | filesrv 签发的短时预签名 PUT（上传）或 GET（读取，默认 5 分钟）；字节不经过 BFF，也没有长期公开链接 |
 | 账号数据删除（`DeleteAccountData`） | filesrv 在注销工作流里的清理器：同一事务删除该账号全部文件行并把对象入清理队列，之后由后台任务物理删除，所以对象存储故障不会卡住注销 |
 
+## OzMail（mail）
+
+| 术语 | 含义 |
+| --- | --- |
+| 托管域名 | mail 服务可以操作的域名：配置里的邮箱域名，加上它自己登记的自有域名；同一 Workspace 客户里的其他域名不算 |
+| 套餐 / 订单 | 可发放的规格 / 一次发放（有效期与价格快照）；第一版不收费 |
+| 确认删除 | 管理员对停用满 30 天的邮箱作出的删除决定；没有它不会删除（账号注销的邮箱除外） |
+| `mail-admin` | OzMail 管理员角色，独立于 `ozid-admin` 与 `metro-admin`，只能由运维 CLI 授予 |
+
+详见 [OzMail 规格](docs/mail/spec.md)。
+
 ## 第三方登录（待实现）
 
 以下术语对应 [ADR 0001](docs/adr/0001-third-party-auth-contract.md) 的已确认范围；KON-38 已加入基础模型与内部能力消息，KON-39/KON-40 已加入独立 Google/GitHub 身份校验 adapter；KON-41 已加入 usersrv 持久挑战、邮件交接、注册/身份事务、回执和通知；BFF/OzID 完整流程仍待实现。
@@ -63,7 +74,7 @@
 | --- | --- |
 | OzID | 跨产品用户中心的正式品牌，提供统一登录和用户自助账号管理；不是另一套账号来源 |
 | 导航注册表（`navigation`） | BFF 配置：稳定应用 ID → 精确 origin 与允许的返回路径；`ResolveNavigation` 只从它生成返回地址，客户端传入的任何地址都不会成为跳转目标或 CORS 项 |
-| 稳定应用 ID | `ozid`、`admin`、`trip-map`、`metro`；不是主机名、Cookie domain 或跳转 URL |
+| 稳定应用 ID | `ozid`、`admin`、`trip-map`、`metro`、`timeline`、`mail`；不是主机名、Cookie domain 或跳转 URL |
 | 统一管理控制台 | 独立于用户中心的管理站点，集中承载账号管理和 metro 等产品管理；不是只管理账号的 OzID Admin。T4 起存在（`apps/admin`，用户查询；T5 起可禁用/启用普通账号、授予/撤销 `metro-admin`），metro 分区待迁移，见 [功能描述](docs/admin/features.md) |
 | 管理周界（`admin` 配置） | BFF 对管理接口的独立入口检查：来源 IP 白名单（空 = 全部拒绝）、受信代理链、精确控制台 Origin；与网关/`admin-web` 镜像的白名单是两道各自独立的防线 |
 | 平台管理员 | 持有 `ozid-admin` 的用户，管理允许的账号状态和角色（T4 起可查询用户，T5 起可在网页修改普通账号状态与 `metro-admin`，不能改平台管理员；T6 起可查看账号安全与管理审计）；只能由运维 CLI 授予，不自动获得 metro 管理权，也不能被网页自助注销（usersrv 在 `BeginDeletion` 拒绝，对所有调用方有效；缺少的只是 OzID 自己的注销页） |

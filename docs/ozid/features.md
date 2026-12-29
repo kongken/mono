@@ -54,7 +54,7 @@
 https://id.example.com/login?app_id=metro&return_path=%2Fcity%2Fshanghai
 ```
 
-- `app_id`：稳定应用 ID（`ozid`、`admin`、`trip-map`、`metro`），不是主机名；`return_path`：该应用允许的规范 pathname，可省略（省略则返回该应用的默认路径）。
+- `app_id`：稳定应用 ID（`ozid`、`admin`、`trip-map`、`metro`、`timeline`、`mail`），不是主机名；`return_path`：该应用允许的规范 pathname，可省略（省略则返回该应用的默认路径）。
 - OzID 在**任何跳转之前**调用 BFF `ResolveNavigation`，只跳转服务端返回的 `return_url`；该地址由注册表的 origin 加已校验 pathname 拼成，页面不用自己拼接，也不解析客户端给出的 URL。
 - 拒绝（`INVALID_ARGUMENT`）的情形：未知应用或 `app_id` 本身是地址；`return_path` 是绝对 URL、`//` 开头的协议相对地址、含反斜线、`.`/`..` 段、百分号编码（含编码的点段）、query、fragment、控制字符、超长，或不在该应用登记的路径内；参数重复；有 `return_path` 而无 `app_id`。被拒绝时登录/确认密码仍可完成，但只进入 OzID（概览），页面说明“无法确认要返回的应用或页面，因此不会跳转”，**不会**先跳到不受控的地址。
 - 服务端回答 `INVALID_ARGUMENT` 或 `FAILED_PRECONDITION`（BFF 未配置 `navigation`）都按“被拒绝”处理；注册表请求本身失败（网络错误、服务端故障）与“被拒绝”分开显示（可稍后重试），同样不跳转。
