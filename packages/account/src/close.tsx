@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@kongken/ui/button";
 import type { AccountApi, DeletionStatus } from "./api.ts";
 import { classifyAccountError } from "./errors.ts";
-import { ACCOUNT_PRODUCT_SCOPE, ACCOUNT_SHARED_SCOPE, DELETE_CONFIRM_WORD } from "./scope.ts";
+import { ACCOUNT_PAYMENT_NOTE, ACCOUNT_PRODUCT_SCOPE, ACCOUNT_SHARED_SCOPE, DELETE_CONFIRM_WORD } from "./scope.ts";
 import { checkExistingPassword, newMutationId } from "./validate.ts";
 import { FORM_CLASS, Notice, PasswordField, TextField, useFocusFirstInvalid, useRunner } from "./ui.tsx";
 
@@ -37,6 +37,9 @@ type Phase =
 
 const productName = (id: string) => ACCOUNT_PRODUCT_SCOPE.find((p) => p.id === id)?.name ?? id;
 
+/** One line of the progress. Payments are not removed, only detached from the account. */
+const progressName = (id: string) => (id === "billing" ? "付款记录与账号的关联" : `${productName(id)}的数据`);
+
 /** Everything closing the account removes, and what it leaves alone. Shown before, and kept on screen during, the deletion. */
 export function CloseAccountScope() {
   return (
@@ -53,6 +56,9 @@ export function CloseAccountScope() {
         ))}
         <li data-testid="scope-media">上述数据里的照片、附件等媒体文件，会一并从文件存储中删除。</li>
       </ul>
+      <p data-testid="scope-payments">
+        已经付费的产品：<strong>{ACCOUNT_PAYMENT_NOTE.strong}</strong>。{ACCOUNT_PAYMENT_NOTE.rest}
+      </p>
       <p className="text-muted-foreground" data-testid="scope-kept">
         不会删除你浏览器里没登录时保存的本地内容，也不会清除别人在这个浏览器里的缓存。各产品里登录期间缓存的内容由产品自己管理，OzID 不会替你向它们发出清除命令，所以
         <strong>请在注销前先到对应产品里导出尚未同步的内容</strong>。
@@ -260,7 +266,7 @@ export function CloseAccountFlow({ api, mode, account, onNoSession }: CloseAccou
               const done = d.completedProducts.includes(p);
               return (
                 <li key={p} className="flex items-center justify-between gap-3 rounded-md border bg-card px-3 py-2" data-testid={`close-product-${p}`} data-state={done ? "done" : "pending"}>
-                  <span>{productName(p)}的数据</span>
+                  <span>{progressName(p)}</span>
                   <span className={done ? "text-primary" : "text-muted-foreground"}>{done ? "已清理" : "待清理"}</span>
                 </li>
               );

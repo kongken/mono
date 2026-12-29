@@ -47,6 +47,11 @@ test.describe("what the page says", () => {
     await expect(page.getByTestId("scope-mail")).toContainText("邮箱立即停用，群组立即删除");
     await expect(page.getByTestId("scope-mail")).toContainText("满 30 天后自动永久删除");
     await expect(page.getByTestId("scope-media")).toContainText("媒体文件");
+    // What was paid for: no refund for the rest of the term, said before anything is asked.
+    const payments = page.getByTestId("scope-payments");
+    await expect(payments).toContainText("剩余期限的费用不退");
+    await expect(payments).toContainText("注销之后才到账的款项，会自动全额退回");
+    await expect(payments).toContainText("付款和退款记录会保留用于对账，但不再关联你的账号");
     // What it does not touch, and what to do first.
     await expect(page.getByTestId("scope-kept")).toContainText("不会删除你浏览器里没登录时保存的本地内容");
     await expect(page.getByTestId("scope-kept")).toContainText("先到对应产品里导出尚未同步的内容");
