@@ -19,7 +19,6 @@ import (
 // Limiter bounds how often a user calls something.
 type Limiter interface {
 	Allow(ctx context.Context, b limits.Budget, userID string) (bool, error)
-	Lock(ctx context.Context, name string, ttl time.Duration) (release func(), ok bool, err error)
 }
 
 // toStatus maps a core error to a gRPC status with an ErrorDetail. Anything unexpected is logged

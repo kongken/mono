@@ -45,6 +45,7 @@ const (
 	codeMissing   = "account_missing"
 	codePresent   = "still_present"
 	codeRefused   = "provider_refused"
+	codeBusy      = "busy"
 )
 
 // outcome is the result of one attempt.
@@ -233,6 +234,11 @@ func created(m *ent.Mailbox, u provider.User) bool {
 	return u.ProviderID != "" && u.Marker == m.ID && u.Email == m.Email
 }
 
+// matches reports whether u is still the account on the record of m.
+func matches(m *ent.Mailbox, u provider.User) bool {
+	return u.ProviderID == m.ProviderUserID && u.Email == m.Email
+}
+
 const passwordAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789-_.+=!"
 
 // initialPassword makes the password an account starts with. Nobody ever sees it: the owner sets
@@ -369,7 +375,7 @@ func (s *Service) sync(ctx context.Context, m *ent.Mailbox) (outcome, error) {
 		return done, nil
 	case err != nil:
 		return again(errorCode(err)), nil
-	case u.ProviderID != m.ProviderUserID || u.Email != m.Email:
+	case !matches(m, u):
 		// Renamed in Workspace, possibly to a domain this service must not touch.
 		slog.Error("mail: the account does not match its mailbox; it was not changed", "mailbox", m.ID)
 		return again(codeMismatch), nil
@@ -418,7 +424,7 @@ func (s *Service) remove(ctx context.Context, m *ent.Mailbox) (outcome, error) {
 		return done, s.halt(ctx, m.ID, codeUnmanaged)
 	case err != nil:
 		return again(errorCode(err)), nil
-	case u.ProviderID != m.ProviderUserID || u.Email != m.Email:
+	case !matches(m, u):
 		return done, s.halt(ctx, m.ID, codeMismatch)
 	}
 	if err = s.dir.DeleteUser(ctx, account(m)); err != nil && !errors.Is(err, provider.ErrNotFound) {

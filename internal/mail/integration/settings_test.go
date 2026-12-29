@@ -1,6 +1,7 @@
 package integration
 
 import (
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -198,7 +199,8 @@ func TestMissingScopesStopOnlyTheirFunction(t *testing.T) {
 		"gmail.settings.sharing":        {"forwarding off", "forwarding on"},
 		"admin.directory.user.security": {"sign out", "apps", "revoke"},
 		"admin.reports.usage.readonly":  {"storage"},
-		"admin.directory.user":          {"name", "aliases", "profile"},
+		// Without it the account cannot be checked, so nothing is done to it.
+		"admin.directory.user": {"name", "aliases", "profile", "sign out", "apps", "revoke", "storage", "forwarding", "forwarding off", "forwarding on", "vacation", "set vacation"},
 	} {
 		t.Run(scope, func(t *testing.T) {
 			w := newWorld(t, 5)
@@ -220,6 +222,54 @@ func TestMissingScopesStopOnlyTheirFunction(t *testing.T) {
 				}
 			}
 			w.status(id, mailbox.StatusActive)
+		})
+	}
+}
+
+// An account that was renamed or made anew in Google's console is not the one of the mailbox any
+// more: its owner can neither read nor change anything through it.
+func TestAnAccountThatNoLongerMatchesIsNotUsed(t *testing.T) {
+	for name, c := range map[string]struct {
+		reason string
+		tamper func(w *world, a fakegoogle.User)
+	}{
+		"renamed": {"ownership_mismatch", func(w *world, a fakegoogle.User) {
+			w.fake.Edit(a.ID, func(u *fakegoogle.User) { u.Email = "settings@unmanaged.example.test" })
+		}},
+		"recreated by hand": {"account_missing", func(w *world, a fakegoogle.User) {
+			w.fake.Remove(a.ID)
+			w.fake.AddUser(fakegoogle.User{Email: a.Email, Password: "somebody else"})
+			w.fake.Deliver(a.Email, fakegoogle.Mail{ID: "m1", Thread: "t1", Labels: []string{"INBOX"}, Subject: "not yours", Text: "body"})
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t, 5)
+			user := uuid.NewString()
+			id := w.provisioned(user, "settings", 10*day)
+			_, err := w.core.Labels(w.ctx(), user, id)
+			w.must(err)
+			c.tamper(w, w.account(box))
+			w.clock.advance(time.Minute) // reading trusts the last look for this long, changes never do
+			before := len(w.fake.Requests())
+			looks := w.fake.Count(http.MethodGet, "/directory/users/")
+			for what, err := range w.reads(user, id) {
+				if err == nil {
+					t.Fatalf("%s can be read", what)
+				}
+				w.refused(err, c.reason)
+			}
+			for _, do := range w.settings(user, id) {
+				w.refused(do(), c.reason)
+			}
+			_, err = w.core.SetPassword(w.ctx(), user, id, "correct horse battery")
+			w.refused(err, c.reason)
+			if n, looked := len(w.fake.Requests())-before, w.fake.Count(http.MethodGet, "/directory/users/")-looks; n != looked || n == 0 {
+				t.Fatalf("%d requests, only %d of them to look at the account", n, looked)
+			}
+			logs, _, err := w.core.ListAudit(w.ctx(), core.AuditFilter{Target: "mailbox:" + id, Action: "mailbox.set_password"})
+			if err != nil || len(logs) != 1 || logs[0].Result != c.reason {
+				t.Fatalf("audit %v %v", logs, err)
+			}
 		})
 	}
 }

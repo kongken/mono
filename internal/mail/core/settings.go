@@ -29,7 +29,10 @@ func (s *Service) sensitive(ctx context.Context, userID, id, action string, do f
 	if err != nil {
 		return err
 	}
-	if err = ProviderError(do(account(m))); err != nil {
+	if err = s.verify(ctx, m, 0); err == nil {
+		err = ProviderError(do(account(m)))
+	}
+	if err != nil {
 		return s.refused(ctx, User(userID), action, mailboxTarget(id), err)
 	}
 	s.Audit(ctx, User(userID), action, mailboxTarget(id), "ok")
@@ -66,7 +69,7 @@ func (s *Service) UpdateName(ctx context.Context, userID, id, given, family stri
 }
 
 func (s *Service) Aliases(ctx context.Context, userID, id string) ([]string, error) {
-	a, err := s.reading(ctx, userID, id)
+	a, err := s.reading(ctx, userID, id, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -75,7 +78,7 @@ func (s *Service) Aliases(ctx context.Context, userID, id string) ([]string, err
 }
 
 func (s *Service) Profile(ctx context.Context, userID, id string) (provider.Profile, error) {
-	a, err := s.reading(ctx, userID, id)
+	a, err := s.reading(ctx, userID, id, nil)
 	if err != nil {
 		return provider.Profile{}, err
 	}
@@ -84,7 +87,7 @@ func (s *Service) Profile(ctx context.Context, userID, id string) (provider.Prof
 }
 
 func (s *Service) Forwarding(ctx context.Context, userID, id string) (provider.Forwarding, error) {
-	a, err := s.reading(ctx, userID, id)
+	a, err := s.reading(ctx, userID, id, nil)
 	if err != nil {
 		return provider.Forwarding{}, err
 	}
@@ -162,7 +165,7 @@ func (s *Service) SetForwarding(ctx context.Context, userID, id string, f provid
 }
 
 func (s *Service) Vacation(ctx context.Context, userID, id string) (provider.Vacation, error) {
-	a, err := s.reading(ctx, userID, id)
+	a, err := s.reading(ctx, userID, id, nil)
 	if err != nil {
 		return provider.Vacation{}, err
 	}
@@ -199,7 +202,7 @@ func (s *Service) SignOut(ctx context.Context, userID, id string) error {
 }
 
 func (s *Service) AppTokens(ctx context.Context, userID, id string) ([]provider.AppToken, error) {
-	a, err := s.reading(ctx, userID, id)
+	a, err := s.reading(ctx, userID, id, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -223,7 +226,7 @@ func (s *Service) RevokeAppToken(ctx context.Context, userID, id, clientID strin
 }
 
 func (s *Service) Storage(ctx context.Context, userID, id string) (provider.Storage, error) {
-	a, err := s.reading(ctx, userID, id)
+	a, err := s.reading(ctx, userID, id, nil)
 	if err != nil {
 		return provider.Storage{}, err
 	}

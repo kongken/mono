@@ -14,11 +14,11 @@ BFF 侧：`upstreams.mail`、`grpc.services.mail`；如果显式写了 `auth.acc
 
 ## Google 授权
 
-为 OzMail 单独建一个 service account，不与其他系统共用，开启 domain-wide delegation，只授予下面的 scope。每个 scope 单独申请令牌，缺少某一项只影响对应功能。
+为 OzMail 单独建一个 service account，不与其他系统共用，开启 domain-wide delegation，只授予下面的 scope。每个 scope 单独申请令牌，缺少某一项只影响对应功能；`admin.directory.user` 是基础权限，缺少时不能开通邮箱，也不能使用已有邮箱。
 
 | Scope | 用途 |
 | --- | --- |
-| `https://www.googleapis.com/auth/admin.directory.user` | 建号、停用、恢复、设置密码、删除；改姓名、查看别名与两步验证状态 |
+| `https://www.googleapis.com/auth/admin.directory.user` | 建号、停用、恢复、设置密码、删除；用户每次使用前核对账号；改姓名、查看别名与两步验证状态 |
 | `https://www.googleapis.com/auth/admin.directory.domain` | 添加、查看和移除自有域名 |
 | `https://www.googleapis.com/auth/admin.directory.group` | 自有域名的群组和成员 |
 | `https://www.googleapis.com/auth/siteverification` | 取得 DNS 验证值并验证自有域名 |

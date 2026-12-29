@@ -322,6 +322,9 @@ func (s *Service) CreateAlias(ctx context.Context, userID, mutationID, domainID,
 	if taken {
 		return "", errAddressInUse
 	}
+	if err = s.verify(ctx, m, 0); err != nil {
+		return "", s.refused(ctx, User(userID), "alias.create", mailboxTarget(mailboxID), err)
+	}
 	return s.external(ctx, User(userID), mutationID, "alias.create", mailboxTarget(mailboxID), requestHash(mailboxID, alias), func() (string, error) {
 		have, err := s.dir.ListAliases(ctx, account(m))
 		if err != nil {
@@ -364,6 +367,9 @@ func (s *Service) DeleteAlias(ctx context.Context, userID, domainID, mailboxID, 
 
 // ---- groups ----
 
+// groupsOf names the lock on the groups of a domain.
+func groupsOf(domainID string) string { return "groups:" + domainID }
+
 func (s *Service) Groups(ctx context.Context, userID, domainID string) ([]provider.Group, error) {
 	d, err := s.activeDomain(ctx, userID, domainID)
 	if err != nil {
@@ -404,11 +410,15 @@ func (s *Service) CreateGroup(ctx context.Context, userID, mutationID, domainID,
 	if taken {
 		return provider.Group{}, errAddressInUse
 	}
-	release, ok, err := s.locks.Lock(ctx, "groups:"+d.ID, groupLock)
+	release, ok, err := s.locks.Lock(ctx, groupsOf(d.ID), groupLock)
 	if err != nil || !ok {
-		return provider.Group{}, refuse(codes.Unavailable, "busy", "another change of this domain is running; try again")
+		return provider.Group{}, refuse(codes.Unavailable, codeBusy, "another change of this domain is running; try again")
 	}
 	defer release()
+	// Again, now that the lock is held: a domain that ended meanwhile has lost its groups already.
+	if _, err = s.activeDomain(ctx, userID, domainID); err != nil {
+		return provider.Group{}, err
+	}
 	ctx, cancel := context.WithTimeout(ctx, groupTimeout)
 	defer cancel()
 	_, err = s.external(ctx, User(userID), mutationID, "group.create", domainTarget(d.ID), requestHash(d.ID, email, name), func() (string, error) {

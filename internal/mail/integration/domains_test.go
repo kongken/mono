@@ -233,15 +233,20 @@ func TestSuspendingADomainStopsItsMailboxes(t *testing.T) {
 	user := uuid.NewString()
 	id := w.activeDomain(user, own, 90*day)
 	a, b := w.box(user, id, "a"), w.box(user, id, "b")
+	_, err := w.core.CreateGroup(w.ctx(), user, "g1", id, "team", "团队")
+	w.must(err)
 	w.must(w.core.Suspend(w.ctx(), w.admin, b, w.get(b).Revision))
 	w.must(w.core.SuspendDomain(w.ctx(), w.admin, id, w.domain(id, domain.StatusActive).Revision))
-	_, err := w.core.SetPassword(w.ctx(), user, a, "correct horse battery")
+	_, err = w.core.SetPassword(w.ctx(), user, a, "correct horse battery")
 	w.refused(err, "mailbox_not_active")
 	_, err = w.core.Groups(w.ctx(), user, id)
 	w.refused(err, "domain_not_active")
 	w.tick()
 	if !w.account("a@"+own).Suspended || !w.account("b@"+own).Suspended {
 		t.Fatal("a mailbox of a suspended domain still works")
+	}
+	if len(w.fake.Groups(own)) != 1 {
+		t.Fatal("suspending a domain, which can be undone, deleted its group")
 	}
 	w.must(w.core.ResumeDomain(w.ctx(), w.admin, id, w.domain(id, domain.StatusSuspended).Revision))
 	w.tick()
@@ -304,6 +309,15 @@ func TestDeletingADomain(t *testing.T) {
 	if d.AutoDelete || d.Edges.Order.Status != order.StatusCancelled || !w.account("a@"+own).Suspended {
 		t.Fatalf("cancelled domain %+v", d.Domain)
 	}
+	if n := len(w.fake.Groups(own)); n != 0 {
+		t.Fatalf("%d groups of the cancelled domain still pass mail on", n)
+	}
+	logs, _, err := w.core.ListAudit(w.ctx(), core.AuditFilter{Target: "domain:" + id, Action: "domain.groups_delete"})
+	if err != nil || len(logs) != 1 || logs[0].Result != "ok" {
+		t.Fatalf("audit %v %v", logs, err)
+	}
+	// One made by hand in the meantime goes with the domain.
+	w.fake.AddGroup(fakegoogle.Group{Email: "late@" + own})
 	w.status(a, mailbox.StatusCancelled)
 	w.clock.advance(30*day - time.Second)
 	w.refused(w.core.ConfirmDeleteDomain(w.ctx(), w.admin, id, d.Revision), "retention_not_over")
@@ -387,8 +401,30 @@ func TestClosingAnAccountWithADomain(t *testing.T) {
 	user := uuid.NewString()
 	id := w.activeDomain(user, own, 90*day)
 	a := w.box(user, id, "a")
+	for i, name := range []string{"team", "sales"} {
+		_, err := w.core.CreateGroup(w.ctx(), user, fmt.Sprintf("g%d", i), id, name, "团队")
+		w.must(err)
+	}
+	// Google fails after the first group: the account is closed all the same, the rest follows.
+	failing := false
+	w.fake.FailWith(func(r fakegoogle.Request) int {
+		if r.Method == http.MethodDelete && failing {
+			return http.StatusServiceUnavailable
+		}
+		failing = failing || r.Method == http.MethodDelete
+		return 0
+	})
 	w.must(w.core.CloseAccount(w.ctx(), user))
 	w.tick()
+	if d := w.domain(id, domain.StatusCancelled); d.LastErrorCode != "provider_unavailable" || len(w.fake.Groups(own)) != 1 {
+		t.Fatalf("during the outage: %q, %d groups", d.LastErrorCode, len(w.fake.Groups(own)))
+	}
+	w.fake.FailWith(nil)
+	w.clock.advance(time.Minute)
+	w.tick()
+	if d := w.domain(id, domain.StatusCancelled); d.LastErrorCode != "" || len(w.fake.Groups(own)) != 0 {
+		t.Fatalf("after the outage: %q, %d groups still pass mail on", d.LastErrorCode, len(w.fake.Groups(own)))
+	}
 	if d := w.domain(id, domain.StatusCancelled); d.UserID != nil || !d.AutoDelete || w.get(a).UserID != nil || !w.account("a@"+own).Suspended {
 		t.Fatalf("domain %+v", d.Domain)
 	}

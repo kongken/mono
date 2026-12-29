@@ -22,17 +22,29 @@ var (
 	gmailPart = regexp.MustCompile(`^[0-9]{1,4}(\.[0-9]{1,4}){0,15}$`)
 )
 
-// reading resolves the caller's mailbox to the account mail is read from.
-func (s *Service) reading(ctx context.Context, userID, mailboxID string) (provider.Account, error) {
+// reading resolves the caller's mailbox to the account something is read from. bad is what is wrong
+// with the other arguments: only the owner is told, and before Google is asked anything.
+func (s *Service) reading(ctx context.Context, userID, mailboxID string, bad error) (provider.Account, error) {
 	m, err := s.Active(ctx, userID, mailboxID)
+	if err == nil {
+		err = bad
+	}
 	if err != nil {
 		return provider.Account{}, err
 	}
-	return account(m), nil
+	return account(m), s.verify(ctx, m, verifiedFor)
+}
+
+// known is ErrNotFound unless every part of an address inside Gmail is well-formed.
+func known(ok bool) error {
+	if !ok {
+		return ErrNotFound
+	}
+	return nil
 }
 
 func (s *Service) Labels(ctx context.Context, userID, mailboxID string) ([]provider.Label, error) {
-	a, err := s.reading(ctx, userID, mailboxID)
+	a, err := s.reading(ctx, userID, mailboxID, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -41,18 +53,19 @@ func (s *Service) Labels(ctx context.Context, userID, mailboxID string) ([]provi
 }
 
 func (s *Service) Threads(ctx context.Context, userID, mailboxID string, q provider.ThreadQuery) ([]provider.ThreadSummary, string, error) {
-	a, err := s.reading(ctx, userID, mailboxID)
-	if err != nil {
-		return nil, "", err
-	}
 	q.Query = strings.TrimSpace(q.Query)
+	var bad error
 	switch {
 	case q.LabelID != "" && !gmailID.MatchString(q.LabelID):
-		return nil, "", invalid("invalid_label", "the label is not valid")
+		bad = invalid("invalid_label", "the label is not valid")
 	case q.PageToken != "" && !gmailID.MatchString(q.PageToken):
-		return nil, "", invalid("invalid_page_token", "page_token is not valid")
+		bad = invalid("invalid_page_token", "page_token is not valid")
 	case !utf8.ValidString(q.Query) || utf8.RuneCountInString(q.Query) > maxQuery:
-		return nil, "", invalid("invalid_query", "the search is limited to 500 characters")
+		bad = invalid("invalid_query", "the search is limited to 500 characters")
+	}
+	a, err := s.reading(ctx, userID, mailboxID, bad)
+	if err != nil {
+		return nil, "", err
 	}
 	if q.PageSize <= 0 {
 		q.PageSize = defaultThreads
@@ -63,36 +76,27 @@ func (s *Service) Threads(ctx context.Context, userID, mailboxID string, q provi
 }
 
 func (s *Service) Thread(ctx context.Context, userID, mailboxID, threadID string) (provider.Thread, error) {
-	a, err := s.reading(ctx, userID, mailboxID)
+	a, err := s.reading(ctx, userID, mailboxID, known(gmailID.MatchString(threadID)))
 	if err != nil {
 		return provider.Thread{}, err
-	}
-	if !gmailID.MatchString(threadID) {
-		return provider.Thread{}, ErrNotFound
 	}
 	t, err := s.dir.GetThread(ctx, a, threadID)
 	return t, ProviderError(err)
 }
 
 func (s *Service) OpenAttachment(ctx context.Context, userID, mailboxID, messageID, attachmentID string) (string, io.ReadCloser, error) {
-	a, err := s.reading(ctx, userID, mailboxID)
+	a, err := s.reading(ctx, userID, mailboxID, known(gmailID.MatchString(messageID) && gmailPart.MatchString(attachmentID)))
 	if err != nil {
 		return "", nil, err
-	}
-	if !gmailID.MatchString(messageID) || !gmailPart.MatchString(attachmentID) {
-		return "", nil, ErrNotFound
 	}
 	name, body, err := s.dir.OpenAttachment(ctx, a, messageID, attachmentID)
 	return name, body, ProviderError(err)
 }
 
 func (s *Service) OpenMessage(ctx context.Context, userID, mailboxID, messageID string) (io.ReadCloser, error) {
-	a, err := s.reading(ctx, userID, mailboxID)
+	a, err := s.reading(ctx, userID, mailboxID, known(gmailID.MatchString(messageID)))
 	if err != nil {
 		return nil, err
-	}
-	if !gmailID.MatchString(messageID) {
-		return nil, ErrNotFound
 	}
 	body, err := s.dir.OpenMessage(ctx, a, messageID)
 	return body, ProviderError(err)

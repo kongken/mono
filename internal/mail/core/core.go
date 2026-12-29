@@ -14,6 +14,7 @@ import (
 	"log/slog"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -53,6 +54,8 @@ type Service struct {
 	locks   Locks
 	now     func() time.Time
 	wake    chan struct{}
+	// verified holds, by mailbox ID, when its Workspace account was last seen to match.
+	verified sync.Map
 }
 
 // Option adjusts a Service in tests.

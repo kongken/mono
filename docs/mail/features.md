@@ -6,7 +6,7 @@
 
 登录、注册和重新认证都在 OzID 完成，回来后停在原来的页面。
 
-OzID 概览页有 OzMail 的入口。注销 OzID 账号前，注销页会说明全部邮箱、邮件、自有域名、别名与群组会立即停用，满 30 天后自动永久删除，期间不能恢复（见[账号注销](../ozid/features.md#账号注销t7)）。
+OzID 概览页有 OzMail 的入口。注销 OzID 账号前，注销页会说明：邮箱立即停用，群组立即删除，其余内容（邮件、自有域名、别名）满 30 天后自动永久删除，期间不能恢复（见[账号注销](../ozid/features.md#账号注销t7)）。
 
 ### 我的邮箱（`/`）
 
@@ -28,6 +28,7 @@ OzID 概览页有 OzMail 的入口。注销 OzID 账号前，注销页会说明�
   - **安全**：两步验证状态（只读）、退出所有设备（先确认）、查看和撤销第三方应用。
   - **别名与存储**：别名列表（只读）和存储用量。
 - 开启转发、退出所有设备和撤销应用与设置密码一样，要求最近验证过 OzID 密码；关闭转发不需要。
+- 邮箱账号在 Google 管理控制台被改名或重建后，页面提示记录对不上，不能再读信或修改设置，需要联系管理员。
 - 浏览器里的登录换成另一个账号后，旧账号的内容会立即消失，旧页面发出的请求也会被拒绝。
 
 ### 读信（`/mailboxes/<ID>/mail`）
@@ -48,7 +49,8 @@ OzID 概览页有 OzMail 的入口。注销 OzID 账号前，注销页会说明�
   - 新建邮箱（数量以套餐为准，满了以后按钮不可用）、移除邮箱（先确认，立即停用且不能恢复，仍占用名额直到删除）；每个邮箱的密码和设置在它自己的页面。
   - 查看、添加和删除邮箱的别名。
   - 新建和删除群组，查看、添加和移除成员。
-- 停用、到期、取消或登记失败的域名只显示说明，不提供操作。
+- 邮箱、别名和群组的地址名不能用 `abuse`、`postmaster`、`admin`、`administrator`、`hostmaster`、`webmaster`、`root`，会提示换一个。
+- 停用、到期、取消或登记失败的域名只显示说明，不提供操作。停用和到期不影响群组，发给群组的邮件仍会转给成员，页面会说明；取消域名会立即删除群组。
 
 ## 控制台（`apps/admin` 的“邮箱”分区）
 
@@ -77,7 +79,7 @@ OzID 概览页有 OzMail 的入口。注销 OzID 账号前，注销页会说明�
 
 自有域名的测试：`TestChainMailCustomDomain`（真实链路，含其他用户调用每个方法都是 `NOT_FOUND`）、`internal/mail/integration/domains_test.go`（归属、并发上限、停用与恢复、到期与延期、删除、注销、别名、群组、承载域名被移除）、`TestDomainOperationsAreForCustomDomainsOnly`、`TestGroupsOfAnotherDomainAreOutOfReach`、`apps/mail/tests/domains.spec.ts`、`apps/admin/tests/mail.spec.ts`。
 
-自助设置的测试：`TestChainMailSettings`（含重新认证）、`internal/mail/integration/settings_test.go`（转发确认、自动回复、用量、每个 scope 缺失只影响自己的功能）、`apps/mail/tests/settings.spec.ts`。
+自助设置的测试：`TestChainMailSettings`（含重新认证）、`internal/mail/integration/settings_test.go`（转发确认、自动回复、用量、每个 scope 缺失只影响自己的功能、账号对不上时不再使用）、`apps/mail/tests/settings.spec.ts`。
 
 Go 测试在 `internal/mail/integration`、`internal/mail/google` 和 `internal/e2e`，只连本地的假 Google 服务。
 

@@ -303,10 +303,23 @@ func (s *Service) endDomain(ctx context.Context, tx *ent.Tx, d *ent.Domain, o *e
 			}
 		}
 	}
+	if err = s.dropGroups(ctx, tx, d); err != nil {
+		return err
+	}
 	if unused || confirmed {
 		return s.enqueue(ctx, tx, providerjob.TargetKindDomain, d.ID, providerjob.ActionDelete)
 	}
 	return nil
+}
+
+// dropGroups queues deleting the groups of a domain that has ended. A group cannot be suspended: it
+// would go on passing mail to its members until the domain itself is deleted. Nothing brings such a
+// domain back, so nothing is lost. A domain that is only suspended or expired keeps its groups.
+func (s *Service) dropGroups(ctx context.Context, tx *ent.Tx, d *ent.Domain) error {
+	if d.VerifiedAt == nil { // only a verified domain can have groups
+		return nil
+	}
+	return s.enqueue(ctx, tx, providerjob.TargetKindDomain, d.ID, providerjob.ActionSync)
 }
 
 // DomainDeletable reports whether ConfirmDeleteDomain would be accepted as far as the domain itself
@@ -380,10 +393,14 @@ func (s *Service) closeDomains(ctx context.Context, tx *ent.Tx, userID string) e
 		if err = u.Exec(ctx); err != nil {
 			return err
 		}
-		if !done {
-			if err = writeAudit(ctx, tx.AuditLog, now, system, "domain.account_closed", domainTarget(d.ID), "ok"); err != nil {
-				return err
-			}
+		if done {
+			continue
+		}
+		if err = s.dropGroups(ctx, tx, d); err != nil {
+			return err
+		}
+		if err = writeAudit(ctx, tx.AuditLog, now, system, "domain.account_closed", domainTarget(d.ID), "ok"); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -402,10 +419,11 @@ func (s *Service) attemptDomain(ctx context.Context, j *ent.ProviderJob) (outcom
 	switch j.Action {
 	case providerjob.ActionProvision:
 		return s.addDomain(ctx, d)
-	case providerjob.ActionDelete:
+	case providerjob.ActionSync:
+		return s.syncDomain(ctx, d)
+	default:
 		return s.removeDomain(ctx, d)
 	}
-	return done, nil
 }
 
 // ours reports whether the domain found in Workspace is the one this service added for d.
@@ -475,8 +493,53 @@ func (s *Service) failDomain(ctx context.Context, tx *ent.Tx, id, code string) e
 	return writeAudit(ctx, tx.AuditLog, s.time(), system, "domain.provision", domainTarget(id), code)
 }
 
-// removeDomain deletes a cancelled domain once its last mailbox is gone: first its groups, then
-// the domain. An account in it that this service does not know is never deleted; Google then
+// syncDomain deletes the groups of a domain that has ended, long before the domain itself goes. The
+// lock is the one CreateGroup takes, so a group that is being made at this moment is found as well.
+func (s *Service) syncDomain(ctx context.Context, d *ent.Domain) (outcome, error) {
+	if d.Status != domain.StatusCancelled || d.VerifiedAt == nil {
+		return done, nil
+	}
+	found, err := s.dir.GetDomain(ctx, d.Name)
+	switch {
+	case errors.Is(err, provider.ErrNotFound):
+		return done, nil
+	case err != nil:
+		return again(errorCode(err)), nil
+	case !ours(d, found):
+		slog.Error("mail: the Workspace domain does not match its record; its groups were not deleted", "domain", d.ID)
+		return again(codeMismatch), nil
+	}
+	release, ok, err := s.locks.Lock(ctx, groupsOf(d.ID), groupLock)
+	if err != nil || !ok {
+		return again(codeBusy), nil
+	}
+	defer release()
+	n, err := s.deleteGroups(ctx, d)
+	if err != nil {
+		return again(errorCode(err)), nil
+	}
+	if n > 0 {
+		s.Audit(ctx, system, "domain.groups_delete", domainTarget(d.ID), "ok")
+	}
+	return done, s.db.Domain.Update().Where(domain.ID(d.ID), domain.LastErrorCodeNEQ("")).SetLastErrorCode("").Exec(ctx)
+}
+
+// deleteGroups deletes every group on the domain and returns how many there were.
+func (s *Service) deleteGroups(ctx context.Context, d *ent.Domain) (int, error) {
+	groups, err := s.dir.ListGroups(ctx, d.Name)
+	if err != nil {
+		return 0, err
+	}
+	for _, g := range groups {
+		if err = s.dir.DeleteGroup(ctx, d.Name, g.ID); err != nil && !errors.Is(err, provider.ErrNotFound) {
+			return 0, err
+		}
+	}
+	return len(groups), nil
+}
+
+// removeDomain deletes a cancelled domain once its last mailbox is gone: first the groups that
+// are still there, then the domain. An account in it that this service does not know is never deleted; Google then
 // refuses to delete the domain, and the job stays visible until somebody looks at it.
 func (s *Service) removeDomain(ctx context.Context, d *ent.Domain) (outcome, error) {
 	if d.Status != domain.StatusCancelled || !d.AutoDelete || d.DeleteAfter == nil || d.DeleteAfter.After(s.time()) {
@@ -505,14 +568,8 @@ func (s *Service) removeDomain(ctx context.Context, d *ent.Domain) (outcome, err
 		return done, s.haltDomain(ctx, d.ID, codeMismatch)
 	}
 	if d.VerifiedAt != nil { // only a verified domain can have groups
-		groups, err := s.dir.ListGroups(ctx, d.Name)
-		if err != nil {
+		if _, err = s.deleteGroups(ctx, d); err != nil {
 			return again(errorCode(err)), nil
-		}
-		for _, g := range groups {
-			if err = s.dir.DeleteGroup(ctx, d.Name, g.ID); err != nil && !errors.Is(err, provider.ErrNotFound) {
-				return again(errorCode(err)), nil
-			}
 		}
 	}
 	if err = s.dir.DeleteDomain(ctx, d.Name); err != nil && !errors.Is(err, provider.ErrNotFound) {

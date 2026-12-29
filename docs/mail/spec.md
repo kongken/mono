@@ -68,6 +68,7 @@ OzMail 让用户用 OzID 账号获得一个由 Google Workspace 承载的邮箱�
 - **到期。** 到期那一刻起接口就按 `expired` 处理，后台最迟 15 秒后停用 Workspace 账号。延期后自动恢复 `expired` 的邮箱，`suspended` 的不会恢复。
 - **删除。** 停用满 30 天后才能由管理员确认删除，没有确认不会删除。账号注销的邮箱从注销起满 30 天自动删除。从未开通成功的邮箱取消后立即清理。
 - **删除前核对。** 用 `provider_user_id` 再查一次账号，ID、地址或域名有任何不一致就停止，记为 `ownership_mismatch`、写审计和错误日志，等管理员处理后重新确认。删除后再查一次确认账号不存在，才写 `released_at`。
+- **使用前核对。** 用户每次修改账号之前都先用 `provider_user_id` 查一次账号，ID 或地址不一致时拒绝（`ownership_mismatch`），找不到时返回 `account_missing`，不发出后续请求。读信和查看设置沿用一分钟内的核对结果。所以在 Google 管理控制台改名或重建的账号，不会再被原来的用户读取或修改。
 
 ## 自有域名
 
@@ -86,13 +87,14 @@ OzMail 让用户用 OzID 账号获得一个由 Google Workspace 承载的邮箱�
 
 - **归属。** 先查 Workspace 里没有这个域名，写下 `provider_claimed_at`，再添加。已经存在、没有这个标记，或创建时间早于标记的域名属于别人，转为 `failed`（`domain_taken`），不修改也不删除。
 - **验证。** 用户添加 TXT 记录后点验证，Google 确认且 Workspace 也显示已验证，才转为 `active`。页面同时给出 MX 记录。
-- **停用** 域名时其中的邮箱一起停用，但各自的状态不变，所以恢复后正好回到原样，单独停用过的仍然停用。
+- **停用** 域名时其中的邮箱一起停用，但各自的状态不变，所以恢复后正好回到原样，单独停用过的仍然停用。随域名停用的邮箱不能单独恢复。
 - **到期与延期** 按订单处理，域名和其中的邮箱一起停用、一起恢复。
+- **群组没有停用状态**，只能删除（限制投递要用另一套接口和授权，没有申请）。所以域名停用或到期时群组保持原样，仍会把邮件转给成员；域名取消或账号注销时，因为不能再恢复，后台立即删除全部群组，Google 不可用时自动重试。
 - **取消** 域名会取消其中全部邮箱（包括开通中的）。没有验证过的域名从未使用，取消后立即清理。
-- **确认删除** 要求域名和其中每个邮箱都停用满 30 天。先删除邮箱，再删除群组，最后移除域名。域名下如果有不是本服务创建的账号，不会删除它，Google 会拒绝移除域名，任务一直重试并在控制台显示，等管理员处理。
-- **账号注销** 时域名和其中的邮箱一起取消、解除归属，满 30 天自动删除。
+- **确认删除** 要求域名和其中每个邮箱都停用满 30 天。先删除邮箱，再删除还留着的群组，最后移除域名。域名下如果有不是本服务创建的账号，不会删除它，Google 会拒绝移除域名，任务一直重试并在控制台显示，等管理员处理。
+- **账号注销** 时域名和其中的邮箱一起取消、解除归属，群组立即删除，其余满 30 天自动删除。
 - **邮箱** 由域名所有者新建和移除，数量上限是套餐当前的 `max_mailboxes`，计数方式与配置域名相同，在域名的行锁内完成。移除等同于取消，30 天后由管理员确认删除。
-- **别名、群组和成员** 只存在 Workspace 里，不落库。每个邮箱最多 30 个别名；每个域名最多 50 个群组，用 Redis 短锁防止并发超出。新地址只接受 @ 前面的部分。群组和成员用 ID 操作，先核对群组在这个域名上。成员可以是任何邮箱地址。
+- **别名、群组和成员** 只存在 Workspace 里，不落库。每个邮箱最多 30 个别名；每个域名最多 50 个群组，用 Redis 短锁防止并发超出。新地址只接受 @ 前面的部分，保留名见[实现时的选择](#实现时的选择)。群组和成员用 ID 操作，先核对群组在这个域名上。成员可以是任何邮箱地址。
 - 创建类请求都带 `mutation_id`。调用 Google 前先保存回执；响应丢失后重试会认出自己创建的对象，不会报冲突，也不会重复创建。
 
 ## 网页邮箱（只读）
@@ -112,7 +114,7 @@ OzMail 让用户用 OzID 账号获得一个由 Google Workspace 承载的邮箱�
 - **别名** 只读。
 - 设置密码、退出所有设备、开启转发和撤销第三方应用要求 15 分钟内验证过 OzID 密码；关闭转发不需要。
 - 设置密码、改姓名、转发、自动回复、退出所有设备和撤销应用都写审计，成功和失败都记录，不含地址。
-- 每类设置单独申请 scope，缺少某一项授权时只有对应的功能不可用。
+- 每类设置单独申请 scope，缺少某一项授权时只有对应的功能不可用。`admin.directory.user` 例外：开通邮箱和使用前核对都靠它，缺少时所有功能都不可用。
 
 ## 权限与安全
 
@@ -126,13 +128,14 @@ OzMail 让用户用 OzID 账号获得一个由 Google Workspace 承载的邮箱�
 
 失败的业务调用带 `ErrorDetail.reason`：
 
-`domain_full`、`address_in_use`、`invalid_local_part`、`reserved_local_part`、`invalid_user_id`、`user_not_found`、`user_not_active`、`plan_not_found`、`plan_inactive`、`plan_kind_mismatch`、`domain_not_configured`、`invalid_expiry`、`invalid_plan_name`、`invalid_plan_kind`、`invalid_price`、`invalid_currency`、`invalid_max_mailboxes`、`invalid_state`、`order_expired`、`order_cancelled`、`retention_not_over`、`revision_conflict`（带 `current_revision`）、`mutation_reused`、`invalid_mutation_id`、`invalid_page_token`、`invalid_label`、`invalid_query`、`not_found`、`mailbox_not_active`、`invalid_password`、`password_rejected`、`invalid_name`、`invalid_forwarding_address`、`invalid_disposition`、`invalid_vacation`、`empty_vacation`、`invalid_period`、`app_not_found`、`rate_limited`、`reauth_required`、`unmanaged_domain`、`provider_unauthorized`、`provider_not_ready`、`provider_refused`、`provider_unavailable`、`invalid_domain`、`domain_reserved`、`domain_in_use`、`domain_not_active`、`dns_not_found`、`too_many_aliases`、`too_many_groups`、`invalid_group_name`、`invalid_member`、`busy`、`ownership_mismatch`、`too_large`、`unavailable`。
+`domain_full`、`address_in_use`、`invalid_local_part`、`reserved_local_part`、`invalid_user_id`、`user_not_found`、`user_not_active`、`plan_not_found`、`plan_inactive`、`plan_kind_mismatch`、`domain_not_configured`、`invalid_expiry`、`invalid_plan_name`、`invalid_plan_kind`、`invalid_price`、`invalid_currency`、`invalid_max_mailboxes`、`invalid_state`、`order_expired`、`order_cancelled`、`retention_not_over`、`revision_conflict`（带 `current_revision`）、`mutation_reused`、`invalid_mutation_id`、`invalid_page_token`、`invalid_label`、`invalid_query`、`not_found`、`mailbox_not_active`、`invalid_password`、`password_rejected`、`invalid_name`、`invalid_forwarding_address`、`invalid_disposition`、`invalid_vacation`、`empty_vacation`、`invalid_period`、`app_not_found`、`rate_limited`、`reauth_required`、`unmanaged_domain`、`provider_unauthorized`、`provider_not_ready`、`provider_refused`、`provider_unavailable`、`invalid_domain`、`domain_reserved`、`domain_in_use`、`domain_not_active`、`dns_not_found`、`too_many_aliases`、`too_many_groups`、`invalid_group_name`、`invalid_member`、`busy`、`ownership_mismatch`、`account_missing`、`too_large`、`unavailable`。
 
 ## 实现时的选择
 
 规格没有写明、由实现选定的做法：
 
 - 到期前 7 天和 1 天的提醒显示在 OzMail 页面上，不发邮件。
+- 地址名 `abuse`、`postmaster`、`admin`、`administrator`、`hostmaster`、`webmaster`、`root` 是保留的，不能用于邮箱、别名或群组，自有域名也一样。前两个 Google 本身就不允许；其余大多会被证书机构用来确认域名的控制权。
 - 域名所有者移除的邮箱也要等 30 天并由管理员确认才删除，与其他取消的邮箱一致。
 - 发放前由 BFF 核对 OzID 账号存在且状态正常，避免发给不存在或正在注销的账号。
 - 取消、停用后的 30 天从第一次停用算起，之后再取消不会重新计时；账号注销则从注销时重新计算。

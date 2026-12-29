@@ -3,6 +3,8 @@ package core
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"time"
 
 	"github.com/kongken/mono/internal/mail/ent"
 	"github.com/kongken/mono/internal/mail/ent/mailbox"
@@ -43,6 +45,31 @@ func (s *Service) Active(ctx context.Context, userID, id string) (*ent.Mailbox, 
 		return nil, ErrNotActive
 	}
 	return m, nil
+}
+
+// verifiedFor is how long reading trusts the last look at an account. Changes always look again.
+const verifiedFor = time.Minute
+
+// verify compares the Workspace account with the record of m before anything is done to it for its
+// owner, unless that was done within maxAge. An account somebody renamed by hand may be on a domain
+// this service must not touch, and one made anew on the address holds somebody else's mail.
+func (s *Service) verify(ctx context.Context, m *ent.Mailbox, maxAge time.Duration) error {
+	if at, ok := s.verified.Load(m.ID); ok && s.time().Sub(at.(time.Time)) < maxAge {
+		return nil
+	}
+	u, err := s.dir.GetUser(ctx, account(m))
+	switch {
+	case errors.Is(err, provider.ErrNotFound):
+		return refuse(codes.FailedPrecondition, codeMissing, "the Workspace account of this mailbox was not found")
+	case err != nil:
+		return ProviderError(err)
+	case !matches(m, u):
+		s.verified.Delete(m.ID)
+		slog.Error("mail: the account does not match its mailbox; it was not used", "mailbox", m.ID)
+		return refuse(codes.FailedPrecondition, codeMismatch, "the Workspace account is not the one of this mailbox")
+	}
+	s.verified.Store(m.ID, s.time())
+	return nil
 }
 
 // Status is the state callers see now.
@@ -97,6 +124,9 @@ func (s *Service) SetPassword(ctx context.Context, userID, id, password string) 
 	}
 	if err = checkPassword(password); err != nil {
 		return nil, err
+	}
+	if err = s.verify(ctx, m, 0); err != nil {
+		return nil, s.refused(ctx, User(userID), "mailbox.set_password", mailboxTarget(id), err)
 	}
 	if err = s.dir.SetPassword(ctx, account(m), password); err != nil {
 		if errors.Is(err, provider.ErrInvalid) {
