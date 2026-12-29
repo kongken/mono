@@ -14,6 +14,24 @@ service MailboxService {
   rpc GetMailbox(GetMailboxRequest) returns (GetMailboxResponse);
   // SetPassword hands the password to Workspace. It is not stored, logged or returned.
   rpc SetPassword(SetPasswordRequest) returns (SetPasswordResponse);
+  rpc UpdateName(UpdateNameRequest) returns (UpdateNameResponse);
+  // ListAliases is read-only: aliases are managed by administrators or by the owner of a custom domain.
+  rpc ListAliases(ListAliasesRequest) returns (ListAliasesResponse);
+  rpc GetForwarding(GetForwardingRequest) returns (GetForwardingResponse);
+  // UpdateForwarding turns forwarding on or off. A new address has to be confirmed by its owner
+  // first: Google mails it a link, and until then the answer has enabled = false and the address
+  // is listed as not verified.
+  rpc UpdateForwarding(UpdateForwardingRequest) returns (UpdateForwardingResponse);
+  rpc GetVacation(GetVacationRequest) returns (GetVacationResponse);
+  rpc UpdateVacation(UpdateVacationRequest) returns (UpdateVacationResponse);
+  rpc GetTwoStepStatus(GetTwoStepStatusRequest) returns (GetTwoStepStatusResponse);
+  // SignOut ends every web and device session of the Workspace account.
+  rpc SignOut(SignOutRequest) returns (SignOutResponse);
+  // ListAppTokens lists the third-party applications the owner gave access to.
+  rpc ListAppTokens(ListAppTokensRequest) returns (ListAppTokensResponse);
+  rpc RevokeAppToken(RevokeAppTokenRequest) returns (RevokeAppTokenResponse);
+  // GetStorageUsage comes from Google's daily report, which is a few days behind.
+  rpc GetStorageUsage(GetStorageUsageRequest) returns (GetStorageUsageResponse);
 }
 
 enum MailboxStatus {
@@ -41,6 +59,8 @@ message Mailbox {
   // password_set is false until the owner has set a password for the first time.
   bool password_set = 5;
   google.protobuf.Timestamp created_at = 6;
+  string given_name = 7;
+  string family_name = 8;
 }
 
 message ListMailboxesRequest {}
@@ -64,4 +84,143 @@ message SetPasswordRequest {
 
 message SetPasswordResponse {
   Mailbox mailbox = 1;
+}
+
+message UpdateNameRequest {
+  string mailbox_id = 1;
+  string given_name = 2;
+  string family_name = 3;
+}
+
+message UpdateNameResponse {
+  Mailbox mailbox = 1;
+}
+
+message ListAliasesRequest {
+  string mailbox_id = 1;
+}
+
+message ListAliasesResponse {
+  repeated string aliases = 1;
+}
+
+// ForwardingDisposition is what happens to the copy in the mailbox.
+enum ForwardingDisposition {
+  FORWARDING_DISPOSITION_UNSPECIFIED = 0;
+  FORWARDING_DISPOSITION_KEEP = 1;
+  FORWARDING_DISPOSITION_MARK_READ = 2;
+  FORWARDING_DISPOSITION_ARCHIVE = 3;
+  FORWARDING_DISPOSITION_TRASH = 4;
+}
+
+message ForwardingAddress {
+  string email = 1;
+  bool verified = 2;
+}
+
+message Forwarding {
+  bool enabled = 1;
+  // address is where mail goes; empty when forwarding is off and was never set up.
+  string address = 2;
+  ForwardingDisposition disposition = 3;
+  // addresses are all the targets registered so far, confirmed or not.
+  repeated ForwardingAddress addresses = 4;
+}
+
+message GetForwardingRequest {
+  string mailbox_id = 1;
+}
+
+message GetForwardingResponse {
+  Forwarding forwarding = 1;
+}
+
+message UpdateForwardingRequest {
+  string mailbox_id = 1;
+  bool enabled = 2;
+  string address = 3;
+  ForwardingDisposition disposition = 4;
+}
+
+message UpdateForwardingResponse {
+  Forwarding forwarding = 1;
+}
+
+message Vacation {
+  bool enabled = 1;
+  string subject = 2;
+  string body = 3;
+  // formatted says the reply in Gmail has formatting this plain body does not show; saving replaces it.
+  bool formatted = 4;
+  google.protobuf.Timestamp starts_at = 5;
+  google.protobuf.Timestamp ends_at = 6;
+  bool contacts_only = 7;
+  bool domain_only = 8;
+}
+
+message GetVacationRequest {
+  string mailbox_id = 1;
+}
+
+message GetVacationResponse {
+  Vacation vacation = 1;
+}
+
+message UpdateVacationRequest {
+  string mailbox_id = 1;
+  Vacation vacation = 2;
+}
+
+message UpdateVacationResponse {
+  Vacation vacation = 1;
+}
+
+message GetTwoStepStatusRequest {
+  string mailbox_id = 1;
+}
+
+message GetTwoStepStatusResponse {
+  bool enrolled = 1;
+  // enforced says the Workspace administrator demands it.
+  bool enforced = 2;
+}
+
+message SignOutRequest {
+  string mailbox_id = 1;
+}
+
+message SignOutResponse {}
+
+message AppToken {
+  string client_id = 1;
+  string name = 2;
+  repeated string scopes = 3;
+}
+
+message ListAppTokensRequest {
+  string mailbox_id = 1;
+}
+
+message ListAppTokensResponse {
+  repeated AppToken tokens = 1;
+}
+
+message RevokeAppTokenRequest {
+  string mailbox_id = 1;
+  string client_id = 2;
+}
+
+message RevokeAppTokenResponse {}
+
+message GetStorageUsageRequest {
+  string mailbox_id = 1;
+}
+
+message GetStorageUsageResponse {
+  int64 used_bytes = 1;
+  int64 mail_bytes = 2;
+  // total_bytes is 0 when the Workspace has no limit per account.
+  int64 total_bytes = 3;
+  // as_of is the day of the report (YYYY-MM-DD).
+  string as_of = 4;
 }
