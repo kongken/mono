@@ -6,6 +6,8 @@
 
 登录、注册和重新认证都在 OzID 完成，回来后停在原来的页面。
 
+OzID 概览页有 OzMail 的入口。注销 OzID 账号前，注销页会说明全部邮箱、邮件、自有域名、别名与群组会立即停用，满 30 天后自动永久删除，期间不能恢复（见[账号注销](../ozid/features.md#账号注销t7)）。
+
 ### 我的邮箱（`/`）
 
 - 列出自己的邮箱、状态和有效期。没有邮箱时说明邮箱由管理员发放。
@@ -64,7 +66,7 @@
 | 5（P3） | 设置类接口同样覆盖 | 同上，另有 `TestSettingsNeedAnActiveMailboxOfOnesOwn` |
 | 6 | 到期立即停用，延期自动恢复，管理员停用的保持停用 | `TestExpiryExtensionAndSuspension` |
 | 7 | 不满 30 天不能确认删除，满 30 天没有确认也不删除 | `TestDeletionNeedsRetentionAndConfirmation` |
-| 8 | 账号注销后立即停用，满 30 天自动删除，地址可以重新发放 | `TestChainClosingTheAccountStopsTheMailbox`、`TestClosingTheAccount`、`TestClosingDuringProvisioning` |
+| 8 | 账号注销后立即停用，满 30 天自动删除，地址可以重新发放 | `TestChainClosingTheAccountStopsTheMailbox`、`TestClosingTheAccount`、`TestClosingDuringProvisioning`、`apps/ozid/tests/ozid-close-account.spec.ts`（注销页的说明与进度） |
 | 9 | 达到上限时拒绝且不留订单；并发争抢只成功一个；其他域名不受影响 | `TestDomainLimit` |
 | 10 | 浏览、搜索、读信、下载附件和 .eml；不标为已读；没有写操作 | `TestChainMailReading`、`TestChainMailDownloadRefusals`、`TestReadingIsReadOnly`、`TestContentStreamsUpToTheLimit`、`apps/mail/tests/reading.spec.ts` |
 | 11 | 含脚本和远程图片的 HTML 邮件不执行脚本，默认不发出远程请求 | `apps/mail/tests/reading.spec.ts`（“a hostile mail…”，分别在有和没有生产 CSP 时运行；“the frame alone holds…”） |

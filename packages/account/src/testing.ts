@@ -32,7 +32,6 @@ export const FAILURES = {
 
 const b64url = (n: number) => Buffer.from(Array.from({ length: n }, () => Math.floor(Math.random() * 256))).toString("base64url");
 const READ_ONLY = new Set(["Me", "ListSessions", "IssueCSRFToken", "GetAccountDeletion", "ResolveNavigation"]);
-const PRODUCTS = ["tripmap", "metro"];
 
 /** A registered app of the fake BFF's navigation registry; the same rules as internal/bff/navigation. */
 export type FakeNavApp = { origin: string; defaultPath?: string; paths?: string[] };
@@ -90,6 +89,8 @@ export function createFakeAccounts(
     /** How many starts of a deletion are first answered "recovery Cookie not stored yet; repeat" (the BFF's confirm-before-start step). */
     recoveryCookieRepeats: 0,
     deletion: null as null | { mutationId: string; account: FakeAccount },
+    /** The products a deletion cleans, in the BFF's order; a deployment with more of them names more. */
+    products: ["tripmap", "metro"],
     /** The products whose data a failed (unfinished) deletion has already removed; a retry resumes after them. */
     deletionDone: [] as string[],
     /** The finished deletion, replayable by the same Cookie (the BFF keeps the receipt for 24 hours). */
@@ -107,7 +108,7 @@ export function createFakeAccounts(
   const policy = (field: string, value: string) =>
     Array.from(value).length < 12 ? failure(400, "invalid_argument", `${field}: must be at least 12 characters`) : null;
   const iso = (ms: number) => new Date(ms).toISOString();
-  const completed = (mutationId: string) => ({ deletion: { state: "ACCOUNT_DELETION_STATE_COMPLETED", mutationId, products: PRODUCTS, completedProducts: PRODUCTS } });
+  const completed = (mutationId: string) => ({ deletion: { state: "ACCOUNT_DELETION_STATE_COMPLETED", mutationId, products: state.products, completedProducts: state.products } });
 
   const mail = (kind: FakeMail["kind"], email: string, bound: FakeReturn | null): FakeMail => {
     const token = b64url(32);
@@ -156,12 +157,12 @@ export function createFakeAccounts(
   /** One failed pass: the first product that is not done yet is cleaned, then the next one fails. */
   const failDeletionPass = () => {
     state.deletionFailures -= 1;
-    const next = PRODUCTS.find((p) => !state.deletionDone.includes(p));
-    if (next && state.deletionDone.length < PRODUCTS.length - 1) state.deletionDone.push(next);
+    const next = state.products.find((p) => !state.deletionDone.includes(p));
+    if (next && state.deletionDone.length < state.products.length - 1) state.deletionDone.push(next);
     return failure(503, "unavailable", "cleanup incomplete");
   };
   const pendingDeletion = (d: NonNullable<typeof state.deletion>) => ({
-    deletion: { state: "ACCOUNT_DELETION_STATE_PENDING", mutationId: d.mutationId, products: PRODUCTS, completedProducts: [...state.deletionDone] },
+    deletion: { state: "ACCOUNT_DELETION_STATE_PENDING", mutationId: d.mutationId, products: state.products, completedProducts: [...state.deletionDone] },
   });
 
   const finishDeletion = (d: NonNullable<typeof state.deletion>) => {

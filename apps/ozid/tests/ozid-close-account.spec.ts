@@ -27,7 +27,7 @@ async function confirm(page: Page, password = PASSWORD) {
 }
 
 test.describe("what the page says", () => {
-  test("it lists the shared account, both products, media and what is kept, and is reachable from the overview", async ({ page }) => {
+  test("it lists the shared account, every product, media and what is kept, and is reachable from the overview", async ({ page }) => {
     await setup(page);
     await page.goto("/");
     await page.getByRole("link", { name: "注销账号" }).first().click();
@@ -41,6 +41,11 @@ test.describe("what the page says", () => {
     await expect(page.getByTestId("scope-tripmap")).toContainText("山海足迹");
     await expect(page.getByTestId("scope-tripmap")).toContainText("照片与附件");
     await expect(page.getByTestId("scope-metro")).toContainText("地铁足迹");
+    // A mailbox stops at once and is gone for good after the retention: said before anything is asked.
+    await expect(page.getByTestId("scope-mail")).toContainText("OzMail");
+    await expect(page.getByTestId("scope-mail")).toContainText("全部邮箱和其中的邮件");
+    await expect(page.getByTestId("scope-mail")).toContainText("立即停用");
+    await expect(page.getByTestId("scope-mail")).toContainText("满 30 天后自动永久删除");
     await expect(page.getByTestId("scope-media")).toContainText("媒体文件");
     // What it does not touch, and what to do first.
     await expect(page.getByTestId("scope-kept")).toContainText("不会删除你浏览器里没登录时保存的本地内容");
@@ -242,6 +247,18 @@ test.describe("recovery", () => {
     expect(accounts.state.accounts).toHaveLength(0);
     expect(accounts.state.calls.filter((c) => c === "DeleteAccount")).toHaveLength(1);
     expect(accounts.state.calls).toContain("RetryAccountDeletion");
+  });
+
+  test("the progress names OzMail when the deployment has it", async ({ page }) => {
+    const { accounts } = await setup(page);
+    accounts.state.products = ["tripmap", "metro", "mail"];
+    accounts.state.deletionFailures = 1;
+    await page.goto("/close-account");
+    await confirm(page);
+    await expect(page.getByTestId("close-product-mail")).toHaveAttribute("data-state", "pending");
+    await expect(page.getByTestId("close-product-mail")).toContainText("OzMail的数据");
+    await page.getByRole("button", { name: "重试注销" }).click();
+    await expect(page.getByTestId("close-done")).toBeVisible();
   });
 
   test("a retry that still fails keeps the progress and can be repeated", async ({ page }) => {

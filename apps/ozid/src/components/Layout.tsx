@@ -96,7 +96,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <div className={cn("mx-auto flex min-h-16 items-center gap-3 px-4 py-3 sm:px-8", signedIn ? "max-w-5xl" : "max-w-3xl")}>
           <Brand className={cn(signedIn && "lg:hidden")} />
           <span className={cn("hidden text-sm text-muted-foreground", signedIn ? "md:inline lg:hidden" : "sm:inline")}>
-            山海足迹、地铁足迹共用的账号
+            山海足迹、地铁足迹等产品共用的账号
           </span>
           <div className="ml-auto flex min-w-0 items-center gap-3">
             {signedIn ? (

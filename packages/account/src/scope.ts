@@ -7,6 +7,8 @@ export const ACCOUNT_SHARED_SCOPE = "共用账号：登录邮箱、密码、昵�
 export const ACCOUNT_PRODUCT_SCOPE: { id: string; name: string; data: string }[] = [
   { id: "tripmap", name: "山海足迹", data: "云端足迹与历史快照、照片与附件、好友关系与共同旅行、分享页面、提醒订阅和同步记录" },
   { id: "metro", name: "地铁足迹", data: "乘坐记录、骑行者资料与公开主页" },
+  // Closing cancels the mailboxes at once; Workspace deletes them after the retention (docs/mail/spec.md).
+  { id: "mail", name: "OzMail", data: "全部邮箱和其中的邮件，以及自有域名、别名与群组。注销后立即停用，满 30 天后自动永久删除，期间也不能恢复" },
 ];
 
 /** The word the user types to confirm; the request itself always carries "DELETE". */
