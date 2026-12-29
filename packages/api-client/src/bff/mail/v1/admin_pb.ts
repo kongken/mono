@@ -7,6 +7,8 @@
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv1";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv1";
+import type { DomainStatus } from "./domain_pb";
+import { file_bff_mail_v1_domain } from "./domain_pb";
 import type { MailboxStatus } from "./mailbox_pb";
 import { file_bff_mail_v1_mailbox } from "./mailbox_pb";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
@@ -18,7 +20,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file bff/mail/v1/admin.proto.
  */
 export const file_bff_mail_v1_admin: GenFile = /*@__PURE__*/
-  fileDesc("ChdiZmYvbWFpbC92MS9hZG1pbi5wcm90bxILYmZmLm1haWwudjEitQEKBFBsYW4SCgoCaWQYASABKAkSIwoEa2luZBgCIAEoDjIVLmJmZi5tYWlsLnYxLlBsYW5LaW5kEgwKBG5hbWUYAyABKAkSDgoGZG9tYWluGAQgASgJEhMKC3ByaWNlX21pbm9yGAUgASgDEhAKCGN1cnJlbmN5GAYgASgJEhUKDW1heF9tYWlsYm94ZXMYByABKAUSDgoGYWN0aXZlGAggASgIEhAKCHJldmlzaW9uGAkgASgDIhIKEExpc3RQbGFuc1JlcXVlc3QiRgoRTGlzdFBsYW5zUmVzcG9uc2USIAoFcGxhbnMYASADKAsyES5iZmYubWFpbC52MS5QbGFuEg8KB2RvbWFpbnMYAiADKAkiqQEKEUNyZWF0ZVBsYW5SZXF1ZXN0EhMKC211dGF0aW9uX2lkGAEgASgJEiMKBGtpbmQYAiABKA4yFS5iZmYubWFpbC52MS5QbGFuS2luZBIMCgRuYW1lGAMgASgJEg4KBmRvbWFpbhgEIAEoCRITCgtwcmljZV9taW5vchgFIAEoAxIQCghjdXJyZW5jeRgGIAEoCRIVCg1tYXhfbWFpbGJveGVzGAcgASgFIjUKEkNyZWF0ZVBsYW5SZXNwb25zZRIfCgRwbGFuGAEgASgLMhEuYmZmLm1haWwudjEuUGxhbiKbAQoRVXBkYXRlUGxhblJlcXVlc3QSDwoHcGxhbl9pZBgBIAEoCRIZChFleHBlY3RlZF9yZXZpc2lvbhgCIAEoAxIMCgRuYW1lGAMgASgJEhMKC3ByaWNlX21pbm9yGAQgASgDEhAKCGN1cnJlbmN5GAUgASgJEhUKDW1heF9tYWlsYm94ZXMYBiABKAUSDgoGYWN0aXZlGAcgASgIIjUKElVwZGF0ZVBsYW5SZXNwb25zZRIfCgRwbGFuGAEgASgLMhEuYmZmLm1haWwudjEuUGxhbiKvAgoFT3JkZXISCgoCaWQYASABKAkSDwoHdXNlcl9pZBgCIAEoCRIPCgdwbGFuX2lkGAMgASgJEhEKCXBsYW5fbmFtZRgEIAEoCRIjCgRraW5kGAUgASgOMhUuYmZmLm1haWwudjEuUGxhbktpbmQSKAoGc3RhdHVzGAYgASgOMhguYmZmLm1haWwudjEuT3JkZXJTdGF0dXMSEwoLcHJpY2VfbWlub3IYByABKAMSEAoIY3VycmVuY3kYCCABKAkSLQoJc3RhcnRzX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpleHBpcmVzX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghyZXZpc2lvbhgLIAEoAyKBAwoMQWRtaW5NYWlsYm94EgoKAmlkGAEgASgJEg0KBWVtYWlsGAIgASgJEioKBnN0YXR1cxgDIAEoDjIaLmJmZi5tYWlsLnYxLk1haWxib3hTdGF0dXMSDwoHdXNlcl9pZBgEIAEoCRIhCgVvcmRlchgFIAEoCzISLmJmZi5tYWlsLnYxLk9yZGVyEjAKDHN1c3BlbmRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoMZGVsZXRlX2FmdGVyGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIRCglkZWxldGFibGUYCCABKAgSEwoLYXV0b19kZWxldGUYCSABKAgSFwoPbGFzdF9lcnJvcl9jb2RlGAogASgJEg8KB3BlbmRpbmcYCyABKAgSEAoIcmV2aXNpb24YDCABKAMSLgoKY3JlYXRlZF9hdBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAikAEKE0dyYW50TWFpbGJveFJlcXVlc3QSEwoLbXV0YXRpb25faWQYASABKAkSDwoHdXNlcl9pZBgCIAEoCRIPCgdwbGFuX2lkGAMgASgJEhIKCmxvY2FsX3BhcnQYBCABKAkSLgoKZXhwaXJlc19hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiQgoUR3JhbnRNYWlsYm94UmVzcG9uc2USKgoHbWFpbGJveBgBIAEoCzIZLmJmZi5tYWlsLnYxLkFkbWluTWFpbGJveCKoAQoZTGlzdEFkbWluTWFpbGJveGVzUmVxdWVzdBIqCgZzdGF0dXMYASABKA4yGi5iZmYubWFpbC52MS5NYWlsYm94U3RhdHVzEg0KBXF1ZXJ5GAIgASgJEg4KBmRvbWFpbhgDIAEoCRIZChFhd2FpdGluZ19kZWxldGlvbhgEIAEoCBIRCglwYWdlX3NpemUYBSABKAUSEgoKcGFnZV90b2tlbhgGIAEoCSJjChpMaXN0QWRtaW5NYWlsYm94ZXNSZXNwb25zZRIsCgltYWlsYm94ZXMYASADKAsyGS5iZmYubWFpbC52MS5BZG1pbk1haWxib3gSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJIiwKFkdldEFkbWluTWFpbGJveFJlcXVlc3QSEgoKbWFpbGJveF9pZBgBIAEoCSJFChdHZXRBZG1pbk1haWxib3hSZXNwb25zZRIqCgdtYWlsYm94GAEgASgLMhkuYmZmLm1haWwudjEuQWRtaW5NYWlsYm94InEKEkV4dGVuZE9yZGVyUmVxdWVzdBIQCghvcmRlcl9pZBgBIAEoCRIZChFleHBlY3RlZF9yZXZpc2lvbhgCIAEoAxIuCgpleHBpcmVzX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCI4ChNFeHRlbmRPcmRlclJlc3BvbnNlEiEKBW9yZGVyGAEgASgLMhIuYmZmLm1haWwudjEuT3JkZXIiRgoVU3VzcGVuZE1haWxib3hSZXF1ZXN0EhIKCm1haWxib3hfaWQYASABKAkSGQoRZXhwZWN0ZWRfcmV2aXNpb24YAiABKAMiRAoWU3VzcGVuZE1haWxib3hSZXNwb25zZRIqCgdtYWlsYm94GAEgASgLMhkuYmZmLm1haWwudjEuQWRtaW5NYWlsYm94IkUKFFJlc3VtZU1haWxib3hSZXF1ZXN0EhIKCm1haWxib3hfaWQYASABKAkSGQoRZXhwZWN0ZWRfcmV2aXNpb24YAiABKAMiQwoVUmVzdW1lTWFpbGJveFJlc3BvbnNlEioKB21haWxib3gYASABKAsyGS5iZmYubWFpbC52MS5BZG1pbk1haWxib3giRQoUQ2FuY2VsTWFpbGJveFJlcXVlc3QSEgoKbWFpbGJveF9pZBgBIAEoCRIZChFleHBlY3RlZF9yZXZpc2lvbhgCIAEoAyJDChVDYW5jZWxNYWlsYm94UmVzcG9uc2USKgoHbWFpbGJveBgBIAEoCzIZLmJmZi5tYWlsLnYxLkFkbWluTWFpbGJveCJMChtDb25maXJtRGVsZXRlTWFpbGJveFJlcXVlc3QSEgoKbWFpbGJveF9pZBgBIAEoCRIZChFleHBlY3RlZF9yZXZpc2lvbhgCIAEoAyJKChxDb25maXJtRGVsZXRlTWFpbGJveFJlc3BvbnNlEioKB21haWxib3gYASABKAsyGS5iZmYubWFpbC52MS5BZG1pbk1haWxib3giRgoVUmV0cnlQcm92aXNpb25SZXF1ZXN0EhIKCm1haWxib3hfaWQYASABKAkSGQoRZXhwZWN0ZWRfcmV2aXNpb24YAiABKAMiRAoWUmV0cnlQcm92aXNpb25SZXNwb25zZRIqCgdtYWlsYm94GAEgASgLMhkuYmZmLm1haWwudjEuQWRtaW5NYWlsYm94IhgKFkxpc3REb21haW5Vc2FnZVJlcXVlc3QiQQoLRG9tYWluVXNhZ2USDgoGZG9tYWluGAEgASgJEgwKBHVzZWQYAiABKAUSFAoMbWF4X2FjY291bnRzGAMgASgFIkQKF0xpc3REb21haW5Vc2FnZVJlc3BvbnNlEikKB2RvbWFpbnMYASADKAsyGC5iZmYubWFpbC52MS5Eb21haW5Vc2FnZSKcAQoIQXVkaXRMb2cSCgoCaWQYASABKAkSEAoIYWN0b3JfaWQYAiABKAkSEgoKYWN0b3Jfa2luZBgDIAEoCRIOCgZhY3Rpb24YBCABKAkSDgoGdGFyZ2V0GAUgASgJEg4KBnJlc3VsdBgGIAEoCRIuCgpjcmVhdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJdChRMaXN0QXVkaXRMb2dzUmVxdWVzdBIOCgZ0YXJnZXQYASABKAkSDgoGYWN0aW9uGAIgASgJEhEKCXBhZ2Vfc2l6ZRgDIAEoBRISCgpwYWdlX3Rva2VuGAQgASgJIlUKFUxpc3RBdWRpdExvZ3NSZXNwb25zZRIjCgRsb2dzGAEgAygLMhUuYmZmLm1haWwudjEuQXVkaXRMb2cSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJKlkKCFBsYW5LaW5kEhkKFVBMQU5fS0lORF9VTlNQRUNJRklFRBAAEhUKEVBMQU5fS0lORF9NQUlMQk9YEAESGwoXUExBTl9LSU5EX0NVU1RPTV9ET01BSU4QAip6CgtPcmRlclN0YXR1cxIcChhPUkRFUl9TVEFUVVNfVU5TUEVDSUZJRUQQABIXChNPUkRFUl9TVEFUVVNfQUNUSVZFEAESGAoUT1JERVJfU1RBVFVTX0VYUElSRUQQAhIaChZPUkRFUl9TVEFUVVNfQ0FOQ0VMTEVEEAMy0QsKEE1haWxBZG1pblNlcnZpY2USWgoJTGlzdFBsYW5zEh0uYmZmLm1haWwudjEuTGlzdFBsYW5zUmVxdWVzdBoeLmJmZi5tYWlsLnYxLkxpc3RQbGFuc1Jlc3BvbnNlIg6quxgKbWFpbC1hZG1pbhJdCgpDcmVhdGVQbGFuEh4uYmZmLm1haWwudjEuQ3JlYXRlUGxhblJlcXVlc3QaHy5iZmYubWFpbC52MS5DcmVhdGVQbGFuUmVzcG9uc2UiDqq7GAptYWlsLWFkbWluEl0KClVwZGF0ZVBsYW4SHi5iZmYubWFpbC52MS5VcGRhdGVQbGFuUmVxdWVzdBofLmJmZi5tYWlsLnYxLlVwZGF0ZVBsYW5SZXNwb25zZSIOqrsYCm1haWwtYWRtaW4SYwoMR3JhbnRNYWlsYm94EiAuYmZmLm1haWwudjEuR3JhbnRNYWlsYm94UmVxdWVzdBohLmJmZi5tYWlsLnYxLkdyYW50TWFpbGJveFJlc3BvbnNlIg6quxgKbWFpbC1hZG1pbhJ1ChJMaXN0QWRtaW5NYWlsYm94ZXMSJi5iZmYubWFpbC52MS5MaXN0QWRtaW5NYWlsYm94ZXNSZXF1ZXN0GicuYmZmLm1haWwudjEuTGlzdEFkbWluTWFpbGJveGVzUmVzcG9uc2UiDqq7GAptYWlsLWFkbWluEmwKD0dldEFkbWluTWFpbGJveBIjLmJmZi5tYWlsLnYxLkdldEFkbWluTWFpbGJveFJlcXVlc3QaJC5iZmYubWFpbC52MS5HZXRBZG1pbk1haWxib3hSZXNwb25zZSIOqrsYCm1haWwtYWRtaW4SYAoLRXh0ZW5kT3JkZXISHy5iZmYubWFpbC52MS5FeHRlbmRPcmRlclJlcXVlc3QaIC5iZmYubWFpbC52MS5FeHRlbmRPcmRlclJlc3BvbnNlIg6quxgKbWFpbC1hZG1pbhJpCg5TdXNwZW5kTWFpbGJveBIiLmJmZi5tYWlsLnYxLlN1c3BlbmRNYWlsYm94UmVxdWVzdBojLmJmZi5tYWlsLnYxLlN1c3BlbmRNYWlsYm94UmVzcG9uc2UiDqq7GAptYWlsLWFkbWluEmYKDVJlc3VtZU1haWxib3gSIS5iZmYubWFpbC52MS5SZXN1bWVNYWlsYm94UmVxdWVzdBoiLmJmZi5tYWlsLnYxLlJlc3VtZU1haWxib3hSZXNwb25zZSIOqrsYCm1haWwtYWRtaW4SZgoNQ2FuY2VsTWFpbGJveBIhLmJmZi5tYWlsLnYxLkNhbmNlbE1haWxib3hSZXF1ZXN0GiIuYmZmLm1haWwudjEuQ2FuY2VsTWFpbGJveFJlc3BvbnNlIg6quxgKbWFpbC1hZG1pbhJ7ChRDb25maXJtRGVsZXRlTWFpbGJveBIoLmJmZi5tYWlsLnYxLkNvbmZpcm1EZWxldGVNYWlsYm94UmVxdWVzdBopLmJmZi5tYWlsLnYxLkNvbmZpcm1EZWxldGVNYWlsYm94UmVzcG9uc2UiDqq7GAptYWlsLWFkbWluEmkKDlJldHJ5UHJvdmlzaW9uEiIuYmZmLm1haWwudjEuUmV0cnlQcm92aXNpb25SZXF1ZXN0GiMuYmZmLm1haWwudjEuUmV0cnlQcm92aXNpb25SZXNwb25zZSIOqrsYCm1haWwtYWRtaW4SbAoPTGlzdERvbWFpblVzYWdlEiMuYmZmLm1haWwudjEuTGlzdERvbWFpblVzYWdlUmVxdWVzdBokLmJmZi5tYWlsLnYxLkxpc3REb21haW5Vc2FnZVJlc3BvbnNlIg6quxgKbWFpbC1hZG1pbhJmCg1MaXN0QXVkaXRMb2dzEiEuYmZmLm1haWwudjEuTGlzdEF1ZGl0TG9nc1JlcXVlc3QaIi5iZmYubWFpbC52MS5MaXN0QXVkaXRMb2dzUmVzcG9uc2UiDqq7GAptYWlsLWFkbWluQjlaN2dpdGh1Yi5jb20va29uZ2tlbi9tb25vL3BrZy9wcm90by9iZmYvbWFpbC92MTtiZmZtYWlsdjFiBnByb3RvMw", [file_bff_mail_v1_mailbox, file_google_protobuf_timestamp, file_platform_v1_options]);
+  fileDesc("ChdiZmYvbWFpbC92MS9hZG1pbi5wcm90bxILYmZmLm1haWwudjEitQEKBFBsYW4SCgoCaWQYASABKAkSIwoEa2luZBgCIAEoDjIVLmJmZi5tYWlsLnYxLlBsYW5LaW5kEgwKBG5hbWUYAyABKAkSDgoGZG9tYWluGAQgASgJEhMKC3ByaWNlX21pbm9yGAUgASgDEhAKCGN1cnJlbmN5GAYgASgJEhUKDW1heF9tYWlsYm94ZXMYByABKAUSDgoGYWN0aXZlGAggASgIEhAKCHJldmlzaW9uGAkgASgDIhIKEExpc3RQbGFuc1JlcXVlc3QiRgoRTGlzdFBsYW5zUmVzcG9uc2USIAoFcGxhbnMYASADKAsyES5iZmYubWFpbC52MS5QbGFuEg8KB2RvbWFpbnMYAiADKAkiqQEKEUNyZWF0ZVBsYW5SZXF1ZXN0EhMKC211dGF0aW9uX2lkGAEgASgJEiMKBGtpbmQYAiABKA4yFS5iZmYubWFpbC52MS5QbGFuS2luZBIMCgRuYW1lGAMgASgJEg4KBmRvbWFpbhgEIAEoCRITCgtwcmljZV9taW5vchgFIAEoAxIQCghjdXJyZW5jeRgGIAEoCRIVCg1tYXhfbWFpbGJveGVzGAcgASgFIjUKEkNyZWF0ZVBsYW5SZXNwb25zZRIfCgRwbGFuGAEgASgLMhEuYmZmLm1haWwudjEuUGxhbiKbAQoRVXBkYXRlUGxhblJlcXVlc3QSDwoHcGxhbl9pZBgBIAEoCRIZChFleHBlY3RlZF9yZXZpc2lvbhgCIAEoAxIMCgRuYW1lGAMgASgJEhMKC3ByaWNlX21pbm9yGAQgASgDEhAKCGN1cnJlbmN5GAUgASgJEhUKDW1heF9tYWlsYm94ZXMYBiABKAUSDgoGYWN0aXZlGAcgASgIIjUKElVwZGF0ZVBsYW5SZXNwb25zZRIfCgRwbGFuGAEgASgLMhEuYmZmLm1haWwudjEuUGxhbiKvAgoFT3JkZXISCgoCaWQYASABKAkSDwoHdXNlcl9pZBgCIAEoCRIPCgdwbGFuX2lkGAMgASgJEhEKCXBsYW5fbmFtZRgEIAEoCRIjCgRraW5kGAUgASgOMhUuYmZmLm1haWwudjEuUGxhbktpbmQSKAoGc3RhdHVzGAYgASgOMhguYmZmLm1haWwudjEuT3JkZXJTdGF0dXMSEwoLcHJpY2VfbWlub3IYByABKAMSEAoIY3VycmVuY3kYCCABKAkSLQoJc3RhcnRzX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpleHBpcmVzX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghyZXZpc2lvbhgLIAEoAyKUAwoMQWRtaW5NYWlsYm94EgoKAmlkGAEgASgJEg0KBWVtYWlsGAIgASgJEioKBnN0YXR1cxgDIAEoDjIaLmJmZi5tYWlsLnYxLk1haWxib3hTdGF0dXMSDwoHdXNlcl9pZBgEIAEoCRIhCgVvcmRlchgFIAEoCzISLmJmZi5tYWlsLnYxLk9yZGVyEjAKDHN1c3BlbmRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoMZGVsZXRlX2FmdGVyGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIRCglkZWxldGFibGUYCCABKAgSEwoLYXV0b19kZWxldGUYCSABKAgSFwoPbGFzdF9lcnJvcl9jb2RlGAogASgJEg8KB3BlbmRpbmcYCyABKAgSEAoIcmV2aXNpb24YDCABKAMSLgoKY3JlYXRlZF9hdBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEQoJZG9tYWluX2lkGA4gASgJIpABChNHcmFudE1haWxib3hSZXF1ZXN0EhMKC211dGF0aW9uX2lkGAEgASgJEg8KB3VzZXJfaWQYAiABKAkSDwoHcGxhbl9pZBgDIAEoCRISCgpsb2NhbF9wYXJ0GAQgASgJEi4KCmV4cGlyZXNfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIkIKFEdyYW50TWFpbGJveFJlc3BvbnNlEioKB21haWxib3gYASABKAsyGS5iZmYubWFpbC52MS5BZG1pbk1haWxib3giqAEKGUxpc3RBZG1pbk1haWxib3hlc1JlcXVlc3QSKgoGc3RhdHVzGAEgASgOMhouYmZmLm1haWwudjEuTWFpbGJveFN0YXR1cxINCgVxdWVyeRgCIAEoCRIOCgZkb21haW4YAyABKAkSGQoRYXdhaXRpbmdfZGVsZXRpb24YBCABKAgSEQoJcGFnZV9zaXplGAUgASgFEhIKCnBhZ2VfdG9rZW4YBiABKAkiYwoaTGlzdEFkbWluTWFpbGJveGVzUmVzcG9uc2USLAoJbWFpbGJveGVzGAEgAygLMhkuYmZmLm1haWwudjEuQWRtaW5NYWlsYm94EhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSIsChZHZXRBZG1pbk1haWxib3hSZXF1ZXN0EhIKCm1haWxib3hfaWQYASABKAkiRQoXR2V0QWRtaW5NYWlsYm94UmVzcG9uc2USKgoHbWFpbGJveBgBIAEoCzIZLmJmZi5tYWlsLnYxLkFkbWluTWFpbGJveCJxChJFeHRlbmRPcmRlclJlcXVlc3QSEAoIb3JkZXJfaWQYASABKAkSGQoRZXhwZWN0ZWRfcmV2aXNpb24YAiABKAMSLgoKZXhwaXJlc19hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiOAoTRXh0ZW5kT3JkZXJSZXNwb25zZRIhCgVvcmRlchgBIAEoCzISLmJmZi5tYWlsLnYxLk9yZGVyIkYKFVN1c3BlbmRNYWlsYm94UmVxdWVzdBISCgptYWlsYm94X2lkGAEgASgJEhkKEWV4cGVjdGVkX3JldmlzaW9uGAIgASgDIkQKFlN1c3BlbmRNYWlsYm94UmVzcG9uc2USKgoHbWFpbGJveBgBIAEoCzIZLmJmZi5tYWlsLnYxLkFkbWluTWFpbGJveCJFChRSZXN1bWVNYWlsYm94UmVxdWVzdBISCgptYWlsYm94X2lkGAEgASgJEhkKEWV4cGVjdGVkX3JldmlzaW9uGAIgASgDIkMKFVJlc3VtZU1haWxib3hSZXNwb25zZRIqCgdtYWlsYm94GAEgASgLMhkuYmZmLm1haWwudjEuQWRtaW5NYWlsYm94IkUKFENhbmNlbE1haWxib3hSZXF1ZXN0EhIKCm1haWxib3hfaWQYASABKAkSGQoRZXhwZWN0ZWRfcmV2aXNpb24YAiABKAMiQwoVQ2FuY2VsTWFpbGJveFJlc3BvbnNlEioKB21haWxib3gYASABKAsyGS5iZmYubWFpbC52MS5BZG1pbk1haWxib3giTAobQ29uZmlybURlbGV0ZU1haWxib3hSZXF1ZXN0EhIKCm1haWxib3hfaWQYASABKAkSGQoRZXhwZWN0ZWRfcmV2aXNpb24YAiABKAMiSgocQ29uZmlybURlbGV0ZU1haWxib3hSZXNwb25zZRIqCgdtYWlsYm94GAEgASgLMhkuYmZmLm1haWwudjEuQWRtaW5NYWlsYm94IkYKFVJldHJ5UHJvdmlzaW9uUmVxdWVzdBISCgptYWlsYm94X2lkGAEgASgJEhkKEWV4cGVjdGVkX3JldmlzaW9uGAIgASgDIkQKFlJldHJ5UHJvdmlzaW9uUmVzcG9uc2USKgoHbWFpbGJveBgBIAEoCzIZLmJmZi5tYWlsLnYxLkFkbWluTWFpbGJveCIYChZMaXN0RG9tYWluVXNhZ2VSZXF1ZXN0IkEKC0RvbWFpblVzYWdlEg4KBmRvbWFpbhgBIAEoCRIMCgR1c2VkGAIgASgFEhQKDG1heF9hY2NvdW50cxgDIAEoBSJEChdMaXN0RG9tYWluVXNhZ2VSZXNwb25zZRIpCgdkb21haW5zGAEgAygLMhguYmZmLm1haWwudjEuRG9tYWluVXNhZ2UinAEKCEF1ZGl0TG9nEgoKAmlkGAEgASgJEhAKCGFjdG9yX2lkGAIgASgJEhIKCmFjdG9yX2tpbmQYAyABKAkSDgoGYWN0aW9uGAQgASgJEg4KBnRhcmdldBgFIAEoCRIOCgZyZXN1bHQYBiABKAkSLgoKY3JlYXRlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiXQoUTGlzdEF1ZGl0TG9nc1JlcXVlc3QSDgoGdGFyZ2V0GAEgASgJEg4KBmFjdGlvbhgCIAEoCRIRCglwYWdlX3NpemUYAyABKAUSEgoKcGFnZV90b2tlbhgEIAEoCSJVChVMaXN0QXVkaXRMb2dzUmVzcG9uc2USIwoEbG9ncxgBIAMoCzIVLmJmZi5tYWlsLnYxLkF1ZGl0TG9nEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCSLzAwoLQWRtaW5Eb21haW4SCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIpCgZzdGF0dXMYAyABKA4yGS5iZmYubWFpbC52MS5Eb21haW5TdGF0dXMSDwoHdXNlcl9pZBgEIAEoCRIhCgVvcmRlchgFIAEoCzISLmJmZi5tYWlsLnYxLk9yZGVyEhMKC2hvc3RfZG9tYWluGAYgASgJEhYKDm1haWxib3hlc191c2VkGAcgASgFEhUKDW1haWxib3hlc19tYXgYCCABKAUSLwoLdmVyaWZpZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDHN1c3BlbmRlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoMZGVsZXRlX2FmdGVyGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIRCglkZWxldGFibGUYDCABKAgSEwoLYXV0b19kZWxldGUYDSABKAgSFwoPbGFzdF9lcnJvcl9jb2RlGA4gASgJEg8KB3BlbmRpbmcYDyABKAgSEAoIcmV2aXNpb24YECABKAMSLgoKY3JlYXRlZF9hdBgRIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiiQEKEkdyYW50RG9tYWluUmVxdWVzdBITCgttdXRhdGlvbl9pZBgBIAEoCRIPCgd1c2VyX2lkGAIgASgJEg8KB3BsYW5faWQYAyABKAkSDAoEbmFtZRgEIAEoCRIuCgpleHBpcmVzX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCI/ChNHcmFudERvbWFpblJlc3BvbnNlEigKBmRvbWFpbhgBIAEoCzIYLmJmZi5tYWlsLnYxLkFkbWluRG9tYWluIpUBChdMaXN0QWRtaW5Eb21haW5zUmVxdWVzdBIpCgZzdGF0dXMYASABKA4yGS5iZmYubWFpbC52MS5Eb21haW5TdGF0dXMSDQoFcXVlcnkYAiABKAkSGQoRYXdhaXRpbmdfZGVsZXRpb24YAyABKAgSEQoJcGFnZV9zaXplGAQgASgFEhIKCnBhZ2VfdG9rZW4YBSABKAkiXgoYTGlzdEFkbWluRG9tYWluc1Jlc3BvbnNlEikKB2RvbWFpbnMYASADKAsyGC5iZmYubWFpbC52MS5BZG1pbkRvbWFpbhIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkiKgoVR2V0QWRtaW5Eb21haW5SZXF1ZXN0EhEKCWRvbWFpbl9pZBgBIAEoCSJCChZHZXRBZG1pbkRvbWFpblJlc3BvbnNlEigKBmRvbWFpbhgBIAEoCzIYLmJmZi5tYWlsLnYxLkFkbWluRG9tYWluIkQKFFN1c3BlbmREb21haW5SZXF1ZXN0EhEKCWRvbWFpbl9pZBgBIAEoCRIZChFleHBlY3RlZF9yZXZpc2lvbhgCIAEoAyJBChVTdXNwZW5kRG9tYWluUmVzcG9uc2USKAoGZG9tYWluGAEgASgLMhguYmZmLm1haWwudjEuQWRtaW5Eb21haW4iQwoTUmVzdW1lRG9tYWluUmVxdWVzdBIRCglkb21haW5faWQYASABKAkSGQoRZXhwZWN0ZWRfcmV2aXNpb24YAiABKAMiQAoUUmVzdW1lRG9tYWluUmVzcG9uc2USKAoGZG9tYWluGAEgASgLMhguYmZmLm1haWwudjEuQWRtaW5Eb21haW4iQwoTQ2FuY2VsRG9tYWluUmVxdWVzdBIRCglkb21haW5faWQYASABKAkSGQoRZXhwZWN0ZWRfcmV2aXNpb24YAiABKAMiQAoUQ2FuY2VsRG9tYWluUmVzcG9uc2USKAoGZG9tYWluGAEgASgLMhguYmZmLm1haWwudjEuQWRtaW5Eb21haW4iSgoaQ29uZmlybURlbGV0ZURvbWFpblJlcXVlc3QSEQoJZG9tYWluX2lkGAEgASgJEhkKEWV4cGVjdGVkX3JldmlzaW9uGAIgASgDIkcKG0NvbmZpcm1EZWxldGVEb21haW5SZXNwb25zZRIoCgZkb21haW4YASABKAsyGC5iZmYubWFpbC52MS5BZG1pbkRvbWFpbiJCChJSZXRyeURvbWFpblJlcXVlc3QSEQoJZG9tYWluX2lkGAEgASgJEhkKEWV4cGVjdGVkX3JldmlzaW9uGAIgASgDIj8KE1JldHJ5RG9tYWluUmVzcG9uc2USKAoGZG9tYWluGAEgASgLMhguYmZmLm1haWwudjEuQWRtaW5Eb21haW4qWQoIUGxhbktpbmQSGQoVUExBTl9LSU5EX1VOU1BFQ0lGSUVEEAASFQoRUExBTl9LSU5EX01BSUxCT1gQARIbChdQTEFOX0tJTkRfQ1VTVE9NX0RPTUFJThACKnoKC09yZGVyU3RhdHVzEhwKGE9SREVSX1NUQVRVU19VTlNQRUNJRklFRBAAEhcKE09SREVSX1NUQVRVU19BQ1RJVkUQARIYChRPUkRFUl9TVEFUVVNfRVhQSVJFRBACEhoKFk9SREVSX1NUQVRVU19DQU5DRUxMRUQQAzKdEgoQTWFpbEFkbWluU2VydmljZRJaCglMaXN0UGxhbnMSHS5iZmYubWFpbC52MS5MaXN0UGxhbnNSZXF1ZXN0Gh4uYmZmLm1haWwudjEuTGlzdFBsYW5zUmVzcG9uc2UiDqq7GAptYWlsLWFkbWluEl0KCkNyZWF0ZVBsYW4SHi5iZmYubWFpbC52MS5DcmVhdGVQbGFuUmVxdWVzdBofLmJmZi5tYWlsLnYxLkNyZWF0ZVBsYW5SZXNwb25zZSIOqrsYCm1haWwtYWRtaW4SXQoKVXBkYXRlUGxhbhIeLmJmZi5tYWlsLnYxLlVwZGF0ZVBsYW5SZXF1ZXN0Gh8uYmZmLm1haWwudjEuVXBkYXRlUGxhblJlc3BvbnNlIg6quxgKbWFpbC1hZG1pbhJjCgxHcmFudE1haWxib3gSIC5iZmYubWFpbC52MS5HcmFudE1haWxib3hSZXF1ZXN0GiEuYmZmLm1haWwudjEuR3JhbnRNYWlsYm94UmVzcG9uc2UiDqq7GAptYWlsLWFkbWluEnUKEkxpc3RBZG1pbk1haWxib3hlcxImLmJmZi5tYWlsLnYxLkxpc3RBZG1pbk1haWxib3hlc1JlcXVlc3QaJy5iZmYubWFpbC52MS5MaXN0QWRtaW5NYWlsYm94ZXNSZXNwb25zZSIOqrsYCm1haWwtYWRtaW4SbAoPR2V0QWRtaW5NYWlsYm94EiMuYmZmLm1haWwudjEuR2V0QWRtaW5NYWlsYm94UmVxdWVzdBokLmJmZi5tYWlsLnYxLkdldEFkbWluTWFpbGJveFJlc3BvbnNlIg6quxgKbWFpbC1hZG1pbhJgCgtFeHRlbmRPcmRlchIfLmJmZi5tYWlsLnYxLkV4dGVuZE9yZGVyUmVxdWVzdBogLmJmZi5tYWlsLnYxLkV4dGVuZE9yZGVyUmVzcG9uc2UiDqq7GAptYWlsLWFkbWluEmkKDlN1c3BlbmRNYWlsYm94EiIuYmZmLm1haWwudjEuU3VzcGVuZE1haWxib3hSZXF1ZXN0GiMuYmZmLm1haWwudjEuU3VzcGVuZE1haWxib3hSZXNwb25zZSIOqrsYCm1haWwtYWRtaW4SZgoNUmVzdW1lTWFpbGJveBIhLmJmZi5tYWlsLnYxLlJlc3VtZU1haWxib3hSZXF1ZXN0GiIuYmZmLm1haWwudjEuUmVzdW1lTWFpbGJveFJlc3BvbnNlIg6quxgKbWFpbC1hZG1pbhJmCg1DYW5jZWxNYWlsYm94EiEuYmZmLm1haWwudjEuQ2FuY2VsTWFpbGJveFJlcXVlc3QaIi5iZmYubWFpbC52MS5DYW5jZWxNYWlsYm94UmVzcG9uc2UiDqq7GAptYWlsLWFkbWluEnsKFENvbmZpcm1EZWxldGVNYWlsYm94EiguYmZmLm1haWwudjEuQ29uZmlybURlbGV0ZU1haWxib3hSZXF1ZXN0GikuYmZmLm1haWwudjEuQ29uZmlybURlbGV0ZU1haWxib3hSZXNwb25zZSIOqrsYCm1haWwtYWRtaW4SaQoOUmV0cnlQcm92aXNpb24SIi5iZmYubWFpbC52MS5SZXRyeVByb3Zpc2lvblJlcXVlc3QaIy5iZmYubWFpbC52MS5SZXRyeVByb3Zpc2lvblJlc3BvbnNlIg6quxgKbWFpbC1hZG1pbhJgCgtHcmFudERvbWFpbhIfLmJmZi5tYWlsLnYxLkdyYW50RG9tYWluUmVxdWVzdBogLmJmZi5tYWlsLnYxLkdyYW50RG9tYWluUmVzcG9uc2UiDqq7GAptYWlsLWFkbWluEm8KEExpc3RBZG1pbkRvbWFpbnMSJC5iZmYubWFpbC52MS5MaXN0QWRtaW5Eb21haW5zUmVxdWVzdBolLmJmZi5tYWlsLnYxLkxpc3RBZG1pbkRvbWFpbnNSZXNwb25zZSIOqrsYCm1haWwtYWRtaW4SaQoOR2V0QWRtaW5Eb21haW4SIi5iZmYubWFpbC52MS5HZXRBZG1pbkRvbWFpblJlcXVlc3QaIy5iZmYubWFpbC52MS5HZXRBZG1pbkRvbWFpblJlc3BvbnNlIg6quxgKbWFpbC1hZG1pbhJmCg1TdXNwZW5kRG9tYWluEiEuYmZmLm1haWwudjEuU3VzcGVuZERvbWFpblJlcXVlc3QaIi5iZmYubWFpbC52MS5TdXNwZW5kRG9tYWluUmVzcG9uc2UiDqq7GAptYWlsLWFkbWluEmMKDFJlc3VtZURvbWFpbhIgLmJmZi5tYWlsLnYxLlJlc3VtZURvbWFpblJlcXVlc3QaIS5iZmYubWFpbC52MS5SZXN1bWVEb21haW5SZXNwb25zZSIOqrsYCm1haWwtYWRtaW4SYwoMQ2FuY2VsRG9tYWluEiAuYmZmLm1haWwudjEuQ2FuY2VsRG9tYWluUmVxdWVzdBohLmJmZi5tYWlsLnYxLkNhbmNlbERvbWFpblJlc3BvbnNlIg6quxgKbWFpbC1hZG1pbhJ4ChNDb25maXJtRGVsZXRlRG9tYWluEicuYmZmLm1haWwudjEuQ29uZmlybURlbGV0ZURvbWFpblJlcXVlc3QaKC5iZmYubWFpbC52MS5Db25maXJtRGVsZXRlRG9tYWluUmVzcG9uc2UiDqq7GAptYWlsLWFkbWluEmAKC1JldHJ5RG9tYWluEh8uYmZmLm1haWwudjEuUmV0cnlEb21haW5SZXF1ZXN0GiAuYmZmLm1haWwudjEuUmV0cnlEb21haW5SZXNwb25zZSIOqrsYCm1haWwtYWRtaW4SbAoPTGlzdERvbWFpblVzYWdlEiMuYmZmLm1haWwudjEuTGlzdERvbWFpblVzYWdlUmVxdWVzdBokLmJmZi5tYWlsLnYxLkxpc3REb21haW5Vc2FnZVJlc3BvbnNlIg6quxgKbWFpbC1hZG1pbhJmCg1MaXN0QXVkaXRMb2dzEiEuYmZmLm1haWwudjEuTGlzdEF1ZGl0TG9nc1JlcXVlc3QaIi5iZmYubWFpbC52MS5MaXN0QXVkaXRMb2dzUmVzcG9uc2UiDqq7GAptYWlsLWFkbWluQjlaN2dpdGh1Yi5jb20va29uZ2tlbi9tb25vL3BrZy9wcm90by9iZmYvbWFpbC92MTtiZmZtYWlsdjFiBnByb3RvMw", [file_bff_mail_v1_domain, file_bff_mail_v1_mailbox, file_google_protobuf_timestamp, file_platform_v1_options]);
 
 /**
  * @generated from message bff.mail.v1.Plan
@@ -397,6 +399,13 @@ export type AdminMailbox = Message<"bff.mail.v1.AdminMailbox"> & {
    * @generated from field: google.protobuf.Timestamp created_at = 13;
    */
   createdAt?: Timestamp;
+
+  /**
+   * domain_id is set for a mailbox on a user's own domain.
+   *
+   * @generated from field: string domain_id = 14;
+   */
+  domainId: string;
 };
 
 /**
@@ -976,6 +985,451 @@ export const ListAuditLogsResponseSchema: GenMessage<ListAuditLogsResponse> = /*
   messageDesc(file_bff_mail_v1_admin, 32);
 
 /**
+ * @generated from message bff.mail.v1.AdminDomain
+ */
+export type AdminDomain = Message<"bff.mail.v1.AdminDomain"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: bff.mail.v1.DomainStatus status = 3;
+   */
+  status: DomainStatus;
+
+  /**
+   * @generated from field: string user_id = 4;
+   */
+  userId: string;
+
+  /**
+   * @generated from field: bff.mail.v1.Order order = 5;
+   */
+  order?: Order;
+
+  /**
+   * host_domain is the configured mail domain whose Workspace holds this one.
+   *
+   * @generated from field: string host_domain = 6;
+   */
+  hostDomain: string;
+
+  /**
+   * @generated from field: int32 mailboxes_used = 7;
+   */
+  mailboxesUsed: number;
+
+  /**
+   * @generated from field: int32 mailboxes_max = 8;
+   */
+  mailboxesMax: number;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp verified_at = 9;
+   */
+  verifiedAt?: Timestamp;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp suspended_at = 10;
+   */
+  suspendedAt?: Timestamp;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp delete_after = 11;
+   */
+  deleteAfter?: Timestamp;
+
+  /**
+   * @generated from field: bool deletable = 12;
+   */
+  deletable: boolean;
+
+  /**
+   * @generated from field: bool auto_delete = 13;
+   */
+  autoDelete: boolean;
+
+  /**
+   * @generated from field: string last_error_code = 14;
+   */
+  lastErrorCode: string;
+
+  /**
+   * @generated from field: bool pending = 15;
+   */
+  pending: boolean;
+
+  /**
+   * @generated from field: int64 revision = 16;
+   */
+  revision: bigint;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 17;
+   */
+  createdAt?: Timestamp;
+};
+
+/**
+ * Describes the message bff.mail.v1.AdminDomain.
+ * Use `create(AdminDomainSchema)` to create a new message.
+ */
+export const AdminDomainSchema: GenMessage<AdminDomain> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_admin, 33);
+
+/**
+ * @generated from message bff.mail.v1.GrantDomainRequest
+ */
+export type GrantDomainRequest = Message<"bff.mail.v1.GrantDomainRequest"> & {
+  /**
+   * @generated from field: string mutation_id = 1;
+   */
+  mutationId: string;
+
+  /**
+   * @generated from field: string user_id = 2;
+   */
+  userId: string;
+
+  /**
+   * @generated from field: string plan_id = 3;
+   */
+  planId: string;
+
+  /**
+   * name is the domain itself, such as "example.org".
+   *
+   * @generated from field: string name = 4;
+   */
+  name: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp expires_at = 5;
+   */
+  expiresAt?: Timestamp;
+};
+
+/**
+ * Describes the message bff.mail.v1.GrantDomainRequest.
+ * Use `create(GrantDomainRequestSchema)` to create a new message.
+ */
+export const GrantDomainRequestSchema: GenMessage<GrantDomainRequest> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_admin, 34);
+
+/**
+ * @generated from message bff.mail.v1.GrantDomainResponse
+ */
+export type GrantDomainResponse = Message<"bff.mail.v1.GrantDomainResponse"> & {
+  /**
+   * @generated from field: bff.mail.v1.AdminDomain domain = 1;
+   */
+  domain?: AdminDomain;
+};
+
+/**
+ * Describes the message bff.mail.v1.GrantDomainResponse.
+ * Use `create(GrantDomainResponseSchema)` to create a new message.
+ */
+export const GrantDomainResponseSchema: GenMessage<GrantDomainResponse> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_admin, 35);
+
+/**
+ * @generated from message bff.mail.v1.ListAdminDomainsRequest
+ */
+export type ListAdminDomainsRequest = Message<"bff.mail.v1.ListAdminDomainsRequest"> & {
+  /**
+   * @generated from field: bff.mail.v1.DomainStatus status = 1;
+   */
+  status: DomainStatus;
+
+  /**
+   * query matches the beginning of a name, or a whole user ID.
+   *
+   * @generated from field: string query = 2;
+   */
+  query: string;
+
+  /**
+   * @generated from field: bool awaiting_deletion = 3;
+   */
+  awaitingDeletion: boolean;
+
+  /**
+   * @generated from field: int32 page_size = 4;
+   */
+  pageSize: number;
+
+  /**
+   * @generated from field: string page_token = 5;
+   */
+  pageToken: string;
+};
+
+/**
+ * Describes the message bff.mail.v1.ListAdminDomainsRequest.
+ * Use `create(ListAdminDomainsRequestSchema)` to create a new message.
+ */
+export const ListAdminDomainsRequestSchema: GenMessage<ListAdminDomainsRequest> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_admin, 36);
+
+/**
+ * @generated from message bff.mail.v1.ListAdminDomainsResponse
+ */
+export type ListAdminDomainsResponse = Message<"bff.mail.v1.ListAdminDomainsResponse"> & {
+  /**
+   * @generated from field: repeated bff.mail.v1.AdminDomain domains = 1;
+   */
+  domains: AdminDomain[];
+
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
+};
+
+/**
+ * Describes the message bff.mail.v1.ListAdminDomainsResponse.
+ * Use `create(ListAdminDomainsResponseSchema)` to create a new message.
+ */
+export const ListAdminDomainsResponseSchema: GenMessage<ListAdminDomainsResponse> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_admin, 37);
+
+/**
+ * @generated from message bff.mail.v1.GetAdminDomainRequest
+ */
+export type GetAdminDomainRequest = Message<"bff.mail.v1.GetAdminDomainRequest"> & {
+  /**
+   * @generated from field: string domain_id = 1;
+   */
+  domainId: string;
+};
+
+/**
+ * Describes the message bff.mail.v1.GetAdminDomainRequest.
+ * Use `create(GetAdminDomainRequestSchema)` to create a new message.
+ */
+export const GetAdminDomainRequestSchema: GenMessage<GetAdminDomainRequest> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_admin, 38);
+
+/**
+ * @generated from message bff.mail.v1.GetAdminDomainResponse
+ */
+export type GetAdminDomainResponse = Message<"bff.mail.v1.GetAdminDomainResponse"> & {
+  /**
+   * @generated from field: bff.mail.v1.AdminDomain domain = 1;
+   */
+  domain?: AdminDomain;
+};
+
+/**
+ * Describes the message bff.mail.v1.GetAdminDomainResponse.
+ * Use `create(GetAdminDomainResponseSchema)` to create a new message.
+ */
+export const GetAdminDomainResponseSchema: GenMessage<GetAdminDomainResponse> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_admin, 39);
+
+/**
+ * @generated from message bff.mail.v1.SuspendDomainRequest
+ */
+export type SuspendDomainRequest = Message<"bff.mail.v1.SuspendDomainRequest"> & {
+  /**
+   * @generated from field: string domain_id = 1;
+   */
+  domainId: string;
+
+  /**
+   * @generated from field: int64 expected_revision = 2;
+   */
+  expectedRevision: bigint;
+};
+
+/**
+ * Describes the message bff.mail.v1.SuspendDomainRequest.
+ * Use `create(SuspendDomainRequestSchema)` to create a new message.
+ */
+export const SuspendDomainRequestSchema: GenMessage<SuspendDomainRequest> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_admin, 40);
+
+/**
+ * @generated from message bff.mail.v1.SuspendDomainResponse
+ */
+export type SuspendDomainResponse = Message<"bff.mail.v1.SuspendDomainResponse"> & {
+  /**
+   * @generated from field: bff.mail.v1.AdminDomain domain = 1;
+   */
+  domain?: AdminDomain;
+};
+
+/**
+ * Describes the message bff.mail.v1.SuspendDomainResponse.
+ * Use `create(SuspendDomainResponseSchema)` to create a new message.
+ */
+export const SuspendDomainResponseSchema: GenMessage<SuspendDomainResponse> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_admin, 41);
+
+/**
+ * @generated from message bff.mail.v1.ResumeDomainRequest
+ */
+export type ResumeDomainRequest = Message<"bff.mail.v1.ResumeDomainRequest"> & {
+  /**
+   * @generated from field: string domain_id = 1;
+   */
+  domainId: string;
+
+  /**
+   * @generated from field: int64 expected_revision = 2;
+   */
+  expectedRevision: bigint;
+};
+
+/**
+ * Describes the message bff.mail.v1.ResumeDomainRequest.
+ * Use `create(ResumeDomainRequestSchema)` to create a new message.
+ */
+export const ResumeDomainRequestSchema: GenMessage<ResumeDomainRequest> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_admin, 42);
+
+/**
+ * @generated from message bff.mail.v1.ResumeDomainResponse
+ */
+export type ResumeDomainResponse = Message<"bff.mail.v1.ResumeDomainResponse"> & {
+  /**
+   * @generated from field: bff.mail.v1.AdminDomain domain = 1;
+   */
+  domain?: AdminDomain;
+};
+
+/**
+ * Describes the message bff.mail.v1.ResumeDomainResponse.
+ * Use `create(ResumeDomainResponseSchema)` to create a new message.
+ */
+export const ResumeDomainResponseSchema: GenMessage<ResumeDomainResponse> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_admin, 43);
+
+/**
+ * @generated from message bff.mail.v1.CancelDomainRequest
+ */
+export type CancelDomainRequest = Message<"bff.mail.v1.CancelDomainRequest"> & {
+  /**
+   * @generated from field: string domain_id = 1;
+   */
+  domainId: string;
+
+  /**
+   * @generated from field: int64 expected_revision = 2;
+   */
+  expectedRevision: bigint;
+};
+
+/**
+ * Describes the message bff.mail.v1.CancelDomainRequest.
+ * Use `create(CancelDomainRequestSchema)` to create a new message.
+ */
+export const CancelDomainRequestSchema: GenMessage<CancelDomainRequest> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_admin, 44);
+
+/**
+ * @generated from message bff.mail.v1.CancelDomainResponse
+ */
+export type CancelDomainResponse = Message<"bff.mail.v1.CancelDomainResponse"> & {
+  /**
+   * @generated from field: bff.mail.v1.AdminDomain domain = 1;
+   */
+  domain?: AdminDomain;
+};
+
+/**
+ * Describes the message bff.mail.v1.CancelDomainResponse.
+ * Use `create(CancelDomainResponseSchema)` to create a new message.
+ */
+export const CancelDomainResponseSchema: GenMessage<CancelDomainResponse> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_admin, 45);
+
+/**
+ * @generated from message bff.mail.v1.ConfirmDeleteDomainRequest
+ */
+export type ConfirmDeleteDomainRequest = Message<"bff.mail.v1.ConfirmDeleteDomainRequest"> & {
+  /**
+   * @generated from field: string domain_id = 1;
+   */
+  domainId: string;
+
+  /**
+   * @generated from field: int64 expected_revision = 2;
+   */
+  expectedRevision: bigint;
+};
+
+/**
+ * Describes the message bff.mail.v1.ConfirmDeleteDomainRequest.
+ * Use `create(ConfirmDeleteDomainRequestSchema)` to create a new message.
+ */
+export const ConfirmDeleteDomainRequestSchema: GenMessage<ConfirmDeleteDomainRequest> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_admin, 46);
+
+/**
+ * @generated from message bff.mail.v1.ConfirmDeleteDomainResponse
+ */
+export type ConfirmDeleteDomainResponse = Message<"bff.mail.v1.ConfirmDeleteDomainResponse"> & {
+  /**
+   * @generated from field: bff.mail.v1.AdminDomain domain = 1;
+   */
+  domain?: AdminDomain;
+};
+
+/**
+ * Describes the message bff.mail.v1.ConfirmDeleteDomainResponse.
+ * Use `create(ConfirmDeleteDomainResponseSchema)` to create a new message.
+ */
+export const ConfirmDeleteDomainResponseSchema: GenMessage<ConfirmDeleteDomainResponse> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_admin, 47);
+
+/**
+ * @generated from message bff.mail.v1.RetryDomainRequest
+ */
+export type RetryDomainRequest = Message<"bff.mail.v1.RetryDomainRequest"> & {
+  /**
+   * @generated from field: string domain_id = 1;
+   */
+  domainId: string;
+
+  /**
+   * @generated from field: int64 expected_revision = 2;
+   */
+  expectedRevision: bigint;
+};
+
+/**
+ * Describes the message bff.mail.v1.RetryDomainRequest.
+ * Use `create(RetryDomainRequestSchema)` to create a new message.
+ */
+export const RetryDomainRequestSchema: GenMessage<RetryDomainRequest> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_admin, 48);
+
+/**
+ * @generated from message bff.mail.v1.RetryDomainResponse
+ */
+export type RetryDomainResponse = Message<"bff.mail.v1.RetryDomainResponse"> & {
+  /**
+   * @generated from field: bff.mail.v1.AdminDomain domain = 1;
+   */
+  domain?: AdminDomain;
+};
+
+/**
+ * Describes the message bff.mail.v1.RetryDomainResponse.
+ * Use `create(RetryDomainResponseSchema)` to create a new message.
+ */
+export const RetryDomainResponseSchema: GenMessage<RetryDomainResponse> = /*@__PURE__*/
+  messageDesc(file_bff_mail_v1_admin, 49);
+
+/**
  * @generated from enum bff.mail.v1.PlanKind
  */
 export enum PlanKind {
@@ -1152,6 +1606,81 @@ export const MailAdminService: GenService<{
     methodKind: "unary";
     input: typeof RetryProvisionRequestSchema;
     output: typeof RetryProvisionResponseSchema;
+  },
+  /**
+   * GrantDomain registers an order and the user's own domain and queues adding it to Workspace. The
+   * owner then proves control of it over DNS.
+   *
+   * @generated from rpc bff.mail.v1.MailAdminService.GrantDomain
+   */
+  grantDomain: {
+    methodKind: "unary";
+    input: typeof GrantDomainRequestSchema;
+    output: typeof GrantDomainResponseSchema;
+  },
+  /**
+   * @generated from rpc bff.mail.v1.MailAdminService.ListAdminDomains
+   */
+  listAdminDomains: {
+    methodKind: "unary";
+    input: typeof ListAdminDomainsRequestSchema;
+    output: typeof ListAdminDomainsResponseSchema;
+  },
+  /**
+   * @generated from rpc bff.mail.v1.MailAdminService.GetAdminDomain
+   */
+  getAdminDomain: {
+    methodKind: "unary";
+    input: typeof GetAdminDomainRequestSchema;
+    output: typeof GetAdminDomainResponseSchema;
+  },
+  /**
+   * SuspendDomain stops every mailbox of the domain; ResumeDomain restores them, except those an
+   * administrator suspended one by one.
+   *
+   * @generated from rpc bff.mail.v1.MailAdminService.SuspendDomain
+   */
+  suspendDomain: {
+    methodKind: "unary";
+    input: typeof SuspendDomainRequestSchema;
+    output: typeof SuspendDomainResponseSchema;
+  },
+  /**
+   * @generated from rpc bff.mail.v1.MailAdminService.ResumeDomain
+   */
+  resumeDomain: {
+    methodKind: "unary";
+    input: typeof ResumeDomainRequestSchema;
+    output: typeof ResumeDomainResponseSchema;
+  },
+  /**
+   * CancelDomain cancels the domain with all its mailboxes.
+   *
+   * @generated from rpc bff.mail.v1.MailAdminService.CancelDomain
+   */
+  cancelDomain: {
+    methodKind: "unary";
+    input: typeof CancelDomainRequestSchema;
+    output: typeof CancelDomainResponseSchema;
+  },
+  /**
+   * ConfirmDeleteDomain deletes the domain, its mailboxes and groups for good. It is refused until all
+   * of them have been out of use for 30 days.
+   *
+   * @generated from rpc bff.mail.v1.MailAdminService.ConfirmDeleteDomain
+   */
+  confirmDeleteDomain: {
+    methodKind: "unary";
+    input: typeof ConfirmDeleteDomainRequestSchema;
+    output: typeof ConfirmDeleteDomainResponseSchema;
+  },
+  /**
+   * @generated from rpc bff.mail.v1.MailAdminService.RetryDomain
+   */
+  retryDomain: {
+    methodKind: "unary";
+    input: typeof RetryDomainRequestSchema;
+    output: typeof RetryDomainResponseSchema;
   },
   /**
    * @generated from rpc bff.mail.v1.MailAdminService.ListDomainUsage

@@ -9,6 +9,9 @@ import (
 // AuditLog is the predicate function for auditlog builders.
 type AuditLog func(*sql.Selector)
 
+// Domain is the predicate function for domain builders.
+type Domain func(*sql.Selector)
+
 // HostedDomain is the predicate function for hosteddomain builders.
 type HostedDomain func(*sql.Selector)
 

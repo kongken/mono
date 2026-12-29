@@ -14,6 +14,8 @@ type Tx struct {
 	config
 	// AuditLog is the client for interacting with the AuditLog builders.
 	AuditLog *AuditLogClient
+	// Domain is the client for interacting with the Domain builders.
+	Domain *DomainClient
 	// HostedDomain is the client for interacting with the HostedDomain builders.
 	HostedDomain *HostedDomainClient
 	// Mailbox is the client for interacting with the Mailbox builders.
@@ -158,6 +160,7 @@ func (tx *Tx) Client() *Client {
 
 func (tx *Tx) init() {
 	tx.AuditLog = NewAuditLogClient(tx.config)
+	tx.Domain = NewDomainClient(tx.config)
 	tx.HostedDomain = NewHostedDomainClient(tx.config)
 	tx.Mailbox = NewMailboxClient(tx.config)
 	tx.Order = NewOrderClient(tx.config)

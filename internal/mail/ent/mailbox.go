@@ -9,6 +9,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/kongken/mono/internal/mail/ent/domain"
 	"github.com/kongken/mono/internal/mail/ent/mailbox"
 	"github.com/kongken/mono/internal/mail/ent/order"
 )
@@ -20,6 +21,8 @@ type Mailbox struct {
 	ID string `json:"id,omitempty"`
 	// OrderID holds the value of the "order_id" field.
 	OrderID string `json:"order_id,omitempty"`
+	// DomainID holds the value of the "domain_id" field.
+	DomainID *string `json:"domain_id,omitempty"`
 	// UserID holds the value of the "user_id" field.
 	UserID *string `json:"user_id,omitempty"`
 	// Email holds the value of the "email" field.
@@ -62,9 +65,11 @@ type Mailbox struct {
 type MailboxEdges struct {
 	// Order holds the value of the order edge.
 	Order *Order `json:"order,omitempty"`
+	// OwnDomain holds the value of the own_domain edge.
+	OwnDomain *Domain `json:"own_domain,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [1]bool
+	loadedTypes [2]bool
 }
 
 // OrderOrErr returns the Order value or an error if the edge
@@ -78,6 +83,17 @@ func (e MailboxEdges) OrderOrErr() (*Order, error) {
 	return nil, &NotLoadedError{edge: "order"}
 }
 
+// OwnDomainOrErr returns the OwnDomain value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e MailboxEdges) OwnDomainOrErr() (*Domain, error) {
+	if e.OwnDomain != nil {
+		return e.OwnDomain, nil
+	} else if e.loadedTypes[1] {
+		return nil, &NotFoundError{label: domain.Label}
+	}
+	return nil, &NotLoadedError{edge: "own_domain"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*Mailbox) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
@@ -87,7 +103,7 @@ func (*Mailbox) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case mailbox.FieldRevision:
 			values[i] = new(sql.NullInt64)
-		case mailbox.FieldID, mailbox.FieldOrderID, mailbox.FieldUserID, mailbox.FieldEmail, mailbox.FieldDomain, mailbox.FieldGivenName, mailbox.FieldFamilyName, mailbox.FieldStatus, mailbox.FieldProviderUserID, mailbox.FieldLastErrorCode:
+		case mailbox.FieldID, mailbox.FieldOrderID, mailbox.FieldDomainID, mailbox.FieldUserID, mailbox.FieldEmail, mailbox.FieldDomain, mailbox.FieldGivenName, mailbox.FieldFamilyName, mailbox.FieldStatus, mailbox.FieldProviderUserID, mailbox.FieldLastErrorCode:
 			values[i] = new(sql.NullString)
 		case mailbox.FieldPasswordSetAt, mailbox.FieldSuspendedAt, mailbox.FieldDeleteAfter, mailbox.FieldReleasedAt, mailbox.FieldCreatedAt, mailbox.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -117,6 +133,13 @@ func (_m *Mailbox) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field order_id", values[i])
 			} else if value.Valid {
 				_m.OrderID = value.String
+			}
+		case mailbox.FieldDomainID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field domain_id", values[i])
+			} else if value.Valid {
+				_m.DomainID = new(string)
+				*_m.DomainID = value.String
 			}
 		case mailbox.FieldUserID:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -237,6 +260,11 @@ func (_m *Mailbox) QueryOrder() *OrderQuery {
 	return NewMailboxClient(_m.config).QueryOrder(_m)
 }
 
+// QueryOwnDomain queries the "own_domain" edge of the Mailbox entity.
+func (_m *Mailbox) QueryOwnDomain() *DomainQuery {
+	return NewMailboxClient(_m.config).QueryOwnDomain(_m)
+}
+
 // Update returns a builder for updating this Mailbox.
 // Note that you need to call Mailbox.Unwrap() before calling this method if this Mailbox
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -262,6 +290,11 @@ func (_m *Mailbox) String() string {
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
 	builder.WriteString("order_id=")
 	builder.WriteString(_m.OrderID)
+	builder.WriteString(", ")
+	if v := _m.DomainID; v != nil {
+		builder.WriteString("domain_id=")
+		builder.WriteString(*v)
+	}
 	builder.WriteString(", ")
 	if v := _m.UserID; v != nil {
 		builder.WriteString("user_id=")

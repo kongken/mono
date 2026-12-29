@@ -12,6 +12,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/kongken/mono/internal/mail/ent/domain"
 	"github.com/kongken/mono/internal/mail/ent/mailbox"
 	"github.com/kongken/mono/internal/mail/ent/order"
 	"github.com/kongken/mono/internal/mail/ent/plan"
@@ -163,6 +164,21 @@ func (_c *OrderCreate) AddMailboxes(v ...*Mailbox) *OrderCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddMailboxIDs(ids...)
+}
+
+// AddDomainIDs adds the "domains" edge to the Domain entity by IDs.
+func (_c *OrderCreate) AddDomainIDs(ids ...string) *OrderCreate {
+	_c.mutation.AddDomainIDs(ids...)
+	return _c
+}
+
+// AddDomains adds the "domains" edges to the Domain entity.
+func (_c *OrderCreate) AddDomains(v ...*Domain) *OrderCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddDomainIDs(ids...)
 }
 
 // Mutation returns the OrderMutation object of the builder.
@@ -389,6 +405,22 @@ func (_c *OrderCreate) createSpec() (*Order, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(mailbox.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.DomainsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   order.DomainsTable,
+			Columns: []string{order.DomainsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(domain.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {

@@ -70,6 +70,11 @@ func OrderID(v string) predicate.Mailbox {
 	return predicate.Mailbox(sql.FieldEQ(FieldOrderID, v))
 }
 
+// DomainID applies equality check predicate on the "domain_id" field. It's identical to DomainIDEQ.
+func DomainID(v string) predicate.Mailbox {
+	return predicate.Mailbox(sql.FieldEQ(FieldDomainID, v))
+}
+
 // UserID applies equality check predicate on the "user_id" field. It's identical to UserIDEQ.
 func UserID(v string) predicate.Mailbox {
 	return predicate.Mailbox(sql.FieldEQ(FieldUserID, v))
@@ -208,6 +213,81 @@ func OrderIDEqualFold(v string) predicate.Mailbox {
 // OrderIDContainsFold applies the ContainsFold predicate on the "order_id" field.
 func OrderIDContainsFold(v string) predicate.Mailbox {
 	return predicate.Mailbox(sql.FieldContainsFold(FieldOrderID, v))
+}
+
+// DomainIDEQ applies the EQ predicate on the "domain_id" field.
+func DomainIDEQ(v string) predicate.Mailbox {
+	return predicate.Mailbox(sql.FieldEQ(FieldDomainID, v))
+}
+
+// DomainIDNEQ applies the NEQ predicate on the "domain_id" field.
+func DomainIDNEQ(v string) predicate.Mailbox {
+	return predicate.Mailbox(sql.FieldNEQ(FieldDomainID, v))
+}
+
+// DomainIDIn applies the In predicate on the "domain_id" field.
+func DomainIDIn(vs ...string) predicate.Mailbox {
+	return predicate.Mailbox(sql.FieldIn(FieldDomainID, vs...))
+}
+
+// DomainIDNotIn applies the NotIn predicate on the "domain_id" field.
+func DomainIDNotIn(vs ...string) predicate.Mailbox {
+	return predicate.Mailbox(sql.FieldNotIn(FieldDomainID, vs...))
+}
+
+// DomainIDGT applies the GT predicate on the "domain_id" field.
+func DomainIDGT(v string) predicate.Mailbox {
+	return predicate.Mailbox(sql.FieldGT(FieldDomainID, v))
+}
+
+// DomainIDGTE applies the GTE predicate on the "domain_id" field.
+func DomainIDGTE(v string) predicate.Mailbox {
+	return predicate.Mailbox(sql.FieldGTE(FieldDomainID, v))
+}
+
+// DomainIDLT applies the LT predicate on the "domain_id" field.
+func DomainIDLT(v string) predicate.Mailbox {
+	return predicate.Mailbox(sql.FieldLT(FieldDomainID, v))
+}
+
+// DomainIDLTE applies the LTE predicate on the "domain_id" field.
+func DomainIDLTE(v string) predicate.Mailbox {
+	return predicate.Mailbox(sql.FieldLTE(FieldDomainID, v))
+}
+
+// DomainIDContains applies the Contains predicate on the "domain_id" field.
+func DomainIDContains(v string) predicate.Mailbox {
+	return predicate.Mailbox(sql.FieldContains(FieldDomainID, v))
+}
+
+// DomainIDHasPrefix applies the HasPrefix predicate on the "domain_id" field.
+func DomainIDHasPrefix(v string) predicate.Mailbox {
+	return predicate.Mailbox(sql.FieldHasPrefix(FieldDomainID, v))
+}
+
+// DomainIDHasSuffix applies the HasSuffix predicate on the "domain_id" field.
+func DomainIDHasSuffix(v string) predicate.Mailbox {
+	return predicate.Mailbox(sql.FieldHasSuffix(FieldDomainID, v))
+}
+
+// DomainIDIsNil applies the IsNil predicate on the "domain_id" field.
+func DomainIDIsNil() predicate.Mailbox {
+	return predicate.Mailbox(sql.FieldIsNull(FieldDomainID))
+}
+
+// DomainIDNotNil applies the NotNil predicate on the "domain_id" field.
+func DomainIDNotNil() predicate.Mailbox {
+	return predicate.Mailbox(sql.FieldNotNull(FieldDomainID))
+}
+
+// DomainIDEqualFold applies the EqualFold predicate on the "domain_id" field.
+func DomainIDEqualFold(v string) predicate.Mailbox {
+	return predicate.Mailbox(sql.FieldEqualFold(FieldDomainID, v))
+}
+
+// DomainIDContainsFold applies the ContainsFold predicate on the "domain_id" field.
+func DomainIDContainsFold(v string) predicate.Mailbox {
+	return predicate.Mailbox(sql.FieldContainsFold(FieldDomainID, v))
 }
 
 // UserIDEQ applies the EQ predicate on the "user_id" field.
@@ -1040,6 +1120,29 @@ func HasOrder() predicate.Mailbox {
 func HasOrderWith(preds ...predicate.Order) predicate.Mailbox {
 	return predicate.Mailbox(func(s *sql.Selector) {
 		step := newOrderStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasOwnDomain applies the HasEdge predicate on the "own_domain" edge.
+func HasOwnDomain() predicate.Mailbox {
+	return predicate.Mailbox(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, OwnDomainTable, OwnDomainColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasOwnDomainWith applies the HasEdge predicate on the "own_domain" edge with a given conditions (other predicates).
+func HasOwnDomainWith(preds ...predicate.Domain) predicate.Mailbox {
+	return predicate.Mailbox(func(s *sql.Selector) {
+		step := newOwnDomainStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

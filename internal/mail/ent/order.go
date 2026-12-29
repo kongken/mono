@@ -52,9 +52,11 @@ type OrderEdges struct {
 	Plan *Plan `json:"plan,omitempty"`
 	// Mailboxes holds the value of the mailboxes edge.
 	Mailboxes []*Mailbox `json:"mailboxes,omitempty"`
+	// Domains holds the value of the domains edge.
+	Domains []*Domain `json:"domains,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [2]bool
+	loadedTypes [3]bool
 }
 
 // PlanOrErr returns the Plan value or an error if the edge
@@ -75,6 +77,15 @@ func (e OrderEdges) MailboxesOrErr() ([]*Mailbox, error) {
 		return e.Mailboxes, nil
 	}
 	return nil, &NotLoadedError{edge: "mailboxes"}
+}
+
+// DomainsOrErr returns the Domains value or an error if the edge
+// was not loaded in eager-loading.
+func (e OrderEdges) DomainsOrErr() ([]*Domain, error) {
+	if e.loadedTypes[2] {
+		return e.Domains, nil
+	}
+	return nil, &NotLoadedError{edge: "domains"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -197,6 +208,11 @@ func (_m *Order) QueryPlan() *PlanQuery {
 // QueryMailboxes queries the "mailboxes" edge of the Order entity.
 func (_m *Order) QueryMailboxes() *MailboxQuery {
 	return NewOrderClient(_m.config).QueryMailboxes(_m)
+}
+
+// QueryDomains queries the "domains" edge of the Order entity.
+func (_m *Order) QueryDomains() *DomainQuery {
+	return NewOrderClient(_m.config).QueryDomains(_m)
 }
 
 // Update returns a builder for updating this Order.

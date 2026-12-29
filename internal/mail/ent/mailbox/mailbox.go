@@ -17,6 +17,8 @@ const (
 	FieldID = "id"
 	// FieldOrderID holds the string denoting the order_id field in the database.
 	FieldOrderID = "order_id"
+	// FieldDomainID holds the string denoting the domain_id field in the database.
+	FieldDomainID = "domain_id"
 	// FieldUserID holds the string denoting the user_id field in the database.
 	FieldUserID = "user_id"
 	// FieldEmail holds the string denoting the email field in the database.
@@ -51,6 +53,8 @@ const (
 	FieldUpdatedAt = "updated_at"
 	// EdgeOrder holds the string denoting the order edge name in mutations.
 	EdgeOrder = "order"
+	// EdgeOwnDomain holds the string denoting the own_domain edge name in mutations.
+	EdgeOwnDomain = "own_domain"
 	// Table holds the table name of the mailbox in the database.
 	Table = "mailboxes"
 	// OrderTable is the table that holds the order relation/edge.
@@ -60,12 +64,20 @@ const (
 	OrderInverseTable = "orders"
 	// OrderColumn is the table column denoting the order relation/edge.
 	OrderColumn = "order_id"
+	// OwnDomainTable is the table that holds the own_domain relation/edge.
+	OwnDomainTable = "mailboxes"
+	// OwnDomainInverseTable is the table name for the Domain entity.
+	// It exists in this package in order to avoid circular dependency with the "domain" package.
+	OwnDomainInverseTable = "domains"
+	// OwnDomainColumn is the table column denoting the own_domain relation/edge.
+	OwnDomainColumn = "domain_id"
 )
 
 // Columns holds all SQL columns for mailbox fields.
 var Columns = []string{
 	FieldID,
 	FieldOrderID,
+	FieldDomainID,
 	FieldUserID,
 	FieldEmail,
 	FieldDomain,
@@ -97,6 +109,8 @@ func ValidColumn(column string) bool {
 var (
 	// OrderIDValidator is a validator for the "order_id" field. It is called by the builders before save.
 	OrderIDValidator func(string) error
+	// DomainIDValidator is a validator for the "domain_id" field. It is called by the builders before save.
+	DomainIDValidator func(string) error
 	// UserIDValidator is a validator for the "user_id" field. It is called by the builders before save.
 	UserIDValidator func(string) error
 	// EmailValidator is a validator for the "email" field. It is called by the builders before save.
@@ -177,6 +191,11 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 // ByOrderID orders the results by the order_id field.
 func ByOrderID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldOrderID, opts...).ToFunc()
+}
+
+// ByDomainID orders the results by the domain_id field.
+func ByDomainID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldDomainID, opts...).ToFunc()
 }
 
 // ByUserID orders the results by the user_id field.
@@ -265,10 +284,24 @@ func ByOrderField(field string, opts ...sql.OrderTermOption) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newOrderStep(), sql.OrderByField(field, opts...))
 	}
 }
+
+// ByOwnDomainField orders the results by own_domain field.
+func ByOwnDomainField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newOwnDomainStep(), sql.OrderByField(field, opts...))
+	}
+}
 func newOrderStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(OrderInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.M2O, true, OrderTable, OrderColumn),
+	)
+}
+func newOwnDomainStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(OwnDomainInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, OwnDomainTable, OwnDomainColumn),
 	)
 }

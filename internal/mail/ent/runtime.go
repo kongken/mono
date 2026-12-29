@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/kongken/mono/internal/mail/ent/auditlog"
+	"github.com/kongken/mono/internal/mail/ent/domain"
 	"github.com/kongken/mono/internal/mail/ent/hosteddomain"
 	"github.com/kongken/mono/internal/mail/ent/mailbox"
 	"github.com/kongken/mono/internal/mail/ent/order"
@@ -93,6 +94,116 @@ func init() {
 			return nil
 		}
 	}()
+	domainFields := schema.Domain{}.Fields()
+	_ = domainFields
+	// domainDescOrderID is the schema descriptor for order_id field.
+	domainDescOrderID := domainFields[1].Descriptor()
+	// domain.OrderIDValidator is a validator for the "order_id" field. It is called by the builders before save.
+	domain.OrderIDValidator = func() func(string) error {
+		validators := domainDescOrderID.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(_order string) error {
+			for _, fn := range fns {
+				if err := fn(_order); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// domainDescUserID is the schema descriptor for user_id field.
+	domainDescUserID := domainFields[2].Descriptor()
+	// domain.UserIDValidator is a validator for the "user_id" field. It is called by the builders before save.
+	domain.UserIDValidator = domainDescUserID.Validators[0].(func(string) error)
+	// domainDescName is the schema descriptor for name field.
+	domainDescName := domainFields[3].Descriptor()
+	// domain.NameValidator is a validator for the "name" field. It is called by the builders before save.
+	domain.NameValidator = func() func(string) error {
+		validators := domainDescName.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(name string) error {
+			for _, fn := range fns {
+				if err := fn(name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// domainDescHostDomain is the schema descriptor for host_domain field.
+	domainDescHostDomain := domainFields[4].Descriptor()
+	// domain.HostDomainValidator is a validator for the "host_domain" field. It is called by the builders before save.
+	domain.HostDomainValidator = func() func(string) error {
+		validators := domainDescHostDomain.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(host_domain string) error {
+			for _, fn := range fns {
+				if err := fn(host_domain); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// domainDescVerificationToken is the schema descriptor for verification_token field.
+	domainDescVerificationToken := domainFields[6].Descriptor()
+	// domain.DefaultVerificationToken holds the default value on creation for the verification_token field.
+	domain.DefaultVerificationToken = domainDescVerificationToken.Default.(string)
+	// domain.VerificationTokenValidator is a validator for the "verification_token" field. It is called by the builders before save.
+	domain.VerificationTokenValidator = domainDescVerificationToken.Validators[0].(func(string) error)
+	// domainDescAutoDelete is the schema descriptor for auto_delete field.
+	domainDescAutoDelete := domainFields[11].Descriptor()
+	// domain.DefaultAutoDelete holds the default value on creation for the auto_delete field.
+	domain.DefaultAutoDelete = domainDescAutoDelete.Default.(bool)
+	// domainDescLastErrorCode is the schema descriptor for last_error_code field.
+	domainDescLastErrorCode := domainFields[13].Descriptor()
+	// domain.DefaultLastErrorCode holds the default value on creation for the last_error_code field.
+	domain.DefaultLastErrorCode = domainDescLastErrorCode.Default.(string)
+	// domain.LastErrorCodeValidator is a validator for the "last_error_code" field. It is called by the builders before save.
+	domain.LastErrorCodeValidator = domainDescLastErrorCode.Validators[0].(func(string) error)
+	// domainDescRevision is the schema descriptor for revision field.
+	domainDescRevision := domainFields[14].Descriptor()
+	// domain.DefaultRevision holds the default value on creation for the revision field.
+	domain.DefaultRevision = domainDescRevision.Default.(int64)
+	// domainDescCreatedAt is the schema descriptor for created_at field.
+	domainDescCreatedAt := domainFields[15].Descriptor()
+	// domain.DefaultCreatedAt holds the default value on creation for the created_at field.
+	domain.DefaultCreatedAt = domainDescCreatedAt.Default.(func() time.Time)
+	// domainDescUpdatedAt is the schema descriptor for updated_at field.
+	domainDescUpdatedAt := domainFields[16].Descriptor()
+	// domain.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	domain.DefaultUpdatedAt = domainDescUpdatedAt.Default.(func() time.Time)
+	// domain.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	domain.UpdateDefaultUpdatedAt = domainDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// domainDescID is the schema descriptor for id field.
+	domainDescID := domainFields[0].Descriptor()
+	// domain.DefaultID holds the default value on creation for the id field.
+	domain.DefaultID = domainDescID.Default.(func() string)
+	// domain.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	domain.IDValidator = func() func(string) error {
+		validators := domainDescID.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(id string) error {
+			for _, fn := range fns {
+				if err := fn(id); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
 	hosteddomainFields := schema.HostedDomain{}.Fields()
 	_ = hosteddomainFields
 	// hosteddomainDescCreatedAt is the schema descriptor for created_at field.
@@ -137,12 +248,16 @@ func init() {
 			return nil
 		}
 	}()
+	// mailboxDescDomainID is the schema descriptor for domain_id field.
+	mailboxDescDomainID := mailboxFields[2].Descriptor()
+	// mailbox.DomainIDValidator is a validator for the "domain_id" field. It is called by the builders before save.
+	mailbox.DomainIDValidator = mailboxDescDomainID.Validators[0].(func(string) error)
 	// mailboxDescUserID is the schema descriptor for user_id field.
-	mailboxDescUserID := mailboxFields[2].Descriptor()
+	mailboxDescUserID := mailboxFields[3].Descriptor()
 	// mailbox.UserIDValidator is a validator for the "user_id" field. It is called by the builders before save.
 	mailbox.UserIDValidator = mailboxDescUserID.Validators[0].(func(string) error)
 	// mailboxDescEmail is the schema descriptor for email field.
-	mailboxDescEmail := mailboxFields[3].Descriptor()
+	mailboxDescEmail := mailboxFields[4].Descriptor()
 	// mailbox.EmailValidator is a validator for the "email" field. It is called by the builders before save.
 	mailbox.EmailValidator = func() func(string) error {
 		validators := mailboxDescEmail.Validators
@@ -160,7 +275,7 @@ func init() {
 		}
 	}()
 	// mailboxDescDomain is the schema descriptor for domain field.
-	mailboxDescDomain := mailboxFields[4].Descriptor()
+	mailboxDescDomain := mailboxFields[5].Descriptor()
 	// mailbox.DomainValidator is a validator for the "domain" field. It is called by the builders before save.
 	mailbox.DomainValidator = func() func(string) error {
 		validators := mailboxDescDomain.Validators
@@ -178,43 +293,43 @@ func init() {
 		}
 	}()
 	// mailboxDescGivenName is the schema descriptor for given_name field.
-	mailboxDescGivenName := mailboxFields[5].Descriptor()
+	mailboxDescGivenName := mailboxFields[6].Descriptor()
 	// mailbox.DefaultGivenName holds the default value on creation for the given_name field.
 	mailbox.DefaultGivenName = mailboxDescGivenName.Default.(string)
 	// mailbox.GivenNameValidator is a validator for the "given_name" field. It is called by the builders before save.
 	mailbox.GivenNameValidator = mailboxDescGivenName.Validators[0].(func(string) error)
 	// mailboxDescFamilyName is the schema descriptor for family_name field.
-	mailboxDescFamilyName := mailboxFields[6].Descriptor()
+	mailboxDescFamilyName := mailboxFields[7].Descriptor()
 	// mailbox.DefaultFamilyName holds the default value on creation for the family_name field.
 	mailbox.DefaultFamilyName = mailboxDescFamilyName.Default.(string)
 	// mailbox.FamilyNameValidator is a validator for the "family_name" field. It is called by the builders before save.
 	mailbox.FamilyNameValidator = mailboxDescFamilyName.Validators[0].(func(string) error)
 	// mailboxDescProviderUserID is the schema descriptor for provider_user_id field.
-	mailboxDescProviderUserID := mailboxFields[8].Descriptor()
+	mailboxDescProviderUserID := mailboxFields[9].Descriptor()
 	// mailbox.DefaultProviderUserID holds the default value on creation for the provider_user_id field.
 	mailbox.DefaultProviderUserID = mailboxDescProviderUserID.Default.(string)
 	// mailbox.ProviderUserIDValidator is a validator for the "provider_user_id" field. It is called by the builders before save.
 	mailbox.ProviderUserIDValidator = mailboxDescProviderUserID.Validators[0].(func(string) error)
 	// mailboxDescAutoDelete is the schema descriptor for auto_delete field.
-	mailboxDescAutoDelete := mailboxFields[12].Descriptor()
+	mailboxDescAutoDelete := mailboxFields[13].Descriptor()
 	// mailbox.DefaultAutoDelete holds the default value on creation for the auto_delete field.
 	mailbox.DefaultAutoDelete = mailboxDescAutoDelete.Default.(bool)
 	// mailboxDescLastErrorCode is the schema descriptor for last_error_code field.
-	mailboxDescLastErrorCode := mailboxFields[14].Descriptor()
+	mailboxDescLastErrorCode := mailboxFields[15].Descriptor()
 	// mailbox.DefaultLastErrorCode holds the default value on creation for the last_error_code field.
 	mailbox.DefaultLastErrorCode = mailboxDescLastErrorCode.Default.(string)
 	// mailbox.LastErrorCodeValidator is a validator for the "last_error_code" field. It is called by the builders before save.
 	mailbox.LastErrorCodeValidator = mailboxDescLastErrorCode.Validators[0].(func(string) error)
 	// mailboxDescRevision is the schema descriptor for revision field.
-	mailboxDescRevision := mailboxFields[15].Descriptor()
+	mailboxDescRevision := mailboxFields[16].Descriptor()
 	// mailbox.DefaultRevision holds the default value on creation for the revision field.
 	mailbox.DefaultRevision = mailboxDescRevision.Default.(int64)
 	// mailboxDescCreatedAt is the schema descriptor for created_at field.
-	mailboxDescCreatedAt := mailboxFields[16].Descriptor()
+	mailboxDescCreatedAt := mailboxFields[17].Descriptor()
 	// mailbox.DefaultCreatedAt holds the default value on creation for the created_at field.
 	mailbox.DefaultCreatedAt = mailboxDescCreatedAt.Default.(func() time.Time)
 	// mailboxDescUpdatedAt is the schema descriptor for updated_at field.
-	mailboxDescUpdatedAt := mailboxFields[17].Descriptor()
+	mailboxDescUpdatedAt := mailboxFields[18].Descriptor()
 	// mailbox.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	mailbox.DefaultUpdatedAt = mailboxDescUpdatedAt.Default.(func() time.Time)
 	// mailbox.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.

@@ -12,6 +12,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/kongken/mono/internal/mail/ent/auditlog"
+	"github.com/kongken/mono/internal/mail/ent/domain"
 	"github.com/kongken/mono/internal/mail/ent/hosteddomain"
 	"github.com/kongken/mono/internal/mail/ent/mailbox"
 	"github.com/kongken/mono/internal/mail/ent/order"
@@ -31,6 +32,7 @@ const (
 
 	// Node types.
 	TypeAuditLog     = "AuditLog"
+	TypeDomain       = "Domain"
 	TypeHostedDomain = "HostedDomain"
 	TypeMailbox      = "Mailbox"
 	TypeOrder        = "Order"
@@ -641,6 +643,1440 @@ func (m *AuditLogMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown AuditLog edge %s", name)
 }
 
+// DomainMutation represents an operation that mutates the Domain nodes in the graph.
+type DomainMutation struct {
+	config
+	op                  Op
+	typ                 string
+	id                  *string
+	user_id             *string
+	name                *string
+	host_domain         *string
+	status              *domain.Status
+	verification_token  *string
+	verified_at         *time.Time
+	provider_claimed_at *time.Time
+	suspended_at        *time.Time
+	delete_after        *time.Time
+	auto_delete         *bool
+	released_at         *time.Time
+	last_error_code     *string
+	revision            *int64
+	addrevision         *int64
+	created_at          *time.Time
+	updated_at          *time.Time
+	clearedFields       map[string]struct{}
+	_order              *string
+	cleared_order       bool
+	mailboxes           map[string]struct{}
+	removedmailboxes    map[string]struct{}
+	clearedmailboxes    bool
+	done                bool
+	oldValue            func(context.Context) (*Domain, error)
+	predicates          []predicate.Domain
+}
+
+var _ ent.Mutation = (*DomainMutation)(nil)
+
+// domainOption allows management of the mutation configuration using functional options.
+type domainOption func(*DomainMutation)
+
+// newDomainMutation creates new mutation for the Domain entity.
+func newDomainMutation(c config, op Op, opts ...domainOption) *DomainMutation {
+	m := &DomainMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeDomain,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withDomainID sets the ID field of the mutation.
+func withDomainID(id string) domainOption {
+	return func(m *DomainMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *Domain
+		)
+		m.oldValue = func(ctx context.Context) (*Domain, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().Domain.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withDomain sets the old Domain of the mutation.
+func withDomain(node *Domain) domainOption {
+	return func(m *DomainMutation) {
+		m.oldValue = func(context.Context) (*Domain, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m DomainMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m DomainMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of Domain entities.
+func (m *DomainMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *DomainMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *DomainMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().Domain.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetOrderID sets the "order_id" field.
+func (m *DomainMutation) SetOrderID(s string) {
+	m._order = &s
+}
+
+// OrderID returns the value of the "order_id" field in the mutation.
+func (m *DomainMutation) OrderID() (r string, exists bool) {
+	v := m._order
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOrderID returns the old "order_id" field's value of the Domain entity.
+// If the Domain object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DomainMutation) OldOrderID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOrderID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOrderID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOrderID: %w", err)
+	}
+	return oldValue.OrderID, nil
+}
+
+// ResetOrderID resets all changes to the "order_id" field.
+func (m *DomainMutation) ResetOrderID() {
+	m._order = nil
+}
+
+// SetUserID sets the "user_id" field.
+func (m *DomainMutation) SetUserID(s string) {
+	m.user_id = &s
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *DomainMutation) UserID() (r string, exists bool) {
+	v := m.user_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the Domain entity.
+// If the Domain object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DomainMutation) OldUserID(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// ClearUserID clears the value of the "user_id" field.
+func (m *DomainMutation) ClearUserID() {
+	m.user_id = nil
+	m.clearedFields[domain.FieldUserID] = struct{}{}
+}
+
+// UserIDCleared returns if the "user_id" field was cleared in this mutation.
+func (m *DomainMutation) UserIDCleared() bool {
+	_, ok := m.clearedFields[domain.FieldUserID]
+	return ok
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *DomainMutation) ResetUserID() {
+	m.user_id = nil
+	delete(m.clearedFields, domain.FieldUserID)
+}
+
+// SetName sets the "name" field.
+func (m *DomainMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *DomainMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the Domain entity.
+// If the Domain object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DomainMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *DomainMutation) ResetName() {
+	m.name = nil
+}
+
+// SetHostDomain sets the "host_domain" field.
+func (m *DomainMutation) SetHostDomain(s string) {
+	m.host_domain = &s
+}
+
+// HostDomain returns the value of the "host_domain" field in the mutation.
+func (m *DomainMutation) HostDomain() (r string, exists bool) {
+	v := m.host_domain
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldHostDomain returns the old "host_domain" field's value of the Domain entity.
+// If the Domain object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DomainMutation) OldHostDomain(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldHostDomain is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldHostDomain requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldHostDomain: %w", err)
+	}
+	return oldValue.HostDomain, nil
+}
+
+// ResetHostDomain resets all changes to the "host_domain" field.
+func (m *DomainMutation) ResetHostDomain() {
+	m.host_domain = nil
+}
+
+// SetStatus sets the "status" field.
+func (m *DomainMutation) SetStatus(d domain.Status) {
+	m.status = &d
+}
+
+// Status returns the value of the "status" field in the mutation.
+func (m *DomainMutation) Status() (r domain.Status, exists bool) {
+	v := m.status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatus returns the old "status" field's value of the Domain entity.
+// If the Domain object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DomainMutation) OldStatus(ctx context.Context) (v domain.Status, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatus: %w", err)
+	}
+	return oldValue.Status, nil
+}
+
+// ResetStatus resets all changes to the "status" field.
+func (m *DomainMutation) ResetStatus() {
+	m.status = nil
+}
+
+// SetVerificationToken sets the "verification_token" field.
+func (m *DomainMutation) SetVerificationToken(s string) {
+	m.verification_token = &s
+}
+
+// VerificationToken returns the value of the "verification_token" field in the mutation.
+func (m *DomainMutation) VerificationToken() (r string, exists bool) {
+	v := m.verification_token
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVerificationToken returns the old "verification_token" field's value of the Domain entity.
+// If the Domain object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DomainMutation) OldVerificationToken(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVerificationToken is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVerificationToken requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVerificationToken: %w", err)
+	}
+	return oldValue.VerificationToken, nil
+}
+
+// ResetVerificationToken resets all changes to the "verification_token" field.
+func (m *DomainMutation) ResetVerificationToken() {
+	m.verification_token = nil
+}
+
+// SetVerifiedAt sets the "verified_at" field.
+func (m *DomainMutation) SetVerifiedAt(t time.Time) {
+	m.verified_at = &t
+}
+
+// VerifiedAt returns the value of the "verified_at" field in the mutation.
+func (m *DomainMutation) VerifiedAt() (r time.Time, exists bool) {
+	v := m.verified_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldVerifiedAt returns the old "verified_at" field's value of the Domain entity.
+// If the Domain object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DomainMutation) OldVerifiedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldVerifiedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldVerifiedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldVerifiedAt: %w", err)
+	}
+	return oldValue.VerifiedAt, nil
+}
+
+// ClearVerifiedAt clears the value of the "verified_at" field.
+func (m *DomainMutation) ClearVerifiedAt() {
+	m.verified_at = nil
+	m.clearedFields[domain.FieldVerifiedAt] = struct{}{}
+}
+
+// VerifiedAtCleared returns if the "verified_at" field was cleared in this mutation.
+func (m *DomainMutation) VerifiedAtCleared() bool {
+	_, ok := m.clearedFields[domain.FieldVerifiedAt]
+	return ok
+}
+
+// ResetVerifiedAt resets all changes to the "verified_at" field.
+func (m *DomainMutation) ResetVerifiedAt() {
+	m.verified_at = nil
+	delete(m.clearedFields, domain.FieldVerifiedAt)
+}
+
+// SetProviderClaimedAt sets the "provider_claimed_at" field.
+func (m *DomainMutation) SetProviderClaimedAt(t time.Time) {
+	m.provider_claimed_at = &t
+}
+
+// ProviderClaimedAt returns the value of the "provider_claimed_at" field in the mutation.
+func (m *DomainMutation) ProviderClaimedAt() (r time.Time, exists bool) {
+	v := m.provider_claimed_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProviderClaimedAt returns the old "provider_claimed_at" field's value of the Domain entity.
+// If the Domain object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DomainMutation) OldProviderClaimedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProviderClaimedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProviderClaimedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProviderClaimedAt: %w", err)
+	}
+	return oldValue.ProviderClaimedAt, nil
+}
+
+// ClearProviderClaimedAt clears the value of the "provider_claimed_at" field.
+func (m *DomainMutation) ClearProviderClaimedAt() {
+	m.provider_claimed_at = nil
+	m.clearedFields[domain.FieldProviderClaimedAt] = struct{}{}
+}
+
+// ProviderClaimedAtCleared returns if the "provider_claimed_at" field was cleared in this mutation.
+func (m *DomainMutation) ProviderClaimedAtCleared() bool {
+	_, ok := m.clearedFields[domain.FieldProviderClaimedAt]
+	return ok
+}
+
+// ResetProviderClaimedAt resets all changes to the "provider_claimed_at" field.
+func (m *DomainMutation) ResetProviderClaimedAt() {
+	m.provider_claimed_at = nil
+	delete(m.clearedFields, domain.FieldProviderClaimedAt)
+}
+
+// SetSuspendedAt sets the "suspended_at" field.
+func (m *DomainMutation) SetSuspendedAt(t time.Time) {
+	m.suspended_at = &t
+}
+
+// SuspendedAt returns the value of the "suspended_at" field in the mutation.
+func (m *DomainMutation) SuspendedAt() (r time.Time, exists bool) {
+	v := m.suspended_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSuspendedAt returns the old "suspended_at" field's value of the Domain entity.
+// If the Domain object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DomainMutation) OldSuspendedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSuspendedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSuspendedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSuspendedAt: %w", err)
+	}
+	return oldValue.SuspendedAt, nil
+}
+
+// ClearSuspendedAt clears the value of the "suspended_at" field.
+func (m *DomainMutation) ClearSuspendedAt() {
+	m.suspended_at = nil
+	m.clearedFields[domain.FieldSuspendedAt] = struct{}{}
+}
+
+// SuspendedAtCleared returns if the "suspended_at" field was cleared in this mutation.
+func (m *DomainMutation) SuspendedAtCleared() bool {
+	_, ok := m.clearedFields[domain.FieldSuspendedAt]
+	return ok
+}
+
+// ResetSuspendedAt resets all changes to the "suspended_at" field.
+func (m *DomainMutation) ResetSuspendedAt() {
+	m.suspended_at = nil
+	delete(m.clearedFields, domain.FieldSuspendedAt)
+}
+
+// SetDeleteAfter sets the "delete_after" field.
+func (m *DomainMutation) SetDeleteAfter(t time.Time) {
+	m.delete_after = &t
+}
+
+// DeleteAfter returns the value of the "delete_after" field in the mutation.
+func (m *DomainMutation) DeleteAfter() (r time.Time, exists bool) {
+	v := m.delete_after
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeleteAfter returns the old "delete_after" field's value of the Domain entity.
+// If the Domain object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DomainMutation) OldDeleteAfter(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeleteAfter is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeleteAfter requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeleteAfter: %w", err)
+	}
+	return oldValue.DeleteAfter, nil
+}
+
+// ClearDeleteAfter clears the value of the "delete_after" field.
+func (m *DomainMutation) ClearDeleteAfter() {
+	m.delete_after = nil
+	m.clearedFields[domain.FieldDeleteAfter] = struct{}{}
+}
+
+// DeleteAfterCleared returns if the "delete_after" field was cleared in this mutation.
+func (m *DomainMutation) DeleteAfterCleared() bool {
+	_, ok := m.clearedFields[domain.FieldDeleteAfter]
+	return ok
+}
+
+// ResetDeleteAfter resets all changes to the "delete_after" field.
+func (m *DomainMutation) ResetDeleteAfter() {
+	m.delete_after = nil
+	delete(m.clearedFields, domain.FieldDeleteAfter)
+}
+
+// SetAutoDelete sets the "auto_delete" field.
+func (m *DomainMutation) SetAutoDelete(b bool) {
+	m.auto_delete = &b
+}
+
+// AutoDelete returns the value of the "auto_delete" field in the mutation.
+func (m *DomainMutation) AutoDelete() (r bool, exists bool) {
+	v := m.auto_delete
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAutoDelete returns the old "auto_delete" field's value of the Domain entity.
+// If the Domain object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DomainMutation) OldAutoDelete(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAutoDelete is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAutoDelete requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAutoDelete: %w", err)
+	}
+	return oldValue.AutoDelete, nil
+}
+
+// ResetAutoDelete resets all changes to the "auto_delete" field.
+func (m *DomainMutation) ResetAutoDelete() {
+	m.auto_delete = nil
+}
+
+// SetReleasedAt sets the "released_at" field.
+func (m *DomainMutation) SetReleasedAt(t time.Time) {
+	m.released_at = &t
+}
+
+// ReleasedAt returns the value of the "released_at" field in the mutation.
+func (m *DomainMutation) ReleasedAt() (r time.Time, exists bool) {
+	v := m.released_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReleasedAt returns the old "released_at" field's value of the Domain entity.
+// If the Domain object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DomainMutation) OldReleasedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReleasedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReleasedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReleasedAt: %w", err)
+	}
+	return oldValue.ReleasedAt, nil
+}
+
+// ClearReleasedAt clears the value of the "released_at" field.
+func (m *DomainMutation) ClearReleasedAt() {
+	m.released_at = nil
+	m.clearedFields[domain.FieldReleasedAt] = struct{}{}
+}
+
+// ReleasedAtCleared returns if the "released_at" field was cleared in this mutation.
+func (m *DomainMutation) ReleasedAtCleared() bool {
+	_, ok := m.clearedFields[domain.FieldReleasedAt]
+	return ok
+}
+
+// ResetReleasedAt resets all changes to the "released_at" field.
+func (m *DomainMutation) ResetReleasedAt() {
+	m.released_at = nil
+	delete(m.clearedFields, domain.FieldReleasedAt)
+}
+
+// SetLastErrorCode sets the "last_error_code" field.
+func (m *DomainMutation) SetLastErrorCode(s string) {
+	m.last_error_code = &s
+}
+
+// LastErrorCode returns the value of the "last_error_code" field in the mutation.
+func (m *DomainMutation) LastErrorCode() (r string, exists bool) {
+	v := m.last_error_code
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastErrorCode returns the old "last_error_code" field's value of the Domain entity.
+// If the Domain object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DomainMutation) OldLastErrorCode(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastErrorCode is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastErrorCode requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastErrorCode: %w", err)
+	}
+	return oldValue.LastErrorCode, nil
+}
+
+// ResetLastErrorCode resets all changes to the "last_error_code" field.
+func (m *DomainMutation) ResetLastErrorCode() {
+	m.last_error_code = nil
+}
+
+// SetRevision sets the "revision" field.
+func (m *DomainMutation) SetRevision(i int64) {
+	m.revision = &i
+	m.addrevision = nil
+}
+
+// Revision returns the value of the "revision" field in the mutation.
+func (m *DomainMutation) Revision() (r int64, exists bool) {
+	v := m.revision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRevision returns the old "revision" field's value of the Domain entity.
+// If the Domain object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DomainMutation) OldRevision(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRevision is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRevision requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRevision: %w", err)
+	}
+	return oldValue.Revision, nil
+}
+
+// AddRevision adds i to the "revision" field.
+func (m *DomainMutation) AddRevision(i int64) {
+	if m.addrevision != nil {
+		*m.addrevision += i
+	} else {
+		m.addrevision = &i
+	}
+}
+
+// AddedRevision returns the value that was added to the "revision" field in this mutation.
+func (m *DomainMutation) AddedRevision() (r int64, exists bool) {
+	v := m.addrevision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRevision resets all changes to the "revision" field.
+func (m *DomainMutation) ResetRevision() {
+	m.revision = nil
+	m.addrevision = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *DomainMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *DomainMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the Domain entity.
+// If the Domain object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DomainMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *DomainMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *DomainMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *DomainMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the Domain entity.
+// If the Domain object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *DomainMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *DomainMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// ClearOrder clears the "order" edge to the Order entity.
+func (m *DomainMutation) ClearOrder() {
+	m.cleared_order = true
+	m.clearedFields[domain.FieldOrderID] = struct{}{}
+}
+
+// OrderCleared reports if the "order" edge to the Order entity was cleared.
+func (m *DomainMutation) OrderCleared() bool {
+	return m.cleared_order
+}
+
+// OrderIDs returns the "order" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// OrderID instead. It exists only for internal usage by the builders.
+func (m *DomainMutation) OrderIDs() (ids []string) {
+	if id := m._order; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetOrder resets all changes to the "order" edge.
+func (m *DomainMutation) ResetOrder() {
+	m._order = nil
+	m.cleared_order = false
+}
+
+// AddMailboxIDs adds the "mailboxes" edge to the Mailbox entity by ids.
+func (m *DomainMutation) AddMailboxIDs(ids ...string) {
+	if m.mailboxes == nil {
+		m.mailboxes = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.mailboxes[ids[i]] = struct{}{}
+	}
+}
+
+// ClearMailboxes clears the "mailboxes" edge to the Mailbox entity.
+func (m *DomainMutation) ClearMailboxes() {
+	m.clearedmailboxes = true
+}
+
+// MailboxesCleared reports if the "mailboxes" edge to the Mailbox entity was cleared.
+func (m *DomainMutation) MailboxesCleared() bool {
+	return m.clearedmailboxes
+}
+
+// RemoveMailboxIDs removes the "mailboxes" edge to the Mailbox entity by IDs.
+func (m *DomainMutation) RemoveMailboxIDs(ids ...string) {
+	if m.removedmailboxes == nil {
+		m.removedmailboxes = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.mailboxes, ids[i])
+		m.removedmailboxes[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedMailboxes returns the removed IDs of the "mailboxes" edge to the Mailbox entity.
+func (m *DomainMutation) RemovedMailboxesIDs() (ids []string) {
+	for id := range m.removedmailboxes {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// MailboxesIDs returns the "mailboxes" edge IDs in the mutation.
+func (m *DomainMutation) MailboxesIDs() (ids []string) {
+	for id := range m.mailboxes {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetMailboxes resets all changes to the "mailboxes" edge.
+func (m *DomainMutation) ResetMailboxes() {
+	m.mailboxes = nil
+	m.clearedmailboxes = false
+	m.removedmailboxes = nil
+}
+
+// Where appends a list predicates to the DomainMutation builder.
+func (m *DomainMutation) Where(ps ...predicate.Domain) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the DomainMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *DomainMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.Domain, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *DomainMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *DomainMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (Domain).
+func (m *DomainMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *DomainMutation) Fields() []string {
+	fields := make([]string, 0, 16)
+	if m._order != nil {
+		fields = append(fields, domain.FieldOrderID)
+	}
+	if m.user_id != nil {
+		fields = append(fields, domain.FieldUserID)
+	}
+	if m.name != nil {
+		fields = append(fields, domain.FieldName)
+	}
+	if m.host_domain != nil {
+		fields = append(fields, domain.FieldHostDomain)
+	}
+	if m.status != nil {
+		fields = append(fields, domain.FieldStatus)
+	}
+	if m.verification_token != nil {
+		fields = append(fields, domain.FieldVerificationToken)
+	}
+	if m.verified_at != nil {
+		fields = append(fields, domain.FieldVerifiedAt)
+	}
+	if m.provider_claimed_at != nil {
+		fields = append(fields, domain.FieldProviderClaimedAt)
+	}
+	if m.suspended_at != nil {
+		fields = append(fields, domain.FieldSuspendedAt)
+	}
+	if m.delete_after != nil {
+		fields = append(fields, domain.FieldDeleteAfter)
+	}
+	if m.auto_delete != nil {
+		fields = append(fields, domain.FieldAutoDelete)
+	}
+	if m.released_at != nil {
+		fields = append(fields, domain.FieldReleasedAt)
+	}
+	if m.last_error_code != nil {
+		fields = append(fields, domain.FieldLastErrorCode)
+	}
+	if m.revision != nil {
+		fields = append(fields, domain.FieldRevision)
+	}
+	if m.created_at != nil {
+		fields = append(fields, domain.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, domain.FieldUpdatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *DomainMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case domain.FieldOrderID:
+		return m.OrderID()
+	case domain.FieldUserID:
+		return m.UserID()
+	case domain.FieldName:
+		return m.Name()
+	case domain.FieldHostDomain:
+		return m.HostDomain()
+	case domain.FieldStatus:
+		return m.Status()
+	case domain.FieldVerificationToken:
+		return m.VerificationToken()
+	case domain.FieldVerifiedAt:
+		return m.VerifiedAt()
+	case domain.FieldProviderClaimedAt:
+		return m.ProviderClaimedAt()
+	case domain.FieldSuspendedAt:
+		return m.SuspendedAt()
+	case domain.FieldDeleteAfter:
+		return m.DeleteAfter()
+	case domain.FieldAutoDelete:
+		return m.AutoDelete()
+	case domain.FieldReleasedAt:
+		return m.ReleasedAt()
+	case domain.FieldLastErrorCode:
+		return m.LastErrorCode()
+	case domain.FieldRevision:
+		return m.Revision()
+	case domain.FieldCreatedAt:
+		return m.CreatedAt()
+	case domain.FieldUpdatedAt:
+		return m.UpdatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *DomainMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case domain.FieldOrderID:
+		return m.OldOrderID(ctx)
+	case domain.FieldUserID:
+		return m.OldUserID(ctx)
+	case domain.FieldName:
+		return m.OldName(ctx)
+	case domain.FieldHostDomain:
+		return m.OldHostDomain(ctx)
+	case domain.FieldStatus:
+		return m.OldStatus(ctx)
+	case domain.FieldVerificationToken:
+		return m.OldVerificationToken(ctx)
+	case domain.FieldVerifiedAt:
+		return m.OldVerifiedAt(ctx)
+	case domain.FieldProviderClaimedAt:
+		return m.OldProviderClaimedAt(ctx)
+	case domain.FieldSuspendedAt:
+		return m.OldSuspendedAt(ctx)
+	case domain.FieldDeleteAfter:
+		return m.OldDeleteAfter(ctx)
+	case domain.FieldAutoDelete:
+		return m.OldAutoDelete(ctx)
+	case domain.FieldReleasedAt:
+		return m.OldReleasedAt(ctx)
+	case domain.FieldLastErrorCode:
+		return m.OldLastErrorCode(ctx)
+	case domain.FieldRevision:
+		return m.OldRevision(ctx)
+	case domain.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case domain.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown Domain field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DomainMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case domain.FieldOrderID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOrderID(v)
+		return nil
+	case domain.FieldUserID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case domain.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case domain.FieldHostDomain:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetHostDomain(v)
+		return nil
+	case domain.FieldStatus:
+		v, ok := value.(domain.Status)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatus(v)
+		return nil
+	case domain.FieldVerificationToken:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVerificationToken(v)
+		return nil
+	case domain.FieldVerifiedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetVerifiedAt(v)
+		return nil
+	case domain.FieldProviderClaimedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProviderClaimedAt(v)
+		return nil
+	case domain.FieldSuspendedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSuspendedAt(v)
+		return nil
+	case domain.FieldDeleteAfter:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeleteAfter(v)
+		return nil
+	case domain.FieldAutoDelete:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAutoDelete(v)
+		return nil
+	case domain.FieldReleasedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReleasedAt(v)
+		return nil
+	case domain.FieldLastErrorCode:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastErrorCode(v)
+		return nil
+	case domain.FieldRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRevision(v)
+		return nil
+	case domain.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case domain.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Domain field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *DomainMutation) AddedFields() []string {
+	var fields []string
+	if m.addrevision != nil {
+		fields = append(fields, domain.FieldRevision)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *DomainMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case domain.FieldRevision:
+		return m.AddedRevision()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *DomainMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case domain.FieldRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRevision(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Domain numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *DomainMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(domain.FieldUserID) {
+		fields = append(fields, domain.FieldUserID)
+	}
+	if m.FieldCleared(domain.FieldVerifiedAt) {
+		fields = append(fields, domain.FieldVerifiedAt)
+	}
+	if m.FieldCleared(domain.FieldProviderClaimedAt) {
+		fields = append(fields, domain.FieldProviderClaimedAt)
+	}
+	if m.FieldCleared(domain.FieldSuspendedAt) {
+		fields = append(fields, domain.FieldSuspendedAt)
+	}
+	if m.FieldCleared(domain.FieldDeleteAfter) {
+		fields = append(fields, domain.FieldDeleteAfter)
+	}
+	if m.FieldCleared(domain.FieldReleasedAt) {
+		fields = append(fields, domain.FieldReleasedAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *DomainMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *DomainMutation) ClearField(name string) error {
+	switch name {
+	case domain.FieldUserID:
+		m.ClearUserID()
+		return nil
+	case domain.FieldVerifiedAt:
+		m.ClearVerifiedAt()
+		return nil
+	case domain.FieldProviderClaimedAt:
+		m.ClearProviderClaimedAt()
+		return nil
+	case domain.FieldSuspendedAt:
+		m.ClearSuspendedAt()
+		return nil
+	case domain.FieldDeleteAfter:
+		m.ClearDeleteAfter()
+		return nil
+	case domain.FieldReleasedAt:
+		m.ClearReleasedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown Domain nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *DomainMutation) ResetField(name string) error {
+	switch name {
+	case domain.FieldOrderID:
+		m.ResetOrderID()
+		return nil
+	case domain.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case domain.FieldName:
+		m.ResetName()
+		return nil
+	case domain.FieldHostDomain:
+		m.ResetHostDomain()
+		return nil
+	case domain.FieldStatus:
+		m.ResetStatus()
+		return nil
+	case domain.FieldVerificationToken:
+		m.ResetVerificationToken()
+		return nil
+	case domain.FieldVerifiedAt:
+		m.ResetVerifiedAt()
+		return nil
+	case domain.FieldProviderClaimedAt:
+		m.ResetProviderClaimedAt()
+		return nil
+	case domain.FieldSuspendedAt:
+		m.ResetSuspendedAt()
+		return nil
+	case domain.FieldDeleteAfter:
+		m.ResetDeleteAfter()
+		return nil
+	case domain.FieldAutoDelete:
+		m.ResetAutoDelete()
+		return nil
+	case domain.FieldReleasedAt:
+		m.ResetReleasedAt()
+		return nil
+	case domain.FieldLastErrorCode:
+		m.ResetLastErrorCode()
+		return nil
+	case domain.FieldRevision:
+		m.ResetRevision()
+		return nil
+	case domain.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case domain.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown Domain field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *DomainMutation) AddedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m._order != nil {
+		edges = append(edges, domain.EdgeOrder)
+	}
+	if m.mailboxes != nil {
+		edges = append(edges, domain.EdgeMailboxes)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *DomainMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case domain.EdgeOrder:
+		if id := m._order; id != nil {
+			return []ent.Value{*id}
+		}
+	case domain.EdgeMailboxes:
+		ids := make([]ent.Value, 0, len(m.mailboxes))
+		for id := range m.mailboxes {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *DomainMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.removedmailboxes != nil {
+		edges = append(edges, domain.EdgeMailboxes)
+	}
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *DomainMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case domain.EdgeMailboxes:
+		ids := make([]ent.Value, 0, len(m.removedmailboxes))
+		for id := range m.removedmailboxes {
+			ids = append(ids, id)
+		}
+		return ids
+	}
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *DomainMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 2)
+	if m.cleared_order {
+		edges = append(edges, domain.EdgeOrder)
+	}
+	if m.clearedmailboxes {
+		edges = append(edges, domain.EdgeMailboxes)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *DomainMutation) EdgeCleared(name string) bool {
+	switch name {
+	case domain.EdgeOrder:
+		return m.cleared_order
+	case domain.EdgeMailboxes:
+		return m.clearedmailboxes
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *DomainMutation) ClearEdge(name string) error {
+	switch name {
+	case domain.EdgeOrder:
+		m.ClearOrder()
+		return nil
+	}
+	return fmt.Errorf("unknown Domain unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *DomainMutation) ResetEdge(name string) error {
+	switch name {
+	case domain.EdgeOrder:
+		m.ResetOrder()
+		return nil
+	case domain.EdgeMailboxes:
+		m.ResetMailboxes()
+		return nil
+	}
+	return fmt.Errorf("unknown Domain edge %s", name)
+}
+
 // HostedDomainMutation represents an operation that mutates the HostedDomain nodes in the graph.
 type HostedDomainMutation struct {
 	config
@@ -976,32 +2412,34 @@ func (m *HostedDomainMutation) ResetEdge(name string) error {
 // MailboxMutation represents an operation that mutates the Mailbox nodes in the graph.
 type MailboxMutation struct {
 	config
-	op               Op
-	typ              string
-	id               *string
-	user_id          *string
-	email            *string
-	domain           *string
-	given_name       *string
-	family_name      *string
-	status           *mailbox.Status
-	provider_user_id *string
-	password_set_at  *time.Time
-	suspended_at     *time.Time
-	delete_after     *time.Time
-	auto_delete      *bool
-	released_at      *time.Time
-	last_error_code  *string
-	revision         *int64
-	addrevision      *int64
-	created_at       *time.Time
-	updated_at       *time.Time
-	clearedFields    map[string]struct{}
-	_order           *string
-	cleared_order    bool
-	done             bool
-	oldValue         func(context.Context) (*Mailbox, error)
-	predicates       []predicate.Mailbox
+	op                Op
+	typ               string
+	id                *string
+	user_id           *string
+	email             *string
+	domain            *string
+	given_name        *string
+	family_name       *string
+	status            *mailbox.Status
+	provider_user_id  *string
+	password_set_at   *time.Time
+	suspended_at      *time.Time
+	delete_after      *time.Time
+	auto_delete       *bool
+	released_at       *time.Time
+	last_error_code   *string
+	revision          *int64
+	addrevision       *int64
+	created_at        *time.Time
+	updated_at        *time.Time
+	clearedFields     map[string]struct{}
+	_order            *string
+	cleared_order     bool
+	own_domain        *string
+	clearedown_domain bool
+	done              bool
+	oldValue          func(context.Context) (*Mailbox, error)
+	predicates        []predicate.Mailbox
 }
 
 var _ ent.Mutation = (*MailboxMutation)(nil)
@@ -1142,6 +2580,55 @@ func (m *MailboxMutation) OldOrderID(ctx context.Context) (v string, err error) 
 // ResetOrderID resets all changes to the "order_id" field.
 func (m *MailboxMutation) ResetOrderID() {
 	m._order = nil
+}
+
+// SetDomainID sets the "domain_id" field.
+func (m *MailboxMutation) SetDomainID(s string) {
+	m.own_domain = &s
+}
+
+// DomainID returns the value of the "domain_id" field in the mutation.
+func (m *MailboxMutation) DomainID() (r string, exists bool) {
+	v := m.own_domain
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDomainID returns the old "domain_id" field's value of the Mailbox entity.
+// If the Mailbox object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MailboxMutation) OldDomainID(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDomainID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDomainID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDomainID: %w", err)
+	}
+	return oldValue.DomainID, nil
+}
+
+// ClearDomainID clears the value of the "domain_id" field.
+func (m *MailboxMutation) ClearDomainID() {
+	m.own_domain = nil
+	m.clearedFields[mailbox.FieldDomainID] = struct{}{}
+}
+
+// DomainIDCleared returns if the "domain_id" field was cleared in this mutation.
+func (m *MailboxMutation) DomainIDCleared() bool {
+	_, ok := m.clearedFields[mailbox.FieldDomainID]
+	return ok
+}
+
+// ResetDomainID resets all changes to the "domain_id" field.
+func (m *MailboxMutation) ResetDomainID() {
+	m.own_domain = nil
+	delete(m.clearedFields, mailbox.FieldDomainID)
 }
 
 // SetUserID sets the "user_id" field.
@@ -1832,6 +3319,46 @@ func (m *MailboxMutation) ResetOrder() {
 	m.cleared_order = false
 }
 
+// SetOwnDomainID sets the "own_domain" edge to the Domain entity by id.
+func (m *MailboxMutation) SetOwnDomainID(id string) {
+	m.own_domain = &id
+}
+
+// ClearOwnDomain clears the "own_domain" edge to the Domain entity.
+func (m *MailboxMutation) ClearOwnDomain() {
+	m.clearedown_domain = true
+	m.clearedFields[mailbox.FieldDomainID] = struct{}{}
+}
+
+// OwnDomainCleared reports if the "own_domain" edge to the Domain entity was cleared.
+func (m *MailboxMutation) OwnDomainCleared() bool {
+	return m.DomainIDCleared() || m.clearedown_domain
+}
+
+// OwnDomainID returns the "own_domain" edge ID in the mutation.
+func (m *MailboxMutation) OwnDomainID() (id string, exists bool) {
+	if m.own_domain != nil {
+		return *m.own_domain, true
+	}
+	return
+}
+
+// OwnDomainIDs returns the "own_domain" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// OwnDomainID instead. It exists only for internal usage by the builders.
+func (m *MailboxMutation) OwnDomainIDs() (ids []string) {
+	if id := m.own_domain; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetOwnDomain resets all changes to the "own_domain" edge.
+func (m *MailboxMutation) ResetOwnDomain() {
+	m.own_domain = nil
+	m.clearedown_domain = false
+}
+
 // Where appends a list predicates to the MailboxMutation builder.
 func (m *MailboxMutation) Where(ps ...predicate.Mailbox) {
 	m.predicates = append(m.predicates, ps...)
@@ -1866,9 +3393,12 @@ func (m *MailboxMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *MailboxMutation) Fields() []string {
-	fields := make([]string, 0, 17)
+	fields := make([]string, 0, 18)
 	if m._order != nil {
 		fields = append(fields, mailbox.FieldOrderID)
+	}
+	if m.own_domain != nil {
+		fields = append(fields, mailbox.FieldDomainID)
 	}
 	if m.user_id != nil {
 		fields = append(fields, mailbox.FieldUserID)
@@ -1928,6 +3458,8 @@ func (m *MailboxMutation) Field(name string) (ent.Value, bool) {
 	switch name {
 	case mailbox.FieldOrderID:
 		return m.OrderID()
+	case mailbox.FieldDomainID:
+		return m.DomainID()
 	case mailbox.FieldUserID:
 		return m.UserID()
 	case mailbox.FieldEmail:
@@ -1971,6 +3503,8 @@ func (m *MailboxMutation) OldField(ctx context.Context, name string) (ent.Value,
 	switch name {
 	case mailbox.FieldOrderID:
 		return m.OldOrderID(ctx)
+	case mailbox.FieldDomainID:
+		return m.OldDomainID(ctx)
 	case mailbox.FieldUserID:
 		return m.OldUserID(ctx)
 	case mailbox.FieldEmail:
@@ -2018,6 +3552,13 @@ func (m *MailboxMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetOrderID(v)
+		return nil
+	case mailbox.FieldDomainID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDomainID(v)
 		return nil
 	case mailbox.FieldUserID:
 		v, ok := value.(string)
@@ -2176,6 +3717,9 @@ func (m *MailboxMutation) AddField(name string, value ent.Value) error {
 // mutation.
 func (m *MailboxMutation) ClearedFields() []string {
 	var fields []string
+	if m.FieldCleared(mailbox.FieldDomainID) {
+		fields = append(fields, mailbox.FieldDomainID)
+	}
 	if m.FieldCleared(mailbox.FieldUserID) {
 		fields = append(fields, mailbox.FieldUserID)
 	}
@@ -2205,6 +3749,9 @@ func (m *MailboxMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *MailboxMutation) ClearField(name string) error {
 	switch name {
+	case mailbox.FieldDomainID:
+		m.ClearDomainID()
+		return nil
 	case mailbox.FieldUserID:
 		m.ClearUserID()
 		return nil
@@ -2230,6 +3777,9 @@ func (m *MailboxMutation) ResetField(name string) error {
 	switch name {
 	case mailbox.FieldOrderID:
 		m.ResetOrderID()
+		return nil
+	case mailbox.FieldDomainID:
+		m.ResetDomainID()
 		return nil
 	case mailbox.FieldUserID:
 		m.ResetUserID()
@@ -2285,9 +3835,12 @@ func (m *MailboxMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *MailboxMutation) AddedEdges() []string {
-	edges := make([]string, 0, 1)
+	edges := make([]string, 0, 2)
 	if m._order != nil {
 		edges = append(edges, mailbox.EdgeOrder)
+	}
+	if m.own_domain != nil {
+		edges = append(edges, mailbox.EdgeOwnDomain)
 	}
 	return edges
 }
@@ -2300,13 +3853,17 @@ func (m *MailboxMutation) AddedIDs(name string) []ent.Value {
 		if id := m._order; id != nil {
 			return []ent.Value{*id}
 		}
+	case mailbox.EdgeOwnDomain:
+		if id := m.own_domain; id != nil {
+			return []ent.Value{*id}
+		}
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *MailboxMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 1)
+	edges := make([]string, 0, 2)
 	return edges
 }
 
@@ -2318,9 +3875,12 @@ func (m *MailboxMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *MailboxMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 1)
+	edges := make([]string, 0, 2)
 	if m.cleared_order {
 		edges = append(edges, mailbox.EdgeOrder)
+	}
+	if m.clearedown_domain {
+		edges = append(edges, mailbox.EdgeOwnDomain)
 	}
 	return edges
 }
@@ -2331,6 +3891,8 @@ func (m *MailboxMutation) EdgeCleared(name string) bool {
 	switch name {
 	case mailbox.EdgeOrder:
 		return m.cleared_order
+	case mailbox.EdgeOwnDomain:
+		return m.clearedown_domain
 	}
 	return false
 }
@@ -2342,6 +3904,9 @@ func (m *MailboxMutation) ClearEdge(name string) error {
 	case mailbox.EdgeOrder:
 		m.ClearOrder()
 		return nil
+	case mailbox.EdgeOwnDomain:
+		m.ClearOwnDomain()
+		return nil
 	}
 	return fmt.Errorf("unknown Mailbox unique edge %s", name)
 }
@@ -2352,6 +3917,9 @@ func (m *MailboxMutation) ResetEdge(name string) error {
 	switch name {
 	case mailbox.EdgeOrder:
 		m.ResetOrder()
+		return nil
+	case mailbox.EdgeOwnDomain:
+		m.ResetOwnDomain()
 		return nil
 	}
 	return fmt.Errorf("unknown Mailbox edge %s", name)
@@ -2381,6 +3949,9 @@ type OrderMutation struct {
 	mailboxes        map[string]struct{}
 	removedmailboxes map[string]struct{}
 	clearedmailboxes bool
+	domains          map[string]struct{}
+	removeddomains   map[string]struct{}
+	cleareddomains   bool
 	done             bool
 	oldValue         func(context.Context) (*Order, error)
 	predicates       []predicate.Order
@@ -3020,6 +4591,60 @@ func (m *OrderMutation) ResetMailboxes() {
 	m.removedmailboxes = nil
 }
 
+// AddDomainIDs adds the "domains" edge to the Domain entity by ids.
+func (m *OrderMutation) AddDomainIDs(ids ...string) {
+	if m.domains == nil {
+		m.domains = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.domains[ids[i]] = struct{}{}
+	}
+}
+
+// ClearDomains clears the "domains" edge to the Domain entity.
+func (m *OrderMutation) ClearDomains() {
+	m.cleareddomains = true
+}
+
+// DomainsCleared reports if the "domains" edge to the Domain entity was cleared.
+func (m *OrderMutation) DomainsCleared() bool {
+	return m.cleareddomains
+}
+
+// RemoveDomainIDs removes the "domains" edge to the Domain entity by IDs.
+func (m *OrderMutation) RemoveDomainIDs(ids ...string) {
+	if m.removeddomains == nil {
+		m.removeddomains = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.domains, ids[i])
+		m.removeddomains[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedDomains returns the removed IDs of the "domains" edge to the Domain entity.
+func (m *OrderMutation) RemovedDomainsIDs() (ids []string) {
+	for id := range m.removeddomains {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// DomainsIDs returns the "domains" edge IDs in the mutation.
+func (m *OrderMutation) DomainsIDs() (ids []string) {
+	for id := range m.domains {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetDomains resets all changes to the "domains" edge.
+func (m *OrderMutation) ResetDomains() {
+	m.domains = nil
+	m.cleareddomains = false
+	m.removeddomains = nil
+}
+
 // Where appends a list predicates to the OrderMutation builder.
 func (m *OrderMutation) Where(ps ...predicate.Order) {
 	m.predicates = append(m.predicates, ps...)
@@ -3359,12 +4984,15 @@ func (m *OrderMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *OrderMutation) AddedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 3)
 	if m.plan != nil {
 		edges = append(edges, order.EdgePlan)
 	}
 	if m.mailboxes != nil {
 		edges = append(edges, order.EdgeMailboxes)
+	}
+	if m.domains != nil {
+		edges = append(edges, order.EdgeDomains)
 	}
 	return edges
 }
@@ -3383,15 +5011,24 @@ func (m *OrderMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case order.EdgeDomains:
+		ids := make([]ent.Value, 0, len(m.domains))
+		for id := range m.domains {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *OrderMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 3)
 	if m.removedmailboxes != nil {
 		edges = append(edges, order.EdgeMailboxes)
+	}
+	if m.removeddomains != nil {
+		edges = append(edges, order.EdgeDomains)
 	}
 	return edges
 }
@@ -3406,18 +5043,27 @@ func (m *OrderMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case order.EdgeDomains:
+		ids := make([]ent.Value, 0, len(m.removeddomains))
+		for id := range m.removeddomains {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *OrderMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 3)
 	if m.clearedplan {
 		edges = append(edges, order.EdgePlan)
 	}
 	if m.clearedmailboxes {
 		edges = append(edges, order.EdgeMailboxes)
+	}
+	if m.cleareddomains {
+		edges = append(edges, order.EdgeDomains)
 	}
 	return edges
 }
@@ -3430,6 +5076,8 @@ func (m *OrderMutation) EdgeCleared(name string) bool {
 		return m.clearedplan
 	case order.EdgeMailboxes:
 		return m.clearedmailboxes
+	case order.EdgeDomains:
+		return m.cleareddomains
 	}
 	return false
 }
@@ -3454,6 +5102,9 @@ func (m *OrderMutation) ResetEdge(name string) error {
 		return nil
 	case order.EdgeMailboxes:
 		m.ResetMailboxes()
+		return nil
+	case order.EdgeDomains:
+		m.ResetDomains()
 		return nil
 	}
 	return fmt.Errorf("unknown Order edge %s", name)

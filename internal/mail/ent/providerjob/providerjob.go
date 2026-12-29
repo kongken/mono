@@ -92,6 +92,7 @@ type TargetKind string
 // TargetKind values.
 const (
 	TargetKindMailbox TargetKind = "mailbox"
+	TargetKindDomain  TargetKind = "domain"
 )
 
 func (tk TargetKind) String() string {
@@ -101,7 +102,7 @@ func (tk TargetKind) String() string {
 // TargetKindValidator is a validator for the "target_kind" field enum values. It is called by the builders before save.
 func TargetKindValidator(tk TargetKind) error {
 	switch tk {
-	case TargetKindMailbox:
+	case TargetKindMailbox, TargetKindDomain:
 		return nil
 	default:
 		return fmt.Errorf("providerjob: invalid enum value for target_kind field: %q", tk)

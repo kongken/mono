@@ -69,6 +69,30 @@ const (
 	// MailAdminServiceRetryProvisionProcedure is the fully-qualified name of the MailAdminService's
 	// RetryProvision RPC.
 	MailAdminServiceRetryProvisionProcedure = "/mail.v1.MailAdminService/RetryProvision"
+	// MailAdminServiceGrantDomainProcedure is the fully-qualified name of the MailAdminService's
+	// GrantDomain RPC.
+	MailAdminServiceGrantDomainProcedure = "/mail.v1.MailAdminService/GrantDomain"
+	// MailAdminServiceListAdminDomainsProcedure is the fully-qualified name of the MailAdminService's
+	// ListAdminDomains RPC.
+	MailAdminServiceListAdminDomainsProcedure = "/mail.v1.MailAdminService/ListAdminDomains"
+	// MailAdminServiceGetAdminDomainProcedure is the fully-qualified name of the MailAdminService's
+	// GetAdminDomain RPC.
+	MailAdminServiceGetAdminDomainProcedure = "/mail.v1.MailAdminService/GetAdminDomain"
+	// MailAdminServiceSuspendDomainProcedure is the fully-qualified name of the MailAdminService's
+	// SuspendDomain RPC.
+	MailAdminServiceSuspendDomainProcedure = "/mail.v1.MailAdminService/SuspendDomain"
+	// MailAdminServiceResumeDomainProcedure is the fully-qualified name of the MailAdminService's
+	// ResumeDomain RPC.
+	MailAdminServiceResumeDomainProcedure = "/mail.v1.MailAdminService/ResumeDomain"
+	// MailAdminServiceCancelDomainProcedure is the fully-qualified name of the MailAdminService's
+	// CancelDomain RPC.
+	MailAdminServiceCancelDomainProcedure = "/mail.v1.MailAdminService/CancelDomain"
+	// MailAdminServiceConfirmDeleteDomainProcedure is the fully-qualified name of the
+	// MailAdminService's ConfirmDeleteDomain RPC.
+	MailAdminServiceConfirmDeleteDomainProcedure = "/mail.v1.MailAdminService/ConfirmDeleteDomain"
+	// MailAdminServiceRetryDomainProcedure is the fully-qualified name of the MailAdminService's
+	// RetryDomain RPC.
+	MailAdminServiceRetryDomainProcedure = "/mail.v1.MailAdminService/RetryDomain"
 	// MailAdminServiceListDomainUsageProcedure is the fully-qualified name of the MailAdminService's
 	// ListDomainUsage RPC.
 	MailAdminServiceListDomainUsageProcedure = "/mail.v1.MailAdminService/ListDomainUsage"
@@ -99,6 +123,21 @@ type MailAdminServiceClient interface {
 	// been suspended for 30 days.
 	ConfirmDeleteMailbox(context.Context, *connect.Request[v1.ConfirmDeleteMailboxRequest]) (*connect.Response[v1.ConfirmDeleteMailboxResponse], error)
 	RetryProvision(context.Context, *connect.Request[v1.RetryProvisionRequest]) (*connect.Response[v1.RetryProvisionResponse], error)
+	// GrantDomain registers an order and the user's own domain and queues adding it to Workspace. The
+	// owner then proves control of it over DNS.
+	GrantDomain(context.Context, *connect.Request[v1.GrantDomainRequest]) (*connect.Response[v1.GrantDomainResponse], error)
+	ListAdminDomains(context.Context, *connect.Request[v1.ListAdminDomainsRequest]) (*connect.Response[v1.ListAdminDomainsResponse], error)
+	GetAdminDomain(context.Context, *connect.Request[v1.GetAdminDomainRequest]) (*connect.Response[v1.GetAdminDomainResponse], error)
+	// SuspendDomain stops every mailbox of the domain; ResumeDomain restores them, except those an
+	// administrator suspended one by one.
+	SuspendDomain(context.Context, *connect.Request[v1.SuspendDomainRequest]) (*connect.Response[v1.SuspendDomainResponse], error)
+	ResumeDomain(context.Context, *connect.Request[v1.ResumeDomainRequest]) (*connect.Response[v1.ResumeDomainResponse], error)
+	// CancelDomain cancels the domain with all its mailboxes.
+	CancelDomain(context.Context, *connect.Request[v1.CancelDomainRequest]) (*connect.Response[v1.CancelDomainResponse], error)
+	// ConfirmDeleteDomain deletes the domain, its mailboxes and groups for good. It is refused until all
+	// of them have been out of use for 30 days.
+	ConfirmDeleteDomain(context.Context, *connect.Request[v1.ConfirmDeleteDomainRequest]) (*connect.Response[v1.ConfirmDeleteDomainResponse], error)
+	RetryDomain(context.Context, *connect.Request[v1.RetryDomainRequest]) (*connect.Response[v1.RetryDomainResponse], error)
 	ListDomainUsage(context.Context, *connect.Request[v1.ListDomainUsageRequest]) (*connect.Response[v1.ListDomainUsageResponse], error)
 	ListAuditLogs(context.Context, *connect.Request[v1.ListAuditLogsRequest]) (*connect.Response[v1.ListAuditLogsResponse], error)
 }
@@ -186,6 +225,54 @@ func NewMailAdminServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(mailAdminServiceMethods.ByName("RetryProvision")),
 			connect.WithClientOptions(opts...),
 		),
+		grantDomain: connect.NewClient[v1.GrantDomainRequest, v1.GrantDomainResponse](
+			httpClient,
+			baseURL+MailAdminServiceGrantDomainProcedure,
+			connect.WithSchema(mailAdminServiceMethods.ByName("GrantDomain")),
+			connect.WithClientOptions(opts...),
+		),
+		listAdminDomains: connect.NewClient[v1.ListAdminDomainsRequest, v1.ListAdminDomainsResponse](
+			httpClient,
+			baseURL+MailAdminServiceListAdminDomainsProcedure,
+			connect.WithSchema(mailAdminServiceMethods.ByName("ListAdminDomains")),
+			connect.WithClientOptions(opts...),
+		),
+		getAdminDomain: connect.NewClient[v1.GetAdminDomainRequest, v1.GetAdminDomainResponse](
+			httpClient,
+			baseURL+MailAdminServiceGetAdminDomainProcedure,
+			connect.WithSchema(mailAdminServiceMethods.ByName("GetAdminDomain")),
+			connect.WithClientOptions(opts...),
+		),
+		suspendDomain: connect.NewClient[v1.SuspendDomainRequest, v1.SuspendDomainResponse](
+			httpClient,
+			baseURL+MailAdminServiceSuspendDomainProcedure,
+			connect.WithSchema(mailAdminServiceMethods.ByName("SuspendDomain")),
+			connect.WithClientOptions(opts...),
+		),
+		resumeDomain: connect.NewClient[v1.ResumeDomainRequest, v1.ResumeDomainResponse](
+			httpClient,
+			baseURL+MailAdminServiceResumeDomainProcedure,
+			connect.WithSchema(mailAdminServiceMethods.ByName("ResumeDomain")),
+			connect.WithClientOptions(opts...),
+		),
+		cancelDomain: connect.NewClient[v1.CancelDomainRequest, v1.CancelDomainResponse](
+			httpClient,
+			baseURL+MailAdminServiceCancelDomainProcedure,
+			connect.WithSchema(mailAdminServiceMethods.ByName("CancelDomain")),
+			connect.WithClientOptions(opts...),
+		),
+		confirmDeleteDomain: connect.NewClient[v1.ConfirmDeleteDomainRequest, v1.ConfirmDeleteDomainResponse](
+			httpClient,
+			baseURL+MailAdminServiceConfirmDeleteDomainProcedure,
+			connect.WithSchema(mailAdminServiceMethods.ByName("ConfirmDeleteDomain")),
+			connect.WithClientOptions(opts...),
+		),
+		retryDomain: connect.NewClient[v1.RetryDomainRequest, v1.RetryDomainResponse](
+			httpClient,
+			baseURL+MailAdminServiceRetryDomainProcedure,
+			connect.WithSchema(mailAdminServiceMethods.ByName("RetryDomain")),
+			connect.WithClientOptions(opts...),
+		),
 		listDomainUsage: connect.NewClient[v1.ListDomainUsageRequest, v1.ListDomainUsageResponse](
 			httpClient,
 			baseURL+MailAdminServiceListDomainUsageProcedure,
@@ -215,6 +302,14 @@ type mailAdminServiceClient struct {
 	cancelMailbox        *connect.Client[v1.CancelMailboxRequest, v1.CancelMailboxResponse]
 	confirmDeleteMailbox *connect.Client[v1.ConfirmDeleteMailboxRequest, v1.ConfirmDeleteMailboxResponse]
 	retryProvision       *connect.Client[v1.RetryProvisionRequest, v1.RetryProvisionResponse]
+	grantDomain          *connect.Client[v1.GrantDomainRequest, v1.GrantDomainResponse]
+	listAdminDomains     *connect.Client[v1.ListAdminDomainsRequest, v1.ListAdminDomainsResponse]
+	getAdminDomain       *connect.Client[v1.GetAdminDomainRequest, v1.GetAdminDomainResponse]
+	suspendDomain        *connect.Client[v1.SuspendDomainRequest, v1.SuspendDomainResponse]
+	resumeDomain         *connect.Client[v1.ResumeDomainRequest, v1.ResumeDomainResponse]
+	cancelDomain         *connect.Client[v1.CancelDomainRequest, v1.CancelDomainResponse]
+	confirmDeleteDomain  *connect.Client[v1.ConfirmDeleteDomainRequest, v1.ConfirmDeleteDomainResponse]
+	retryDomain          *connect.Client[v1.RetryDomainRequest, v1.RetryDomainResponse]
 	listDomainUsage      *connect.Client[v1.ListDomainUsageRequest, v1.ListDomainUsageResponse]
 	listAuditLogs        *connect.Client[v1.ListAuditLogsRequest, v1.ListAuditLogsResponse]
 }
@@ -279,6 +374,46 @@ func (c *mailAdminServiceClient) RetryProvision(ctx context.Context, req *connec
 	return c.retryProvision.CallUnary(ctx, req)
 }
 
+// GrantDomain calls mail.v1.MailAdminService.GrantDomain.
+func (c *mailAdminServiceClient) GrantDomain(ctx context.Context, req *connect.Request[v1.GrantDomainRequest]) (*connect.Response[v1.GrantDomainResponse], error) {
+	return c.grantDomain.CallUnary(ctx, req)
+}
+
+// ListAdminDomains calls mail.v1.MailAdminService.ListAdminDomains.
+func (c *mailAdminServiceClient) ListAdminDomains(ctx context.Context, req *connect.Request[v1.ListAdminDomainsRequest]) (*connect.Response[v1.ListAdminDomainsResponse], error) {
+	return c.listAdminDomains.CallUnary(ctx, req)
+}
+
+// GetAdminDomain calls mail.v1.MailAdminService.GetAdminDomain.
+func (c *mailAdminServiceClient) GetAdminDomain(ctx context.Context, req *connect.Request[v1.GetAdminDomainRequest]) (*connect.Response[v1.GetAdminDomainResponse], error) {
+	return c.getAdminDomain.CallUnary(ctx, req)
+}
+
+// SuspendDomain calls mail.v1.MailAdminService.SuspendDomain.
+func (c *mailAdminServiceClient) SuspendDomain(ctx context.Context, req *connect.Request[v1.SuspendDomainRequest]) (*connect.Response[v1.SuspendDomainResponse], error) {
+	return c.suspendDomain.CallUnary(ctx, req)
+}
+
+// ResumeDomain calls mail.v1.MailAdminService.ResumeDomain.
+func (c *mailAdminServiceClient) ResumeDomain(ctx context.Context, req *connect.Request[v1.ResumeDomainRequest]) (*connect.Response[v1.ResumeDomainResponse], error) {
+	return c.resumeDomain.CallUnary(ctx, req)
+}
+
+// CancelDomain calls mail.v1.MailAdminService.CancelDomain.
+func (c *mailAdminServiceClient) CancelDomain(ctx context.Context, req *connect.Request[v1.CancelDomainRequest]) (*connect.Response[v1.CancelDomainResponse], error) {
+	return c.cancelDomain.CallUnary(ctx, req)
+}
+
+// ConfirmDeleteDomain calls mail.v1.MailAdminService.ConfirmDeleteDomain.
+func (c *mailAdminServiceClient) ConfirmDeleteDomain(ctx context.Context, req *connect.Request[v1.ConfirmDeleteDomainRequest]) (*connect.Response[v1.ConfirmDeleteDomainResponse], error) {
+	return c.confirmDeleteDomain.CallUnary(ctx, req)
+}
+
+// RetryDomain calls mail.v1.MailAdminService.RetryDomain.
+func (c *mailAdminServiceClient) RetryDomain(ctx context.Context, req *connect.Request[v1.RetryDomainRequest]) (*connect.Response[v1.RetryDomainResponse], error) {
+	return c.retryDomain.CallUnary(ctx, req)
+}
+
 // ListDomainUsage calls mail.v1.MailAdminService.ListDomainUsage.
 func (c *mailAdminServiceClient) ListDomainUsage(ctx context.Context, req *connect.Request[v1.ListDomainUsageRequest]) (*connect.Response[v1.ListDomainUsageResponse], error) {
 	return c.listDomainUsage.CallUnary(ctx, req)
@@ -311,6 +446,21 @@ type MailAdminServiceHandler interface {
 	// been suspended for 30 days.
 	ConfirmDeleteMailbox(context.Context, *connect.Request[v1.ConfirmDeleteMailboxRequest]) (*connect.Response[v1.ConfirmDeleteMailboxResponse], error)
 	RetryProvision(context.Context, *connect.Request[v1.RetryProvisionRequest]) (*connect.Response[v1.RetryProvisionResponse], error)
+	// GrantDomain registers an order and the user's own domain and queues adding it to Workspace. The
+	// owner then proves control of it over DNS.
+	GrantDomain(context.Context, *connect.Request[v1.GrantDomainRequest]) (*connect.Response[v1.GrantDomainResponse], error)
+	ListAdminDomains(context.Context, *connect.Request[v1.ListAdminDomainsRequest]) (*connect.Response[v1.ListAdminDomainsResponse], error)
+	GetAdminDomain(context.Context, *connect.Request[v1.GetAdminDomainRequest]) (*connect.Response[v1.GetAdminDomainResponse], error)
+	// SuspendDomain stops every mailbox of the domain; ResumeDomain restores them, except those an
+	// administrator suspended one by one.
+	SuspendDomain(context.Context, *connect.Request[v1.SuspendDomainRequest]) (*connect.Response[v1.SuspendDomainResponse], error)
+	ResumeDomain(context.Context, *connect.Request[v1.ResumeDomainRequest]) (*connect.Response[v1.ResumeDomainResponse], error)
+	// CancelDomain cancels the domain with all its mailboxes.
+	CancelDomain(context.Context, *connect.Request[v1.CancelDomainRequest]) (*connect.Response[v1.CancelDomainResponse], error)
+	// ConfirmDeleteDomain deletes the domain, its mailboxes and groups for good. It is refused until all
+	// of them have been out of use for 30 days.
+	ConfirmDeleteDomain(context.Context, *connect.Request[v1.ConfirmDeleteDomainRequest]) (*connect.Response[v1.ConfirmDeleteDomainResponse], error)
+	RetryDomain(context.Context, *connect.Request[v1.RetryDomainRequest]) (*connect.Response[v1.RetryDomainResponse], error)
 	ListDomainUsage(context.Context, *connect.Request[v1.ListDomainUsageRequest]) (*connect.Response[v1.ListDomainUsageResponse], error)
 	ListAuditLogs(context.Context, *connect.Request[v1.ListAuditLogsRequest]) (*connect.Response[v1.ListAuditLogsResponse], error)
 }
@@ -394,6 +544,54 @@ func NewMailAdminServiceHandler(svc MailAdminServiceHandler, opts ...connect.Han
 		connect.WithSchema(mailAdminServiceMethods.ByName("RetryProvision")),
 		connect.WithHandlerOptions(opts...),
 	)
+	mailAdminServiceGrantDomainHandler := connect.NewUnaryHandler(
+		MailAdminServiceGrantDomainProcedure,
+		svc.GrantDomain,
+		connect.WithSchema(mailAdminServiceMethods.ByName("GrantDomain")),
+		connect.WithHandlerOptions(opts...),
+	)
+	mailAdminServiceListAdminDomainsHandler := connect.NewUnaryHandler(
+		MailAdminServiceListAdminDomainsProcedure,
+		svc.ListAdminDomains,
+		connect.WithSchema(mailAdminServiceMethods.ByName("ListAdminDomains")),
+		connect.WithHandlerOptions(opts...),
+	)
+	mailAdminServiceGetAdminDomainHandler := connect.NewUnaryHandler(
+		MailAdminServiceGetAdminDomainProcedure,
+		svc.GetAdminDomain,
+		connect.WithSchema(mailAdminServiceMethods.ByName("GetAdminDomain")),
+		connect.WithHandlerOptions(opts...),
+	)
+	mailAdminServiceSuspendDomainHandler := connect.NewUnaryHandler(
+		MailAdminServiceSuspendDomainProcedure,
+		svc.SuspendDomain,
+		connect.WithSchema(mailAdminServiceMethods.ByName("SuspendDomain")),
+		connect.WithHandlerOptions(opts...),
+	)
+	mailAdminServiceResumeDomainHandler := connect.NewUnaryHandler(
+		MailAdminServiceResumeDomainProcedure,
+		svc.ResumeDomain,
+		connect.WithSchema(mailAdminServiceMethods.ByName("ResumeDomain")),
+		connect.WithHandlerOptions(opts...),
+	)
+	mailAdminServiceCancelDomainHandler := connect.NewUnaryHandler(
+		MailAdminServiceCancelDomainProcedure,
+		svc.CancelDomain,
+		connect.WithSchema(mailAdminServiceMethods.ByName("CancelDomain")),
+		connect.WithHandlerOptions(opts...),
+	)
+	mailAdminServiceConfirmDeleteDomainHandler := connect.NewUnaryHandler(
+		MailAdminServiceConfirmDeleteDomainProcedure,
+		svc.ConfirmDeleteDomain,
+		connect.WithSchema(mailAdminServiceMethods.ByName("ConfirmDeleteDomain")),
+		connect.WithHandlerOptions(opts...),
+	)
+	mailAdminServiceRetryDomainHandler := connect.NewUnaryHandler(
+		MailAdminServiceRetryDomainProcedure,
+		svc.RetryDomain,
+		connect.WithSchema(mailAdminServiceMethods.ByName("RetryDomain")),
+		connect.WithHandlerOptions(opts...),
+	)
 	mailAdminServiceListDomainUsageHandler := connect.NewUnaryHandler(
 		MailAdminServiceListDomainUsageProcedure,
 		svc.ListDomainUsage,
@@ -432,6 +630,22 @@ func NewMailAdminServiceHandler(svc MailAdminServiceHandler, opts ...connect.Han
 			mailAdminServiceConfirmDeleteMailboxHandler.ServeHTTP(w, r)
 		case MailAdminServiceRetryProvisionProcedure:
 			mailAdminServiceRetryProvisionHandler.ServeHTTP(w, r)
+		case MailAdminServiceGrantDomainProcedure:
+			mailAdminServiceGrantDomainHandler.ServeHTTP(w, r)
+		case MailAdminServiceListAdminDomainsProcedure:
+			mailAdminServiceListAdminDomainsHandler.ServeHTTP(w, r)
+		case MailAdminServiceGetAdminDomainProcedure:
+			mailAdminServiceGetAdminDomainHandler.ServeHTTP(w, r)
+		case MailAdminServiceSuspendDomainProcedure:
+			mailAdminServiceSuspendDomainHandler.ServeHTTP(w, r)
+		case MailAdminServiceResumeDomainProcedure:
+			mailAdminServiceResumeDomainHandler.ServeHTTP(w, r)
+		case MailAdminServiceCancelDomainProcedure:
+			mailAdminServiceCancelDomainHandler.ServeHTTP(w, r)
+		case MailAdminServiceConfirmDeleteDomainProcedure:
+			mailAdminServiceConfirmDeleteDomainHandler.ServeHTTP(w, r)
+		case MailAdminServiceRetryDomainProcedure:
+			mailAdminServiceRetryDomainHandler.ServeHTTP(w, r)
 		case MailAdminServiceListDomainUsageProcedure:
 			mailAdminServiceListDomainUsageHandler.ServeHTTP(w, r)
 		case MailAdminServiceListAuditLogsProcedure:
@@ -491,6 +705,38 @@ func (UnimplementedMailAdminServiceHandler) ConfirmDeleteMailbox(context.Context
 
 func (UnimplementedMailAdminServiceHandler) RetryProvision(context.Context, *connect.Request[v1.RetryProvisionRequest]) (*connect.Response[v1.RetryProvisionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("mail.v1.MailAdminService.RetryProvision is not implemented"))
+}
+
+func (UnimplementedMailAdminServiceHandler) GrantDomain(context.Context, *connect.Request[v1.GrantDomainRequest]) (*connect.Response[v1.GrantDomainResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("mail.v1.MailAdminService.GrantDomain is not implemented"))
+}
+
+func (UnimplementedMailAdminServiceHandler) ListAdminDomains(context.Context, *connect.Request[v1.ListAdminDomainsRequest]) (*connect.Response[v1.ListAdminDomainsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("mail.v1.MailAdminService.ListAdminDomains is not implemented"))
+}
+
+func (UnimplementedMailAdminServiceHandler) GetAdminDomain(context.Context, *connect.Request[v1.GetAdminDomainRequest]) (*connect.Response[v1.GetAdminDomainResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("mail.v1.MailAdminService.GetAdminDomain is not implemented"))
+}
+
+func (UnimplementedMailAdminServiceHandler) SuspendDomain(context.Context, *connect.Request[v1.SuspendDomainRequest]) (*connect.Response[v1.SuspendDomainResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("mail.v1.MailAdminService.SuspendDomain is not implemented"))
+}
+
+func (UnimplementedMailAdminServiceHandler) ResumeDomain(context.Context, *connect.Request[v1.ResumeDomainRequest]) (*connect.Response[v1.ResumeDomainResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("mail.v1.MailAdminService.ResumeDomain is not implemented"))
+}
+
+func (UnimplementedMailAdminServiceHandler) CancelDomain(context.Context, *connect.Request[v1.CancelDomainRequest]) (*connect.Response[v1.CancelDomainResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("mail.v1.MailAdminService.CancelDomain is not implemented"))
+}
+
+func (UnimplementedMailAdminServiceHandler) ConfirmDeleteDomain(context.Context, *connect.Request[v1.ConfirmDeleteDomainRequest]) (*connect.Response[v1.ConfirmDeleteDomainResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("mail.v1.MailAdminService.ConfirmDeleteDomain is not implemented"))
+}
+
+func (UnimplementedMailAdminServiceHandler) RetryDomain(context.Context, *connect.Request[v1.RetryDomainRequest]) (*connect.Response[v1.RetryDomainResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("mail.v1.MailAdminService.RetryDomain is not implemented"))
 }
 
 func (UnimplementedMailAdminServiceHandler) ListDomainUsage(context.Context, *connect.Request[v1.ListDomainUsageRequest]) (*connect.Response[v1.ListDomainUsageResponse], error) {

@@ -12,6 +12,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/kongken/mono/internal/mail/ent/domain"
 	"github.com/kongken/mono/internal/mail/ent/mailbox"
 	"github.com/kongken/mono/internal/mail/ent/order"
 )
@@ -27,6 +28,20 @@ type MailboxCreate struct {
 // SetOrderID sets the "order_id" field.
 func (_c *MailboxCreate) SetOrderID(v string) *MailboxCreate {
 	_c.mutation.SetOrderID(v)
+	return _c
+}
+
+// SetDomainID sets the "domain_id" field.
+func (_c *MailboxCreate) SetDomainID(v string) *MailboxCreate {
+	_c.mutation.SetDomainID(v)
+	return _c
+}
+
+// SetNillableDomainID sets the "domain_id" field if the given value is not nil.
+func (_c *MailboxCreate) SetNillableDomainID(v *string) *MailboxCreate {
+	if v != nil {
+		_c.SetDomainID(*v)
+	}
 	return _c
 }
 
@@ -257,6 +272,25 @@ func (_c *MailboxCreate) SetOrder(v *Order) *MailboxCreate {
 	return _c.SetOrderID(v.ID)
 }
 
+// SetOwnDomainID sets the "own_domain" edge to the Domain entity by ID.
+func (_c *MailboxCreate) SetOwnDomainID(id string) *MailboxCreate {
+	_c.mutation.SetOwnDomainID(id)
+	return _c
+}
+
+// SetNillableOwnDomainID sets the "own_domain" edge to the Domain entity by ID if the given value is not nil.
+func (_c *MailboxCreate) SetNillableOwnDomainID(id *string) *MailboxCreate {
+	if id != nil {
+		_c = _c.SetOwnDomainID(*id)
+	}
+	return _c
+}
+
+// SetOwnDomain sets the "own_domain" edge to the Domain entity.
+func (_c *MailboxCreate) SetOwnDomain(v *Domain) *MailboxCreate {
+	return _c.SetOwnDomainID(v.ID)
+}
+
 // Mutation returns the MailboxMutation object of the builder.
 func (_c *MailboxCreate) Mutation() *MailboxMutation {
 	return _c.mutation
@@ -342,6 +376,11 @@ func (_c *MailboxCreate) check() error {
 	if v, ok := _c.mutation.OrderID(); ok {
 		if err := mailbox.OrderIDValidator(v); err != nil {
 			return &ValidationError{Name: "order_id", err: fmt.Errorf(`ent: validator failed for field "Mailbox.order_id": %w`, err)}
+		}
+	}
+	if v, ok := _c.mutation.DomainID(); ok {
+		if err := mailbox.DomainIDValidator(v); err != nil {
+			return &ValidationError{Name: "domain_id", err: fmt.Errorf(`ent: validator failed for field "Mailbox.domain_id": %w`, err)}
 		}
 	}
 	if v, ok := _c.mutation.UserID(); ok {
@@ -540,6 +579,23 @@ func (_c *MailboxCreate) createSpec() (*Mailbox, *sqlgraph.CreateSpec) {
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
 		_node.OrderID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.OwnDomainIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   mailbox.OwnDomainTable,
+			Columns: []string{mailbox.OwnDomainColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(domain.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.DomainID = &nodes[0]
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
@@ -805,6 +861,9 @@ func (u *MailboxUpsertOne) UpdateNewValues() *MailboxUpsertOne {
 		}
 		if _, exists := u.create.mutation.OrderID(); exists {
 			s.SetIgnore(mailbox.FieldOrderID)
+		}
+		if _, exists := u.create.mutation.DomainID(); exists {
+			s.SetIgnore(mailbox.FieldDomainID)
 		}
 		if _, exists := u.create.mutation.Email(); exists {
 			s.SetIgnore(mailbox.FieldEmail)
@@ -1255,6 +1314,9 @@ func (u *MailboxUpsertBulk) UpdateNewValues() *MailboxUpsertBulk {
 			}
 			if _, exists := b.mutation.OrderID(); exists {
 				s.SetIgnore(mailbox.FieldOrderID)
+			}
+			if _, exists := b.mutation.DomainID(); exists {
+				s.SetIgnore(mailbox.FieldDomainID)
 			}
 			if _, exists := b.mutation.Email(); exists {
 				s.SetIgnore(mailbox.FieldEmail)

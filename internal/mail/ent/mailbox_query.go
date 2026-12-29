@@ -12,6 +12,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/kongken/mono/internal/mail/ent/domain"
 	"github.com/kongken/mono/internal/mail/ent/mailbox"
 	"github.com/kongken/mono/internal/mail/ent/order"
 	"github.com/kongken/mono/internal/mail/ent/predicate"
@@ -20,12 +21,13 @@ import (
 // MailboxQuery is the builder for querying Mailbox entities.
 type MailboxQuery struct {
 	config
-	ctx        *QueryContext
-	order      []mailbox.OrderOption
-	inters     []Interceptor
-	predicates []predicate.Mailbox
-	withOrder  *OrderQuery
-	modifiers  []func(*sql.Selector)
+	ctx           *QueryContext
+	order         []mailbox.OrderOption
+	inters        []Interceptor
+	predicates    []predicate.Mailbox
+	withOrder     *OrderQuery
+	withOwnDomain *DomainQuery
+	modifiers     []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -77,6 +79,28 @@ func (_q *MailboxQuery) QueryOrder() *OrderQuery {
 			sqlgraph.From(mailbox.Table, mailbox.FieldID, selector),
 			sqlgraph.To(order.Table, order.FieldID),
 			sqlgraph.Edge(sqlgraph.M2O, true, mailbox.OrderTable, mailbox.OrderColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryOwnDomain chains the current query on the "own_domain" edge.
+func (_q *MailboxQuery) QueryOwnDomain() *DomainQuery {
+	query := (&DomainClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(mailbox.Table, mailbox.FieldID, selector),
+			sqlgraph.To(domain.Table, domain.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, mailbox.OwnDomainTable, mailbox.OwnDomainColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -271,12 +295,13 @@ func (_q *MailboxQuery) Clone() *MailboxQuery {
 		return nil
 	}
 	return &MailboxQuery{
-		config:     _q.config,
-		ctx:        _q.ctx.Clone(),
-		order:      append([]mailbox.OrderOption{}, _q.order...),
-		inters:     append([]Interceptor{}, _q.inters...),
-		predicates: append([]predicate.Mailbox{}, _q.predicates...),
-		withOrder:  _q.withOrder.Clone(),
+		config:        _q.config,
+		ctx:           _q.ctx.Clone(),
+		order:         append([]mailbox.OrderOption{}, _q.order...),
+		inters:        append([]Interceptor{}, _q.inters...),
+		predicates:    append([]predicate.Mailbox{}, _q.predicates...),
+		withOrder:     _q.withOrder.Clone(),
+		withOwnDomain: _q.withOwnDomain.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
@@ -291,6 +316,17 @@ func (_q *MailboxQuery) WithOrder(opts ...func(*OrderQuery)) *MailboxQuery {
 		opt(query)
 	}
 	_q.withOrder = query
+	return _q
+}
+
+// WithOwnDomain tells the query-builder to eager-load the nodes that are connected to
+// the "own_domain" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *MailboxQuery) WithOwnDomain(opts ...func(*DomainQuery)) *MailboxQuery {
+	query := (&DomainClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withOwnDomain = query
 	return _q
 }
 
@@ -372,8 +408,9 @@ func (_q *MailboxQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Mail
 	var (
 		nodes       = []*Mailbox{}
 		_spec       = _q.querySpec()
-		loadedTypes = [1]bool{
+		loadedTypes = [2]bool{
 			_q.withOrder != nil,
+			_q.withOwnDomain != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -403,6 +440,12 @@ func (_q *MailboxQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Mail
 			return nil, err
 		}
 	}
+	if query := _q.withOwnDomain; query != nil {
+		if err := _q.loadOwnDomain(ctx, query, nodes, nil,
+			func(n *Mailbox, e *Domain) { n.Edges.OwnDomain = e }); err != nil {
+			return nil, err
+		}
+	}
 	return nodes, nil
 }
 
@@ -428,6 +471,38 @@ func (_q *MailboxQuery) loadOrder(ctx context.Context, query *OrderQuery, nodes 
 		nodes, ok := nodeids[n.ID]
 		if !ok {
 			return fmt.Errorf(`unexpected foreign-key "order_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *MailboxQuery) loadOwnDomain(ctx context.Context, query *DomainQuery, nodes []*Mailbox, init func(*Mailbox), assign func(*Mailbox, *Domain)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*Mailbox)
+	for i := range nodes {
+		if nodes[i].DomainID == nil {
+			continue
+		}
+		fk := *nodes[i].DomainID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(domain.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "domain_id" returned %v`, n.ID)
 		}
 		for i := range nodes {
 			assign(nodes[i], n)
@@ -466,6 +541,9 @@ func (_q *MailboxQuery) querySpec() *sqlgraph.QuerySpec {
 		}
 		if _q.withOrder != nil {
 			_spec.Node.AddColumnOnce(mailbox.FieldOrderID)
+		}
+		if _q.withOwnDomain != nil {
+			_spec.Node.AddColumnOnce(mailbox.FieldDomainID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {

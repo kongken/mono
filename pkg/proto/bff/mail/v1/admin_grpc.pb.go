@@ -34,6 +34,14 @@ const (
 	MailAdminService_CancelMailbox_FullMethodName        = "/bff.mail.v1.MailAdminService/CancelMailbox"
 	MailAdminService_ConfirmDeleteMailbox_FullMethodName = "/bff.mail.v1.MailAdminService/ConfirmDeleteMailbox"
 	MailAdminService_RetryProvision_FullMethodName       = "/bff.mail.v1.MailAdminService/RetryProvision"
+	MailAdminService_GrantDomain_FullMethodName          = "/bff.mail.v1.MailAdminService/GrantDomain"
+	MailAdminService_ListAdminDomains_FullMethodName     = "/bff.mail.v1.MailAdminService/ListAdminDomains"
+	MailAdminService_GetAdminDomain_FullMethodName       = "/bff.mail.v1.MailAdminService/GetAdminDomain"
+	MailAdminService_SuspendDomain_FullMethodName        = "/bff.mail.v1.MailAdminService/SuspendDomain"
+	MailAdminService_ResumeDomain_FullMethodName         = "/bff.mail.v1.MailAdminService/ResumeDomain"
+	MailAdminService_CancelDomain_FullMethodName         = "/bff.mail.v1.MailAdminService/CancelDomain"
+	MailAdminService_ConfirmDeleteDomain_FullMethodName  = "/bff.mail.v1.MailAdminService/ConfirmDeleteDomain"
+	MailAdminService_RetryDomain_FullMethodName          = "/bff.mail.v1.MailAdminService/RetryDomain"
 	MailAdminService_ListDomainUsage_FullMethodName      = "/bff.mail.v1.MailAdminService/ListDomainUsage"
 	MailAdminService_ListAuditLogs_FullMethodName        = "/bff.mail.v1.MailAdminService/ListAuditLogs"
 )
@@ -67,6 +75,21 @@ type MailAdminServiceClient interface {
 	// been suspended for 30 days.
 	ConfirmDeleteMailbox(ctx context.Context, in *ConfirmDeleteMailboxRequest, opts ...grpc.CallOption) (*ConfirmDeleteMailboxResponse, error)
 	RetryProvision(ctx context.Context, in *RetryProvisionRequest, opts ...grpc.CallOption) (*RetryProvisionResponse, error)
+	// GrantDomain registers an order and the user's own domain and queues adding it to Workspace. The
+	// owner then proves control of it over DNS.
+	GrantDomain(ctx context.Context, in *GrantDomainRequest, opts ...grpc.CallOption) (*GrantDomainResponse, error)
+	ListAdminDomains(ctx context.Context, in *ListAdminDomainsRequest, opts ...grpc.CallOption) (*ListAdminDomainsResponse, error)
+	GetAdminDomain(ctx context.Context, in *GetAdminDomainRequest, opts ...grpc.CallOption) (*GetAdminDomainResponse, error)
+	// SuspendDomain stops every mailbox of the domain; ResumeDomain restores them, except those an
+	// administrator suspended one by one.
+	SuspendDomain(ctx context.Context, in *SuspendDomainRequest, opts ...grpc.CallOption) (*SuspendDomainResponse, error)
+	ResumeDomain(ctx context.Context, in *ResumeDomainRequest, opts ...grpc.CallOption) (*ResumeDomainResponse, error)
+	// CancelDomain cancels the domain with all its mailboxes.
+	CancelDomain(ctx context.Context, in *CancelDomainRequest, opts ...grpc.CallOption) (*CancelDomainResponse, error)
+	// ConfirmDeleteDomain deletes the domain, its mailboxes and groups for good. It is refused until all
+	// of them have been out of use for 30 days.
+	ConfirmDeleteDomain(ctx context.Context, in *ConfirmDeleteDomainRequest, opts ...grpc.CallOption) (*ConfirmDeleteDomainResponse, error)
+	RetryDomain(ctx context.Context, in *RetryDomainRequest, opts ...grpc.CallOption) (*RetryDomainResponse, error)
 	ListDomainUsage(ctx context.Context, in *ListDomainUsageRequest, opts ...grpc.CallOption) (*ListDomainUsageResponse, error)
 	ListAuditLogs(ctx context.Context, in *ListAuditLogsRequest, opts ...grpc.CallOption) (*ListAuditLogsResponse, error)
 }
@@ -199,6 +222,86 @@ func (c *mailAdminServiceClient) RetryProvision(ctx context.Context, in *RetryPr
 	return out, nil
 }
 
+func (c *mailAdminServiceClient) GrantDomain(ctx context.Context, in *GrantDomainRequest, opts ...grpc.CallOption) (*GrantDomainResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GrantDomainResponse)
+	err := c.cc.Invoke(ctx, MailAdminService_GrantDomain_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *mailAdminServiceClient) ListAdminDomains(ctx context.Context, in *ListAdminDomainsRequest, opts ...grpc.CallOption) (*ListAdminDomainsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListAdminDomainsResponse)
+	err := c.cc.Invoke(ctx, MailAdminService_ListAdminDomains_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *mailAdminServiceClient) GetAdminDomain(ctx context.Context, in *GetAdminDomainRequest, opts ...grpc.CallOption) (*GetAdminDomainResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetAdminDomainResponse)
+	err := c.cc.Invoke(ctx, MailAdminService_GetAdminDomain_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *mailAdminServiceClient) SuspendDomain(ctx context.Context, in *SuspendDomainRequest, opts ...grpc.CallOption) (*SuspendDomainResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SuspendDomainResponse)
+	err := c.cc.Invoke(ctx, MailAdminService_SuspendDomain_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *mailAdminServiceClient) ResumeDomain(ctx context.Context, in *ResumeDomainRequest, opts ...grpc.CallOption) (*ResumeDomainResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ResumeDomainResponse)
+	err := c.cc.Invoke(ctx, MailAdminService_ResumeDomain_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *mailAdminServiceClient) CancelDomain(ctx context.Context, in *CancelDomainRequest, opts ...grpc.CallOption) (*CancelDomainResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CancelDomainResponse)
+	err := c.cc.Invoke(ctx, MailAdminService_CancelDomain_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *mailAdminServiceClient) ConfirmDeleteDomain(ctx context.Context, in *ConfirmDeleteDomainRequest, opts ...grpc.CallOption) (*ConfirmDeleteDomainResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ConfirmDeleteDomainResponse)
+	err := c.cc.Invoke(ctx, MailAdminService_ConfirmDeleteDomain_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *mailAdminServiceClient) RetryDomain(ctx context.Context, in *RetryDomainRequest, opts ...grpc.CallOption) (*RetryDomainResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RetryDomainResponse)
+	err := c.cc.Invoke(ctx, MailAdminService_RetryDomain_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *mailAdminServiceClient) ListDomainUsage(ctx context.Context, in *ListDomainUsageRequest, opts ...grpc.CallOption) (*ListDomainUsageResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListDomainUsageResponse)
@@ -248,6 +351,21 @@ type MailAdminServiceServer interface {
 	// been suspended for 30 days.
 	ConfirmDeleteMailbox(context.Context, *ConfirmDeleteMailboxRequest) (*ConfirmDeleteMailboxResponse, error)
 	RetryProvision(context.Context, *RetryProvisionRequest) (*RetryProvisionResponse, error)
+	// GrantDomain registers an order and the user's own domain and queues adding it to Workspace. The
+	// owner then proves control of it over DNS.
+	GrantDomain(context.Context, *GrantDomainRequest) (*GrantDomainResponse, error)
+	ListAdminDomains(context.Context, *ListAdminDomainsRequest) (*ListAdminDomainsResponse, error)
+	GetAdminDomain(context.Context, *GetAdminDomainRequest) (*GetAdminDomainResponse, error)
+	// SuspendDomain stops every mailbox of the domain; ResumeDomain restores them, except those an
+	// administrator suspended one by one.
+	SuspendDomain(context.Context, *SuspendDomainRequest) (*SuspendDomainResponse, error)
+	ResumeDomain(context.Context, *ResumeDomainRequest) (*ResumeDomainResponse, error)
+	// CancelDomain cancels the domain with all its mailboxes.
+	CancelDomain(context.Context, *CancelDomainRequest) (*CancelDomainResponse, error)
+	// ConfirmDeleteDomain deletes the domain, its mailboxes and groups for good. It is refused until all
+	// of them have been out of use for 30 days.
+	ConfirmDeleteDomain(context.Context, *ConfirmDeleteDomainRequest) (*ConfirmDeleteDomainResponse, error)
+	RetryDomain(context.Context, *RetryDomainRequest) (*RetryDomainResponse, error)
 	ListDomainUsage(context.Context, *ListDomainUsageRequest) (*ListDomainUsageResponse, error)
 	ListAuditLogs(context.Context, *ListAuditLogsRequest) (*ListAuditLogsResponse, error)
 	mustEmbedUnimplementedMailAdminServiceServer()
@@ -295,6 +413,30 @@ func (UnimplementedMailAdminServiceServer) ConfirmDeleteMailbox(context.Context,
 }
 func (UnimplementedMailAdminServiceServer) RetryProvision(context.Context, *RetryProvisionRequest) (*RetryProvisionResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method RetryProvision not implemented")
+}
+func (UnimplementedMailAdminServiceServer) GrantDomain(context.Context, *GrantDomainRequest) (*GrantDomainResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GrantDomain not implemented")
+}
+func (UnimplementedMailAdminServiceServer) ListAdminDomains(context.Context, *ListAdminDomainsRequest) (*ListAdminDomainsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListAdminDomains not implemented")
+}
+func (UnimplementedMailAdminServiceServer) GetAdminDomain(context.Context, *GetAdminDomainRequest) (*GetAdminDomainResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetAdminDomain not implemented")
+}
+func (UnimplementedMailAdminServiceServer) SuspendDomain(context.Context, *SuspendDomainRequest) (*SuspendDomainResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SuspendDomain not implemented")
+}
+func (UnimplementedMailAdminServiceServer) ResumeDomain(context.Context, *ResumeDomainRequest) (*ResumeDomainResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ResumeDomain not implemented")
+}
+func (UnimplementedMailAdminServiceServer) CancelDomain(context.Context, *CancelDomainRequest) (*CancelDomainResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method CancelDomain not implemented")
+}
+func (UnimplementedMailAdminServiceServer) ConfirmDeleteDomain(context.Context, *ConfirmDeleteDomainRequest) (*ConfirmDeleteDomainResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ConfirmDeleteDomain not implemented")
+}
+func (UnimplementedMailAdminServiceServer) RetryDomain(context.Context, *RetryDomainRequest) (*RetryDomainResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method RetryDomain not implemented")
 }
 func (UnimplementedMailAdminServiceServer) ListDomainUsage(context.Context, *ListDomainUsageRequest) (*ListDomainUsageResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListDomainUsage not implemented")
@@ -539,6 +681,150 @@ func _MailAdminService_RetryProvision_Handler(srv interface{}, ctx context.Conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _MailAdminService_GrantDomain_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GrantDomainRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MailAdminServiceServer).GrantDomain(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MailAdminService_GrantDomain_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MailAdminServiceServer).GrantDomain(ctx, req.(*GrantDomainRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MailAdminService_ListAdminDomains_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListAdminDomainsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MailAdminServiceServer).ListAdminDomains(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MailAdminService_ListAdminDomains_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MailAdminServiceServer).ListAdminDomains(ctx, req.(*ListAdminDomainsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MailAdminService_GetAdminDomain_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetAdminDomainRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MailAdminServiceServer).GetAdminDomain(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MailAdminService_GetAdminDomain_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MailAdminServiceServer).GetAdminDomain(ctx, req.(*GetAdminDomainRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MailAdminService_SuspendDomain_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SuspendDomainRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MailAdminServiceServer).SuspendDomain(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MailAdminService_SuspendDomain_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MailAdminServiceServer).SuspendDomain(ctx, req.(*SuspendDomainRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MailAdminService_ResumeDomain_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ResumeDomainRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MailAdminServiceServer).ResumeDomain(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MailAdminService_ResumeDomain_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MailAdminServiceServer).ResumeDomain(ctx, req.(*ResumeDomainRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MailAdminService_CancelDomain_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CancelDomainRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MailAdminServiceServer).CancelDomain(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MailAdminService_CancelDomain_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MailAdminServiceServer).CancelDomain(ctx, req.(*CancelDomainRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MailAdminService_ConfirmDeleteDomain_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ConfirmDeleteDomainRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MailAdminServiceServer).ConfirmDeleteDomain(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MailAdminService_ConfirmDeleteDomain_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MailAdminServiceServer).ConfirmDeleteDomain(ctx, req.(*ConfirmDeleteDomainRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MailAdminService_RetryDomain_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RetryDomainRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MailAdminServiceServer).RetryDomain(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MailAdminService_RetryDomain_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MailAdminServiceServer).RetryDomain(ctx, req.(*RetryDomainRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _MailAdminService_ListDomainUsage_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListDomainUsageRequest)
 	if err := dec(in); err != nil {
@@ -629,6 +915,38 @@ var MailAdminService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RetryProvision",
 			Handler:    _MailAdminService_RetryProvision_Handler,
+		},
+		{
+			MethodName: "GrantDomain",
+			Handler:    _MailAdminService_GrantDomain_Handler,
+		},
+		{
+			MethodName: "ListAdminDomains",
+			Handler:    _MailAdminService_ListAdminDomains_Handler,
+		},
+		{
+			MethodName: "GetAdminDomain",
+			Handler:    _MailAdminService_GetAdminDomain_Handler,
+		},
+		{
+			MethodName: "SuspendDomain",
+			Handler:    _MailAdminService_SuspendDomain_Handler,
+		},
+		{
+			MethodName: "ResumeDomain",
+			Handler:    _MailAdminService_ResumeDomain_Handler,
+		},
+		{
+			MethodName: "CancelDomain",
+			Handler:    _MailAdminService_CancelDomain_Handler,
+		},
+		{
+			MethodName: "ConfirmDeleteDomain",
+			Handler:    _MailAdminService_ConfirmDeleteDomain_Handler,
+		},
+		{
+			MethodName: "RetryDomain",
+			Handler:    _MailAdminService_RetryDomain_Handler,
 		},
 		{
 			MethodName: "ListDomainUsage",

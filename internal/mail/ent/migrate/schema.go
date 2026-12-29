@@ -42,6 +42,70 @@ var (
 			},
 		},
 	}
+	// DomainsColumns holds the columns for the "domains" table.
+	DomainsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString, Size: 36},
+		{Name: "user_id", Type: field.TypeString, Nullable: true, Size: 36},
+		{Name: "name", Type: field.TypeString, Size: 253},
+		{Name: "host_domain", Type: field.TypeString, Size: 253},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"provisioning", "failed", "pending_dns", "active", "suspended", "expired", "cancelled", "deleted"}, Default: "provisioning"},
+		{Name: "verification_token", Type: field.TypeString, Size: 255, Default: ""},
+		{Name: "verified_at", Type: field.TypeTime, Nullable: true},
+		{Name: "provider_claimed_at", Type: field.TypeTime, Nullable: true},
+		{Name: "suspended_at", Type: field.TypeTime, Nullable: true},
+		{Name: "delete_after", Type: field.TypeTime, Nullable: true},
+		{Name: "auto_delete", Type: field.TypeBool, Default: false},
+		{Name: "released_at", Type: field.TypeTime, Nullable: true},
+		{Name: "last_error_code", Type: field.TypeString, Size: 64, Default: ""},
+		{Name: "revision", Type: field.TypeInt64, Default: 1},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "order_id", Type: field.TypeString, Size: 36},
+	}
+	// DomainsTable holds the schema information for the "domains" table.
+	DomainsTable = &schema.Table{
+		Name:       "domains",
+		Columns:    DomainsColumns,
+		PrimaryKey: []*schema.Column{DomainsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "domains_orders_domains",
+				Columns:    []*schema.Column{DomainsColumns[16]},
+				RefColumns: []*schema.Column{OrdersColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "domain_name",
+				Unique:  true,
+				Columns: []*schema.Column{DomainsColumns[2]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "released_at IS NULL",
+				},
+			},
+			{
+				Name:    "domain_order_id",
+				Unique:  true,
+				Columns: []*schema.Column{DomainsColumns[16]},
+			},
+			{
+				Name:    "domain_user_id",
+				Unique:  false,
+				Columns: []*schema.Column{DomainsColumns[1]},
+			},
+			{
+				Name:    "domain_status_delete_after",
+				Unique:  false,
+				Columns: []*schema.Column{DomainsColumns[4], DomainsColumns[9]},
+			},
+			{
+				Name:    "domain_created_at_id",
+				Unique:  false,
+				Columns: []*schema.Column{DomainsColumns[14], DomainsColumns[0]},
+			},
+		},
+	}
 	// HostedDomainsColumns holds the columns for the "hosted_domains" table.
 	HostedDomainsColumns = []*schema.Column{
 		{Name: "name", Type: field.TypeString, Size: 253},
@@ -72,6 +136,7 @@ var (
 		{Name: "revision", Type: field.TypeInt64, Default: 1},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "domain_id", Type: field.TypeString, Nullable: true, Size: 36},
 		{Name: "order_id", Type: field.TypeString, Size: 36},
 	}
 	// MailboxesTable holds the schema information for the "mailboxes" table.
@@ -81,8 +146,14 @@ var (
 		PrimaryKey: []*schema.Column{MailboxesColumns[0]},
 		ForeignKeys: []*schema.ForeignKey{
 			{
-				Symbol:     "mailboxes_orders_mailboxes",
+				Symbol:     "mailboxes_domains_mailboxes",
 				Columns:    []*schema.Column{MailboxesColumns[17]},
+				RefColumns: []*schema.Column{DomainsColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "mailboxes_orders_mailboxes",
+				Columns:    []*schema.Column{MailboxesColumns[18]},
 				RefColumns: []*schema.Column{OrdersColumns[0]},
 				OnDelete:   schema.NoAction,
 			},
@@ -108,6 +179,11 @@ var (
 				Name:    "mailbox_user_id",
 				Unique:  false,
 				Columns: []*schema.Column{MailboxesColumns[1]},
+			},
+			{
+				Name:    "mailbox_domain_id",
+				Unique:  false,
+				Columns: []*schema.Column{MailboxesColumns[17]},
 			},
 			{
 				Name:    "mailbox_status_delete_after",
@@ -185,7 +261,7 @@ var (
 	// ProviderJobsColumns holds the columns for the "provider_jobs" table.
 	ProviderJobsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString, Size: 36},
-		{Name: "target_kind", Type: field.TypeEnum, Enums: []string{"mailbox"}},
+		{Name: "target_kind", Type: field.TypeEnum, Enums: []string{"mailbox", "domain"}},
 		{Name: "target_id", Type: field.TypeString, Size: 36},
 		{Name: "action", Type: field.TypeEnum, Enums: []string{"provision", "sync", "delete"}},
 		{Name: "generation", Type: field.TypeInt64, Default: 1},
@@ -240,6 +316,7 @@ var (
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
 		AuditLogsTable,
+		DomainsTable,
 		HostedDomainsTable,
 		MailboxesTable,
 		OrdersTable,
@@ -253,10 +330,20 @@ func init() {
 	AuditLogsTable.Annotation = &entsql.Annotation{
 		Table: "audit_logs",
 	}
+	DomainsTable.ForeignKeys[0].RefTable = OrdersTable
+	DomainsTable.Annotation = &entsql.Annotation{
+		Table: "domains",
+	}
+	DomainsTable.Annotation.Checks = map[string]string{
+		"domains_active_is_verified":  "status <> 'active' OR verified_at IS NOT NULL",
+		"domains_name_lowercase":      "name = lower(name)",
+		"domains_released_is_deleted": "(released_at IS NULL) = (status <> 'deleted')",
+	}
 	HostedDomainsTable.Annotation = &entsql.Annotation{
 		Table: "hosted_domains",
 	}
-	MailboxesTable.ForeignKeys[0].RefTable = OrdersTable
+	MailboxesTable.ForeignKeys[0].RefTable = DomainsTable
+	MailboxesTable.ForeignKeys[1].RefTable = OrdersTable
 	MailboxesTable.Annotation = &entsql.Annotation{
 		Table: "mailboxes",
 	}
