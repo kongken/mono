@@ -70,7 +70,7 @@ test("reading offers and sends no change", async ({ page }) => {
   await expect(page.getByRole("article").getByText("正文 1")).toBeVisible();
   for (const label of [/回复/, /转发/, /写信|发送|撰写/, /归档/, /删除/, /标为|标记/, /星标/, /移动/]) await expect(page.getByRole("button", { name: label })).toHaveCount(0);
   await expect(page.getByRole("article").getByText("未读")).toBeVisible();
-  expect(new Set(s.state.calls.map((c) => c.method))).toEqual(new Set(["GetMailbox", "ListLabels", "ListThreads", "GetThread"]));
+  expect(new Set(s.state.calls.map((c) => c.method))).toEqual(new Set(["GetMailbox", "ListLabels", "ListThreads", "GetThread", "ListOffers"]));
 });
 
 test("attachments and the .eml are saved under their names; a refusal is explained", async ({ page }) => {

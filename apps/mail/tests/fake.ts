@@ -23,11 +23,18 @@ export const fail = (status: number, code: string, reason: string): Out => ({
   body: { code, message: reason, details: [{ type: "bff.mail.v1.ErrorDetail", value: Buffer.from(toBinary(ErrorDetailSchema, create(ErrorDetailSchema, { reason }))).toString("base64") }] },
 });
 
-export type Box = { id: string; email: string; status: string; expiresAt: string; passwordSet: boolean; createdAt: string; givenName: string; familyName: string };
+export type Box = { id: string; email: string; status: string; expiresAt: string; passwordSet: boolean; createdAt: string; givenName: string; familyName: string; deleteAfter?: string };
+
+/** The made-up price of a year. */
+export const PRICE = 4321;
+export type Buy = { id: string; kind: "NEW" | "RENEW"; state: string; email: string; years: number; reason: string; mailboxId: string; mailboxStatus: string; reservedUntil: string; createdAt: string; periodEndsAt?: string };
+export const buy = (n: number, more: Partial<Buy> = {}): Buy => ({ id: id(n), kind: "NEW", state: "AWAITING_PAYMENT", email: "lin@mail.example.test", years: 1, reason: "", mailboxId: "", mailboxStatus: "UNSPECIFIED", reservedUntil: iso(1 / 24), createdAt: iso(0), ...more });
+export const PLAN = id(90);
+export const checkoutOf = (purchase: string) => `https://checkout.stripe.com/c/pay/cs_test_fake_${purchase.slice(-2)}`;
 
 export const box = (n: number, local: string, more: Partial<Box> = {}): Box => ({ id: id(n), email: `${local}@mail.example.test`, status: "ACTIVE", expiresAt: iso(90), passwordSet: true, createdAt: iso(-10), givenName: "小林", familyName: "林", ...more });
 
-const READS = new Set(["ListMailboxes", "GetMailbox", "ListLabels", "ListThreads", "GetThread", "ListAliases", "GetForwarding", "GetVacation", "GetTwoStepStatus", "ListAppTokens", "GetStorageUsage", "ListDomains", "GetDomain", "ListDomainMailboxes", "ListMailboxAliases", "ListGroups", "ListGroupMembers"]);
+const READS = new Set(["ListMailboxes", "GetMailbox", "ListLabels", "ListThreads", "GetThread", "ListAliases", "GetForwarding", "GetVacation", "GetTwoStepStatus", "ListAppTokens", "GetStorageUsage", "ListDomains", "GetDomain", "ListDomainMailboxes", "ListMailboxAliases", "ListGroups", "ListGroupMembers", "ListOffers", "GetPurchase", "ListPurchases"]);
 
 export type Mail = { id: string; thread: string; labels: string[]; from: string; subject: string; text?: string; html?: string; files?: { id: string; filename: string; size: number }[]; truncated?: boolean };
 
@@ -37,7 +44,7 @@ export type Dom = { id: string; name: string; status: string; expiresAt: string;
 export const dom = (n: number, name: string, more: Partial<Dom> = {}): Dom => ({ id: id(n), name, status: "ACTIVE", expiresAt: iso(90), max: 3, ...more });
 
 export async function setup(page: Page, opts: { signedIn?: boolean; domains?: Dom[]; boxes?: Box[]; mails?: Mail[] } = {}) {
-  const accounts = createFakeAccounts({ navigation: { ozid: { origin: OZID, paths: ["/security"] }, mail: { origin: APP_ORIGIN, paths: ["/mailboxes/*", "/domains", "/domains/*"] } } });
+  const accounts = createFakeAccounts({ navigation: { ozid: { origin: OZID, paths: ["/security"] }, mail: { origin: APP_ORIGIN, paths: ["/mailboxes/*", "/domains", "/domains/*", "/plans", "/plans/*", "/purchases", "/purchases/*"] } } });
   await installFakeAccounts(page, accounts);
   const account = accounts.addAccount({ email: "owner@example.com", password: "correct horse battery", displayName: "小林", roles: [] });
   if (opts.signedIn !== false) accounts.signIn(account);
@@ -65,10 +72,28 @@ export async function setup(page: Page, opts: { signedIn?: boolean; domains?: Do
       apps: [{ clientId: "cal", name: "日历同步", scopes: ["a", "b"] }],
       storage: { usedBytes: "3221225472", mailBytes: "1073741824", totalBytes: "32212254720", asOf: "2026-12-26" },
     },
+    /** Nothing is sold unless a test opens the shop. */
+    shop: { enabled: false, paymentsAvailable: true, price: PRICE, full: false, renewable: true, list: [] as Buy[] },
+    /** What the next checkout page's address is, when it is not Stripe's. */
+    checkoutUrl: undefined as string | undefined,
     /** Paths of the downloads asked for. */
     downloads: [] as string[],
     /** What the next download answers instead of the file. */
     refuseDownload: undefined as { status: number; reason: string } | undefined,
+  };
+  const inYears = (from: string, years: number) => {
+    const at = new Date(from);
+    at.setUTCFullYear(at.getUTCFullYear() + years);
+    return at.toISOString();
+  };
+  const offer = (from: string, more: Body = {}) => ({
+    planId: PLAN, name: "单个邮箱", domain: "mail.example.test", priceMinor: String(state.shop.price), currency: "USD", available: true,
+    terms: [1, 2, 3].map((years) => ({ years, amountMinor: String(state.shop.price * years), expiresAt: inYears(from, years) })), ...more,
+  });
+  const purchaseOut = (p: Buy) => ({ ...p, kind: `PURCHASE_KIND_${p.kind}`, state: `PURCHASE_STATE_${p.state}`, mailboxStatus: `MAILBOX_STATUS_${p.mailboxStatus}`, planId: PLAN, planName: "单个邮箱", amountMinor: String(PRICE * p.years), currency: "USD" });
+  const onPurchase = (b: Body, f: (p: Buy) => Body): Out => {
+    const p = state.shop.list.find((x) => x.id === b.purchaseId);
+    return p ? { status: 200, body: f(p) } : fail(404, "not_found", "not_found");
   };
   const out = (b: Box) => ({ ...b, status: `MAILBOX_STATUS_${b.status}` });
   const boxesOf = (d: Dom) => state.boxesOf.get(d.id) ?? [];
@@ -207,6 +232,33 @@ export async function setup(page: Page, opts: { signedIn?: boolean; domains?: Do
       Object.assign(m, { givenName: b.givenName, familyName: b.familyName });
       return { status: 200, body: { mailbox: out(m) } };
     },
+    ListOffers: (b) => {
+      if (!state.shop.enabled) return { status: 200, body: {} };
+      const top = { enabled: true, paymentsAvailable: state.shop.paymentsAvailable };
+      if (!b.mailboxId) return { status: 200, body: { ...top, offers: [offer(iso(0), state.shop.full ? { available: false, unavailableReason: "domain_full" } : {})] } };
+      const m = state.boxes.find((x) => x.id === b.mailboxId);
+      if (!m || !state.shop.renewable || !["ACTIVE", "EXPIRED"].includes(m.status)) return { status: 200, body: { ...top, offers: [] } };
+      const pending = state.shop.list.some((p) => p.kind === "RENEW" && p.mailboxId === m.id && p.state === "AWAITING_PAYMENT");
+      return { status: 200, body: { ...top, offers: [offer(m.status === "EXPIRED" ? iso(0) : m.expiresAt, pending ? { available: false, unavailableReason: "purchase_pending" } : {})] } };
+    },
+    CreatePurchase: (b) => {
+      if (Number(b.expectedAmountMinor) !== state.shop.price * b.years) return fail(400, "failed_precondition", "price_changed");
+      const renewal = b.kind === "PURCHASE_KIND_RENEW";
+      const m = state.boxes.find((x) => x.id === b.mailboxId);
+      const p = buy(++state.seq, { kind: renewal ? "RENEW" : "NEW", years: b.years, email: renewal ? m!.email : `${b.localPart}@mail.example.test`, mailboxId: renewal ? m!.id : "" });
+      state.shop.list.unshift(p);
+      return { status: 200, body: { purchase: purchaseOut(p), checkoutUrl: state.checkoutUrl ?? checkoutOf(p.id) } };
+    },
+    GetPurchase: (b) => onPurchase(b, (p) => ({ purchase: purchaseOut(p) })),
+    ListPurchases: (b) => {
+      const start = Number(b.pageToken || 0);
+      return { status: 200, body: { purchases: state.shop.list.slice(start, start + b.pageSize).map(purchaseOut), nextPageToken: start + b.pageSize < state.shop.list.length ? String(start + b.pageSize) : "" } };
+    },
+    ResumeCheckout: (b) => onPurchase(b, (p) => ({ purchase: purchaseOut(p), checkoutUrl: p.state === "AWAITING_PAYMENT" ? (state.checkoutUrl ?? checkoutOf(p.id)) : "" })),
+    CancelPurchase: (b) => onPurchase(b, (p) => {
+      if (p.state === "AWAITING_PAYMENT") Object.assign(p, { state: "CLOSED", reason: "cancelled" });
+      return { purchase: purchaseOut(p) };
+    }),
     SetPassword: (b) => {
       if (state.reauthNeeded) return fail(400, "failed_precondition", "reauth_required");
       const m = state.boxes.find((x) => x.id === b.mailboxId)!;
@@ -243,6 +295,7 @@ export async function setup(page: Page, opts: { signedIn?: boolean; domains?: Do
     if (refusal) return route.fulfill({ status: refusal.status, contentType: "application/json", body: JSON.stringify({ reason: refusal.reason }) });
     return route.fulfill({ status: 200, contentType: "application/octet-stream", body: "file content" });
   });
+  await page.route("https://checkout.stripe.com/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<title>checkout stand-in</title>" }));
   await page.route(`${OZID}/**`, (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<title>OzID stand-in</title>" }));
   return { accounts, account, state, handlers, reads: READS, calls: (...m: string[]) => state.calls.filter((c) => m.includes(c.method)) };
 }

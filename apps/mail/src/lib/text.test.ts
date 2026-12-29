@@ -76,3 +76,14 @@ test("an automatic reply covers its last day", () => {
   assert.equal(dayStart(""), undefined);
   assert.equal(dayEnd("nonsense"), undefined);
 });
+
+test("the pages of the shop", () => {
+  assert.deepEqual(matchRoute("/plans"), { name: "plans" });
+  assert.deepEqual(matchRoute(`/plans/${ID}`), { name: "plan", id: ID });
+  assert.deepEqual(matchRoute(`/mailboxes/${ID}/renew`), { name: "renew", id: ID });
+  assert.deepEqual(matchRoute("/purchases"), { name: "purchases" });
+  assert.deepEqual(matchRoute(`/purchases/${ID}`), { name: "purchase", id: ID, returned: false });
+  assert.deepEqual(matchRoute(`/purchases/${ID}/return`), { name: "purchase", id: ID, returned: true });
+  for (const p of ["/plans/x", "/purchases/x", `/purchases/${ID}/other`, `/mailboxes/x/renew`]) assert.deepEqual(matchRoute(p), { name: "not-found" }, p);
+  for (const p of ["/plans", `/plans/${ID}`, `/mailboxes/${ID}/renew`, "/purchases", `/purchases/${ID}`, `/purchases/${ID}/return`]) assert.equal(returnPathOf(p), p);
+});
