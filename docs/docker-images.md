@@ -14,6 +14,7 @@
 | `ghcr.io/kongken/mono-metro` | `deploy/metro/Dockerfile` | metro 业务服务（地铁足迹），18084（HTTP，仅 `/ping`、`/readyz`）与 18085（内部 gRPC），运行时挂载配置与 BFF 公钥，只在内网暴露 |
 | `ghcr.io/kongken/mono-flight` | `deploy/flight/Dockerfile` | flight 内部机场目录服务（opt-in 预览，默认不部署），18092（HTTP，仅 `/ping`、`/readyz`）与 18093（内部 gRPC，默认 TLS）；**不含机场数据、配置或密钥**：目录 JSON、配置与 BFF 公钥运行时只读挂载，只在内网暴露（见 [机场查询预览](flight/preview.md)） |
 | `ghcr.io/kongken/mono-mail` | `deploy/mail/Dockerfile` | OzMail 内部服务（可选），18094（HTTP，仅 `/ping`、`/readyz`）与 18095（内部 gRPC）；**不含配置或 Google 密钥**，运行时只读挂载，只在内网暴露（见 [运维说明](mail/operations.md)） |
+| `ghcr.io/kongken/mono-billing` | `deploy/billing/Dockerfile` | 支付服务（可选），18096（HTTP，仅 `/ping`、`/readyz`）与 18097（内部 gRPC）；**不含配置或 Stripe 密钥**，运行时只读挂载，只在内网暴露（见 [运维说明](billing/operations.md)） |
 | `ghcr.io/kongken/mono-mail-web` | `deploy/mail-web/Dockerfile` | OzMail 静态网页；按保留示例地址构建，只作构建检查，部署时用自己的地址重新构建并设置 `API_ORIGIN` |
 | `ghcr.io/kongken/mono-flight-web` | `deploy/flight-web/Dockerfile` | Nginx 提供 `apps/flight` 静态文件，80 端口，没有 `/api`；构建参数 `VITE_API_BASE_URL`（BFF 绝对 HTTPS 地址）必填、无默认值。发布镜像用保留示例地址构建，是构建检查，**不可直接部署**，真实部署按目标地址重建（见 [机场查询预览](flight/preview.md)） |
 | `ghcr.io/kongken/mono-ozid-web` | `deploy/ozid-web/Dockerfile` | Nginx 提供 `apps/ozid` 静态文件（OzID 用户中心），80 端口，**不转发任何请求**；构建参数 `VITE_API_BASE_URL` 默认 `/`，运行时 `API_ORIGIN` 默认留空（CSP 只允许同源连接）。发布镜像使用默认值，前置网关须把同源 BFF 路径转给 BFF；API 在独立主机时用绝对 https API base 重新构建，并设置对应 `API_ORIGIN`，见 [OzID 功能描述](ozid/features.md#构建镜像与运行) |

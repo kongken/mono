@@ -242,11 +242,12 @@ func TestExampleConfigCoversTheRouteTable(t *testing.T) {
 	if err := yaml.Unmarshal(raw, &cfg); err != nil {
 		t.Fatal(err)
 	}
-	// The example enables existing products, but keeps flight (needs airport data) and mail (needs a
-	// Workspace service account) opt-in.
+	// The example enables existing products, but keeps flight (needs airport data), mail (needs a
+	// Workspace service account) and billing (needs Stripe keys) opt-in.
 	active := gateway.Active(gateway.Services, cfg.Upstreams)
-	if len(active) != len(gateway.Services)-2 || cfg.Upstreams["flight"] != "" || cfg.GRPC.Services["flight"].Address != "" ||
-		cfg.Upstreams["mail"] != "" || cfg.GRPC.Services["mail"].Address != "" {
+	if len(active) != len(gateway.Services)-3 || cfg.Upstreams["flight"] != "" || cfg.GRPC.Services["flight"].Address != "" ||
+		cfg.Upstreams["mail"] != "" || cfg.GRPC.Services["mail"].Address != "" ||
+		cfg.Upstreams["billing"] != "" || cfg.GRPC.Services["billing"].Address != "" {
 		t.Fatalf("the example configures %d of %d services", len(active), len(gateway.Services))
 	}
 	if err := cfg.Validate(gateway.Names(active)); err != nil {

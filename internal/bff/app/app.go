@@ -23,6 +23,7 @@ import (
 	"github.com/kongken/mono/internal/bff/accesstoken"
 	"github.com/kongken/mono/internal/bff/adminguard"
 	bffauth "github.com/kongken/mono/internal/bff/auth"
+	bffbilling "github.com/kongken/mono/internal/bff/billing"
 	"github.com/kongken/mono/internal/bff/config"
 	"github.com/kongken/mono/internal/bff/ent"
 	bfffilesrv "github.com/kongken/mono/internal/bff/filesrv"
@@ -86,7 +87,7 @@ type Handlers struct {
 
 // isolatedProducts report their health on their own endpoint (/readyz/<name>) instead of the global
 // readiness, so an outage of one of them never takes the others out of service.
-var isolatedProducts = []string{bffflight.Service, bffmail.Service}
+var isolatedProducts = []string{bffflight.Service, bffmail.Service, bffbilling.Service}
 
 // OutboxInterval is how often undelivered file releases are retried.
 const OutboxInterval = 30 * time.Second
@@ -155,7 +156,7 @@ func (h *Handlers) Bootstrap() error {
 		probes = append(probes, upstream.GRPCProbes(clients, grpcServices)...)
 	}
 	h.gateway.Store(gw)
-	// Only flight and mail are isolated. Existing products retain their aggregate readiness
+	// Only flight, mail and billing are isolated. Existing products retain their aggregate readiness
 	// semantics, including optional metro/timeline once configured.
 	var required []health.Probe
 	products := map[string][]health.Probe{}
@@ -390,6 +391,8 @@ func (h *Handlers) cleaners(clients *upstream.Clients) []bffauth.UserDataCleaner
 			out = append(out, bfftimeline.NewCleaner(conn))
 		case bffmail.Service:
 			out = append(out, bffmail.NewCleaner(conn))
+		case bffbilling.Service:
+			out = append(out, bffbilling.NewCleaner(conn))
 		case bfffilesrv.Service:
 			out = append(out, bfffilesrv.NewCleaner(conn))
 		}
@@ -526,6 +529,17 @@ func (h *Handlers) mountMailDownloads(r *gin.Engine) {
 	handler.Mount(r, cors)
 }
 
+// mountStripeWebhook serves Stripe's webhooks when billing is deployed.
+func (h *Handlers) mountStripeWebhook(r *gin.Engine) {
+	clients := h.upstreams.Load()
+	if clients == nil {
+		return
+	}
+	if conn := clients.Conn(bffbilling.Service); conn != nil {
+		r.Any(bffbilling.WebhookPath, gin.WrapH(bffbilling.NewWebhook(conn)))
+	}
+}
+
 func (h *Handlers) mountPublicHTTP(r *gin.Engine) {
 	clients := h.upstreams.Load()
 	if clients == nil {
@@ -601,6 +615,7 @@ func (h *Handlers) Routes(r *gin.Engine) {
 	h.mountPublicHTTP(r)
 	h.mountMCP(r)
 	h.mountMailDownloads(r)
+	h.mountStripeWebhook(r)
 	h.mountFlightRelease(r)
 	r.NoRoute(func(c *gin.Context) {
 		gw := h.gateway.Load()

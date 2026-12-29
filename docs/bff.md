@@ -105,7 +105,7 @@ KON-38 仅为后续第三方登录加入 usersrv 基础模型和内部契约。`
 - 可选 Mapbox 底图瓦片：`GET /api/tiles/{z}/{x}/{y}.png`（匿名）在 `gateway.Services` 登记为 tripmap 的 HTTP 路由，BFF 透明转发到 `upstreams.tripmap`（需要 tripmap 的 `mapbox_tiles.enabled`，见 [后端初始化](backend.md#mapbox-瓦片代理可选)）。BFF 不持有 Mapbox token、样式或限流配置；转发时只保留 `Accept`、`User-Agent` 与缓存验证头 `If-None-Match`、`If-Modified-Since`（查询串原样转发，由 tripmap 校验），丢弃 Cookie、Authorization、CSRF、Origin 等其余浏览器头，并覆盖写入 `X-Real-IP`；保留 tripmap 的图片、缓存与验证响应头及 304 状态，去掉 `Access-Control-*` 并按 `cors_allowed_origins` 应答；tripmap 不可达时返回不缓存的 502。
 - **统一管理控制台与用户查询（T4）**：`bff.v1.UserAdminService/ListUsers`、`GetUser`、`ListSecurityAudit`（只读，`required_role = "ozid-admin"`；后者是 T6 的账号审计）→ 内部 `usersrv.v1.UserAdminService` 同名方法；浏览器入口前有管理周界（来源白名单、受信代理链、控制台 Origin），详见下文「管理周界与用户查询（OzID T4）」。
 - **角色与管理员**：角色只存在于 usersrv（`user_roles`，当前有两个白名单角色：`metro-admin`（地铁足迹管理）与 `ozid-admin`（统一管理控制台，T4），都只能用 `usersrv-admin` 授予/撤销，互不继承），会话里不再保存角色快照。BFF 每个受保护请求都调用 usersrv `GetAuthState`（账号 active、`auth_version` 与会话相同、当前角色），`MeResponse.roles` 返回的就是当前角色。proto 方法选项 `platform.v1.required_role`（`proto/platform/v1/options.proto`）声明方法所需的角色：BFF ingress 在认证后检查（未登录 `UNAUTHENTICATED`，缺角色 `PERMISSION_DENIED`，会话的 `authenticated_at`（真实的密码验证时间）超过 `auth.admin_session_max_age`（默认 12h）`UNAUTHENTICATED`），业务服务的拦截器再从内部凭证独立检查一次（`rol` claim，只在声明了 `required_role` 的方法里签入）。角色撤销因此在下一次请求就生效。
-- **账号注销多产品化**：注销工作流（见下文）依次调用 `auth.account_cleanup` 列出的各产品清理器（未设置时默认是 tripmap、已配置上游的 metro、timeline 与 mail，最后是 filesrv；示例配置为 `[tripmap, metro, timeline, filesrv]`，启用 OzMail 时把 mail 加在 filesrv 之前，filesrv 必须列入且排在业务产品之后——它的 `DeleteAccountData` 在一个事务里删除该用户的全部文件行并把对象入清理队列），每个都幂等；工作流创建时固定这份产品清单，之后配置移除了某个产品会报错而不是悄悄跳过。未部署的产品不能列入；已配置上游的 tripmap/metro/timeline/mail 与 filesrv 漏列则 BFF 启动校验失败，因为那会让注销后该产品的数据被留下。
+- **账号注销多产品化**：注销工作流（见下文）依次调用 `auth.account_cleanup` 列出的各产品清理器（未设置时默认是 tripmap、已配置上游的 metro、timeline、mail 与 billing，最后是 filesrv；示例配置为 `[tripmap, metro, timeline, filesrv]`，启用 OzMail 或 billing 时把 mail、billing 加在 filesrv 之前，filesrv 必须列入且排在业务产品之后——它的 `DeleteAccountData` 在一个事务里删除该用户的全部文件行并把对象入清理队列），每个都幂等；工作流创建时固定这份产品清单，之后配置移除了某个产品会报错而不是悄悄跳过。未部署的产品不能列入；已配置上游的 tripmap/metro/timeline/mail/billing 与 filesrv 漏列则 BFF 启动校验失败，因为那会让注销后该产品的数据被留下。
 - **可选上游**：`gateway.Service.Optional`（metro）使该产品在 `upstreams` 没有对应项时整体不启用：不校验、不挂路由、不探测、不清理；已配置则与 tripmap 一样校验 `grpc.services`。
 - **metro（#64 P1–P3）**：`bff.metro.v1.CatalogService`（城市、线路、车型专题；全部匿名只读，`ListCities` 支持 `known_version`）→ `metro.v1.CatalogService`（按字段手写映射）；`bff.metro.v1.RiderService`（`GetPublicProfile` 匿名；`GetMyProfile`、`UpdateMyProfile`、`ListMyLines`、`MarkLine`、`UnmarkLine` 需登录）→ `metro.v1.RiderService`；`bff.metro.v1.AdminService`（城市/车型/线路/车型专题的增删改与列表、`ImportCatalog`、`ExportCatalog`、`ListAuditLogs`；全部 `required_role = "metro-admin"`）→ `metro.v1.AdminService`。管理读（`ListAdmin*`、`ExportCatalog`、`ListAuditLogs`）与登录读登记为只读过程，其余写过程校验 Origin/CSRF；`ImportCatalog`、`ExportCatalog` 登记为 25 秒重任务；管理接口 Connect 读上限 2 MiB（导入文档上限 1 MiB）。管理与骑行者契约与内部契约同形，由 `internal/bff/metro/relay` 经 protobuf 线格式转换，`TestContractsStayWireCompatible`（`internal/bff/metro/admin`、`rider`）在两边字段、编号、类型或方法不一致时失败；域错误（`INVALID_ARGUMENT` 字段错误、`FAILED_PRECONDITION` 的当前 revision 或引用数量、`ALREADY_EXISTS`）连同类型化 detail（`ValidationDetail`、`RevisionConflictDetail`、`ReferencedDetail`）原样返回浏览器。BFF 下传审计所需的 `x-bff-channel`（`web`）与（MCP 渠道的）`x-bff-token-id`，只在声明了 `required_role` 的方法上发送。
 - **管理令牌与 Timeline MCP**：`bff.v1.AccessTokenService` 在 BFF 的 `bff_access_tokens` 表中保存令牌摘要。该服务按请求的注册 Origin 分成两个互不混用的入口：**OzID 来源与已登记的 Timeline 来源（`navigation.apps.timeline.origin`，未登记则不放行）**共用同一账号自助入口，任何活跃账号只能创建、列出、吊销**自己的** `timeline` PAT（audience `timeline`，scope `timeline:read|write`，明文只在创建响应出现一次，默认只读，最长 90 天），不能创建 `metro` 令牌，也不能列出或吊销别人的令牌，即使账号同时是 `metro-admin`；**控制台来源**是 metro 令牌管理（audience `metro`、跨账号列表与吊销），要求 `metro-admin` 角色并先过管理周界（来源 CIDR 与精确的控制台 Origin；角色由 `ingress.Policy.RequiredRole` 按 Origin 要求，处理器内再检查一次）。Timeline 来源只放行 AccessTokenService，其余账号过程（登录、改密、资料等）仍只认 OzID；Timeline 来源的 `allUsers=true`、metro audience/scope 一律被拒，`metro-admin` 账号从该来源也不能切换为管理语义。三个来源之外（含缺失或重复的 Origin）一律 403，且不返回 CORS 头。每次 MCP 调用按 audience、scope、撤销/到期时间、账号状态和 `auth_version` 重新校验。`POST /mcp/timeline` 使用无状态 Streamable HTTP，仅开放当前账号的记录与回收站工具，Bearer 是唯一认证方式，Cookie 与 CORS 均不参与；调用进入同一 Timeline 服务，服务端继续按内部账号凭证隔离数据。令牌创建仍要求最近一次密码验证，创建和吊销日志不记录明文。
@@ -426,6 +426,16 @@ update、trash、restore、purge 必须携带正数 `expected_revision`；业务
 - 导航注册表接受应用 ID `mail`，允许的返回路径见 `config.bff.example.yaml`。
 
 规则见 [OzMail 规格](mail/spec.md)。
+
+## billing（支付，可选）
+
+同时配置 `upstreams.billing` 与 `grpc.services.billing` 后启用；受众是 `billing`。健康状态单独在 `/readyz/billing`，全局 `/readyz` 不包含它。billing 不可用时只是不能新购和续费，其他功能不受影响。
+
+- **回调**：`POST /api/billing/webhooks/stripe` 由 BFF 直接提供。只接受 POST，不读取 Cookie、不需要 CSRF，请求体最多 256 KB；原始请求体与 `Stripe-Signature` 头原样交给 billing 验签。验签失败返回 400，没有落库返回 503，成功返回 200。
+- **后台身份**：BFF 后台任务以 `platform-worker` 角色和主体 `worker:bff` 调用内部接口（`internal/platform/rpcauth/worker.go`）。usersrv 没有这个角色，用户主体是 UUID，所以用户会话不能取得它；服务同时检查两者。
+- billing 保存付款人的用户 ID，所以配置了 `upstreams.billing` 时 `auth.account_cleanup` 必须包含 `billing`，放在 `filesrv` 之前；注销步骤不等待 Stripe。
+
+规则见 [billing 规格](billing/spec.md)，部署见[运维说明](billing/operations.md)。
 
 ## 集中账号的来源策略与旧邮件过渡（OzID T12）
 

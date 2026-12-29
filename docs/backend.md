@@ -202,6 +202,16 @@ filesrv 是唯一持有 S3 配置、凭据、S3 客户端、图片处理和物�
 
 规则见 [OzMail 规格](mail/spec.md)，配置与部署见[运维说明](mail/operations.md)。
 
+## billing 服务（支付，可选）
+
+`cmd/billing`（`internal/billing`）是唯一持有 Stripe 密钥的服务，通过内部 gRPC `billing.v1` 提供 `PaymentService`（支付单、收银会话、回调，以及只给 BFF 后台任务的 `ClaimSettlements`/`AckSettlement`）、`BillingAdminService`（要求 `billing-admin`）、`AccountCleanupService` 与 `SystemService`；HTTP 只有 `/ping`、`/readyz`（本地 18096，gRPC 18097）。需要自己的数据库（`migrations/billing`），不用 Redis。Stripe 不是就绪条件：它不可用时服务照常应答，稍后补上。
+
+- 启动时校验密钥类型与 `stripe.mode` 一致，不一致时拒绝启动（`config.billing.example.yaml`）。
+- 修改 `internal/billing/ent/schema` 后运行 `make ent-billing` 与 `make billing-migration NAME=... DEV_DSN=...`。
+- 测试用 `internal/billing/fakestripe`（本地假 Stripe）和 `TRIPMAP_TEST_POSTGRES_DSN`：`make test-integration-billing`。
+
+规则见 [billing 规格](billing/spec.md)，配置与部署见[运维说明](billing/operations.md)。
+
 ## 前端独立运行
 
 后端是可选的。前端通过构建时环境变量 `VITE_API_BASE_URL` 决定是否连接后端：

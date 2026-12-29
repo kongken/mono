@@ -1,0 +1,46 @@
+# Local-only sample for billing, the only service that holds Stripe keys.
+# Copy to ignored config.billing.yaml. Butterfly reads literal YAML; ${VAR} is not expanded.
+# Keys, webhook secrets and account IDs belong into a private copy or a mounted Secret, never into
+# the repository. See docs/billing/operations.md.
+log:
+  level: info
+  format: text
+  add_source: false
+
+db_store: billing
+
+# Local convenience; production uses false and applies migrations/billing/ first.
+auto_migrate: true
+
+stripe:
+  # Required: "test" or "live". The service does not start when the key is of the other kind.
+  mode: test
+  # A restricted key is enough; docs/billing/operations.md lists its permissions. Alternatively
+  # secret_key holds the content (only in an ignored file or a Secret).
+  secret_key_file: dev-secrets/stripe-key
+  # The signing secrets of the webhook endpoint, one per line: one, or the old and the new one while
+  # it is being rolled. Alternatively webhook_secrets is a list with the content.
+  webhook_secrets_file: dev-secrets/stripe-webhook-secrets
+
+grpc:
+  listen: 127.0.0.1:18097
+  # Unencrypted HTTP/2; only for loopback or an explicitly approved trusted network.
+  transport: h2c
+
+internal_auth:
+  issuer: tripmap-bff
+  audience: billing
+  trusted_keys:
+    - kid: dev-1
+      public_key_file: dev-secrets/bff.pub
+
+store:
+  db:
+    billing:
+      driver: postgres
+      host: 127.0.0.1
+      port: 15432
+      user: tripmap
+      password: tripmap-local
+      db_name: billing
+      ssl_mode: disable

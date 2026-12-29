@@ -175,6 +175,29 @@ services:
     # Outbound HTTPS to Google goes through the same bridge as account mail.
     networks: [internal, mail-egress]
 
+  # Payments for OzMail are optional and need a Stripe account: `docker compose --profile mail --profile billing up`,
+  # with upstreams.billing, grpc.services.billing and auth.account_cleanup set in config.bff.yaml. It is the only
+  # service with Stripe keys and must NOT be published: Stripe's webhooks arrive at the BFF. See
+  # docs/billing/operations.md.
+  billing:
+    image: ghcr.io/kongken/mono-billing:main
+    profiles: ["billing"]
+    volumes:
+      - ./config.billing.yaml:/config/config.yaml:ro
+      - ./secrets/bff.pub:/secrets/bff.pub:ro
+      - ./secrets/stripe-key:/secrets/stripe-key:ro
+      - ./secrets/stripe-webhook-secrets:/secrets/stripe-webhook-secrets:ro
+    environment:
+      BUTTERFLY_CONFIG_TYPE: file
+      BUTTERFLY_CONFIG_FILE_PATH: /config/config.yaml
+      PORT: "18096"
+    expose: ["18096", "18097"]
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+    # Outbound HTTPS to Stripe goes through the same bridge as account mail.
+    networks: [internal, mail-egress]
+
   bff:
     image: ghcr.io/kongken/mono-bff:main
     volumes:

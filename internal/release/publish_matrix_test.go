@@ -34,6 +34,7 @@ var publishedMatrix = []matrixEntry{
 	{Image: "flight", Suffix: "-flight", Dockerfile: "deploy/flight/Dockerfile"},
 	{Image: "flight-web", Suffix: "-flight-web", Dockerfile: "deploy/flight-web/Dockerfile"},
 	{Image: "mail", Suffix: "-mail", Dockerfile: "deploy/mail/Dockerfile"},
+	{Image: "billing", Suffix: "-billing", Dockerfile: "deploy/billing/Dockerfile"},
 	{Image: "mail-web", Suffix: "-mail-web", Dockerfile: "deploy/mail-web/Dockerfile"},
 	{Image: "metro", Suffix: "-metro", Dockerfile: "deploy/metro/Dockerfile"},
 	{Image: "metro-web", Suffix: "-metro-web", Dockerfile: "deploy/metro-web/Dockerfile"},

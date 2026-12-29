@@ -46,6 +46,11 @@ import (
 	"github.com/kongken/mono/internal/bff/navigation"
 	"github.com/kongken/mono/internal/bff/session"
 	bfftestutil "github.com/kongken/mono/internal/bff/testutil"
+	billingapp "github.com/kongken/mono/internal/billing/app"
+	billingconfig "github.com/kongken/mono/internal/billing/config"
+	billingent "github.com/kongken/mono/internal/billing/ent"
+	"github.com/kongken/mono/internal/billing/fakestripe"
+	billingtestutil "github.com/kongken/mono/internal/billing/testutil"
 	filesrvapp "github.com/kongken/mono/internal/filesrv/app"
 	filesrvconfig "github.com/kongken/mono/internal/filesrv/config"
 	filesrvent "github.com/kongken/mono/internal/filesrv/ent"
@@ -136,6 +141,13 @@ type ChainHarness struct {
 	Google   *mailfake.Server
 	MailHTTP *httptest.Server
 
+	// Billing, its database and the fake Stripe behind it are set only with ChainBilling.
+	Billing     *billingapp.Handlers
+	BillingDB   *billingent.Client
+	BillingSQL  *sql.DB
+	Stripe      *fakestripe.Server
+	BillingHTTP *httptest.Server
+
 	// bffCfg and bffRes are what BFF was built from; RestartBFF builds another one from them.
 	bffCfg *bffconfig.Config
 	bffRes *bffapp.Resources
@@ -196,6 +208,9 @@ type ChainMetro struct{}
 // ChainMail adds the mail service, with an isolated database and a local fake of Google.
 type ChainMail struct{}
 
+// ChainBilling adds the billing service, with an isolated database and a local fake of Stripe.
+type ChainBilling struct{}
+
 // ChainFlight adds the local airport catalog, without any new backing stores.
 // Empty Path uses the importer's pilot golden output.
 type ChainFlight struct{ Path string }
@@ -221,7 +236,7 @@ func NewChainHarness(t *testing.T, extras ...any) *ChainHarness {
 	var httpOptions ChainHTTPOptions
 	var mutate []func(*tripmapconfig.AppConfig)
 	var tripUnary []grpc.UnaryServerInterceptor
-	withMetro, withMail := false, false
+	withMetro, withMail, withBilling := false, false, false
 	var flightOption *ChainFlight
 	var metroUnary []grpc.UnaryServerInterceptor
 	var filesUnary []grpc.UnaryServerInterceptor
@@ -239,6 +254,8 @@ func NewChainHarness(t *testing.T, extras ...any) *ChainHarness {
 			withMetro = true
 		case ChainMail:
 			withMail = true
+		case ChainBilling:
+			withBilling = true
 		case ChainMetroUnary:
 			metroUnary = v
 		case ChainFilesrvUnary:
@@ -490,6 +507,39 @@ func NewChainHarness(t *testing.T, extras ...any) *ChainHarness {
 			svc = bffconfig.GRPCService{Address: h.Mail.GRPCAddr(), Transport: "h2c"}
 		}
 		bffCfg.GRPC.Services["mail"] = svc
+	}
+	if withBilling {
+		h.BillingDB, h.BillingSQL = billingtestutil.DB(t)
+		h.Stripe = fakestripe.New(t)
+		billingGRPC := grpcx.ServerConfig{Transport: transport, Listen: "127.0.0.1:0"}
+		if transport == "tls" {
+			cert := ca.Issue(t, "billing.internal")
+			billingGRPC.CertFile, billingGRPC.KeyFile = cert.CertFile, cert.KeyFile
+		}
+		billingRes, err := billingapp.NewResources(h.BillingDB, h.Stripe.Credentials(), []health.Probe{{Name: "postgres", Check: h.BillingSQL.PingContext}}, h.Stripe.Options())
+		if err != nil {
+			t.Fatal(err)
+		}
+		h.Billing = billingapp.New(&billingconfig.AppConfig{
+			GRPC:         billingGRPC,
+			InternalAuth: servicetoken.VerifyConfig{Issuer: issuer, Audience: "billing", TrustedKeys: []servicetoken.TrustedKey{{KID: "k1", PublicKeyFile: keys.PublicFile}}},
+		})
+		h.Billing.SetResources(billingRes)
+		if err = h.Billing.StartGRPC(); err != nil {
+			t.Fatal(err)
+		}
+		h.Billing.StartWorker()
+		t.Cleanup(func() { _ = h.Billing.Shutdown() })
+		router := gin.New()
+		h.Billing.Routes(router)
+		h.BillingHTTP = httptest.NewServer(router)
+		t.Cleanup(h.BillingHTTP.Close)
+		bffCfg.Upstreams["billing"] = h.BillingHTTP.URL
+		svc := bffconfig.GRPCService{Address: h.Billing.GRPCAddr(), ServerName: "billing.internal"}
+		if transport == "h2c" {
+			svc = bffconfig.GRPCService{Address: h.Billing.GRPCAddr(), Transport: "h2c"}
+		}
+		bffCfg.GRPC.Services["billing"] = svc
 	}
 	if flightOption != nil {
 		flightGRPC := grpcx.ServerConfig{Transport: transport, Listen: "127.0.0.1:0"}

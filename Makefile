@@ -1,4 +1,4 @@
-.PHONY: filesrv-migration ent-filesrv mail-migration ent-mail dev-mail dev-filesrv dev-flight metro-migration timeline-migration bff-migration usersrv-migration build test ent ent-bff ent-metro ent-timeline ent-usersrv buf dev dev-bff dev-tripmap dev-metro dev-timeline dev-usersrv dev-metro-web dev-secrets deps-up deps-down storage-init migration vapid-keys check-import-boundaries check-docs
+.PHONY: filesrv-migration ent-filesrv mail-migration ent-mail dev-mail billing-migration ent-billing dev-billing dev-filesrv dev-flight metro-migration timeline-migration bff-migration usersrv-migration build test ent ent-bff ent-metro ent-timeline ent-usersrv buf dev dev-bff dev-tripmap dev-metro dev-timeline dev-usersrv dev-metro-web dev-secrets deps-up deps-down storage-init migration vapid-keys check-import-boundaries check-docs
 
 build:
 	go build -o bin/bff ./cmd/bff
@@ -8,6 +8,7 @@ build:
 	go build -o bin/usersrv ./cmd/usersrv
 	go build -o bin/filesrv ./cmd/filesrv
 	go build -o bin/mail ./cmd/mail
+	go build -o bin/billing ./cmd/billing
 	go build -o bin/usersrv-admin ./cmd/usersrv-admin
 	go build -o bin/flight ./cmd/flight
 	go build -o bin/flight-import-airports ./cmd/flight-import-airports
@@ -45,6 +46,9 @@ ent-filesrv:
 ent-mail:
 	go generate ./internal/mail/ent
 
+ent-billing:
+	go generate ./internal/billing/ent
+
 buf:
 	buf generate
 	node scripts/normalize-generated-api.mjs
@@ -73,6 +77,10 @@ filesrv-migration:
 # Same for the mail business database (migrations/mail/).
 mail-migration:
 	go run ./cmd/migrate-gen -name "$(NAME)" -dev "$(DEV_DSN)" -dir migrations/mail
+
+# Same for the billing database (migrations/billing/).
+billing-migration:
+	go run ./cmd/migrate-gen -name "$(NAME)" -dev "$(DEV_DSN)" -dir migrations/billing
 
 timeline-migration:
 	go run ./cmd/migrate-gen -name "$(NAME)" -dev "$(DEV_DSN)" -dir migrations/timeline
@@ -119,6 +127,10 @@ dev-flight:
 # mail (OzMail) needs a Google Workspace service account (see config.mail.example.yaml): HTTP 18094 and gRPC 18095.
 dev-mail:
 	BUTTERFLY_CONFIG_TYPE=file BUTTERFLY_CONFIG_FILE_PATH=./config.mail.yaml PORT=18094 go run ./cmd/mail
+
+# billing needs a Stripe test key and a webhook secret (see config.billing.example.yaml): HTTP 18096 and gRPC 18097.
+dev-billing:
+	BUTTERFLY_CONFIG_TYPE=file BUTTERFLY_CONFIG_FILE_PATH=./config.billing.yaml PORT=18096 go run ./cmd/billing
 
 dev-timeline:
 	BUTTERFLY_CONFIG_TYPE=file BUTTERFLY_CONFIG_FILE_PATH=./config.timeline.yaml PORT=18088 go run ./cmd/timeline
@@ -173,6 +185,18 @@ test-integration-mail:
 	USERSRV_TEST_POSTGRES_DSN='postgres://tripmap:tripmap-local@127.0.0.1:15432/tripmap?sslmode=disable' \
 	USERSRV_TEST_REDIS_ADDR=127.0.0.1:16379 USERSRV_TEST_REDIS_PASSWORD=tripmap-local \
 	go test -count=1 -v ./internal/e2e -run 'TestChain(Mail|ClosingTheAccountStops|WithoutMail)'
+
+# The billing service against PostgreSQL and a local fake of Stripe; it never talks to Stripe. The chain
+# tests also run the BFF, usersrv and mail with the fake Google.
+.PHONY: test-integration-billing
+test-integration-billing:
+	TRIPMAP_TEST_POSTGRES_DSN='postgres://tripmap:tripmap-local@127.0.0.1:15432/tripmap?sslmode=disable' \
+	go test -count=1 -v ./internal/billing/... && \
+	TRIPMAP_TEST_POSTGRES_DSN='postgres://tripmap:tripmap-local@127.0.0.1:15432/tripmap?sslmode=disable' \
+	TRIPMAP_TEST_REDIS_ADDR=127.0.0.1:16379 TRIPMAP_TEST_REDIS_PASSWORD=tripmap-local \
+	USERSRV_TEST_POSTGRES_DSN='postgres://tripmap:tripmap-local@127.0.0.1:15432/tripmap?sslmode=disable' \
+	USERSRV_TEST_REDIS_ADDR=127.0.0.1:16379 USERSRV_TEST_REDIS_PASSWORD=tripmap-local \
+	go test -count=1 -v ./internal/e2e -run 'TestChainBilling'
 
 # usersrv tests against PostgreSQL and Redis: every test gets a throwaway schema and a unique
 # Redis key prefix, so the development data of the other services is never touched.

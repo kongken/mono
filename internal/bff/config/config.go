@@ -276,7 +276,7 @@ func (a *AuthConfig) AdminSessionLimit() time.Duration {
 //
 // filesrv holds the uploaded files of the products; it is cleaned last, after the products have
 // dropped their references (CleanupProducts, Validate).
-var UserDataProducts = []string{"tripmap", "metro", "timeline", "mail", "filesrv"}
+var UserDataProducts = []string{"tripmap", "metro", "timeline", "mail", "billing", "filesrv"}
 
 // CleanupProducts returns the products whose data an account deletion removes: the
 // configured auth.account_cleanup, or by default tripmap plus every other user-data
