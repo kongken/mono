@@ -21,7 +21,9 @@ const (
 	MaxGroups = 50
 	// maxAliases is Workspace's own limit per account.
 	maxAliases = 30
-	groupLock  = 30 * time.Second
+	// groupLock outlasts groupTimeout, so the lock is never lost while a group is being made.
+	groupLock    = 30 * time.Second
+	groupTimeout = 25 * time.Second
 )
 
 var (
@@ -407,6 +409,8 @@ func (s *Service) CreateGroup(ctx context.Context, userID, mutationID, domainID,
 		return provider.Group{}, refuse(codes.Unavailable, "busy", "another change of this domain is running; try again")
 	}
 	defer release()
+	ctx, cancel := context.WithTimeout(ctx, groupTimeout)
+	defer cancel()
 	_, err = s.external(ctx, User(userID), mutationID, "group.create", domainTarget(d.ID), requestHash(d.ID, email, name), func() (string, error) {
 		have, err := s.dir.ListGroups(ctx, d.Name)
 		if err != nil {

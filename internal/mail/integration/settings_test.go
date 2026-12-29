@@ -93,7 +93,13 @@ func TestNameAliasesAndSecurity(t *testing.T) {
 	}
 	w.must(w.core.RevokeAppToken(w.ctx(), user, id, "client-1.apps"))
 	w.must(w.core.RevokeAppToken(w.ctx(), user, id, "client-1.apps")) // revoked already
-	w.refused(w.core.RevokeAppToken(w.ctx(), user, id, "../signOut"), "app_not_found")
+	for _, clientID := range []string{"../signOut", "..", "."} {
+		before := w.fake.Total()
+		w.refused(w.core.RevokeAppToken(w.ctx(), user, id, clientID), "app_not_found")
+		if w.fake.Total() != before {
+			t.Fatalf("revoking %q reached Google", clientID)
+		}
+	}
 	w.must(w.core.SignOut(w.ctx(), user, id))
 	if s := w.fake.Settings(box); len(s.Apps) != 1 || s.Apps[0].ClientID != "client-2" || s.SignOuts != 1 {
 		t.Fatalf("settings %+v", s)

@@ -189,6 +189,44 @@ func TestGroupsOfAnotherDomainAreOutOfReach(t *testing.T) {
 	}
 }
 
+// An ID such as ".." names the parent in a path: deleting the token ".." of an account could be
+// read as deleting the account. No such request leaves, whatever the callers checked.
+func TestIDsCannotNameAnotherResource(t *testing.T) {
+	fake := fakegoogle.New(t)
+	c := fake.Client(t, domains())
+	u := fake.AddUser(fakegoogle.User{Email: "a@" + domain})
+	g := fake.AddGroup(fakegoogle.Group{Email: "g@" + domain})
+	a := provider.Account{Email: u.Email, ProviderID: u.ID}
+	for _, id := range []string{"", ".", ".."} {
+		for name, op := range map[string]func(context.Context) error{
+			"RevokeAppToken": func(ctx context.Context) error { return c.RevokeAppToken(ctx, a, id) },
+			"RemoveMember":   func(ctx context.Context) error { return c.RemoveMember(ctx, domain, g.ID, id) },
+			"DeleteGroup":    func(ctx context.Context) error { return c.DeleteGroup(ctx, domain, id) },
+			"DeleteUser": func(ctx context.Context) error {
+				return c.DeleteUser(ctx, provider.Account{Email: u.Email, ProviderID: id})
+			},
+			"SetSuspended": func(ctx context.Context) error {
+				return c.SetSuspended(ctx, provider.Account{Email: u.Email, ProviderID: id}, true)
+			},
+			"GetThread":      func(ctx context.Context) error { _, err := c.GetThread(ctx, a, id); return err },
+			"OpenMessage":    func(ctx context.Context) error { _, err := c.OpenMessage(ctx, a, id); return err },
+			"OpenAttachment": func(ctx context.Context) error { _, _, err := c.OpenAttachment(ctx, a, id, "1"); return err },
+		} {
+			before := fake.Total()
+			if err := op(t.Context()); !errors.Is(err, provider.ErrInvalid) {
+				t.Errorf("%s(%q) = %v", name, id, err)
+			}
+			// Removing a member looks at the group first, which is fine.
+			if n := fake.Total() - before; n > 0 && name != "RemoveMember" {
+				t.Errorf("%s(%q) sent %d requests", name, id, n)
+			}
+		}
+	}
+	if n := fake.Count(http.MethodDelete, "/"); n != 0 {
+		t.Fatalf("%d deletions left", n)
+	}
+}
+
 func TestChangesAddressTheAccountByID(t *testing.T) {
 	fake := fakegoogle.New(t)
 	c := fake.Client(t, domains())

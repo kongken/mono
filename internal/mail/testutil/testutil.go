@@ -8,6 +8,7 @@ import (
 	"context"
 	"database/sql"
 	"os"
+	"sync"
 	"testing"
 	"time"
 
@@ -49,6 +50,9 @@ func Schema(t testing.TB) *sql.DB {
 	return scoped
 }
 
+// creating lets parallel tests create their tables one after the other.
+var creating sync.Mutex
+
 // DB returns an Ent client on a throwaway schema with the tables created, and its connection.
 func DB(t testing.TB) (*ent.Client, *sql.DB) {
 	t.Helper()
@@ -56,6 +60,9 @@ func DB(t testing.TB) (*ent.Client, *sql.DB) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	db := ent.NewClient(ent.Driver(entsql.OpenDB(dialect.Postgres, scoped)))
+	// Ent rewrites its package-level table definitions while it creates them.
+	creating.Lock()
+	defer creating.Unlock()
 	if err := db.Schema.Create(ctx); err != nil {
 		t.Fatal(err)
 	}

@@ -175,6 +175,9 @@ func (c *Client) open(ctx context.Context, g grant, r call) (*http.Response, err
 	if g.domain == "" || g.admin == "" {
 		return nil, provider.ErrUnmanaged
 	}
+	if !plainPath(r.url) {
+		return nil, &Error{Op: r.op, Reason: "bad_id", kind: provider.ErrInvalid}
+	}
 	subject := r.subject
 	if subject == "" {
 		subject = g.admin
@@ -318,3 +321,18 @@ func apiError(op string, res *http.Response) error {
 }
 
 func seg(s string) string { return url.PathEscape(s) }
+
+// plainPath refuses a URL with an empty or dot segment, which escaping leaves as they are. A server
+// may take them for the parent: deleting "users/1/tokens/.." must never become deleting the user.
+func plainPath(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	for p := range strings.SplitSeq(strings.TrimPrefix(u.EscapedPath(), "/"), "/") {
+		if p == "" || p == "." || p == ".." {
+			return false
+		}
+	}
+	return true
+}

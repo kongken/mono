@@ -211,7 +211,7 @@ func (s *Service) RevokeAppToken(ctx context.Context, userID, id, clientID strin
 	if _, err := s.Active(ctx, userID, id); err != nil {
 		return err
 	}
-	if !clientIDPattern.MatchString(clientID) {
+	if !clientIDPattern.MatchString(clientID) || strings.Trim(clientID, ".") == "" {
 		return refuse(codes.NotFound, "app_not_found", "no such application")
 	}
 	return s.sensitive(ctx, userID, id, "mailbox.revoke_app", func(a provider.Account) error {
