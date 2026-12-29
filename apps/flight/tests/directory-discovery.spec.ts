@@ -190,7 +190,8 @@ test.describe("no flashing, and the reader's input is kept", () => {
     await recheck(page).click();
     await expect(recheck(page)).toBeDisabled();
     await recheck(page).click({ force: true });
-    await expect(scope(page)).toBeVisible({ timeout: 10_000 });
+    // The button goes busy before the probe is sent, so the probes are counted only once the check has been answered.
+    await expect(recheck(page)).toBeEnabled({ timeout: 10_000 });
     expect((await probes(session)).length - before).toBe(1);
   });
 });
