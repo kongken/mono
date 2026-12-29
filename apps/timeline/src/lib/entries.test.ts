@@ -16,6 +16,7 @@ import {
   isValidTime,
   listRequest,
   localToday,
+  untilTomorrow,
   monthLabel,
   parseAmountToMinor,
   tabOf,
@@ -32,6 +33,17 @@ test("the bottom bar keeps 我的 lit for the pages it opens", () => {
   assert.equal(tabOf("timeline"), "timeline");
   assert.equal(tabOf("me"), "me");
   for (const view of ["trash", "categories", "settings"] as const) assert.equal(tabOf(view), "me");
+});
+
+test("untilTomorrow ends exactly where the next local day begins, whatever the length of this one", () => {
+  // Every day of a year, so the daylight-saving days of the zone the test runs in are among them.
+  for (let day = 1; day <= 366; day += 1) {
+    const now = new Date(2026, 0, day, 13, 7, 30, 250);
+    const next = new Date(now.getTime() + untilTomorrow(now));
+    assert.equal(localToday(next), localToday(new Date(2026, 0, day + 1)));
+    assert.equal(localToday(new Date(next.getTime() - 1)), localToday(now));
+  }
+  assert.equal(untilTomorrow(new Date(2026, 10, 20, 23, 59, 59, 999)), 1);
 });
 
 test("localToday writes the local calendar day", () => {

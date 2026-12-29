@@ -16,6 +16,8 @@ import {
 /** The wave's drawing box: 320 × 140 user units that scale to the card's width. */
 const BOX: WaveBox = { width: 320, height: 140, padX: 12, top: 22, bottom: 18 };
 const FLOOR = BOX.height - BOX.bottom;
+/** How far (in CSS pixels) a finger may wander and still be a tap; past it, the direction says what it is doing. */
+const TAP_SLOP = 8;
 
 type WaveCardProps = {
   /** One slot per day of the range, oldest first, ending today. */
@@ -29,10 +31,12 @@ type WaveCardProps = {
  * moving-average swell behind (12% green), the day-by-day wave in front (25% green with a 1.5px line) — and the live
  * marker sits on the selected day, today to begin with. Press or drag along the band, or use the arrow keys, to
  * move the marker along the curve; the readout above and the day's records below follow it. The band is a slider,
- * so it is also reachable and readable without a pointer.
+ * so it is also reachable and readable without a pointer. A finger that lands on it may only be scrolling the page, so
+ * for touch the marker waits for a tap or a sideways drag.
  */
 export function WaveCard({ days, selectedIndex, onSelect }: WaveCardProps) {
   const band = useRef<HTMLDivElement>(null);
+  const press = useRef<{ x: number; y: number; dragging: boolean } | null>(null);
   const selected = days[selectedIndex] ?? days[days.length - 1];
   const summary = useMemo(() => summarize(days), [days]);
   const wave = useMemo(() => {
@@ -56,11 +60,32 @@ export function WaveCard({ days, selectedIndex, onSelect }: WaveCardProps) {
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId);
-    pick(event.clientX);
+    const dragging = event.pointerType === "mouse";
+    press.current = { x: event.clientX, y: event.clientY, dragging };
+    if (dragging) pick(event.clientX);
   };
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) pick(event.clientX);
+    const from = press.current;
+    if (from === null) return;
+    if (!from.dragging) {
+      const across = Math.abs(event.clientX - from.x);
+      if (across <= TAP_SLOP || across <= Math.abs(event.clientY - from.y)) return;
+      from.dragging = true;
+    }
+    pick(event.clientX);
+  };
+
+  const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    const from = press.current;
+    press.current = null;
+    if (from === null || from.dragging) return;
+    if (Math.hypot(event.clientX - from.x, event.clientY - from.y) <= TAP_SLOP) pick(event.clientX);
+  };
+
+  // The browser took the gesture over to scroll the page (`touch-pan-y`): the marker stays where it was.
+  const onPointerCancel = () => {
+    press.current = null;
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -102,6 +127,8 @@ export function WaveCard({ days, selectedIndex, onSelect }: WaveCardProps) {
         onKeyDown={onKeyDown}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
         className="relative cursor-pointer touch-pan-y rounded-field select-none"
       >
         <svg viewBox={`0 0 ${BOX.width} ${BOX.height}`} className="block h-auto w-full overflow-visible" aria-hidden="true" focusable="false">

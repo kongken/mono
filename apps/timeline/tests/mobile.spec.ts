@@ -125,9 +125,88 @@ test("记一笔 comes up as a bottom sheet over the page", async ({ page }) => {
   await expectNoSidewaysScroll(page);
   await page.screenshot({ path: test.info().outputPath("composer-sheet-393x852.png"), animations: "disabled" });
 
-  // The scrim closes it.
+  // With nothing typed the scrim simply closes it.
   await page.mouse.click(WIDTH / 2, 20);
   await expect(sheet).toHaveCount(0);
+});
+
+test("a tap beside the sheet never drops what was typed: it asks, and only 放弃 or 取消 lets go of it", async ({ page }) => {
+  await fakeBackend(page, { entries: seed() });
+  await page.goto("/");
+  const sheet = page.getByRole("dialog", { name: "记一笔" });
+  const title = sheet.getByLabel(/今天发生了什么/);
+  const question = sheet.getByText("还没有保存，要放弃吗？");
+  const open = async () => {
+    await page.getByRole("button", { name: "记一笔" }).tap();
+    await expect(title).toHaveValue("");
+    await title.fill("写了很久的一条");
+    await sheet.getByLabel(/备注/).fill("还有很多细节");
+  };
+
+  await open();
+  for (const leave of [() => page.touchscreen.tap(WIDTH / 2, 20), () => page.keyboard.press("Escape"), () => sheet.getByRole("button", { name: "关闭" }).tap()]) {
+    await leave();
+    await expect(question).toBeInViewport();
+    await sheet.getByRole("button", { name: "继续写" }).tap();
+    await expect(question).toHaveCount(0);
+    await expect(title).toHaveValue("写了很久的一条");
+    await expect(sheet.getByLabel(/备注/)).toHaveValue("还有很多细节");
+  }
+  await page.touchscreen.tap(WIDTH / 2, 20);
+  await sheet.getByRole("button", { name: "放弃" }).tap();
+  await expect(sheet).toHaveCount(0);
+
+  // 取消 says what it does, so it does it at once.
+  await open();
+  await sheet.getByRole("button", { name: "取消" }).tap();
+  await expect(sheet).toHaveCount(0);
+});
+
+/** A finger moved in a straight line, as the browser sees it: it may take the gesture over to scroll the page. */
+async function swipe(page: Page, from: { x: number; y: number }, by: { x: number; y: number }) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
+  for (let step = 1; step <= 20; step += 1) {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from.x + (by.x * step) / 20, y: from.y + (by.y * step) / 20 }] });
+  }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await cdp.detach();
+}
+
+test("dragging along the wave chooses a day; scrolling the page from it leaves the day alone", async ({ page }) => {
+  await fakeBackend(page, { entries: seed() });
+  await page.goto("/");
+  await expect(page.locator("article")).toHaveCount(2);
+  const band = page.getByRole("slider", { name: /记录节律/ });
+  const box = (await band.boundingBox())!;
+
+  await swipe(page, { x: box.x + box.width * 0.9, y: box.y + box.height / 2 }, { x: -box.width * 0.86, y: 6 });
+  await expect(band).toHaveAttribute("aria-valuenow", "0");
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await band.press("End");
+  await expect(band).toHaveAttribute("aria-valuenow", "6");
+
+  await swipe(page, { x: box.x + box.width * 0.4, y: box.y + box.height * 0.7 }, { x: 12, y: -300 });
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await expect(band).toHaveAttribute("aria-valuenow", "6");
+  await expect(page.locator("article")).toHaveCount(2);
+});
+
+test("a trash that fails says so where the reader is, however far down the page", async ({ page }) => {
+  const { state } = await fakeBackend(page, { entries: seed() });
+  await page.goto("/");
+  await expect(page.locator("article")).toHaveCount(2);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+
+  state.deleteFailures = 1;
+  await page.getByRole("button", { name: "把「周末理发」移到回收站" }).tap();
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("timeline service unavailable");
+  await expect(alert).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("article")).toHaveCount(2);
+  await alert.getByRole("button", { name: "关闭提示" }).tap();
+  await expect(alert).toHaveCount(0);
 });
 
 test("a finger has no hover: the edit and trash buttons are always there, and a tap on the wave moves the marker", async ({ page }) => {

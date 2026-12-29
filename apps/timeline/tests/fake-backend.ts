@@ -84,6 +84,8 @@ export async function fakeBackend(page: Page, opts: { signedIn?: boolean; entrie
     user: opts.signedIn === false ? null : { id: "u1", displayName: "茶隐居士" },
     csrfIssued: 0,
     listFailures: 0,
+    /** How many deletes to refuse. */
+    deleteFailures: 0,
     /** How many prepare calls to refuse, how many upload PUTs to fail, how many completes to say are expired. */
     prepareFailures: 0,
     uploadFailures: 0,
@@ -134,6 +136,10 @@ export async function fakeBackend(page: Page, opts: { signedIn?: boolean; entrie
 
   const handlers: Record<string, (body: Record<string, any>) => { status?: number; body: unknown }> = {
     "bff.v1.AuthService/Me": () => unauth() ?? { body: { user: { id: state.user!.id, displayName: state.user!.displayName }, roles: [] } },
+    "bff.v1.AuthService/Logout": () => {
+      state.user = null;
+      return { body: {} };
+    },
     "bff.v1.AuthService/IssueCSRFToken": () => ({ body: { token: `csrf-${++state.csrfIssued}` } }),
     "bff.timeline.v1.TimelineService/ListEntries": (body) => {
       state.lists.push(body);
@@ -241,6 +247,10 @@ export async function fakeBackend(page: Page, opts: { signedIn?: boolean; entrie
     "bff.timeline.v1.TimelineService/DeleteEntry": (body) => {
       const denied = unauth();
       if (denied) return denied;
+      if (state.deleteFailures > 0) {
+        state.deleteFailures -= 1;
+        return failure(503, "unavailable", "timeline service unavailable");
+      }
       const row = state.entries.find((candidate) => candidate.entryRef === body.entryRef || candidate.id === body.id);
       if (!row) return failure(404, "not_found", "entry not found");
       row.deletedAt = "2026-11-08T02:00:00Z";

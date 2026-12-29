@@ -52,17 +52,20 @@ type TodayPageProps = {
  */
 export function TodayPage({ today, version, onEdit, onDelete, onNotice, onError }: TodayPageProps) {
   const [range, setRange] = useState<RhythmRange>(7);
-  // The day under the marker, by date, so a change of range or a refresh keeps it when that day is still in view.
-  const [picked, setPicked] = useState(today);
+  // The day under the marker, by date, so a change of range or a refresh keeps it when that day is still in view. Null
+  // is today, whichever day that is by then: past midnight the marker moves on with it.
+  const [picked, setPicked] = useState<string | null>(null);
   const [recent, setRecent] = useState<Entry[]>([]);
   const [partial, setPartial] = useState(false);
-  // False until one read has come back: until then nothing is known, which is not the same as an empty day.
+  // True while what was read is current. Until the first read has come back nothing is known, which is not the same as
+  // an empty day; and a later read follows a write or a new day, so when it fails what was read before is out of date.
   const [loaded, setLoaded] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ message: string; reread: boolean } | null>(null);
   const [media, setMedia] = useState<Record<string, MediaInfo[]>>({});
 
   // Only the newest answer may land: a write that lands while a read is on its way starts a newer one.
   const sequence = useRef(0);
+  const everLoaded = useRef(false);
 
   const load = useCallback(async () => {
     const mine = ++sequence.current;
@@ -73,8 +76,11 @@ export function TodayPage({ today, version, onEdit, onDelete, onNotice, onError 
       setRecent(window.entries);
       setPartial(window.partial);
       setLoaded(true);
+      everLoaded.current = true;
     } catch (error) {
-      if (mine === sequence.current) setFailure(describeError(error, "读取记录失败"));
+      if (mine !== sequence.current) return;
+      setLoaded(false);
+      setFailure({ message: describeError(error, "读取记录失败"), reread: everLoaded.current });
     }
   }, [today]);
 
@@ -85,7 +91,7 @@ export function TodayPage({ today, version, onEdit, onDelete, onNotice, onError 
   }, [load, version]);
 
   const days = useMemo(() => rhythmDays(recent, today, range), [recent, today, range]);
-  const found = days.findIndex((day) => day.date === picked);
+  const found = days.findIndex((day) => day.date === (picked ?? today));
   const selectedIndex = found === -1 ? days.length - 1 : found;
   const selected = days[selectedIndex]!;
   const todayCount = days[days.length - 1]!.count;
@@ -119,7 +125,10 @@ export function TodayPage({ today, version, onEdit, onDelete, onNotice, onError 
       {failure !== null && (
         <div className="flex items-center gap-3 rounded-2xl bg-danger-tint px-3.5 py-2.5 text-xs text-danger" role="alert">
           <WarningCircle size={14} className="shrink-0" />
-          <span className="flex-1">{failure}</span>
+          <span className="flex-1">
+            {failure.message}
+            {failure.reread && <span className="block">没能重新读取记录，已经保存的内容不受影响。</span>}
+          </span>
           <button type="button" onClick={() => void load()} className="rounded-full bg-white/80 px-3 py-1 font-semibold text-danger">
             重试
           </button>
@@ -138,7 +147,7 @@ export function TodayPage({ today, version, onEdit, onDelete, onNotice, onError 
             </div>
           </section>
 
-          <WaveCard days={days} selectedIndex={selectedIndex} onSelect={(index) => setPicked(days[index]!.date)} />
+          <WaveCard days={days} selectedIndex={selectedIndex} onSelect={(index) => setPicked(days[index]!.today ? null : days[index]!.date)} />
 
           <SegmentedPill
             label="节律范围"

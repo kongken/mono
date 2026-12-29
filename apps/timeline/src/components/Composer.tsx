@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { CaretUpDown, CloudArrowUp, MapPin, NotePencil, SquaresFour, WarningCircle, X } from "@phosphor-icons/react";
 import { ACCEPTED_TYPES, refuseFiles, uploadStatusText, type UploadItem } from "@/lib/attachments.ts";
 import { amountPlaceholder, currencyDigits, timezoneLabel, validateDraft, type DraftEntry, type DraftErrors } from "@/lib/entries.ts";
@@ -51,6 +51,9 @@ type ComposerProps = {
  * attachments — the fields the records and media APIs actually have. The record is written first, then each file is
  * signed, uploaded straight to the object store, and completed; a file that fails leaves the record saved and offers
  * a retry, so a retry never writes the record twice. It is a non-modal dialog: the page stays readable beside it.
+ *
+ * Whatever was typed is only dropped on purpose: 取消 drops it, while the ways to close that a stray tap or key can
+ * hit (the scrim, Esc, the close button) ask first when there is something unsaved.
  */
 export function Composer({ open, initial, categories, saving, error, uploads = [], onRetry, onClose, onSubmit, mode = "create" }: ComposerProps) {
   const [draft, setDraft] = useState<DraftEntry>(initial);
@@ -60,22 +63,34 @@ export function Composer({ open, initial, categories, saving, error, uploads = [
   // What is wrong with the chosen files, kept apart from the field errors: the note field's error slot is the
   // note's, and a file refusal printed there would point at the wrong box.
   const [fileError, setFileError] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
   useEffect(() => {
     if (!open) return;
     setDraft(initial);
     setErrors({});
     setFiles([]);
     setFileError(null);
+    setAsking(false);
   }, [initial, open]);
+
+  // Once the uploads have started the record itself is saved, so there is nothing left to lose by closing.
+  const unsaved = uploads.length === 0 && (files.length > 0 || (Object.keys(initial) as Array<keyof DraftEntry>).some((key) => draft[key] !== initial[key]));
+  const confirming = asking && unsaved;
+  const leave = useCallback(() => {
+    if (unsaved) setAsking(true);
+    else onClose();
+  }, [unsaved, onClose]);
 
   useEffect(() => {
     if (!open) return;
     const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key !== "Escape") return;
+      if (confirming) setAsking(false);
+      else leave();
     };
     document.addEventListener("keydown", escape);
     return () => document.removeEventListener("keydown", escape);
-  }, [open, onClose]);
+  }, [open, confirming, leave]);
 
   const zone = useMemo(() => timezoneLabel(draft.timezone), [draft.timezone]);
   const digits = currencyDigits(draft.currency);
@@ -135,7 +150,7 @@ export function Composer({ open, initial, categories, saving, error, uploads = [
 
   return (
     <>
-      <div aria-hidden="true" onClick={onClose} className="fixed inset-0 z-40 bg-ink/20 xl:hidden" />
+      <div aria-hidden="true" onClick={leave} className="fixed inset-0 z-40 bg-ink/20 xl:hidden" />
       <aside
         role="dialog"
         aria-label={mode === "edit" ? "编辑记录" : "记一笔"}
@@ -151,7 +166,7 @@ export function Composer({ open, initial, categories, saving, error, uploads = [
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={leave}
             title="收起面板"
             aria-label="关闭"
             className="grid size-9 place-items-center rounded-full text-soft transition-colors hover:bg-sand hover:text-ink"
@@ -381,22 +396,41 @@ export function Composer({ open, initial, categories, saving, error, uploads = [
                 {error}
               </p>
             )}
-            <div className="flex items-center justify-end gap-2.5">
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-full border border-line bg-white px-5 py-2.5 text-[13px] leading-5 font-semibold text-soft transition-colors hover:bg-sand"
-              >
-                取消
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="rounded-full bg-forest px-6 py-2.5 text-[13px] leading-5 font-semibold text-white transition-colors hover:bg-forest-deep disabled:opacity-60"
-              >
-                {saving ? "保存中…" : "保存记录"}
-              </button>
-            </div>
+            {confirming ? (
+              <div className="flex items-center justify-end gap-2.5" role="group" aria-label="还没有保存">
+                <p className="mr-auto text-[13px] leading-5 text-ink" role="alert">
+                  还没有保存，要放弃吗？
+                </p>
+                <button type="button" onClick={onClose} className="rounded-full px-4 py-2.5 text-[13px] leading-5 font-semibold text-danger transition-colors hover:bg-danger-tint">
+                  放弃
+                </button>
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={() => setAsking(false)}
+                  className="rounded-full bg-forest px-6 py-2.5 text-[13px] leading-5 font-semibold text-white transition-colors hover:bg-forest-deep"
+                >
+                  继续写
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="rounded-full border border-line bg-white px-5 py-2.5 text-[13px] leading-5 font-semibold text-soft transition-colors hover:bg-sand"
+                >
+                  取消
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="rounded-full bg-forest px-6 py-2.5 text-[13px] leading-5 font-semibold text-white transition-colors hover:bg-forest-deep disabled:opacity-60"
+                >
+                  {saving ? "保存中…" : "保存记录"}
+                </button>
+              </div>
+            )}
           </div>
         </form>
       </aside>

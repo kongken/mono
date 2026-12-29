@@ -484,3 +484,141 @@ test("a failed read on 时间线 is an error with a retry, never an empty timeli
   await page.getByRole("button", { name: "重试" }).click();
   await expect(page.locator("article")).toHaveCount(4);
 });
+
+const PNG = { name: "小票.png", mimeType: "image/png", buffer: Buffer.from("89504e470d0a1a0a", "hex") };
+
+/** Lets a test keep uploads on their way for as long as it needs to act in the meantime. */
+async function uploadGate(page: Page) {
+  let open = () => {};
+  let gate = Promise.resolve();
+  await page.route("**/upload/**", async (route) => {
+    await gate;
+    await route.fallback();
+  });
+  return {
+    hold: () => {
+      gate = new Promise<void>((resolve) => {
+        open = resolve;
+      });
+    },
+    release: () => open(),
+  };
+}
+
+async function writeWithFile(page: Page, title: string) {
+  await page.getByRole("button", { name: "记一笔" }).click();
+  const drawer = page.getByRole("dialog", { name: "记一笔" });
+  await drawer.getByLabel(/今天发生了什么/).fill(title);
+  await drawer.locator('input[type="file"]').setInputFiles(PNG);
+  await drawer.getByRole("button", { name: "保存记录" }).click();
+}
+
+test("a record that is saved but cannot be read back is not counted as an empty day", async ({ page }) => {
+  const { state } = await fakeBackend(page, { entries: [] });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 2, name: "今天还没有记录" })).toBeVisible();
+
+  await page.getByRole("button", { name: "记一笔" }).click();
+  const drawer = page.getByRole("dialog", { name: "记一笔" });
+  await drawer.getByLabel(/今天发生了什么/).fill("和朋友吃午饭");
+  state.listFailures = 2;
+  await drawer.getByRole("button", { name: "保存记录" }).click();
+  await expect(drawer).toHaveCount(0);
+  await expect(page.getByRole("alert")).toContainText("已经保存的内容不受影响");
+  await expect(page.getByRole("img", { name: /今天已记录/ })).toHaveCount(0);
+  await expect(page.getByText("今天还没有记录")).toHaveCount(0);
+
+  // Nor when the retry fails too.
+  await page.getByRole("button", { name: "重试" }).click();
+  await expect.poll(() => state.listFailures).toBe(0);
+  await expect(page.getByRole("alert")).toContainText("已经保存的内容不受影响");
+  await expect(page.getByText("今天还没有记录")).toHaveCount(0);
+  await page.getByRole("button", { name: "重试" }).click();
+  await expect(page.locator("article", { hasText: "和朋友吃午饭" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "今天已记录 1 条" })).toBeVisible();
+});
+
+test("a record whose attachment failed is on the page even if the panel is closed without a retry", async ({ page }) => {
+  const { state } = await fakeBackend(page, { entries: [] });
+  state.uploadFailures = 1;
+  await page.goto("/");
+  await writeWithFile(page, "带小票的午饭");
+  const drawer = page.getByRole("dialog", { name: "记一笔" });
+  await expect(drawer.getByRole("alert")).toContainText("记录已经保存");
+  // The record is saved, so closing has nothing to ask about.
+  await drawer.getByRole("button", { name: "关闭" }).click();
+  await expect(drawer).toHaveCount(0);
+  await expect(page.locator("article", { hasText: "带小票的午饭" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "今天已记录 1 条" })).toBeVisible();
+});
+
+test("a save that ends on another page refreshes that page: 今日 to 时间线, and 时间线 to 回收站", async ({ page }) => {
+  const { today } = seed();
+  const { state } = await fakeBackend(page, { entries: [entryJson({ id: "gone", title: "已经删掉的", date: today, deletedAt: "2026-11-08T02:00:00Z" })] });
+  const uploads = await uploadGate(page);
+  await page.goto("/");
+
+  uploads.hold();
+  await writeWithFile(page, "带小票的午饭");
+  await expect.poll(() => state.entries.length).toBe(2);
+  await openTab(page, "时间线");
+  const lunch = page.locator("article", { hasText: "带小票的午饭" });
+  await expect(lunch).toBeVisible();
+  await expect(lunch).not.toContainText("小票.png");
+  uploads.release();
+  await expect(lunch).toContainText("小票.png");
+
+  uploads.hold();
+  await writeWithFile(page, "第二条");
+  await expect.poll(() => state.entries.length).toBe(3);
+  await openTab(page, "我的");
+  await page.getByRole("button", { name: /^回收站/ }).click();
+  const gone = page.locator("article", { hasText: "已经删掉的" });
+  await expect(gone).toBeVisible();
+  const reads = state.lists.length;
+  uploads.release();
+  await expect.poll(() => state.lists.length).toBeGreaterThan(reads);
+  await expect(page.getByRole("dialog", { name: "记一笔" })).toHaveCount(0);
+  await expect(gone).toBeVisible();
+  await expect(page.getByText("回收站是空的")).toHaveCount(0);
+});
+
+test("past midnight a page left open moves on to the new day, and a day that was chosen stays chosen", async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 10, 20, 23, 50) });
+  const { state } = await fakeBackend(page, { entries: [entryJson({ id: "y1", title: "昨晚的散步", date: "2026-11-20", time: "20:00" })] });
+  await page.goto("/");
+  await expect(page.locator("article", { hasText: "昨晚的散步" })).toBeVisible();
+
+  await page.clock.fastForward("09:00:00");
+  await expect(page.locator("main header")).toContainText(dayLabel("2026-11-21"));
+  await expect(page.getByRole("img", { name: "今天已记录 0 条" })).toBeVisible();
+  await expect(waveOf(page)).toHaveAttribute("aria-valuetext", `${dayLabel("2026-11-21")} ${weekdayLabel("2026-11-21")}，没有记录`);
+  expect(state.lists.at(-1)).toMatchObject({ toDate: "2026-11-21" });
+
+  await page.getByRole("button", { name: "记一笔" }).click();
+  const drawer = page.getByRole("dialog", { name: "记一笔" });
+  await expect(drawer.getByLabel("日期", { exact: true })).toHaveValue("2026-11-21");
+  await drawer.getByLabel(/今天发生了什么/).fill("今早的咖啡");
+  await drawer.getByRole("button", { name: "保存记录" }).click();
+  await expect(page.locator("article", { hasText: "今早的咖啡" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "今天已记录 1 条" })).toBeVisible();
+
+  await waveOf(page).press("ArrowLeft");
+  await expect(page.locator("article", { hasText: "昨晚的散步" })).toBeVisible();
+  await page.clock.fastForward("24:00:00");
+  await expect(page.locator("main header")).toContainText(dayLabel("2026-11-22"));
+  await expect(page.locator("article", { hasText: "昨晚的散步" })).toBeVisible();
+});
+
+test("signing out takes the open draft off the screen", async ({ page }) => {
+  const { entries } = seed();
+  await fakeBackend(page, { entries });
+  await page.goto("/");
+  await page.getByRole("button", { name: "记一笔" }).click();
+  await page.getByRole("dialog", { name: "记一笔" }).getByLabel(/今天发生了什么/).fill("只想自己看到的");
+  await openTab(page, "我的");
+  await page.getByRole("button", { name: "退出登录" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("请先登录");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator("input, textarea")).toHaveCount(0);
+});

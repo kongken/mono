@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CaretLeft, WarningCircle } from "@phosphor-icons/react";
+import { CaretLeft, WarningCircle, X } from "@phosphor-icons/react";
 import type { AccountProfile } from "@kongken/account/api";
 import type { Entry } from "@kongken/api-client/bff/timeline/v1/timeline_pb";
 import type { MediaInfo } from "@kongken/api-client/bff/timeline/v1/media_pb";
@@ -20,7 +20,6 @@ import {
   emptyDraft,
   groupEntries,
   listRequest,
-  localToday,
   tabOf,
   validateDraft,
   type DraftEntry,
@@ -28,6 +27,7 @@ import {
   type View,
 } from "@/lib/entries.ts";
 import { describeError, isUnauthenticated } from "@/lib/errors.ts";
+import { useToday } from "@/lib/useToday.ts";
 import { account, attachmentsOf, media, mutationID, setTransportAccount, timeline, write } from "@/lib/rpc.ts";
 
 function uploadSessionKey(entryRef: string, file: File): string {
@@ -51,7 +51,7 @@ function putUpload(url: string, file: File, headers: Record<string, string>, onP
 
 export default function App() {
   const [view, setView] = useState<View>("today");
-  // Bumped after every write: the Today page reads its own window of records, so it needs to be told to read it again.
+  // Bumped after every write: whichever page is on screen by then (今日, 时间线 or 回收站) reads its records again.
   const [version, setVersion] = useState(0);
   const [pending, setPending] = useState<FilterState>(EMPTY_FILTERS);
   const [applied, setApplied] = useState<FilterState>(EMPTY_FILTERS);
@@ -161,25 +161,25 @@ export default function App() {
     // A new view or filter means a new request: the loading flag flips now, before the first await.
     // oxlint-disable-next-line react/set-state-in-effect
     void load(view === "trash");
-  }, [load, signedIn, view]);
+  }, [load, signedIn, view, version]);
+
+  const today = useToday();
 
   const categories = useMemo(() => [...new Set([...categoryNames, ...entries.map((entry) => entry.category).filter((category) => category !== "")])].sort(), [categoryNames, entries]);
   const visible = useMemo(
     () => entries.filter((entry) => (view === "trash" ? entry.deletedAt !== undefined : entry.deletedAt === undefined)),
     [entries, view],
   );
-  const months = useMemo(() => groupEntries(visible), [visible]);
+  const months = useMemo(() => groupEntries(visible, today), [visible, today]);
   // A failed read is an error, not an empty record book: with nothing loaded the error is the whole page; a
   // refresh that fails over records already on screen keeps them and shows the error above.
   const readFailed = listError !== null && visible.length === 0;
 
-  const today = localToday();
-
-  /** Every write ends here: the Today page reads its window again, and the list on screen (timeline or trash) reloads. */
-  const refresh = async () => {
-    setVersion((current) => current + 1);
-    if (view === "timeline" || view === "trash") await load(view === "trash");
-  };
+  /**
+   * Every write ends here. It only says that the records changed: a write can outlast the page it was started on (an
+   * upload does), so what to read again is the business of the page on screen now, not of the one the write remembers.
+   */
+  const refresh = () => setVersion((current) => current + 1);
 
   const openComposer = () => {
     setEditingEntry(null);
@@ -309,12 +309,13 @@ export default function App() {
 
       const items: UploadItem[] = files.map((file) => ({ file, status: "pending" }));
       const failed = await runUploads(entryRef, items, items.map((_item, index) => index));
+      // The record is written whatever became of its files, so the page reads it even if the panel is then closed.
+      refresh();
       if (failed > 0) {
         setSaveError(`记录已经保存，但有 ${failed} 个附件没传上去。点「重试上传」只补传这些附件，记录不会再写一次。`);
         return;
       }
       closeComposer();
-      await refresh();
     } catch (error) {
       setSaveError(describeError(error, "保存失败"));
     } finally {
@@ -333,45 +334,40 @@ export default function App() {
     try {
       const items = uploads.map((item) => (item.status === "failed" ? { ...item, status: "pending" as const, message: undefined } : item));
       const failed = await runUploads(entryRef, items, queue);
+      refresh();
       if (failed > 0) {
         setSaveError(`还有 ${failed} 个附件没传上去。可以再试一次，或者先关掉这里，记录已经保存了。`);
         return;
       }
       closeComposer();
-      await refresh();
     } finally {
       setSaving(false);
     }
   };
 
   /** One intent, one mutation ID: a repeated click keeps it, so the server replays instead of writing twice. */
-  const mutate = async (call: () => Promise<unknown>, onDone: () => Promise<void>) => {
+  const mutate = async (call: () => Promise<unknown>) => {
     setActionError(null);
     try {
       await write(call);
-      await onDone();
+      refresh();
     } catch (error) {
       setActionError(describeError(error, "操作失败"));
     }
   };
 
   const removeEntry = (entry: Entry) =>
-    mutate(
-      () =>
-        timeline.deleteEntry({
-          entryRef: entry.entryRef,
-          expectedRevision: entry.revision,
-          mutationId: mutationID(),
-          permanent: false,
-        }),
-      refresh,
+    mutate(() =>
+      timeline.deleteEntry({
+        entryRef: entry.entryRef,
+        expectedRevision: entry.revision,
+        mutationId: mutationID(),
+        permanent: false,
+      }),
     );
 
   const restoreEntry = (entry: Entry) =>
-    mutate(
-      () => timeline.restoreEntry({ entryRef: entry.entryRef, expectedRevision: entry.revision, mutationId: mutationID() }),
-      refresh,
-    );
+    mutate(() => timeline.restoreEntry({ entryRef: entry.entryRef, expectedRevision: entry.revision, mutationId: mutationID() }));
 
   const signOut = async () => {
     setSigningOut(true);
@@ -447,14 +443,24 @@ export default function App() {
                 </header>
               )}
 
-              {actionError !== null && (
-                <p className="flex items-start gap-1.5 rounded-2xl bg-danger-tint px-3.5 py-2.5 text-xs text-danger" role="alert">
-                  <WarningCircle size={14} className="mt-px shrink-0" />
-                  {actionError}
-                </p>
+              {/* What a button on a card led to. The card may be far down the page, so the message stays in the window. */}
+              {(actionError !== null || notice !== null) && (
+                <div className="sticky top-[max(12px,env(safe-area-inset-top))] z-30 flex flex-col gap-2">
+                  {actionError !== null && (
+                    <div className="flex items-center gap-1.5 rounded-2xl bg-danger-tint py-1 pr-1 pl-3.5 text-xs text-danger shadow-float" role="alert">
+                      <WarningCircle size={14} className="shrink-0" />
+                      <span className="flex-1">{actionError}</span>
+                      <DismissButton onClick={() => setActionError(null)} />
+                    </div>
+                  )}
+                  {notice !== null && (
+                    <div className="flex items-center gap-1.5 rounded-2xl bg-forest-tint py-1 pr-1 pl-3.5 text-xs text-forest shadow-float" role="status">
+                      <span className="flex-1">{notice}</span>
+                      <DismissButton onClick={() => setNotice(null)} />
+                    </div>
+                  )}
+                </div>
               )}
-
-              {notice !== null && <p className="rounded-2xl bg-forest-tint px-3.5 py-2.5 text-xs text-forest">{notice}</p>}
 
               {profile === null && view !== "me" && listError === null && <p className="text-sm text-soft">正在读取账号…</p>}
 
@@ -515,7 +521,8 @@ export default function App() {
           )}
         </main>
 
-        {composerOpen && (
+        {/* Signed out, the page is the sign-in card alone: a draft must not stay on screen for whoever comes next. */}
+        {composerOpen && !signedOut && (
           <Composer
             open={composerOpen}
             initial={composerSeed}
@@ -531,5 +538,13 @@ export default function App() {
         )}
       </div>
     </div>
+  );
+}
+
+function DismissButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} aria-label="关闭提示" className="grid size-9 shrink-0 place-items-center rounded-full transition-colors hover:bg-white/60">
+      <X size={14} aria-hidden="true" />
+    </button>
   );
 }

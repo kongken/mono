@@ -80,6 +80,11 @@ export function localToday(clock: Date = new Date()): string {
   return `${clock.getFullYear()}-${month}-${day}`;
 }
 
+/** Milliseconds until the next local calendar day begins, whatever length a daylight-saving change gives this one. */
+export function untilTomorrow(clock: Date = new Date()): number {
+  return new Date(clock.getFullYear(), clock.getMonth(), clock.getDate() + 1).getTime() - clock.getTime();
+}
+
 /** True for a date the server accepts (`YYYY-MM-DD`, a real day). */
 export function isValidDate(value: string): boolean {
   const match = DATE_RE.exec(value);
