@@ -1,10 +1,10 @@
 // The pages of the admin console. Pure, so node:test can cover it.
 
 /**
- * Matches what a registry entry for the console allows: "/", "/users", "/users/*", "/audit/users" and "/metro/*"
- * (the metro sections; "/metro" itself is allowed by the same entry).
+ * Matches what a registry entry for the console allows: "/", "/users", "/users/*", "/audit/users", "/metro/*"
+ * and "/mail/*" (the sections of each; "/metro" and "/mail" themselves are allowed by the same entries).
  */
-export const RETURN_PATHS_DOC = '["/users", "/users/*", "/audit/users", "/metro/*"]';
+export const RETURN_PATHS_DOC = '["/users", "/users/*", "/audit/users", "/metro/*", "/mail/*"]';
 
 /** The sections of the metro catalogue administration, in the order they are offered. */
 export const METRO_SECTIONS = ["cities", "lines", "rolling-stocks", "topics", "import", "export", "audit", "tokens"] as const;
@@ -16,6 +16,15 @@ export const METRO_TITLES: Record<MetroSection, string> = {
 
 export const metroPathOf = (section: MetroSection) => `/metro/${section}`;
 
+/** The sections of the OzMail administration, in the order they are offered. */
+export const MAIL_SECTIONS = ["mailboxes", "plans", "usage", "audit"] as const;
+export type MailSection = (typeof MAIL_SECTIONS)[number];
+
+export const MAIL_TITLES: Record<MailSection, string> = { mailboxes: "邮箱", plans: "套餐", usage: "域名用量", audit: "审计日志" };
+
+export const mailPathOf = (section: MailSection) => `/mail/${section}`;
+export const mailboxPathOf = (id: string) => `/mail/mailboxes/${id}`;
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export type Route =
@@ -24,6 +33,8 @@ export type Route =
   | { name: "user"; id: string }
   | { name: "audit-users" }
   | { name: "metro"; section: MetroSection }
+  | { name: "mail"; section: MailSection }
+  | { name: "mailbox"; id: string }
   | { name: "not-found" };
 
 export function matchRoute(pathname: string): Route {
@@ -34,13 +45,19 @@ export function matchRoute(pathname: string): Route {
   if (path === "/metro") return { name: "metro", section: "cities" };
   const section = /^\/metro\/([^/]+)$/.exec(path)?.[1];
   if (section && (METRO_SECTIONS as readonly string[]).includes(section)) return { name: "metro", section: section as MetroSection };
+  if (path === "/mail") return { name: "mail", section: "mailboxes" };
+  const mail = /^\/mail\/([^/]+)$/.exec(path)?.[1];
+  if (mail && (MAIL_SECTIONS as readonly string[]).includes(mail)) return { name: "mail", section: mail as MailSection };
+  const box = /^\/mail\/mailboxes\/([^/]+)$/.exec(path)?.[1];
+  if (box && UUID.test(box)) return { name: "mailbox", id: box };
   const m = /^\/users\/([^/]+)$/.exec(path);
   if (m && UUID.test(m[1]!)) return { name: "user", id: m[1]! };
   return { name: "not-found" };
 }
 
 /** Which role opens a route; "" means any signed-in administrator may see it. */
-export function roleOf(route: Route): "ozid-admin" | "metro-admin" | "" {
+export function roleOf(route: Route): "ozid-admin" | "metro-admin" | "mail-admin" | "" {
+  if (route.name === "mail" || route.name === "mailbox") return "mail-admin";
   if (route.name === "metro") return "metro-admin";
   return route.name === "users" || route.name === "user" || route.name === "audit-users" ? "ozid-admin" : "";
 }
@@ -56,6 +73,8 @@ export function returnPathOf(pathname: string): string {
   if (route.name === "user") return `/users/${route.id}`;
   if (route.name === "audit-users") return "/audit/users";
   if (route.name === "metro") return metroPathOf(route.section);
+  if (route.name === "mail") return mailPathOf(route.section);
+  if (route.name === "mailbox") return mailboxPathOf(route.id);
   return "/";
 }
 

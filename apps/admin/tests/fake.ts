@@ -10,6 +10,7 @@
  */
 import type { Page, Route } from "@playwright/test";
 import { createFakeAccounts, installFakeAccounts, type FakeAccounts } from "@kongken/account/testing";
+import { createFakeMail } from "./fake-mail";
 import { createFakeMetro } from "./fake-metro";
 
 export const OZID = "https://id.example.com";
@@ -356,11 +357,11 @@ export function createFakeAdmin(accounts: FakeAccounts, users: FakeUser[] = seed
 export type FakeAdmin = ReturnType<typeof createFakeAdmin>;
 
 /** The console against the fakes, with the OzID origin and any other host recorded instead of reached. */
-export async function setup(page: Page, opts: { roles?: string[]; signedIn?: boolean; metro?: "present" | "absent" } = {}) {
+export async function setup(page: Page, opts: { roles?: string[]; signedIn?: boolean; metro?: "present" | "absent"; mail?: "present" | "absent" } = {}) {
   const accounts = createFakeAccounts({
     navigation: {
       ozid: { origin: OZID, paths: ["/security"] },
-      admin: { origin: CONSOLE_ORIGIN, paths: ["/users", "/users/*", "/audit/users", "/metro/*"] },
+      admin: { origin: CONSOLE_ORIGIN, paths: ["/users", "/users/*", "/audit/users", "/metro/*", "/mail/*"] },
     },
   });
   await installFakeAccounts(page, accounts);
@@ -369,6 +370,9 @@ export async function setup(page: Page, opts: { roles?: string[]; signedIn?: boo
   const metro = createFakeMetro(accounts);
   metro.state.absent = opts.metro === "absent";
   await metro.install(page);
+  const mail = createFakeMail(accounts);
+  mail.state.absent = opts.mail === "absent";
+  await mail.install(page);
   const account = accounts.addAccount({ email: "operator@example.com", password: "correct horse battery", displayName: "运维小李", roles: opts.roles ?? [] });
   if (opts.signedIn !== false) accounts.signIn(account);
   const visited: string[] = [];
@@ -381,5 +385,5 @@ export async function setup(page: Page, opts: { roles?: string[]; signedIn?: boo
     stray.push(route.request().url());
     return route.abort();
   });
-  return { accounts, admin, metro, account, visited, stray };
+  return { accounts, admin, metro, mail, account, visited, stray };
 }
