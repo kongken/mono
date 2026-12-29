@@ -38,9 +38,19 @@
 - 可以下载附件和 .eml 原件，单个最大 25 MB，超过时会说明。
 - 服务没有读信授权时，这里给出明确说明，邮箱设置仍然可用。
 
+### 自有域名（`/domains`、`/domains/<ID>`）
+
+- 列出自己的域名、状态、邮箱数量和有效期。没有域名时说明域名由管理员发放。
+- 等待验证时显示要设置的 TXT 和 MX 记录。点“立即验证”后，查不到记录会说明稍后再试；通过后域名变为可用。
+- 可用的域名可以：
+  - 新建邮箱（数量以套餐为准，满了以后按钮不可用）、移除邮箱（先确认，立即停用且不能恢复，仍占用名额直到删除）；每个邮箱的密码和设置在它自己的页面。
+  - 查看、添加和删除邮箱的别名。
+  - 新建和删除群组，查看、添加和移除成员。
+- 停用、到期、取消或登记失败的域名只显示说明，不提供操作。
+
 ## 控制台（`apps/admin` 的“邮箱”分区）
 
-见[控制台功能描述](../admin/features.md#邮箱管理mono-2)。
+见[控制台功能描述](../admin/features.md#邮箱管理mono-2mono-5)。
 
 ## 验收场景
 
@@ -63,6 +73,8 @@
 | 14 | 数据库、日志和响应里找不到邮箱密码 | `TestChainMailPasswordLeavesNoTrace`、`TestPasswordIsStoredNowhere` |
 | 15 | mail 未部署或不可用时其他产品不受影响 | `TestChainMailOutageStaysWithMail`、`TestChainWithoutMail` |
 
+自有域名的测试：`TestChainMailCustomDomain`（真实链路，含其他用户调用每个方法都是 `NOT_FOUND`）、`internal/mail/integration/domains_test.go`（归属、并发上限、停用与恢复、到期与延期、删除、注销、别名、群组、承载域名被移除）、`TestDomainOperationsAreForCustomDomainsOnly`、`TestGroupsOfAnotherDomainAreOutOfReach`、`apps/mail/tests/domains.spec.ts`、`apps/admin/tests/mail.spec.ts`。
+
 自助设置的测试：`TestChainMailSettings`（含重新认证）、`internal/mail/integration/settings_test.go`（转发确认、自动回复、用量、每个 scope 缺失只影响自己的功能）、`apps/mail/tests/settings.spec.ts`。
 
 Go 测试在 `internal/mail/integration`、`internal/mail/google` 和 `internal/e2e`，只连本地的假 Google 服务。
@@ -73,4 +85,5 @@ Go 测试在 `internal/mail/integration`、`internal/mail/google` 和 `internal/
 - 到期提醒只在页面上显示，不发邮件。
 - 邮件里引用的内嵌图片（`cid:`）不在正文中显示，作为附件下载。
 - 正文区域高度固定，可以拖动调整：页面不读取沙箱里的内容，所以无法自动适应高度。
-- 用户不能自助申请邮箱，也不能自己取消。
+- 用户不能自助申请邮箱或域名。管理员发放的邮箱用户不能自己取消，自有域名下的邮箱可以由所有者移除。
+- 页面不检查 MX 记录是否已经生效。

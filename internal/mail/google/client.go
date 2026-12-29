@@ -27,6 +27,9 @@ import (
 type Authorizer interface {
 	// Authorize returns the admin subject for domain, or provider.ErrUnmanaged.
 	Authorize(ctx context.Context, domain string) (adminSubject string, err error)
+	// AuthorizeDomain is the permission to add, verify or delete the domain itself: only for a
+	// custom domain this service registered, never for a configured one.
+	AuthorizeDomain(ctx context.Context, domain string) (adminSubject string, err error)
 }
 
 // Endpoints are the API roots. Only tests change them; there is no configuration for it, so the
@@ -36,6 +39,8 @@ type Endpoints struct {
 	Directory string
 	Gmail     string
 	Reports   string
+	// SiteVerification proves control of a domain over DNS.
+	SiteVerification string
 }
 
 // ProductionEndpoints are Google's.
@@ -44,6 +49,8 @@ var ProductionEndpoints = Endpoints{
 	Directory: "https://admin.googleapis.com/admin/directory/v1",
 	Gmail:     "https://gmail.googleapis.com/gmail/v1",
 	Reports:   "https://admin.googleapis.com/admin/reports/v1",
+
+	SiteVerification: "https://www.googleapis.com/siteVerification/v1",
 }
 
 const (
@@ -84,7 +91,8 @@ func New(key ServiceAccount, auth Authorizer, opts ...Option) (*Client, error) {
 	return c, nil
 }
 
-// grant is the permission to send requests about one managed domain. Only authorize makes one.
+// grant is the permission to send requests about one managed domain. Only authorize and
+// authorizeDomain make one.
 type grant struct {
 	domain string
 	admin  string

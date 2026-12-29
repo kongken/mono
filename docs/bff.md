@@ -417,6 +417,7 @@ update、trash、restore、purge 必须携带正数 `expected_revision`；业务
 同时配置 `upstreams.mail` 与 `grpc.services.mail` 后启用；mail 的受众是 `mail`。与 flight 一样单独报告健康：`/readyz/mail` 反映 mail 的 HTTP 与 gRPC 探针，全局 `/readyz` 不包含它，所以 mail 不可用不会影响其他产品。未配置时没有 `/readyz/mail` 和 `bff.mail.v1` 路由。
 
 - `bff.mail.v1.MailboxService`：登录用户管理自己的邮箱。`SetPassword`、`SignOut`、`RevokeAppToken` 和开启转发要求 15 分钟内验证过密码，否则是 `FAILED_PRECONDITION`，`ErrorDetail.reason` 为 `reauth_required`。
+- `bff.mail.v1.DomainService`：自有域名的所有者管理域名、其中的邮箱、别名、群组和成员。
 - `bff.mail.v1.MailAdminService`：在[管理周界](#管理周界与用户查询ozid-t4账号状态与角色修改t5)之内，每个方法要求 `mail-admin`。发放前 BFF 经 usersrv 核对目标账号存在且状态正常。
 - `bff.mail.v1.MessageService`：只读，不需要 CSRF；`ListThreads` 与 `GetThread` 使用较长的请求时限。
 - 下载：`GET /api/mail/mailboxes/{邮箱}/messages/{邮件}/raw` 与 `/attachments/{附件}`，由 BFF 直接提供，流式转发 mail 的 `ContentService`，单个上限 25 MiB，不受内部 gRPC 消息上限影响。要求会话 Cookie；`Origin` 必须已登记或是 BFF 自己，跨站请求被拒绝。路径在追踪里脱敏。失败时返回 `{"reason": ...}`；传输中途失败时断开连接。

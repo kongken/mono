@@ -31,6 +31,7 @@ func TestContractsStayWireCompatible(t *testing.T) {
 	}{
 		{mailv1.File_mail_v1_mailbox_proto, bffmailv1.File_bff_mail_v1_mailbox_proto, "MailboxService", ""},
 		{mailv1.File_mail_v1_message_proto, bffmailv1.File_bff_mail_v1_message_proto, "MessageService", ""},
+		{mailv1.File_mail_v1_domain_proto, bffmailv1.File_bff_mail_v1_domain_proto, "DomainService", ""},
 		{mailv1.File_mail_v1_admin_proto, bffmailv1.File_bff_mail_v1_admin_proto, "MailAdminService", "mail-admin"},
 	} {
 		for _, p := range protorelay.Compatible(c.internal, c.browser, c.service) {
@@ -63,9 +64,9 @@ func TestContractsStayWireCompatible(t *testing.T) {
 // The handlers embed the generated Unimplemented types; a method nobody wrote would answer
 // "unimplemented" in production instead of failing the build, so it fails here.
 func TestEveryBrowserMethodIsImplemented(t *testing.T) {
-	for service, handler := range map[string]any{"MailboxService": &mailboxHandler{}, "MessageService": &messageHandler{}, "MailAdminService": &adminHandler{}} {
+	for service, handler := range map[string]any{"MailboxService": &mailboxHandler{}, "MessageService": &messageHandler{}, "DomainService": &domainHandler{}, "MailAdminService": &adminHandler{}} {
 		typ := reflect.TypeOf(handler)
-		for _, file := range []protoreflect.FileDescriptor{bffmailv1.File_bff_mail_v1_mailbox_proto, bffmailv1.File_bff_mail_v1_message_proto, bffmailv1.File_bff_mail_v1_admin_proto} {
+		for _, file := range []protoreflect.FileDescriptor{bffmailv1.File_bff_mail_v1_mailbox_proto, bffmailv1.File_bff_mail_v1_message_proto, bffmailv1.File_bff_mail_v1_domain_proto, bffmailv1.File_bff_mail_v1_admin_proto} {
 			svc := file.Services().ByName(protoreflect.Name(service))
 			if svc == nil {
 				continue

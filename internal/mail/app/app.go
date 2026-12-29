@@ -58,12 +58,13 @@ func NewResources(cfg *config.AppConfig, db *ent.Client, rdb redis.Cmdable, acco
 	if err := cfg.ValidateDomains(); err != nil {
 		return nil, err
 	}
-	domains := managed.New(cfg.Domains)
+	domains := managed.New(cfg.Domains, managed.DB{Client: db})
 	client, err := google.New(account, domains, opts...)
 	if err != nil {
 		return nil, err
 	}
-	return &Resources{DB: db, Core: core.New(db, client, domains, coreOpts...), Limits: limits.New(rdb, cfg.KeyPrefix), Health: health.New(probes...)}, nil
+	limiter := limits.New(rdb, cfg.KeyPrefix)
+	return &Resources{DB: db, Core: core.New(db, client, domains, limiter, coreOpts...), Limits: limiter, Health: health.New(probes...)}, nil
 }
 
 func (h *Handlers) SetResources(r *Resources) { h.resources.Store(r) }
@@ -146,6 +147,7 @@ func (h *Handlers) StartGRPC() error {
 		mailv1.RegisterMailboxServiceServer(reg, application.NewMailboxService(r.Core, r.Limits))
 		mailv1.RegisterMessageServiceServer(reg, application.NewMessageService(r.Core, r.Limits))
 		mailv1.RegisterContentServiceServer(reg, application.NewContentService(r.Core, r.Limits))
+		mailv1.RegisterDomainServiceServer(reg, application.NewDomainService(r.Core, r.Limits))
 		mailv1.RegisterMailAdminServiceServer(reg, application.NewAdminService(r.Core))
 		mailv1.RegisterAccountCleanupServiceServer(reg, application.NewAccountCleanupService(r.Core))
 	}, []grpc.UnaryServerInterceptor{rpcauth.UnaryServerInterceptor(v)}, []grpc.StreamServerInterceptor{rpcauth.StreamServerInterceptor(v)})

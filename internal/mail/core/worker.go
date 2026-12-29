@@ -11,8 +11,8 @@ import (
 
 	"entgo.io/ent/dialect/sql"
 	"github.com/kongken/mono/internal/mail/ent"
+	"github.com/kongken/mono/internal/mail/ent/domain"
 	"github.com/kongken/mono/internal/mail/ent/mailbox"
-	"github.com/kongken/mono/internal/mail/ent/order"
 	"github.com/kongken/mono/internal/mail/ent/providerjob"
 	"github.com/kongken/mono/internal/mail/provider"
 )
@@ -44,6 +44,7 @@ const (
 	codeUnmanaged = "unmanaged_domain"
 	codeMissing   = "account_missing"
 	codePresent   = "still_present"
+	codeRefused   = "provider_refused"
 )
 
 // outcome is the result of one attempt.
@@ -65,7 +66,7 @@ func errorCode(err error) string {
 	case errors.Is(err, provider.ErrUnauthorized):
 		return "provider_unauthorized"
 	case errors.Is(err, provider.ErrInvalid):
-		return "provider_refused"
+		return codeRefused
 	case errors.Is(err, provider.ErrConflict):
 		return "address_conflict"
 	case errors.Is(err, provider.ErrNotFound):
@@ -95,7 +96,8 @@ func (s *Service) Run(ctx context.Context) {
 	}
 }
 
-// Tick does one pass: ended orders, due deletions, then every due job.
+// Tick does one pass: ended orders, due deletions, then every due job, those the jobs themselves
+// ask for included. A job that has to be repeated is due later, so the loop ends.
 func (s *Service) Tick(ctx context.Context) error {
 	if _, err := s.ExpireDue(ctx); err != nil {
 		return err
@@ -105,7 +107,7 @@ func (s *Service) Tick(ctx context.Context) error {
 	}
 	for {
 		n, err := s.RunJobs(ctx)
-		if err != nil || n < jobBatch {
+		if err != nil || n == 0 {
 			return err
 		}
 	}
@@ -156,6 +158,9 @@ func (s *Service) runJob(ctx context.Context, j *ent.ProviderJob) {
 }
 
 func (s *Service) attempt(ctx context.Context, j *ent.ProviderJob) (outcome, error) {
+	if j.TargetKind == providerjob.TargetKindDomain {
+		return s.attemptDomain(ctx, j)
+	}
 	m, err := s.db.Mailbox.Get(ctx, j.TargetID)
 	if ent.IsNotFound(err) {
 		return done, nil
@@ -193,14 +198,24 @@ func (s *Service) finish(ctx context.Context, j *ent.ProviderJob, out outcome) e
 			return tx.ProviderJob.DeleteOneID(j.ID).Exec(ctx)
 		}
 		attempts := cur.Attempts + 1
+		isDomain := j.TargetKind == providerjob.TargetKindDomain
 		if j.Action == providerjob.ActionProvision && attempts >= maxProvisionAttempts {
-			if err = s.failProvision(ctx, tx, j.TargetID, out.code); err != nil {
+			fail := s.failProvision
+			if isDomain {
+				fail = s.failDomain
+			}
+			if err = fail(ctx, tx, j.TargetID, out.code); err != nil {
 				return err
 			}
 			return tx.ProviderJob.DeleteOneID(j.ID).Exec(ctx)
 		}
 		slog.Warn("mail: provider job will be repeated", "job", j.ID, "action", j.Action, "target", j.TargetID, "attempts", attempts, "code", out.code)
-		if err = tx.Mailbox.Update().Where(mailbox.ID(j.TargetID)).SetLastErrorCode(out.code).Exec(ctx); err != nil {
+		if isDomain {
+			err = tx.Domain.Update().Where(domain.ID(j.TargetID)).SetLastErrorCode(out.code).Exec(ctx)
+		} else {
+			err = tx.Mailbox.Update().Where(mailbox.ID(j.TargetID)).SetLastErrorCode(out.code).Exec(ctx)
+		}
+		if err != nil {
 			return err
 		}
 		return tx.ProviderJob.UpdateOneID(j.ID).SetAttempts(attempts).SetLastErrorCode(out.code).
@@ -281,6 +296,12 @@ func (s *Service) provision(ctx context.Context, m *ent.Mailbox) (outcome, error
 		if err = up.SetStatus(mailbox.StatusActive).SetLastErrorCode("").AddRevision(1).Exec(ctx); err != nil {
 			return err
 		}
+		if m.DomainID != nil {
+			// The domain may have been suspended while the account was being made.
+			if err = s.syncMailbox(ctx, tx, m.ID); err != nil {
+				return err
+			}
+		}
 		return writeAudit(ctx, tx.AuditLog, s.time(), system, "mailbox.provision", mailboxTarget(m.ID), "ok")
 	})
 }
@@ -321,11 +342,11 @@ func (s *Service) wanted(ctx context.Context, m *ent.Mailbox) (bool, error) {
 	if m.Status != mailbox.StatusActive {
 		return false, nil
 	}
-	o, err := s.db.Order.Query().Where(order.ID(m.OrderID)).Only(ctx)
+	cur, err := s.db.Mailbox.Query().Where(mailbox.ID(m.ID)).WithOrder().WithOwnDomain().Only(ctx)
 	if err != nil {
 		return false, err
 	}
-	return EffectiveStatus(m, o, s.time()) == mailbox.StatusActive, nil
+	return EffectiveStatus(cur, s.time()) == mailbox.StatusActive, nil
 }
 
 // sync brings the suspended flag of the account to what the current state of the mailbox asks

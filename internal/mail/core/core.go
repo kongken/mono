@@ -37,6 +37,12 @@ type Provider interface {
 	provider.Directory
 	provider.Reader
 	provider.Settings
+	provider.Domains
+}
+
+// Locks are short locks shared by all instances of the service.
+type Locks interface {
+	Lock(ctx context.Context, name string, ttl time.Duration) (release func(), ok bool, err error)
 }
 
 // Service is the mail core.
@@ -44,6 +50,7 @@ type Service struct {
 	db      *ent.Client
 	dir     Provider
 	domains *managed.Domains
+	locks   Locks
 	now     func() time.Time
 	wake    chan struct{}
 }
@@ -54,8 +61,8 @@ type Option func(*Service)
 // WithClock replaces the clock.
 func WithClock(now func() time.Time) Option { return func(s *Service) { s.now = now } }
 
-func New(db *ent.Client, dir Provider, domains *managed.Domains, opts ...Option) *Service {
-	s := &Service{db: db, dir: dir, domains: domains, now: time.Now, wake: make(chan struct{}, 1)}
+func New(db *ent.Client, dir Provider, domains *managed.Domains, locks Locks, opts ...Option) *Service {
+	s := &Service{db: db, dir: dir, domains: domains, locks: locks, now: time.Now, wake: make(chan struct{}, 1)}
 	for _, o := range opts {
 		o(s)
 	}
@@ -150,6 +157,7 @@ func (s *Service) refused(ctx context.Context, a Actor, action, target string, e
 func mailboxTarget(id string) string { return "mailbox:" + id }
 func orderTarget(id string) string   { return "order:" + id }
 func planTarget(id string) string    { return "plan:" + id }
+func domainTarget(id string) string  { return "domain:" + id }
 
 func validID(id string) bool {
 	u, err := uuid.Parse(id)

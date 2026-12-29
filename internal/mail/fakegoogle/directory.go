@@ -3,6 +3,7 @@ package fakegoogle
 import (
 	"context"
 	"net/http"
+	"slices"
 )
 
 type grantKey struct{}
@@ -43,7 +44,7 @@ func (s *Server) find(key string) *User {
 		return u
 	}
 	for _, u := range s.users {
-		if u.Email == key {
+		if u.Email == key || (s.settings[u.Email] != nil && slices.Contains(s.settings[u.Email].Aliases, key)) {
 			return u
 		}
 	}
@@ -91,7 +92,11 @@ func (s *Server) insertUser(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.find(email) != nil {
+	if d := s.domains[domainOf(email)]; d == nil || !d.Verified {
+		apiError(w, http.StatusBadRequest, "invalid")
+		return
+	}
+	if s.addressTaken(email) {
 		apiError(w, http.StatusConflict, "duplicate")
 		return
 	}

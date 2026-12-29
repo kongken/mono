@@ -95,7 +95,7 @@ func (s *Service) ListMailboxes(ctx context.Context, f MailboxFilter) ([]*ent.Ma
 		where = append(where, older(at, id))
 	}
 	size := pageSize(f.PageSize)
-	list, err := s.db.Mailbox.Query().Where(where...).WithOrder(func(q *ent.OrderQuery) { q.WithPlan() }).
+	list, err := s.db.Mailbox.Query().Where(where...).WithOrder(func(q *ent.OrderQuery) { q.WithPlan() }).WithOwnDomain().
 		Order(ent.Desc(mailbox.FieldCreatedAt), ent.Desc(mailbox.FieldID)).Limit(size + 1).All(ctx)
 	if err != nil {
 		return nil, "", err
@@ -113,7 +113,7 @@ func (s *Service) Mailbox(ctx context.Context, id string) (*ent.Mailbox, error) 
 	if !validID(id) {
 		return nil, ErrNotFound
 	}
-	m, err := s.db.Mailbox.Query().Where(mailbox.ID(id)).WithOrder(func(q *ent.OrderQuery) { q.WithPlan() }).Only(ctx)
+	m, err := s.db.Mailbox.Query().Where(mailbox.ID(id)).WithOrder(func(q *ent.OrderQuery) { q.WithPlan() }).WithOwnDomain().Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, ErrNotFound
 	}

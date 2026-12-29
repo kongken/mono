@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/kongken/mono/internal/mail/ent"
+	"github.com/kongken/mono/internal/mail/ent/domain"
 	"github.com/kongken/mono/internal/mail/ent/mailbox"
 	"github.com/kongken/mono/internal/mail/ent/order"
 	"github.com/kongken/mono/internal/mail/ent/providerjob"
@@ -24,11 +25,18 @@ func wrongState(status mailbox.Status) *Error {
 	return refuse(codes.FailedPrecondition, "invalid_state", "not possible while the mailbox is "+string(status))
 }
 
-// EffectiveStatus is the state callers see. An order that has just ended stops the mailbox at
-// that moment, also before the sweeper has recorded it.
-func EffectiveStatus(m *ent.Mailbox, o *ent.Order, now time.Time) mailbox.Status {
-	if m.Status == mailbox.StatusActive && !o.ExpiresAt.After(now) {
+// EffectiveStatus is the state callers see; the mailbox is loaded with its order and domain. An
+// order that has just ended stops the mailbox at that moment, also before the sweeper has
+// recorded it, and a suspended domain stops all its mailboxes without changing them.
+func EffectiveStatus(m *ent.Mailbox, now time.Time) mailbox.Status {
+	if m.Status != mailbox.StatusActive {
+		return m.Status
+	}
+	if !m.Edges.Order.ExpiresAt.After(now) {
 		return mailbox.StatusExpired
+	}
+	if d := m.Edges.OwnDomain; d != nil && d.Status != domain.StatusActive {
+		return mailbox.StatusSuspended
 	}
 	return m.Status
 }
@@ -255,6 +263,9 @@ func (s *Service) ExtendOrder(ctx context.Context, a Actor, id string, expected 
 		if err = writeAudit(ctx, tx.AuditLog, s.time(), a, "order.extend", orderTarget(id), "ok"); err != nil {
 			return err
 		}
+		if err = s.restoreExpiredDomain(ctx, tx, id); err != nil {
+			return err
+		}
 		return s.eachMailbox(ctx, tx, id, mailbox.StatusExpired, "mailbox.restore", func(m *ent.Mailbox) error {
 			return s.restore(ctx, tx, m.ID)
 		})
@@ -286,8 +297,9 @@ const sweepBatch = 200
 // ExpireDue stops every mailbox whose order has ended.
 func (s *Service) ExpireDue(ctx context.Context) (int, error) {
 	now := s.time()
-	// The second condition catches a mailbox whose provisioning finished after its order had ended.
-	ids, err := s.db.Order.Query().Where(order.ExpiresAtLTE(now), order.Or(order.StatusEQ(order.StatusActive), order.HasMailboxesWith(mailbox.StatusEQ(mailbox.StatusActive)))).
+	// The other conditions catch a mailbox or domain whose provisioning finished after its order had ended.
+	ids, err := s.db.Order.Query().Where(order.ExpiresAtLTE(now), order.Or(order.StatusEQ(order.StatusActive),
+		order.HasMailboxesWith(mailbox.StatusEQ(mailbox.StatusActive)), order.HasDomainsWith(domain.StatusIn(expiringDomain...)))).
 		Order(ent.Asc(order.FieldExpiresAt)).Limit(sweepBatch).IDs(ctx)
 	if err != nil {
 		return 0, err
@@ -306,6 +318,9 @@ func (s *Service) ExpireDue(ctx context.Context) (int, error) {
 					return err
 				}
 			}
+			if err = s.expireDomain(ctx, tx, id); err != nil {
+				return err
+			}
 			return s.eachMailbox(ctx, tx, id, mailbox.StatusActive, "mailbox.expire", func(m *ent.Mailbox) error {
 				if err := s.stopping(tx.Mailbox.UpdateOneID(m.ID), m).SetStatus(mailbox.StatusExpired).AddRevision(1).Exec(ctx); err != nil {
 					return err
@@ -321,23 +336,27 @@ func (s *Service) ExpireDue(ctx context.Context) (int, error) {
 }
 
 // DeleteDue queues the deletion of cancelled mailboxes whose retention is over and that need no
-// further confirmation. One whose identity did not match is left alone until an administrator
-// confirms again.
+// further confirmation, and of cancelled domains. One whose identity did not match is left alone
+// until an administrator confirms again.
 func (s *Service) DeleteDue(ctx context.Context) (int, error) {
-	ids, err := s.db.Mailbox.Query().Where(mailbox.StatusEQ(mailbox.StatusCancelled), mailbox.AutoDelete(true), mailbox.DeleteAfterLTE(s.time()),
+	boxes, err := s.db.Mailbox.Query().Where(mailbox.StatusEQ(mailbox.StatusCancelled), mailbox.AutoDelete(true), mailbox.DeleteAfterLTE(s.time()),
 		mailbox.LastErrorCodeNotIn(codeMismatch, codeUnmanaged)).Order(ent.Asc(mailbox.FieldDeleteAfter)).Limit(sweepBatch).IDs(ctx)
 	if err != nil {
 		return 0, err
 	}
-	for _, id := range ids {
-		// An existing job keeps its own schedule.
-		if err = s.db.ProviderJob.Create().SetTargetKind(providerjob.TargetKindMailbox).SetTargetID(id).SetAction(providerjob.ActionDelete).SetNextRunAt(s.time()).
-			OnConflictColumns(providerjob.FieldTargetKind, providerjob.FieldTargetID, providerjob.FieldAction).Ignore().Exec(ctx); err != nil {
-			return 0, err
+	domains, err := s.db.Domain.Query().Where(domain.StatusEQ(domain.StatusCancelled), domain.AutoDelete(true), domain.DeleteAfterLTE(s.time()),
+		domain.LastErrorCodeNotIn(codeMismatch, codeUnmanaged)).Order(ent.Asc(domain.FieldDeleteAfter)).Limit(sweepBatch).IDs(ctx)
+	if err != nil {
+		return 0, err
+	}
+	for kind, ids := range map[providerjob.TargetKind][]string{providerjob.TargetKindMailbox: boxes, providerjob.TargetKindDomain: domains} {
+		for _, id := range ids {
+			// An existing job keeps its own schedule.
+			if err = s.db.ProviderJob.Create().SetTargetKind(kind).SetTargetID(id).SetAction(providerjob.ActionDelete).SetNextRunAt(s.time()).
+				OnConflictColumns(providerjob.FieldTargetKind, providerjob.FieldTargetID, providerjob.FieldAction).Ignore().Exec(ctx); err != nil {
+				return 0, err
+			}
 		}
 	}
-	if len(ids) > 0 {
-		s.Wake()
-	}
-	return len(ids), nil
+	return len(boxes) + len(domains), nil
 }

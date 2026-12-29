@@ -17,6 +17,7 @@ import (
 	"github.com/kongken/mono/internal/mail/ent/mailbox"
 	"github.com/kongken/mono/internal/mail/ent/plan"
 	"github.com/kongken/mono/internal/mail/fakegoogle"
+	"github.com/kongken/mono/internal/mail/limits"
 	"github.com/kongken/mono/internal/mail/managed"
 	"github.com/kongken/mono/internal/mail/testutil"
 )
@@ -49,6 +50,7 @@ type world struct {
 // newWorld starts the core on an empty database: two configured domains with room for `max` accounts each.
 func newWorld(t *testing.T, max int) *world {
 	t.Helper()
+	t.Parallel() // every world has a schema, a Redis prefix and a fake of its own
 	db, conn := testutil.DB(t)
 	w := &world{t: t, db: db, sql: conn, fake: fakegoogle.New(t), clock: &clock{at: time.Now().UTC().Truncate(time.Second)}, admin: core.Admin(uuid.NewString())}
 	w.cfg = []config.Domain{
@@ -61,8 +63,9 @@ func newWorld(t *testing.T, max int) *world {
 
 // restart builds the service again on the same database, as a new process would.
 func (w *world) restart() {
-	domains := managed.New(w.cfg)
-	w.core = core.New(w.db, w.fake.Client(w.t, domains), domains, core.WithClock(w.clock.now))
+	domains := managed.New(w.cfg, managed.DB{Client: w.db})
+	rdb, prefix := testutil.Redis(w.t)
+	w.core = core.New(w.db, w.fake.Client(w.t, domains), domains, limits.New(rdb, prefix), core.WithClock(w.clock.now))
 }
 
 func (w *world) ctx() context.Context { return w.t.Context() }

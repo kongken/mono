@@ -24,6 +24,8 @@ var (
 	Password = Budget{"password", 10, time.Hour}
 	// Settings bounds looking at and changing the settings of mailboxes and domains.
 	Settings = Budget{"settings", 120, time.Minute}
+	// Verify bounds asking Google to look for a DNS record.
+	Verify = Budget{"verify", 20, 10 * time.Minute}
 	// Read bounds reading mail: labels, conversation lists, searches and conversations.
 	Read = Budget{"read", 120, time.Minute}
 	// Download bounds attachments and .eml files.

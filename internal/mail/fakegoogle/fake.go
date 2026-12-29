@@ -70,6 +70,11 @@ type Server struct {
 	attachments map[string][]byte
 	cut         bool
 	settings    map[string]*Settings
+	domains     map[string]*WorkspaceDomain
+	foreign     map[string]bool
+	dns         map[string]string
+	groups      map[string]*Group
+	now         func() time.Time
 }
 
 type grant struct{ subject, scope string }
@@ -96,10 +101,13 @@ func New(t testing.TB) *Server {
 		t.Fatal(err)
 	}
 	s := &Server{key: key, acct: acct, users: map[string]*User{}, tokens: map[string]grant{}, denied: map[string]bool{}, mux: http.NewServeMux(),
-		mail: map[string][]Mail{}, labels: map[string][]Label{}, attachments: map[string][]byte{}, settings: map[string]*Settings{}}
+		mail: map[string][]Mail{}, labels: map[string][]Label{}, attachments: map[string][]byte{}, settings: map[string]*Settings{},
+		domains: map[string]*WorkspaceDomain{"mail.example.test": {Verified: true, Primary: true}, "other.example.test": {Verified: true}},
+		foreign: map[string]bool{}, dns: map[string]string{}, groups: map[string]*Group{}, now: time.Now}
 	s.routes()
 	s.gmailRoutes()
 	s.settingsRoutes()
+	s.domainRoutes()
 	s.http = httptest.NewServer(http.HandlerFunc(s.serve))
 	t.Cleanup(s.http.Close)
 	return s
@@ -110,7 +118,7 @@ func (s *Server) ServiceAccount() google.ServiceAccount { return s.acct }
 
 // Endpoints point the adapter at the fake.
 func (s *Server) Endpoints() google.Endpoints {
-	return google.Endpoints{Token: s.http.URL + "/token", Directory: s.http.URL + "/directory", Gmail: s.http.URL + "/gmail", Reports: s.http.URL + "/reports"}
+	return google.Endpoints{Token: s.http.URL + "/token", Directory: s.http.URL + "/directory", Gmail: s.http.URL + "/gmail", Reports: s.http.URL + "/reports", SiteVerification: s.http.URL + "/site"}
 }
 
 // Client builds the real adapter against the fake.

@@ -48,6 +48,9 @@ func (s *Service) CloseAccount(ctx context.Context, userID string) error {
 				return err
 			}
 		}
+		if err = s.closeDomains(ctx, tx, userID); err != nil {
+			return err
+		}
 		if err = tx.Order.Update().Where(order.UserID(userID)).SetStatus(order.StatusCancelled).ClearUserID().AddRevision(1).Exec(ctx); err != nil {
 			return err
 		}

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -19,7 +20,17 @@ import (
 const domain = "mail.example.test"
 
 func domains() *managed.Domains {
-	return managed.New([]config.Domain{{Domain: domain, AdminSubject: fakegoogle.AdminSubject, MaxAccounts: 1}})
+	return managed.New([]config.Domain{{Domain: domain, AdminSubject: fakegoogle.AdminSubject, MaxAccounts: 1}}, nil)
+}
+
+// domainPart is what the operations on a whole domain get for an address: its domain, or the bad
+// input itself.
+func domainPart(email string) string {
+	_, d, ok := strings.Cut(email, "@")
+	if !ok {
+		return email
+	}
+	return d
 }
 
 // Every operation of the adapter, against one address. A new operation belongs in this list: the
@@ -51,14 +62,31 @@ func operations(c *google.Client, email string) map[string]func(context.Context)
 			_, err := c.AddForwardingAddress(ctx, a, "x@example.com")
 			return err
 		},
-		"SetForwarding":  func(ctx context.Context) error { return c.SetForwarding(ctx, a, provider.Forwarding{}) },
-		"GetVacation":    func(ctx context.Context) error { _, err := c.GetVacation(ctx, a); return err },
-		"SetVacation":    func(ctx context.Context) error { _, err := c.SetVacation(ctx, a, provider.Vacation{}); return err },
-		"SignOut":        func(ctx context.Context) error { return c.SignOut(ctx, a) },
-		"ListAppTokens":  func(ctx context.Context) error { _, err := c.ListAppTokens(ctx, a); return err },
-		"RevokeAppToken": func(ctx context.Context) error { return c.RevokeAppToken(ctx, a, "client") },
-		"GetStorage":     func(ctx context.Context) error { _, err := c.GetStorage(ctx, a); return err },
-		"OpenMessage":    func(ctx context.Context) error { _, err := c.OpenMessage(ctx, a, "m1"); return err },
+		"SetForwarding":     func(ctx context.Context) error { return c.SetForwarding(ctx, a, provider.Forwarding{}) },
+		"GetVacation":       func(ctx context.Context) error { _, err := c.GetVacation(ctx, a); return err },
+		"SetVacation":       func(ctx context.Context) error { _, err := c.SetVacation(ctx, a, provider.Vacation{}); return err },
+		"SignOut":           func(ctx context.Context) error { return c.SignOut(ctx, a) },
+		"ListAppTokens":     func(ctx context.Context) error { _, err := c.ListAppTokens(ctx, a); return err },
+		"RevokeAppToken":    func(ctx context.Context) error { return c.RevokeAppToken(ctx, a, "client") },
+		"GetStorage":        func(ctx context.Context) error { _, err := c.GetStorage(ctx, a); return err },
+		"GetDomain":         func(ctx context.Context) error { _, err := c.GetDomain(ctx, domainPart(email)); return err },
+		"AddDomain":         func(ctx context.Context) error { return c.AddDomain(ctx, domainPart(email)) },
+		"VerificationToken": func(ctx context.Context) error { _, err := c.VerificationToken(ctx, domainPart(email)); return err },
+		"VerifyDomain":      func(ctx context.Context) error { return c.VerifyDomain(ctx, domainPart(email)) },
+		"DeleteDomain":      func(ctx context.Context) error { return c.DeleteDomain(ctx, domainPart(email)) },
+		"CreateAlias":       func(ctx context.Context) error { return c.CreateAlias(ctx, a, "x@"+domain) },
+		"DeleteAlias":       func(ctx context.Context) error { return c.DeleteAlias(ctx, a, "x@"+domain) },
+		"ListGroups":        func(ctx context.Context) error { _, err := c.ListGroups(ctx, domainPart(email)); return err },
+		"CreateGroup":       func(ctx context.Context) error { _, err := c.CreateGroup(ctx, email, "g"); return err },
+		"FindGroup":         func(ctx context.Context) error { _, err := c.FindGroup(ctx, email); return err },
+		"DeleteGroup":       func(ctx context.Context) error { return c.DeleteGroup(ctx, domainPart(email), "g1") },
+		"ListMembers":       func(ctx context.Context) error { _, err := c.ListMembers(ctx, domainPart(email), "g1"); return err },
+		"AddMember": func(ctx context.Context) error {
+			_, err := c.AddMember(ctx, domainPart(email), "g1", "x@example.com")
+			return err
+		},
+		"RemoveMember": func(ctx context.Context) error { return c.RemoveMember(ctx, domainPart(email), "g1", "m1") },
+		"OpenMessage":  func(ctx context.Context) error { _, err := c.OpenMessage(ctx, a, "m1"); return err },
 	}
 }
 
@@ -76,6 +104,9 @@ func TestUnmanagedTargetsAreRefusedBeforeAnyRequest(t *testing.T) {
 		"a@mail.example.test.evil.example", "a@MAIL.example.test", "a@", "@mail.example.test", "", "mail.example.test@other.example.test",
 	} {
 		for name, op := range operations(c, email) {
+			if email == "@mail.example.test" && slices.Contains([]string{"ListGroups", "DeleteGroup", "ListMembers", "AddMember", "RemoveMember"}, name) {
+				continue // for these the argument is the domain, which is managed
+			}
 			if err := op(t.Context()); !errors.Is(err, provider.ErrUnmanaged) {
 				t.Errorf("%s(%q) = %v", name, email, err)
 			}
@@ -83,6 +114,78 @@ func TestUnmanagedTargetsAreRefusedBeforeAnyRequest(t *testing.T) {
 	}
 	if n := fake.Total(); n != 0 {
 		t.Fatalf("%d requests reached Google", n)
+	}
+}
+
+type registry map[string]bool // custom domain -> verified
+
+func (r registry) CustomDomain(_ context.Context, name string) (string, bool, error) {
+	verified, ok := r[name]
+	if !ok {
+		return "", false, provider.ErrUnmanaged
+	}
+	return domain, verified, nil
+}
+
+// A configured mail domain can never be added, verified or deleted; a custom domain can, but its
+// accounts and groups are out of reach until its owner proved control of it.
+func TestDomainOperationsAreForCustomDomainsOnly(t *testing.T) {
+	fake := fakegoogle.New(t)
+	configured := []config.Domain{{Domain: domain, AdminSubject: fakegoogle.AdminSubject, MaxAccounts: 1}}
+	c := fake.Client(t, managed.New(configured, registry{"pending.example.test": false, "own.example.test": true}))
+	whole := []string{"GetDomain", "AddDomain", "VerificationToken", "VerifyDomain", "DeleteDomain"}
+	inside := func(name string) bool {
+		return !slices.Contains(whole, name) && name != "CreateAlias" && name != "DeleteAlias"
+	}
+	for name, op := range operations(c, "a@"+domain) {
+		if slices.Contains(whole, name) {
+			if err := op(t.Context()); !errors.Is(err, provider.ErrUnmanaged) {
+				t.Errorf("%s on a configured mail domain = %v", name, err)
+			}
+		}
+	}
+	for name, op := range operations(c, "a@pending.example.test") {
+		if err := op(t.Context()); inside(name) != errors.Is(err, provider.ErrUnmanaged) && name != "CreateAlias" && name != "DeleteAlias" {
+			t.Errorf("%s on an unverified domain = %v", name, err)
+		}
+	}
+	if n := fake.Count("DELETE", "/directory/customer") + fake.Count("POST", "/directory/customer"); n != 2 {
+		t.Fatalf("%d changes of domains", n)
+	}
+	for _, r := range fake.Requests() {
+		if strings.HasSuffix(r.Path, "/domains") && r.Method == http.MethodGet {
+			t.Fatal("the domains of the customer were listed")
+		}
+		if strings.Contains(r.Path, domain) {
+			t.Fatalf("a configured domain was touched: %s %s", r.Method, r.Path)
+		}
+	}
+	for name, op := range operations(c, "a@own.example.test") {
+		if err := op(t.Context()); inside(name) && errors.Is(err, provider.ErrUnmanaged) {
+			t.Errorf("%s on a verified domain = %v", name, err)
+		}
+	}
+	// An alias lies on the domain of its account.
+	a := provider.Account{Email: "a@own.example.test", ProviderID: "1"}
+	if err := c.CreateAlias(t.Context(), a, "a@"+domain); !errors.Is(err, provider.ErrUnmanaged) {
+		t.Errorf("an alias on another managed domain: %v", err)
+	}
+}
+
+func TestGroupsOfAnotherDomainAreOutOfReach(t *testing.T) {
+	fake := fakegoogle.New(t)
+	c := fake.Client(t, managed.New([]config.Domain{{Domain: domain, AdminSubject: fakegoogle.AdminSubject, MaxAccounts: 1}}, registry{"own.example.test": true}))
+	g := fake.AddGroup(fakegoogle.Group{Email: "staff@" + domain, Members: []fakegoogle.Member{{ID: "m1", Email: "x@example.com"}}})
+	ctx, own := t.Context(), "own.example.test"
+	_, listed := c.ListMembers(ctx, own, g.ID)
+	_, added := c.AddMember(ctx, own, g.ID, "y@example.com")
+	for name, err := range map[string]error{"list": listed, "add": added, "remove": c.RemoveMember(ctx, own, g.ID, "m1"), "delete": c.DeleteGroup(ctx, own, g.ID)} {
+		if !errors.Is(err, provider.ErrNotFound) {
+			t.Errorf("%s = %v", name, err)
+		}
+	}
+	if left := fake.Groups(domain); len(left) != 1 || len(left[0].Members) != 1 {
+		t.Fatalf("the group changed: %+v", left)
 	}
 }
 

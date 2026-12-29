@@ -16,7 +16,7 @@ var ErrNotActive = refuse(codes.FailedPrecondition, "mailbox_not_active", "the m
 // ListOwned returns the mailboxes of a user, without the deleted ones, with their orders.
 func (s *Service) ListOwned(ctx context.Context, userID string) ([]*ent.Mailbox, error) {
 	return s.db.Mailbox.Query().Where(mailbox.UserID(userID), mailbox.StatusNEQ(mailbox.StatusDeleted)).
-		WithOrder().Order(ent.Asc(mailbox.FieldCreatedAt), ent.Asc(mailbox.FieldID)).All(ctx)
+		WithOrder().WithOwnDomain().Order(ent.Asc(mailbox.FieldCreatedAt), ent.Asc(mailbox.FieldID)).All(ctx)
 }
 
 // Owned returns a mailbox of the user in any state. Somebody else's mailbox, a deleted one and
@@ -25,7 +25,7 @@ func (s *Service) Owned(ctx context.Context, userID, id string) (*ent.Mailbox, e
 	if userID == "" || !validID(id) {
 		return nil, ErrNotFound
 	}
-	m, err := s.db.Mailbox.Query().Where(mailbox.ID(id), mailbox.UserID(userID), mailbox.StatusNEQ(mailbox.StatusDeleted)).WithOrder().Only(ctx)
+	m, err := s.db.Mailbox.Query().Where(mailbox.ID(id), mailbox.UserID(userID), mailbox.StatusNEQ(mailbox.StatusDeleted)).WithOrder().WithOwnDomain().Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, ErrNotFound
 	}
@@ -39,7 +39,7 @@ func (s *Service) Active(ctx context.Context, userID, id string) (*ent.Mailbox, 
 	if err != nil {
 		return nil, err
 	}
-	if EffectiveStatus(m, m.Edges.Order, s.time()) != mailbox.StatusActive || m.ProviderUserID == "" {
+	if EffectiveStatus(m, s.time()) != mailbox.StatusActive || m.ProviderUserID == "" {
 		return nil, ErrNotActive
 	}
 	return m, nil
@@ -47,7 +47,7 @@ func (s *Service) Active(ctx context.Context, userID, id string) (*ent.Mailbox, 
 
 // Status is the state callers see now.
 func (s *Service) Status(m *ent.Mailbox) mailbox.Status {
-	return EffectiveStatus(m, m.Edges.Order, s.time())
+	return EffectiveStatus(m, s.time())
 }
 
 // ProviderError turns a failed provider call into a refusal the user can understand.

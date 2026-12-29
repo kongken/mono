@@ -68,7 +68,7 @@ func (s *AdminService) mailboxOut(m *ent.Mailbox, pending bool) *mailv1.AdminMai
 	return &mailv1.AdminMailbox{
 		Id: m.ID, Email: m.Email, Status: statusOut[s.core.Status(m)], UserId: deref(m.UserID), Order: orderOut(m.Edges.Order, now),
 		SuspendedAt: stamp(m.SuspendedAt), DeleteAfter: stamp(m.DeleteAfter), Deletable: core.Deletable(m, now), AutoDelete: m.AutoDelete,
-		LastErrorCode: m.LastErrorCode, Pending: pending, Revision: m.Revision, CreatedAt: timestamppb.New(m.CreatedAt),
+		LastErrorCode: m.LastErrorCode, Pending: pending, Revision: m.Revision, CreatedAt: timestamppb.New(m.CreatedAt), DomainId: deref(m.DomainID),
 	}
 }
 

@@ -404,6 +404,38 @@ func mailAdminCalls(b *Browser, client bffmailv1connect.MailAdminServiceClient) 
 			_, err := client.RetryProvision(ctx, mailWrite(b, &bffmailv1.RetryProvisionRequest{MailboxId: id}))
 			return err
 		},
+		"GrantDomain": func(ctx context.Context) error {
+			_, err := client.GrantDomain(ctx, mailWrite(b, &bffmailv1.GrantDomainRequest{UserId: id}))
+			return err
+		},
+		"ListAdminDomains": func(ctx context.Context) error {
+			_, err := client.ListAdminDomains(ctx, connect.NewRequest(&bffmailv1.ListAdminDomainsRequest{}))
+			return err
+		},
+		"GetAdminDomain": func(ctx context.Context) error {
+			_, err := client.GetAdminDomain(ctx, connect.NewRequest(&bffmailv1.GetAdminDomainRequest{DomainId: id}))
+			return err
+		},
+		"SuspendDomain": func(ctx context.Context) error {
+			_, err := client.SuspendDomain(ctx, mailWrite(b, &bffmailv1.SuspendDomainRequest{DomainId: id}))
+			return err
+		},
+		"ResumeDomain": func(ctx context.Context) error {
+			_, err := client.ResumeDomain(ctx, mailWrite(b, &bffmailv1.ResumeDomainRequest{DomainId: id}))
+			return err
+		},
+		"CancelDomain": func(ctx context.Context) error {
+			_, err := client.CancelDomain(ctx, mailWrite(b, &bffmailv1.CancelDomainRequest{DomainId: id}))
+			return err
+		},
+		"ConfirmDeleteDomain": func(ctx context.Context) error {
+			_, err := client.ConfirmDeleteDomain(ctx, mailWrite(b, &bffmailv1.ConfirmDeleteDomainRequest{DomainId: id}))
+			return err
+		},
+		"RetryDomain": func(ctx context.Context) error {
+			_, err := client.RetryDomain(ctx, mailWrite(b, &bffmailv1.RetryDomainRequest{DomainId: id}))
+			return err
+		},
 		"ListDomainUsage": func(ctx context.Context) error {
 			_, err := client.ListDomainUsage(ctx, connect.NewRequest(&bffmailv1.ListDomainUsageRequest{}))
 			return err

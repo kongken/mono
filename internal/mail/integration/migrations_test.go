@@ -71,7 +71,25 @@ func TestVersionedMigrationsMatchEntAndEnforceInvariants(t *testing.T) {
 	if err = box("live", "a@mail.example.test", "active", "NULL"); err != nil {
 		t.Fatal(err)
 	}
+	for i, id := range []string{"o1", "o2", "o3", "o4"} {
+		if err = exec(`INSERT INTO orders (id, kind, price_minor, currency, starts_at, expires_at, created_at, updated_at, plan_id) VALUES ($1,'custom_domain',0,'CNY',now(),now()+interval '1 day',now(),now(),'p')`, id); err != nil {
+			t.Fatalf("order %d: %v", i, err)
+		}
+	}
+	dom := func(id, order, name, status, released string) error {
+		return exec(`INSERT INTO domains (id, order_id, name, host_domain, status, released_at, created_at, updated_at) VALUES ($1,$2,$3,'mail.example.test',$4,`+released+`,now(),now())`, id, order, name, status)
+	}
+	if err = dom("dgone", "o1", "own.example.test", "deleted", "now()"); err != nil {
+		t.Fatal(err)
+	}
+	if err = dom("dlive", "o2", "own.example.test", "pending_dns", "NULL"); err != nil {
+		t.Fatal(err)
+	}
 	for what, err := range map[string]error{
+		"a second unreleased domain of one name":     dom("ddup", "o3", "own.example.test", "failed", "NULL"),
+		"a domain in use that was never verified":    dom("dact", "o4", "new.example.test", "active", "NULL"),
+		"a released domain that is not deleted":      dom("drel", "o4", "new.example.test", "cancelled", "now()"),
+		"two domains under one order":                dom("dtwo", "o2", "new.example.test", "failed", "NULL"),
 		"a second unreleased mailbox on one address": box("dup", "a@mail.example.test", "cancelled", "NULL"),
 		"an upper-case address":                      box("upper", "B@mail.example.test", "active", "NULL"),
 		"a released mailbox that is not deleted":     box("early", "b@mail.example.test", "cancelled", "now()"),

@@ -223,3 +223,51 @@ type Settings interface {
 	// GetStorage returns ErrNotReady while there is no report yet.
 	GetStorage(ctx context.Context, a Account) (Storage, error)
 }
+
+// Domain is a domain of the Workspace customer.
+type Domain struct {
+	Name      string
+	Verified  bool
+	Primary   bool
+	CreatedAt time.Time
+}
+
+// Group is a mail group; ID is its immutable provider ID.
+type Group struct {
+	ID      string
+	Email   string
+	Name    string
+	Members int
+}
+
+// Member is somebody a group delivers to.
+type Member struct {
+	ID    string
+	Email string
+}
+
+// Domains manages users' own domains and what lies inside them. The operations on a domain itself
+// accept only domains this service registered, never a configured mail domain. There is no
+// operation that lists the domains of the customer.
+type Domains interface {
+	GetDomain(ctx context.Context, name string) (Domain, error)
+	AddDomain(ctx context.Context, name string) error
+	// VerificationToken is the public TXT value that proves control of the domain.
+	VerificationToken(ctx context.Context, name string) (string, error)
+	// VerifyDomain looks for the TXT record now; ErrInvalid means it is not there yet.
+	VerifyDomain(ctx context.Context, name string) error
+	DeleteDomain(ctx context.Context, name string) error
+
+	CreateAlias(ctx context.Context, a Account, alias string) error
+	DeleteAlias(ctx context.Context, a Account, alias string) error
+
+	ListGroups(ctx context.Context, domain string) ([]Group, error)
+	CreateGroup(ctx context.Context, email, name string) (Group, error)
+	FindGroup(ctx context.Context, email string) (Group, error)
+	// The group operations first look the group up by ID and answer ErrNotFound unless it lies on
+	// domain.
+	DeleteGroup(ctx context.Context, domain, groupID string) error
+	ListMembers(ctx context.Context, domain, groupID string) ([]Member, error)
+	AddMember(ctx context.Context, domain, groupID, email string) (Member, error)
+	RemoveMember(ctx context.Context, domain, groupID, memberID string) error
+}

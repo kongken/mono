@@ -29,12 +29,14 @@ import (
 // Service is the upstream name in the gateway route table and BFF configuration.
 const Service = "mail"
 
-// HeavyProcedures get the long request deadline: a page of conversations takes one lookup per line,
-// and a conversation may carry many messages.
+// HeavyProcedures get the long request deadline: a page of conversations takes one lookup per line, a
+// conversation may carry many messages, and work on a domain takes several calls to Google.
 func HeavyProcedures() map[string]bool {
 	return map[string]bool{
 		bffmailv1connect.MessageServiceListThreadsProcedure: true,
 		bffmailv1connect.MessageServiceGetThreadProcedure:   true,
+		bffmailv1connect.DomainServiceVerifyDomainProcedure: true,
+		bffmailv1connect.DomainServiceCreateGroupProcedure:  true,
 	}
 }
 
@@ -49,6 +51,7 @@ func MountRPC(mux *http.ServeMux, conn grpc.ClientConnInterface, accounts Accoun
 	mount := func(route string, handler http.Handler) { mux.Handle(route, ingress.ConnectOnly(handler)) }
 	mount(bffmailv1connect.NewMailboxServiceHandler(&mailboxHandler{client: mailv1.NewMailboxServiceClient(conn), now: time.Now}, opts...))
 	mount(bffmailv1connect.NewMessageServiceHandler(&messageHandler{client: mailv1.NewMessageServiceClient(conn)}, opts...))
+	mount(bffmailv1connect.NewDomainServiceHandler(&domainHandler{client: mailv1.NewDomainServiceClient(conn)}, opts...))
 	mount(bffmailv1connect.NewMailAdminServiceHandler(&adminHandler{client: mailv1.NewMailAdminServiceClient(conn), accounts: accounts}, opts...))
 }
 
@@ -233,6 +236,71 @@ func (h *messageHandler) GetThread(ctx context.Context, req *connect.Request[bff
 	return relay[bffmailv1.GetThreadResponse](ctx, req, h.client.GetThread)
 }
 
+type domainHandler struct {
+	bffmailv1connect.UnimplementedDomainServiceHandler
+	client mailv1.DomainServiceClient
+}
+
+func (h *domainHandler) ListDomains(ctx context.Context, req *connect.Request[bffmailv1.ListDomainsRequest]) (*connect.Response[bffmailv1.ListDomainsResponse], error) {
+	return relay[bffmailv1.ListDomainsResponse](ctx, req, h.client.ListDomains)
+}
+
+func (h *domainHandler) GetDomain(ctx context.Context, req *connect.Request[bffmailv1.GetDomainRequest]) (*connect.Response[bffmailv1.GetDomainResponse], error) {
+	return relay[bffmailv1.GetDomainResponse](ctx, req, h.client.GetDomain)
+}
+
+func (h *domainHandler) VerifyDomain(ctx context.Context, req *connect.Request[bffmailv1.VerifyDomainRequest]) (*connect.Response[bffmailv1.VerifyDomainResponse], error) {
+	return relay[bffmailv1.VerifyDomainResponse](ctx, req, h.client.VerifyDomain)
+}
+
+func (h *domainHandler) ListDomainMailboxes(ctx context.Context, req *connect.Request[bffmailv1.ListDomainMailboxesRequest]) (*connect.Response[bffmailv1.ListDomainMailboxesResponse], error) {
+	return relay[bffmailv1.ListDomainMailboxesResponse](ctx, req, h.client.ListDomainMailboxes)
+}
+
+func (h *domainHandler) CreateDomainMailbox(ctx context.Context, req *connect.Request[bffmailv1.CreateDomainMailboxRequest]) (*connect.Response[bffmailv1.CreateDomainMailboxResponse], error) {
+	return relay[bffmailv1.CreateDomainMailboxResponse](ctx, req, h.client.CreateDomainMailbox)
+}
+
+func (h *domainHandler) DeleteDomainMailbox(ctx context.Context, req *connect.Request[bffmailv1.DeleteDomainMailboxRequest]) (*connect.Response[bffmailv1.DeleteDomainMailboxResponse], error) {
+	return relay[bffmailv1.DeleteDomainMailboxResponse](ctx, req, h.client.DeleteDomainMailbox)
+}
+
+func (h *domainHandler) ListMailboxAliases(ctx context.Context, req *connect.Request[bffmailv1.ListMailboxAliasesRequest]) (*connect.Response[bffmailv1.ListMailboxAliasesResponse], error) {
+	return relay[bffmailv1.ListMailboxAliasesResponse](ctx, req, h.client.ListMailboxAliases)
+}
+
+func (h *domainHandler) CreateMailboxAlias(ctx context.Context, req *connect.Request[bffmailv1.CreateMailboxAliasRequest]) (*connect.Response[bffmailv1.CreateMailboxAliasResponse], error) {
+	return relay[bffmailv1.CreateMailboxAliasResponse](ctx, req, h.client.CreateMailboxAlias)
+}
+
+func (h *domainHandler) DeleteMailboxAlias(ctx context.Context, req *connect.Request[bffmailv1.DeleteMailboxAliasRequest]) (*connect.Response[bffmailv1.DeleteMailboxAliasResponse], error) {
+	return relay[bffmailv1.DeleteMailboxAliasResponse](ctx, req, h.client.DeleteMailboxAlias)
+}
+
+func (h *domainHandler) ListGroups(ctx context.Context, req *connect.Request[bffmailv1.ListGroupsRequest]) (*connect.Response[bffmailv1.ListGroupsResponse], error) {
+	return relay[bffmailv1.ListGroupsResponse](ctx, req, h.client.ListGroups)
+}
+
+func (h *domainHandler) CreateGroup(ctx context.Context, req *connect.Request[bffmailv1.CreateGroupRequest]) (*connect.Response[bffmailv1.CreateGroupResponse], error) {
+	return relay[bffmailv1.CreateGroupResponse](ctx, req, h.client.CreateGroup)
+}
+
+func (h *domainHandler) DeleteGroup(ctx context.Context, req *connect.Request[bffmailv1.DeleteGroupRequest]) (*connect.Response[bffmailv1.DeleteGroupResponse], error) {
+	return relay[bffmailv1.DeleteGroupResponse](ctx, req, h.client.DeleteGroup)
+}
+
+func (h *domainHandler) ListGroupMembers(ctx context.Context, req *connect.Request[bffmailv1.ListGroupMembersRequest]) (*connect.Response[bffmailv1.ListGroupMembersResponse], error) {
+	return relay[bffmailv1.ListGroupMembersResponse](ctx, req, h.client.ListGroupMembers)
+}
+
+func (h *domainHandler) AddGroupMember(ctx context.Context, req *connect.Request[bffmailv1.AddGroupMemberRequest]) (*connect.Response[bffmailv1.AddGroupMemberResponse], error) {
+	return relay[bffmailv1.AddGroupMemberResponse](ctx, req, h.client.AddGroupMember)
+}
+
+func (h *domainHandler) RemoveGroupMember(ctx context.Context, req *connect.Request[bffmailv1.RemoveGroupMemberRequest]) (*connect.Response[bffmailv1.RemoveGroupMemberResponse], error) {
+	return relay[bffmailv1.RemoveGroupMemberResponse](ctx, req, h.client.RemoveGroupMember)
+}
+
 type adminHandler struct {
 	bffmailv1connect.UnimplementedMailAdminServiceHandler
 	client   mailv1.MailAdminServiceClient
@@ -314,4 +382,39 @@ func (h *adminHandler) ListDomainUsage(ctx context.Context, req *connect.Request
 
 func (h *adminHandler) ListAuditLogs(ctx context.Context, req *connect.Request[bffmailv1.ListAuditLogsRequest]) (*connect.Response[bffmailv1.ListAuditLogsResponse], error) {
 	return relay[bffmailv1.ListAuditLogsResponse](ctx, req, h.client.ListAuditLogs)
+}
+
+func (h *adminHandler) GrantDomain(ctx context.Context, req *connect.Request[bffmailv1.GrantDomainRequest]) (*connect.Response[bffmailv1.GrantDomainResponse], error) {
+	if err := h.activeAccount(ctx, req.Msg.GetUserId()); err != nil {
+		return nil, err
+	}
+	return relay[bffmailv1.GrantDomainResponse](ctx, req, h.client.GrantDomain)
+}
+
+func (h *adminHandler) ListAdminDomains(ctx context.Context, req *connect.Request[bffmailv1.ListAdminDomainsRequest]) (*connect.Response[bffmailv1.ListAdminDomainsResponse], error) {
+	return relay[bffmailv1.ListAdminDomainsResponse](ctx, req, h.client.ListAdminDomains)
+}
+
+func (h *adminHandler) GetAdminDomain(ctx context.Context, req *connect.Request[bffmailv1.GetAdminDomainRequest]) (*connect.Response[bffmailv1.GetAdminDomainResponse], error) {
+	return relay[bffmailv1.GetAdminDomainResponse](ctx, req, h.client.GetAdminDomain)
+}
+
+func (h *adminHandler) SuspendDomain(ctx context.Context, req *connect.Request[bffmailv1.SuspendDomainRequest]) (*connect.Response[bffmailv1.SuspendDomainResponse], error) {
+	return relay[bffmailv1.SuspendDomainResponse](ctx, req, h.client.SuspendDomain)
+}
+
+func (h *adminHandler) ResumeDomain(ctx context.Context, req *connect.Request[bffmailv1.ResumeDomainRequest]) (*connect.Response[bffmailv1.ResumeDomainResponse], error) {
+	return relay[bffmailv1.ResumeDomainResponse](ctx, req, h.client.ResumeDomain)
+}
+
+func (h *adminHandler) CancelDomain(ctx context.Context, req *connect.Request[bffmailv1.CancelDomainRequest]) (*connect.Response[bffmailv1.CancelDomainResponse], error) {
+	return relay[bffmailv1.CancelDomainResponse](ctx, req, h.client.CancelDomain)
+}
+
+func (h *adminHandler) ConfirmDeleteDomain(ctx context.Context, req *connect.Request[bffmailv1.ConfirmDeleteDomainRequest]) (*connect.Response[bffmailv1.ConfirmDeleteDomainResponse], error) {
+	return relay[bffmailv1.ConfirmDeleteDomainResponse](ctx, req, h.client.ConfirmDeleteDomain)
+}
+
+func (h *adminHandler) RetryDomain(ctx context.Context, req *connect.Request[bffmailv1.RetryDomainRequest]) (*connect.Response[bffmailv1.RetryDomainResponse], error) {
+	return relay[bffmailv1.RetryDomainResponse](ctx, req, h.client.RetryDomain)
 }

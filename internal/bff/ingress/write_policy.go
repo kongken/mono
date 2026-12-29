@@ -100,11 +100,20 @@ var readOnlyProcedures = map[string]bool{
 	bffmailv1connect.MessageServiceListThreadsProcedure: true,
 	bffmailv1connect.MessageServiceGetThreadProcedure:   true,
 
+	bffmailv1connect.DomainServiceListDomainsProcedure:         true,
+	bffmailv1connect.DomainServiceGetDomainProcedure:           true,
+	bffmailv1connect.DomainServiceListDomainMailboxesProcedure: true,
+	bffmailv1connect.DomainServiceListMailboxAliasesProcedure:  true,
+	bffmailv1connect.DomainServiceListGroupsProcedure:          true,
+	bffmailv1connect.DomainServiceListGroupMembersProcedure:    true,
+
 	// OzMail administrator reads: admin perimeter and the mail-admin role, no CSRF.
 	bffmailv1connect.MailAdminServiceListPlansProcedure:          true,
 	bffmailv1connect.MailAdminServiceListAdminMailboxesProcedure: true,
 	bffmailv1connect.MailAdminServiceGetAdminMailboxProcedure:    true,
 	bffmailv1connect.MailAdminServiceListDomainUsageProcedure:    true,
+	bffmailv1connect.MailAdminServiceListAdminDomainsProcedure:   true,
+	bffmailv1connect.MailAdminServiceGetAdminDomainProcedure:     true,
 	bffmailv1connect.MailAdminServiceListAuditLogsProcedure:      true,
 
 	// Administrator reads. They still need the metro-admin role.

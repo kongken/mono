@@ -19,6 +19,9 @@ BFF 侧：`upstreams.mail`、`grpc.services.mail`；如果显式写了 `auth.acc
 | Scope | 用途 |
 | --- | --- |
 | `https://www.googleapis.com/auth/admin.directory.user` | 建号、停用、恢复、设置密码、删除；改姓名、查看别名与两步验证状态 |
+| `https://www.googleapis.com/auth/admin.directory.domain` | 添加、查看和移除自有域名 |
+| `https://www.googleapis.com/auth/admin.directory.group` | 自有域名的群组和成员 |
+| `https://www.googleapis.com/auth/siteverification` | 取得 DNS 验证值并验证自有域名 |
 | `https://www.googleapis.com/auth/admin.directory.user.security` | 退出所有设备、查看与撤销第三方应用 |
 | `https://www.googleapis.com/auth/admin.reports.usage.readonly` | 存储用量 |
 | `https://www.googleapis.com/auth/gmail.settings.basic` | 查看转发、查看与修改自动回复 |
@@ -45,8 +48,13 @@ Compose 示例里 `mail` 和 `mail-web` 在 `mail` profile 下，默认不启动
 | --- | --- |
 | `address_taken` | 地址上已有别的账号。换一个地址重新发放，原记录取消即可，不会影响原账号 |
 | 日志里的 `ALERT`、`ownership_mismatch` | 删除已停止：Workspace 里的账号被改名、重建，或域名对不上。在 Google 管理控制台核对，处理后在控制台重新确认删除 |
+| `domain_taken` | Workspace 里已有这个域名，不是本服务添加的。原域名没有改动；核对后取消这条记录 |
+| `waiting_for_mailboxes` | 域名正在等其中的邮箱删除完成，通常不需要处理 |
+| 自有域名一直是“即将删除”，错误为 `provider_unavailable` | 域名下还有不是本服务创建的账号，或它仍被 Workspace 的其他设置使用。在 Google 管理控制台处理后会自动完成 |
 | `provider_unauthorized` | 缺少 scope 或管理员权限。补授权后任务会自动重试；已经失败的点“重试开通” |
 | `unmanaged_domain` | 域名从配置里移除了，但还有邮箱。恢复配置后再处理 |
+
+从配置里移除邮箱域名后，由它承载的自有域名也不再受管理。
 
 从配置里移除域名不会停用或删除它的邮箱，只会让服务不再碰它们。应当先取消并删除所有邮箱。
 
@@ -59,4 +67,5 @@ Compose 示例里 `mail` 和 `mail-web` 在 `mail` profile 下，默认不启动
 3. 对一个已存在的地址发放，开通失败，原账号没有变化。
 4. 网页能列出、搜索和打开邮件，下载的附件与原件一致，打开未读邮件后在 Gmail 里仍是未读。
 5. 转发到一个外部邮箱：对方收到确认邮件，确认后转发生效；自动回复、退出所有设备、撤销应用和存储用量与 Google 账号里的一致。
-6. 取消并确认删除后账号消失，同一地址可以再次发放（Google 可能需要一段时间才允许重新使用地址，期间会自动重试）。
+6. 发放一个自有域名：验证值与 Google 给出的一致，设置 TXT 后能通过验证，并且 Workspace 里显示为已验证；能新建邮箱、别名和群组；取消并确认删除后域名从 Workspace 移除。
+7. 取消并确认删除后账号消失，同一地址可以再次发放（Google 可能需要一段时间才允许重新使用地址，期间会自动重试）。
