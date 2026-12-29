@@ -194,9 +194,56 @@ test("plans are created and changed; the form refuses what is not an amount", as
   expect(s.mail.calls("UpdatePlan")[0]!.body).toMatchObject({ expectedRevision: "1", priceMinor: "990" });
 });
 
+test("custom domains: granted, waiting for DNS, suspended, and what each state offers", async ({ page }) => {
+  const s = await setup(page, { roles: ["mail-admin"] });
+  await page.goto("/mail/domains");
+  await expect(page.getByRole("row", { name: /one\.example\.test 正常.* 2 \/ 5/ })).toBeVisible();
+  await page.getByRole("button", { name: "发放域名" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("套餐").locator("option")).toHaveCount(2); // only plans for custom domains
+  await dialog.getByLabel("用户 ID").fill(mid(81));
+  await dialog.getByLabel("套餐").selectOption({ index: 1 });
+  await dialog.getByLabel("域名").fill("one.example.test");
+  await dialog.getByLabel("到期日").fill(inDays(90));
+  await dialog.getByRole("button", { name: "发放", exact: true }).click();
+  await expect(dialog.getByText(/这个域名已经登记/)).toBeVisible();
+  await dialog.getByLabel("域名").fill("new.example.test");
+  await dialog.getByRole("button", { name: "发放", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "new.example.test" })).toBeVisible();
+  await expect(page.getByText("登记中", { exact: true })).toBeVisible();
+  s.mail.settle();
+  await expect(page.getByText("等待 DNS 验证", { exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("button", { name: "停用", exact: true })).toHaveCount(0);
+
+  await page.goto(`/mail/domains/${mid(31)}`);
+  await page.getByRole("button", { name: "停用", exact: true }).click();
+  await expect(dialog.getByText(/域名下的全部邮箱立即不能使用/)).toBeVisible();
+  await dialog.getByRole("button", { name: "停用", exact: true }).click();
+  await expect(page.getByText("已停用", { exact: true })).toBeVisible();
+  await page.goto(`/mail/domains/${mid(34)}`);
+  await expect(page.getByText(/原域名没有任何改动/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "重试登记" })).toBeVisible();
+});
+
+test("deleting a domain wants its name", async ({ page }) => {
+  const s = await setup(page, { roles: ["mail-admin"] });
+  await page.goto("/mail/domains");
+  await page.getByLabel("状态").selectOption("待确认删除");
+  await page.getByRole("button", { name: "查询" }).click();
+  await page.getByRole("link", { name: "old.example.test" }).click();
+  await page.getByRole("button", { name: "确认删除" }).click();
+  const confirm = page.getByRole("dialog").getByRole("button", { name: "确认删除" });
+  await expect(confirm).toBeDisabled();
+  await page.getByLabel("输入域名以确认").fill("old.example.test");
+  await confirm.click();
+  await expect(page.getByText("正在同步到 Workspace…")).toBeVisible();
+  s.mail.settle();
+  await expect(page.getByText("已删除", { exact: true })).toBeVisible({ timeout: 10_000 });
+});
+
 test("the pages fit a phone", async ({ page }) => {
   await setup(page, { roles: ["mail-admin"] });
-  for (const path of ["/mail", "/mail/plans", "/mail/usage", "/mail/audit", `/mail/mailboxes/${mid(13)}`]) {
+  for (const path of ["/mail", "/mail/plans", "/mail/usage", "/mail/audit", "/mail/domains", `/mail/mailboxes/${mid(13)}`, `/mail/domains/${mid(31)}`]) {
     await page.goto(path);
     await expect(page.getByRole("heading").first()).toBeVisible();
     expect(await noOverflow(page), path).toBe(true);

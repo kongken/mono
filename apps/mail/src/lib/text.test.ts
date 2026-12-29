@@ -13,6 +13,11 @@ test("pages are named by mailbox ID, never by address", () => {
   for (const p of ["/mailboxes", "/mailboxes/me@mail.example.test", "/nope", `/mailboxes/${ID.toUpperCase()}x`]) assert.deepEqual(matchRoute(p), { name: "not-found" }, p);
   assert.equal(returnPathOf(`/mailboxes/${ID}`), `/mailboxes/${ID}`);
   assert.equal(returnPathOf("/nope"), "/");
+  assert.deepEqual(matchRoute("/domains"), { name: "domains" });
+  assert.deepEqual(matchRoute(`/domains/${ID}`), { name: "domain", id: ID });
+  assert.equal(returnPathOf("/domains"), "/domains");
+  assert.equal(returnPathOf(`/domains/${ID}`), `/domains/${ID}`);
+  assert.deepEqual(matchRoute("/domains/own.example.test"), { name: "not-found" });
   assert.deepEqual(matchRoute(`/mailboxes/${ID}/mail`), { name: "mail", id: ID, thread: "" });
   assert.deepEqual(matchRoute(`/mailboxes/${ID}/mail/18f0a`), { name: "mail", id: ID, thread: "18f0a" });
   assert.deepEqual(matchRoute(`/mailboxes/${ID}/mail/a.b`), { name: "not-found" });

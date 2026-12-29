@@ -1,18 +1,18 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { useEffect, useState } from "react";
 import { OrderStatus, type AdminMailbox } from "@kongken/api-client/bff/mail/v1/admin_pb";
 import { MailboxStatus } from "@kongken/api-client/bff/mail/v1/mailbox_pb";
-import { FORM_CLASS, Notice, TextField, useRunner } from "@kongken/account/ui";
+import { Notice } from "@kongken/account/ui";
 import { Button } from "@kongken/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@kongken/ui/dialog";
+import { Dialog, DialogContent } from "@kongken/ui/dialog";
 import { Spinner } from "@/components/Layout";
-import { ChangeProblem, StateBadge, stateOf, useLoad, when } from "@/components/mail";
+import { Item, StateBadge, stateOf, useLoad, when } from "@/components/mail";
+import { Confirm, ExtendForm } from "@/components/mail-actions";
 import { Problem } from "@/components/Problem";
 import { isNotFound } from "@/lib/metro-errors";
-import { ACTION_TEXT, boxActions, codeText, endOfDay, price, type BoxAction } from "@/lib/mail-text.ts";
+import { ACTION_TEXT, boxActions, codeText, price, type BoxAction } from "@/lib/mail-text.ts";
 import { Link } from "@/lib/router";
-import { mailAdmin, write } from "@/lib/rpc";
-import { mailPathOf } from "@/lib/routes.ts";
+import { mailAdmin } from "@/lib/rpc";
+import { mailDomainPathOf, mailPathOf } from "@/lib/routes.ts";
 import { AuditTable } from "./AuditPage";
 
 const CALLS: Record<Exclude<BoxAction, "extend">, (m: AdminMailbox) => Promise<unknown>> = {
@@ -48,7 +48,9 @@ export default function MailboxPage({ id }: { id: string }) {
     );
   const m = state.value;
   const order = m.order!;
-  const actions = boxActions({ status: stateOf(m.status), deletable: m.deletable, orderCancelled: order.status === OrderStatus.CANCELLED });
+  const actions = boxActions({ status: stateOf(m.status), deletable: m.deletable, orderCancelled: order.status === OrderStatus.CANCELLED })
+    // The order of a domain is extended on the domain.
+    .filter((a) => a !== "extend" || !m.domainId);
   const close = (changed: boolean) => {
     setOpen(undefined);
     if (changed) reload();
@@ -67,6 +69,11 @@ export default function MailboxPage({ id }: { id: string }) {
         <Item label="套餐">{order.planName}</Item>
         <Item label="发放时价格">{price(order.priceMinor, order.currency)}</Item>
         <Item label="有效期">{`${when(order.startsAt)} 至 ${when(order.expiresAt)}`}</Item>
+        {m.domainId ? (
+          <Item label="所属域名">
+            <Link to={mailDomainPathOf(m.domainId)} className="text-primary underline-offset-4 hover:underline">{m.email.split("@")[1]}</Link>
+          </Item>
+        ) : null}
         <Item label="停用时间">{when(m.suspendedAt)}</Item>
         <Item label="最早删除时间">{when(m.deleteAfter)}{m.autoDelete && m.status !== MailboxStatus.DELETED ? "（到时自动删除）" : ""}</Item>
       </dl>
@@ -85,94 +92,13 @@ export default function MailboxPage({ id }: { id: string }) {
       </section>
       <Dialog open={open !== undefined} onOpenChange={(o) => !o && setOpen(undefined)}>
         <DialogContent>
-          {open === "extend" ? <ExtendForm m={m} onClose={close} /> : open ? <Confirm m={m} action={open} onClose={close} /> : null}
+          {open === "extend" ? (
+            <ExtendForm order={order} onClose={close} />
+          ) : open ? (
+            <Confirm name={m.email} nameLabel="输入邮箱地址以确认" text={ACTION_TEXT[open]} typed={open === "delete"} call={() => CALLS[open](m)} onClose={close} />
+          ) : null}
         </DialogContent>
       </Dialog>
     </div>
-  );
-}
-
-function Item({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="grid gap-0.5">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="break-words">{children}</dd>
-    </div>
-  );
-}
-
-function Confirm({ m, action, onClose }: { m: AdminMailbox; action: Exclude<BoxAction, "extend">; onClose: (changed: boolean) => void }) {
-  const text = ACTION_TEXT[action];
-  const [typed, setTyped] = useState("");
-  const [error, setError] = useState<unknown>();
-  const { pending, run } = useRunner();
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    void run(async () => {
-      setError(undefined);
-      try {
-        await write(() => CALLS[action](m));
-        onClose(true);
-      } catch (err) {
-        setError(err);
-      }
-    });
-  };
-  return (
-    <>
-      <DialogHeader>
-        <DialogTitle>{text.title}</DialogTitle>
-        <DialogDescription className="break-words">{`${m.email}：${text.body}`}</DialogDescription>
-      </DialogHeader>
-      <form className={FORM_CLASS} onSubmit={submit}>
-        {action === "delete" ? (
-          <TextField label="输入邮箱地址以确认" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} />
-        ) : null}
-        {error !== undefined ? <ChangeProblem error={error} /> : null}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={() => onClose(error !== undefined)}>返回</Button>
-          <Button type="submit" variant={text.danger ? "destructive" : "default"} disabled={pending || (action === "delete" && typed.trim() !== m.email)}>
-            {pending ? "正在提交…" : text.label}
-          </Button>
-        </div>
-      </form>
-    </>
-  );
-}
-
-function ExtendForm({ m, onClose }: { m: AdminMailbox; onClose: (changed: boolean) => void }) {
-  const order = m.order!;
-  const [date, setDate] = useState("");
-  const [error, setError] = useState<unknown>();
-  const { pending, run } = useRunner();
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const expires = endOfDay(date);
-    if (!expires) return;
-    void run(async () => {
-      setError(undefined);
-      try {
-        await write(() => mailAdmin.extendOrder({ orderId: order.id, expectedRevision: order.revision, expiresAt: timestampFromDate(expires) }));
-        onClose(true);
-      } catch (err) {
-        setError(err);
-      }
-    });
-  };
-  return (
-    <>
-      <DialogHeader>
-        <DialogTitle>延期</DialogTitle>
-        <DialogDescription>{`当前到 ${when(order.expiresAt)}。因到期停用的邮箱会自动恢复，管理员停用的不会。`}</DialogDescription>
-      </DialogHeader>
-      <form className={FORM_CLASS} onSubmit={submit}>
-        <TextField label="新的到期日" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
-        {error !== undefined ? <ChangeProblem error={error} /> : null}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={() => onClose(error !== undefined)}>返回</Button>
-          <Button type="submit" disabled={pending || !date}>{pending ? "正在提交…" : "延期"}</Button>
-        </div>
-      </form>
-    </>
   );
 }

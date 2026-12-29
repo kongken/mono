@@ -10,6 +10,7 @@ import { Notice } from "@kongken/account/ui";
 import { SessionProvider } from "@/lib/session";
 import AuditUsersPage from "@/pages/AuditUsers";
 import HomePage from "@/pages/Home";
+import DomainPage from "@/pages/mail/DomainPage";
 import MailboxPage from "@/pages/mail/MailboxPage";
 import MailPage from "@/pages/mail/MailPage";
 import MetroPage from "@/pages/metro/MetroPage";
@@ -68,6 +69,10 @@ function Routes() {
       ) : route.name === "mailbox" ? (
         <MailRoute>
           <MailboxPage id={route.id} />
+        </MailRoute>
+      ) : route.name === "mail-domain" ? (
+        <MailRoute>
+          <DomainPage id={route.id} />
         </MailRoute>
       ) : (
         <UserDetailPage id={route.id} />

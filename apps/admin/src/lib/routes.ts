@@ -17,13 +17,14 @@ export const METRO_TITLES: Record<MetroSection, string> = {
 export const metroPathOf = (section: MetroSection) => `/metro/${section}`;
 
 /** The sections of the OzMail administration, in the order they are offered. */
-export const MAIL_SECTIONS = ["mailboxes", "plans", "usage", "audit"] as const;
+export const MAIL_SECTIONS = ["mailboxes", "domains", "plans", "usage", "audit"] as const;
 export type MailSection = (typeof MAIL_SECTIONS)[number];
 
-export const MAIL_TITLES: Record<MailSection, string> = { mailboxes: "邮箱", plans: "套餐", usage: "域名用量", audit: "审计日志" };
+export const MAIL_TITLES: Record<MailSection, string> = { mailboxes: "邮箱", domains: "自有域名", plans: "套餐", usage: "域名用量", audit: "审计日志" };
 
 export const mailPathOf = (section: MailSection) => `/mail/${section}`;
 export const mailboxPathOf = (id: string) => `/mail/mailboxes/${id}`;
+export const mailDomainPathOf = (id: string) => `/mail/domains/${id}`;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -35,6 +36,7 @@ export type Route =
   | { name: "metro"; section: MetroSection }
   | { name: "mail"; section: MailSection }
   | { name: "mailbox"; id: string }
+  | { name: "mail-domain"; id: string }
   | { name: "not-found" };
 
 export function matchRoute(pathname: string): Route {
@@ -50,6 +52,8 @@ export function matchRoute(pathname: string): Route {
   if (mail && (MAIL_SECTIONS as readonly string[]).includes(mail)) return { name: "mail", section: mail as MailSection };
   const box = /^\/mail\/mailboxes\/([^/]+)$/.exec(path)?.[1];
   if (box && UUID.test(box)) return { name: "mailbox", id: box };
+  const own = /^\/mail\/domains\/([^/]+)$/.exec(path)?.[1];
+  if (own && UUID.test(own)) return { name: "mail-domain", id: own };
   const m = /^\/users\/([^/]+)$/.exec(path);
   if (m && UUID.test(m[1]!)) return { name: "user", id: m[1]! };
   return { name: "not-found" };
@@ -57,7 +61,7 @@ export function matchRoute(pathname: string): Route {
 
 /** Which role opens a route; "" means any signed-in administrator may see it. */
 export function roleOf(route: Route): "ozid-admin" | "metro-admin" | "mail-admin" | "" {
-  if (route.name === "mail" || route.name === "mailbox") return "mail-admin";
+  if (route.name === "mail" || route.name === "mailbox" || route.name === "mail-domain") return "mail-admin";
   if (route.name === "metro") return "metro-admin";
   return route.name === "users" || route.name === "user" || route.name === "audit-users" ? "ozid-admin" : "";
 }
@@ -75,6 +79,7 @@ export function returnPathOf(pathname: string): string {
   if (route.name === "metro") return metroPathOf(route.section);
   if (route.name === "mail") return mailPathOf(route.section);
   if (route.name === "mailbox") return mailboxPathOf(route.id);
+  if (route.name === "mail-domain") return mailDomainPathOf(route.id);
   return "/";
 }
 

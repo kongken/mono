@@ -24,9 +24,10 @@ const fail = (status: number, code: string, reason: string, message = reason): O
 
 type Plan = { id: string; kind: string; name: string; domain: string; priceMinor: number; currency: string; maxMailboxes: number; active: boolean; revision: number };
 type Box = { id: string; email: string; status: string; userId: string; planId: string; expiresAt: string; suspendedAt?: string; deleteAfter?: string; autoDelete: boolean; lastErrorCode: string; pending: boolean; revision: number; orderStatus: string; orderRevision: number; createdAt: string };
+type Dom = Omit<Box, "email"> & { name: string };
 type Log = { id: string; actorId: string; actorKind: string; action: string; target: string; result: string; createdAt: string };
 
-const READS = new Set(["ListPlans", "ListAdminMailboxes", "GetAdminMailbox", "ListDomainUsage", "ListAuditLogs"]);
+const READS = new Set(["ListAdminDomains", "GetAdminDomain", "ListPlans", "ListAdminMailboxes", "GetAdminMailbox", "ListDomainUsage", "ListAuditLogs"]);
 
 export function createFakeMail(accounts: FakeAccounts) {
   let seq = 60;
@@ -46,6 +47,12 @@ export function createFakeMail(accounts: FakeAccounts) {
       box(14, "dot", "EXPIRED", { expiresAt: iso(-3), suspendedAt: iso(-3), deleteAfter: iso(27), orderStatus: "EXPIRED" }),
       box(15, "eve", "SUSPENDED", { suspendedAt: iso(-1), deleteAfter: iso(29) }),
     ] as Box[],
+    domains: [
+      { ...box(31, "x", "ACTIVE", { planId: mid(2) }), name: "one.example.test" },
+      { ...box(32, "x", "PENDING_DNS", { planId: mid(2) }), name: "two.example.test" },
+      { ...box(33, "x", "CANCELLED", { planId: mid(2), orderStatus: "CANCELLED", suspendedAt: iso(-40), deleteAfter: iso(-10) }), name: "old.example.test" },
+      { ...box(34, "x", "FAILED", { planId: mid(2), lastErrorCode: "domain_taken" }), name: "taken.example.test" },
+    ] as Dom[],
     maxAccounts: 6,
     logs: [] as Log[],
     receipts: new Map<string, string>(),
@@ -68,6 +75,10 @@ export function createFakeMail(accounts: FakeAccounts) {
       order: { id: `${b.id.slice(0, -2)}9${b.id.slice(-1)}`, userId: b.userId, planId: p.id, planName: p.name, kind: p.kind, status: `ORDER_STATUS_${b.orderStatus}`, priceMinor: String(p.priceMinor), currency: p.currency, startsAt: b.createdAt, expiresAt: b.expiresAt, revision: String(b.orderRevision) },
     };
   };
+  const domainOut = (d: Dom) => {
+    const { email: _e, status: _s, ...rest } = out({ ...d, email: "" });
+    return { ...rest, name: d.name, status: `DOMAIN_STATUS_${d.status}`, hostDomain: "mail.example.test", mailboxesUsed: 2, mailboxesMax: 5 };
+  };
   const planOut = (p: Plan) => ({ ...p, priceMinor: String(p.priceMinor), revision: String(p.revision) });
   const used = () => state.boxes.filter((b) => b.status !== "DELETED").length;
 
@@ -77,6 +88,17 @@ export function createFakeMail(accounts: FakeAccounts) {
         return { status: 200, body: { plans: state.plans.map(planOut), domains: ["mail.example.test", "other.example.test"] } };
       case "ListDomainUsage":
         return { status: 200, body: { domains: [{ domain: "mail.example.test", used: used(), maxAccounts: state.maxAccounts }] } };
+      case "GetAdminDomain": {
+        const d = state.domains.find((x) => x.id === b.domainId);
+        return d ? { status: 200, body: { domain: domainOut(d) } } : fail(404, "not_found", "not_found");
+      }
+      case "ListAdminDomains": {
+        const want = String(b.status ?? "").replace("DOMAIN_STATUS_", "");
+        let rows = state.domains.filter((d) => (want ? d.status === want : d.status !== "DELETED"));
+        if (b.query) rows = rows.filter((d) => d.name.startsWith(b.query));
+        if (b.awaitingDeletion) rows = rows.filter((d) => domainOut(d).deletable && !d.autoDelete);
+        return { status: 200, body: { domains: rows.map(domainOut), nextPageToken: "" } };
+      }
       case "GetAdminMailbox": {
         const m = state.boxes.find((x) => x.id === b.mailboxId);
         return m ? { status: 200, body: { mailbox: out(m) } } : fail(404, "not_found", "not_found");
@@ -85,6 +107,7 @@ export function createFakeMail(accounts: FakeAccounts) {
         const want = String(b.status ?? "").replace("MAILBOX_STATUS_", "");
         let rows = state.boxes.filter((m) => (want ? m.status === want : m.status !== "DELETED"));
         if (b.query) rows = rows.filter((m) => m.email.startsWith(b.query) || m.userId === b.query);
+        if (b.domain) rows = rows.filter((m) => m.email.endsWith(`@${b.domain}`));
         if (b.awaitingDeletion) rows = rows.filter((m) => out(m).deletable && !m.autoDelete);
         const start = Number(b.pageToken || 0);
         return { status: 200, body: { mailboxes: rows.slice(start, start + 50).map(out), nextPageToken: start + 50 < rows.length ? String(start + 50) : "" } };
@@ -120,6 +143,20 @@ export function createFakeMail(accounts: FakeAccounts) {
       state.receipts.set(b.mutationId, m.id);
       log("mailbox.grant", `mailbox:${m.id}`);
       return { status: 200, body: { mailbox: out(m) } };
+    }
+    if (method === "GrantDomain") {
+      if (state.domains.some((d) => d.name === b.name && d.status !== "DELETED")) return fail(409, "already_exists", "domain_in_use");
+      const d: Dom = { ...box(++seq, "x", "PROVISIONING", { userId: b.userId, planId: b.planId, expiresAt: b.expiresAt, pending: true }), name: b.name };
+      state.domains.unshift(d);
+      return { status: 200, body: { domain: domainOut(d) } };
+    }
+    if (b.domainId) {
+      const d = state.domains.find((x) => x.id === b.domainId)!;
+      if (String(d.revision) !== String(b.expectedRevision)) return fail(400, "failed_precondition", "revision_conflict");
+      const next = { SuspendDomain: "SUSPENDED", ResumeDomain: "ACTIVE", CancelDomain: "CANCELLED", ConfirmDeleteDomain: "CANCELLED", RetryDomain: "PROVISIONING" }[method]!;
+      Object.assign(d, { status: next, revision: d.revision + 1, lastErrorCode: "", pending: method === "ConfirmDeleteDomain" || method === "RetryDomain", autoDelete: method === "ConfirmDeleteDomain" });
+      if (next === "CANCELLED") Object.assign(d, { orderStatus: "CANCELLED", suspendedAt: d.suspendedAt ?? iso(0), deleteAfter: d.deleteAfter ?? iso(30) });
+      return { status: 200, body: { domain: domainOut(d) } };
     }
     if (method === "ExtendOrder") {
       const m = state.boxes.find((x) => out(x).order.id === b.orderId)!;
@@ -190,6 +227,11 @@ export function createFakeMail(accounts: FakeAccounts) {
         if (m.status === "PROVISIONING") Object.assign(m, { status: "ACTIVE", revision: m.revision + 1 });
         if (m.autoDelete && m.pending) Object.assign(m, { status: "DELETED", revision: m.revision + 1 });
         m.pending = false;
+      }
+      for (const d of state.domains) {
+        if (d.status === "PROVISIONING") Object.assign(d, { status: "PENDING_DNS", revision: d.revision + 1 });
+        if (d.autoDelete && d.pending) Object.assign(d, { status: "DELETED", revision: d.revision + 1 });
+        d.pending = false;
       }
     },
   };

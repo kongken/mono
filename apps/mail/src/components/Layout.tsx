@@ -3,11 +3,13 @@ import { EnvelopeSimple } from "@phosphor-icons/react";
 import { Notice } from "@kongken/account/ui";
 import { Button } from "@kongken/ui/button";
 import { ozidHome } from "@/lib/ozid";
-import { Link } from "@/lib/router";
+import { Link, useRoute } from "@/lib/router";
+import { DOMAINS_PATH } from "@/lib/routes.ts";
 import { useSession } from "@/lib/session";
 
 export function Layout({ children }: { children: ReactNode }) {
   const { session, signOut } = useSession();
+  const onDomains = ["domains", "domain"].includes(useRoute().name);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const leave = async () => {
@@ -39,6 +41,23 @@ export function Layout({ children }: { children: ReactNode }) {
             </div>
           ) : null}
         </div>
+        {session.status === "signed-in" ? (
+          <nav aria-label="主导航" className="mx-auto flex max-w-5xl gap-1 px-4 pb-2 text-sm">
+            {[
+              { to: "/", label: "我的邮箱", current: !onDomains },
+              { to: DOMAINS_PATH, label: "自有域名", current: onDomains },
+            ].map((l) => (
+              <Link
+                key={l.to}
+                to={l.to}
+                aria-current={l.current ? "page" : undefined}
+                className="rounded-md px-3 py-1.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-[current=page]:bg-muted aria-[current=page]:font-medium aria-[current=page]:text-foreground"
+              >
+                {l.label}
+              </Link>
+            ))}
+          </nav>
+        ) : null}
         {failed ? (
           <div className="mx-auto max-w-5xl px-4 pb-3">
             <Notice kind="error">退出登录没有完成，请检查网络后重试。</Notice>

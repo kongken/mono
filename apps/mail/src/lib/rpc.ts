@@ -3,6 +3,7 @@ import { createConnectTransport } from "@connectrpc/connect-web";
 import { createAccountApi } from "@kongken/account/api";
 import { csrfRetry } from "@kongken/account/csrf-retry";
 import { parseApiBase, parseOrigin } from "@kongken/account/navigation";
+import { DomainService } from "@kongken/api-client/bff/mail/v1/domain_pb";
 import { MailboxService } from "@kongken/api-client/bff/mail/v1/mailbox_pb";
 import { MessageService } from "@kongken/api-client/bff/mail/v1/message_pb";
 import { AuthService } from "@kongken/api-client/bff/v1/auth_pb";
@@ -56,6 +57,9 @@ async function ensureCsrf() {
 export const account = createAccountApi({ transport, appId: APP_ID, ensureCsrf });
 
 export const mailboxes = createClient(MailboxService, transport);
+
+/** The owner's custom domains and what lies on them. */
+export const domains = createClient(DomainService, transport);
 
 /** Reading mail. The service has no method that changes anything. */
 export const messages = createClient(MessageService, transport);

@@ -2,6 +2,8 @@ import { Gate } from "@/components/Gate";
 import { Layout } from "@/components/Layout";
 import { Link, useRoute } from "@/lib/router";
 import { SessionProvider } from "@/lib/session";
+import DomainPage from "@/pages/domain/Domain";
+import DomainsPage from "@/pages/domain/Domains";
 import HomePage from "@/pages/Home";
 import MailboxPage from "@/pages/Mailbox";
 import MailPage from "@/pages/Mail";
@@ -21,6 +23,10 @@ function Routes() {
         <HomePage />
       ) : route.name === "mail" ? (
         <MailPage key={route.id} id={route.id} thread={route.thread} />
+      ) : route.name === "domains" ? (
+        <DomainsPage />
+      ) : route.name === "domain" ? (
+        <DomainPage key={route.id} id={route.id} />
       ) : (
         <MailboxPage key={route.id} id={route.id} />
       )}

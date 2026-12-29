@@ -10,7 +10,7 @@ import { Problem } from "@/components/Problem";
 import { ACTOR_LABEL, auditActions, auditActionText, codeText, reasonText } from "@/lib/mail-text.ts";
 import { Link } from "@/lib/router";
 import { mailAdmin } from "@/lib/rpc";
-import { mailboxPathOf } from "@/lib/routes.ts";
+import { mailboxPathOf, mailDomainPathOf } from "@/lib/routes.ts";
 
 export default function AuditPage() {
   const [action, setAction] = useState("");
@@ -88,5 +88,6 @@ export function AuditTable({ target, action }: { target: string; action: string 
 function Target({ value }: { value: string }) {
   const [kind, id = ""] = value.split(":");
   if (kind === "mailbox") return <Link to={mailboxPathOf(id)} className="font-mono text-xs text-primary underline-offset-4 hover:underline">{`邮箱 ${id.slice(0, 8)}`}</Link>;
+  if (kind === "domain") return <Link to={mailDomainPathOf(id)} className="font-mono text-xs text-primary underline-offset-4 hover:underline">{`域名 ${id.slice(0, 8)}`}</Link>;
   return <span className="font-mono text-xs">{value ? `${{ plan: "套餐", order: "订单" }[kind!] ?? kind} ${id.slice(0, 8)}` : "—"}</span>;
 }

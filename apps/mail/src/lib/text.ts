@@ -17,6 +17,23 @@ export const STATE_HINT: Record<BoxState, string> = {
   deleted: "",
 };
 
+export type DomainState = "provisioning" | "failed" | "pending_dns" | "active" | "suspended" | "expired" | "cancelled" | "deleted";
+
+export const DOMAIN_LABEL: Record<DomainState, string> = {
+  provisioning: "登记中", failed: "登记失败", pending_dns: "等待 DNS 验证", active: "可用", suspended: "已停用", expired: "已到期", cancelled: "已取消", deleted: "已删除",
+};
+
+export const DOMAIN_HINT: Record<DomainState, string> = {
+  provisioning: "正在登记域名，通常几分钟内完成，这个页面会自动更新。",
+  failed: "登记没有成功，请联系管理员处理。",
+  pending_dns: "",
+  active: "",
+  suspended: "管理员停用了这个域名，其中的邮箱暂时都不能使用。",
+  expired: "域名已到期，其中的邮箱已停用，邮件还在。请联系管理员延期，延期后会自动恢复。",
+  cancelled: "域名已取消，其中的邮箱已停用，之后会被删除。",
+  deleted: "",
+};
+
 /** The reasons the mail service refuses with (ErrorDetail.reason). */
 const REASONS: Record<string, string> = {
   not_found: "没有找到这个邮箱。",
@@ -28,6 +45,18 @@ const REASONS: Record<string, string> = {
   provider_unauthorized: "服务还没有获得这项功能的授权，请联系管理员。",
   provider_not_ready: "邮箱刚刚开通，Google 还在准备，请过几分钟再试。",
   provider_refused: "Google 没有接受这次修改的内容。",
+  domain_full: "邮箱数量已达到套餐上限。已移除但还没有删除完成的邮箱仍占用名额。",
+  domain_not_active: "域名当前不可用，不能进行这个操作。",
+  dns_not_found: "还没有查到验证记录。DNS 修改通常要几分钟到几小时才会生效，请稍后再试。",
+  address_in_use: "这个地址已被邮箱、别名或群组使用。",
+  invalid_local_part: "地址名只能用小写字母、数字、点、连字符和下划线，并以字母或数字开头和结尾。",
+  reserved_local_part: "这个地址名是保留的，请换一个。",
+  too_many_aliases: "一个邮箱最多 30 个别名。",
+  too_many_groups: "一个域名最多 50 个群组。",
+  invalid_group_name: "群组名称需要 1 到 60 个字符，不能包含尖括号。",
+  invalid_member: "请填写有效的邮箱地址。",
+  invalid_state: "当前的状态不允许这个操作，请刷新后再看。",
+  busy: "另一个修改正在进行，请稍后再试。",
   invalid_name: "姓和名都需要 1 到 60 个字符，不能包含尖括号。",
   invalid_forwarding_address: "请填写另一个有效的邮箱地址。",
   invalid_vacation: "主题最长 250 个字符且不能换行，内容最长 10000 个字符。",
@@ -97,9 +126,9 @@ const DAY = 24 * 60 * 60 * 1000;
  * The reminder for an active mailbox that ends soon: from seven days before the end, and more
  * urgently on the last day. Undefined when there is nothing to say yet.
  */
-export function expiryNotice(expiresAt: Date, now: Date): { urgent: boolean; text: string } | undefined {
+export function expiryNotice(expiresAt: Date, now: Date, what = "邮箱"): { urgent: boolean; text: string } | undefined {
   const left = expiresAt.getTime() - now.getTime();
   if (left <= 0 || left > 7 * DAY) return undefined;
-  if (left <= DAY) return { urgent: true, text: "邮箱将在 24 小时内到期，到期立即停用。请尽快联系管理员延期。" };
-  return { urgent: false, text: `邮箱将在 ${Math.ceil(left / DAY)} 天后到期，到期立即停用。需要继续使用请联系管理员延期。` };
+  if (left <= DAY) return { urgent: true, text: `${what}将在 24 小时内到期，到期立即停用。请尽快联系管理员延期。` };
+  return { urgent: false, text: `${what}将在 ${Math.ceil(left / DAY)} 天后到期，到期立即停用。需要继续使用请联系管理员延期。` };
 }

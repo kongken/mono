@@ -4,6 +4,7 @@ import { timestampDate, type Timestamp } from "@bufbuild/protobuf/wkt";
 import { classifyAccountError } from "@kongken/account/errors";
 import { createEpoch } from "@kongken/account/latest";
 import { Notice } from "@kongken/account/ui";
+import { DomainStatus } from "@kongken/api-client/bff/mail/v1/domain_pb";
 import { ErrorDetailSchema } from "@kongken/api-client/bff/mail/v1/error_pb";
 import { MailboxStatus } from "@kongken/api-client/bff/mail/v1/mailbox_pb";
 import { Button } from "@kongken/ui/button";
@@ -11,7 +12,7 @@ import { cn } from "@kongken/ui/utils";
 import { goToOzid } from "@/lib/ozid";
 import { DownloadError } from "@/lib/rpc";
 import { useSession } from "@/lib/session";
-import { reasonText, STATE_LABEL, type BoxState } from "@/lib/text.ts";
+import { DOMAIN_LABEL, reasonText, STATE_LABEL, type BoxState, type DomainState } from "@/lib/text.ts";
 
 const STATES: Record<MailboxStatus, BoxState> = {
   [MailboxStatus.UNSPECIFIED]: "provisioning",
@@ -30,6 +31,26 @@ export function StateBadge({ status }: { status: MailboxStatus }) {
   const s = stateOf(status);
   const tone = s === "active" ? "bg-secondary text-secondary-foreground" : s === "failed" ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground";
   return <span className={cn("inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium", tone)}>{STATE_LABEL[s]}</span>;
+}
+
+const DOMAIN_STATES: Record<DomainStatus, DomainState> = {
+  [DomainStatus.UNSPECIFIED]: "provisioning",
+  [DomainStatus.PROVISIONING]: "provisioning",
+  [DomainStatus.FAILED]: "failed",
+  [DomainStatus.PENDING_DNS]: "pending_dns",
+  [DomainStatus.ACTIVE]: "active",
+  [DomainStatus.SUSPENDED]: "suspended",
+  [DomainStatus.EXPIRED]: "expired",
+  [DomainStatus.CANCELLED]: "cancelled",
+  [DomainStatus.DELETED]: "deleted",
+};
+
+export const domainStateOf = (s: DomainStatus): DomainState => DOMAIN_STATES[s] ?? "provisioning";
+
+export function DomainBadge({ status }: { status: DomainStatus }) {
+  const s = domainStateOf(status);
+  const tone = s === "active" ? "bg-secondary text-secondary-foreground" : s === "failed" ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground";
+  return <span className={cn("inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium", tone)}>{DOMAIN_LABEL[s]}</span>;
 }
 
 const dayFmt = new Intl.DateTimeFormat("zh-CN", { dateStyle: "long" });

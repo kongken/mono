@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ConnectError } from "@connectrpc/connect";
 import { timestampDate, type Timestamp } from "@bufbuild/protobuf/wkt";
+import { DomainStatus } from "@kongken/api-client/bff/mail/v1/domain_pb";
 import { ErrorDetailSchema } from "@kongken/api-client/bff/mail/v1/error_pb";
 import { MailboxStatus } from "@kongken/api-client/bff/mail/v1/mailbox_pb";
 import { classifyAccountError } from "@kongken/account/errors";
@@ -8,7 +9,7 @@ import { createEpoch } from "@kongken/account/latest";
 import { Notice } from "@kongken/account/ui";
 import { Badge } from "@/components/metro/ui";
 import { isSessionLevel } from "@/lib/metro-errors";
-import { BOX_LABEL, reasonText, type BoxState } from "@/lib/mail-text.ts";
+import { BOX_LABEL, DOMAIN_LABEL, reasonText, type BoxState, type DomainState } from "@/lib/mail-text.ts";
 import { Problem } from "./Problem";
 
 const dateFmt = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" });
@@ -35,6 +36,36 @@ export const statusOf = (s: string): MailboxStatus =>
 export function StateBadge({ status }: { status: MailboxStatus }) {
   const s = stateOf(status);
   return <Badge tone={s === "active" ? "ok" : s === "failed" ? "bad" : "muted"}>{BOX_LABEL[s]}</Badge>;
+}
+
+const DOMAIN_STATES: Record<DomainStatus, DomainState | undefined> = {
+  [DomainStatus.UNSPECIFIED]: undefined,
+  [DomainStatus.PROVISIONING]: "provisioning",
+  [DomainStatus.FAILED]: "failed",
+  [DomainStatus.PENDING_DNS]: "pending_dns",
+  [DomainStatus.ACTIVE]: "active",
+  [DomainStatus.SUSPENDED]: "suspended",
+  [DomainStatus.EXPIRED]: "expired",
+  [DomainStatus.CANCELLED]: "cancelled",
+  [DomainStatus.DELETED]: "deleted",
+};
+
+export const domainStateOf = (s: DomainStatus): DomainState => DOMAIN_STATES[s] ?? "provisioning";
+export const domainStatusOf = (s: string): DomainStatus =>
+  Number(Object.entries(DOMAIN_STATES).find(([, v]) => v === s)?.[0] ?? DomainStatus.UNSPECIFIED) as DomainStatus;
+
+export function DomainBadge({ status }: { status: DomainStatus }) {
+  const s = domainStateOf(status);
+  return <Badge tone={s === "active" ? "ok" : s === "failed" ? "bad" : "muted"}>{DOMAIN_LABEL[s]}</Badge>;
+}
+
+export function Item({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid gap-0.5">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="break-words">{children}</dd>
+    </div>
+  );
 }
 
 /** The machine-readable reason of a refusal, or "". */

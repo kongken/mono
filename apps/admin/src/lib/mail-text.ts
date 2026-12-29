@@ -9,6 +9,14 @@ export const BOX_LABEL: Record<BoxState, string> = {
   provisioning: "开通中", failed: "开通失败", active: "正常", suspended: "已停用", expired: "已到期", cancelled: "已取消", deleted: "已删除",
 };
 
+export type DomainState = "provisioning" | "failed" | "pending_dns" | "active" | "suspended" | "expired" | "cancelled" | "deleted";
+
+export const DOMAIN_STATES: DomainState[] = ["provisioning", "failed", "pending_dns", "active", "suspended", "expired", "cancelled", "deleted"];
+
+export const DOMAIN_LABEL: Record<DomainState, string> = {
+  provisioning: "登记中", failed: "登记失败", pending_dns: "等待 DNS 验证", active: "正常", suspended: "已停用", expired: "已到期", cancelled: "已取消", deleted: "已删除",
+};
+
 /** The reasons the mail service refuses with (ErrorDetail.reason). */
 const REASONS: Record<string, string> = {
   domain_full: "这个域名的账号数已达到上限，没有发放，也没有生成订单。",
@@ -20,6 +28,9 @@ const REASONS: Record<string, string> = {
   user_not_active: "这个 OzID 账号不是正常状态，不能发放。",
   plan_not_found: "套餐不存在。",
   plan_inactive: "这个套餐已停止发放。",
+  invalid_domain: "域名格式不对，应当是 example.org 这样的完整域名。",
+  domain_reserved: "这个域名属于本服务自己的邮箱域名，不能作为自有域名。",
+  domain_in_use: "这个域名已经登记，删除完成之前不能再次发放。",
   plan_kind_mismatch: "套餐类型不对：自有域名套餐不能用来开单个邮箱，反过来也不行。",
   domain_not_configured: "套餐的域名不在服务配置里。",
   invalid_expiry: "到期时间必须晚于现在和原来的到期时间，并且在十年以内。",
@@ -27,10 +38,10 @@ const REASONS: Record<string, string> = {
   invalid_price: "价格不能是负数。",
   invalid_currency: "币种是三个大写字母，例如 CNY。",
   invalid_max_mailboxes: "邮箱数量需要在 1 到 1000 之间。",
-  invalid_state: "邮箱当前的状态不允许这个操作，请刷新后再看。",
+  invalid_state: "当前的状态不允许这个操作，请刷新后再看。",
   order_expired: "订单已经到期，请先延期。",
   order_cancelled: "订单已经取消。",
-  retention_not_over: "停用还不满 30 天，不能删除。",
+  retention_not_over: "停用还不满 30 天，不能删除（自有域名要求域名和其中每个邮箱都满 30 天）。",
   revision_conflict: "这条记录已被他人修改，没有做任何改动。请刷新后再操作。",
   mutation_reused: "这次提交的编号已用于另一个请求，请重新打开表单。",
   not_found: "没有找到这条记录。",
@@ -42,7 +53,9 @@ export const reasonText = (reason: string) => REASONS[reason] ?? "";
 /** What last_error_code says to an administrator. */
 const CODES: Record<string, string> = {
   address_taken: "Workspace 里已经有这个地址，而且不是本服务创建的。原账号没有任何改动。",
-  address_conflict: "Workspace 说这个地址已被占用（可能是群组或别名），正在重试。",
+  address_conflict: "Google 说这个地址或域名已被占用（可能是群组、别名，或在别的 Workspace 里），正在重试。",
+  domain_taken: "Workspace 里已经有这个域名，而且不是本服务添加的。原域名没有任何改动。",
+  waiting_for_mailboxes: "正在等域名下的邮箱全部删除。",
   ownership_mismatch: "Workspace 里的账号和这条记录对不上，已停止删除。请先在 Google 管理控制台核对，再重新确认删除。",
   unmanaged_domain: "这个域名已不在服务配置里，不再对它做任何操作。",
   provider_unauthorized: "服务账号缺少这项操作的授权。",
@@ -69,7 +82,23 @@ export function boxActions(m: { status: BoxState; deletable: boolean; orderCance
   return out;
 }
 
-export const ACTION_TEXT: Record<Exclude<BoxAction, "extend">, { label: string; title: string; body: string; danger: boolean }> = {
+/** The changes a domain offers in its state; they are the ones of a mailbox. */
+export function domainActions(d: { status: DomainState; deletable: boolean; orderCancelled: boolean }): BoxAction[] {
+  if (d.status !== "pending_dns") return boxActions({ ...d, status: d.status });
+  return d.orderCancelled ? [] : ["extend", "cancel"];
+}
+
+export type ActionText = { label: string; title: string; body: string; danger: boolean };
+
+export const DOMAIN_ACTION_TEXT: Record<Exclude<BoxAction, "extend">, ActionText> = {
+  suspend: { label: "停用", title: "停用这个域名？", body: "域名下的全部邮箱立即不能使用，用户也不能管理它们。恢复后，原来可用的邮箱会一起恢复。", danger: false },
+  resume: { label: "恢复", title: "恢复这个域名？", body: "原来可用的邮箱会一起恢复；单独停用过的邮箱保持停用。", danger: false },
+  cancel: { label: "取消", title: "取消这个域名？", body: "域名和其中的全部邮箱立即停用，不能再恢复。保留 30 天，之后由管理员确认删除。还没有通过 DNS 验证的域名会立即清理。", danger: true },
+  delete: { label: "确认删除", title: "永久删除这个域名？", body: "会删除域名下的全部邮箱、邮件和群组，并从 Workspace 移除域名，不能撤销。", danger: true },
+  retry: { label: "重试登记", title: "重新登记？", body: "会再次核对并把域名添加到 Workspace。", danger: false },
+};
+
+export const ACTION_TEXT: Record<Exclude<BoxAction, "extend">, ActionText> = {
   suspend: { label: "停用", title: "停用这个邮箱？", body: "用户立即不能登录和使用网页邮箱。之后可以恢复；延期不会自动恢复管理员停用的邮箱。", danger: false },
   resume: { label: "恢复", title: "恢复这个邮箱？", body: "用户可以重新登录和使用。", danger: false },
   cancel: { label: "取消", title: "取消这个邮箱？", body: "邮箱立即停用，不能再恢复。Workspace 账号保留 30 天，之后由管理员确认删除；删除之前地址不能再次发放。", danger: true },
@@ -83,6 +112,10 @@ const AUDIT_ACTIONS: Record<string, string> = {
   "mailbox.retry": "重试开通", "mailbox.expire": "到期停用", "mailbox.restore": "延期恢复", "mailbox.account_closed": "账号注销", "mailbox.set_password": "设置密码",
   "mailbox.update_name": "修改姓名", "mailbox.forwarding_request": "申请转发", "mailbox.forwarding_on": "开启转发", "mailbox.forwarding_off": "关闭转发",
   "mailbox.vacation": "修改自动回复", "mailbox.sign_out": "退出所有设备", "mailbox.revoke_app": "撤销第三方应用",
+  "mailbox.create": "新建域名邮箱", "mailbox.domain_cancelled": "随域名取消", "domain.grant": "发放域名", "domain.provision": "登记域名", "domain.verify": "通过 DNS 验证",
+  "domain.suspend": "停用域名", "domain.resume": "恢复域名", "domain.cancel": "取消域名", "domain.confirm_delete": "确认删除域名", "domain.delete": "移除 Workspace 域名",
+  "domain.retry": "重试登记域名", "domain.expire": "域名到期", "domain.restore": "域名延期恢复", "domain.account_closed": "账号注销（域名）", "alias.create": "新建别名", "alias.delete": "删除别名",
+  "group.create": "新建群组", "group.delete": "删除群组", "group.member_add": "添加群组成员", "group.member_remove": "移除群组成员",
   "order.extend": "订单延期",
 };
 

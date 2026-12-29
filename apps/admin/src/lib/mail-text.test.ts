@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { boxActions, codeText, endOfDay, parsePrice, price, reasonText } from "./mail-text.ts";
+import { boxActions, codeText, domainActions, endOfDay, parsePrice, price, reasonText } from "./mail-text.ts";
 import { MAIL_SECTIONS, matchRoute, returnPathOf, roleOf, RETURN_PATHS_DOC } from "./routes.ts";
 import { MAIL_SECTION, sectionsFor } from "./sections.ts";
 
@@ -36,6 +36,16 @@ test("a mailbox offers what its state allows", () => {
   assert.deepEqual(of("cancelled", false, true), []);
   assert.deepEqual(of("cancelled", true, true), ["delete"]);
   assert.deepEqual(of("deleted", false, true), []);
+});
+
+test("a domain offers what its state allows", () => {
+  const of = (status: Parameters<typeof domainActions>[0]["status"], deletable = false, orderCancelled = false) => domainActions({ status, deletable, orderCancelled });
+  assert.deepEqual(of("pending_dns"), ["extend", "cancel"]);
+  assert.deepEqual(of("active"), ["suspend", "extend", "cancel"]);
+  assert.deepEqual(of("cancelled", true, true), ["delete"]);
+  assert.deepEqual(matchRoute(`/mail/domains/${ID}`), { name: "mail-domain", id: ID });
+  assert.equal(roleOf(matchRoute(`/mail/domains/${ID}`)), "mail-admin");
+  assert.equal(returnPathOf(`/mail/domains/${ID}`), `/mail/domains/${ID}`);
 });
 
 test("amounts are whole minor units", () => {

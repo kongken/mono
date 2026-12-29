@@ -27,13 +27,16 @@ export type Box = { id: string; email: string; status: string; expiresAt: string
 
 export const box = (n: number, local: string, more: Partial<Box> = {}): Box => ({ id: id(n), email: `${local}@mail.example.test`, status: "ACTIVE", expiresAt: iso(90), passwordSet: true, createdAt: iso(-10), givenName: "小林", familyName: "林", ...more });
 
-const READS = new Set(["ListMailboxes", "GetMailbox", "ListLabels", "ListThreads", "GetThread", "ListAliases", "GetForwarding", "GetVacation", "GetTwoStepStatus", "ListAppTokens", "GetStorageUsage"]);
+const READS = new Set(["ListMailboxes", "GetMailbox", "ListLabels", "ListThreads", "GetThread", "ListAliases", "GetForwarding", "GetVacation", "GetTwoStepStatus", "ListAppTokens", "GetStorageUsage", "ListDomains", "GetDomain", "ListDomainMailboxes", "ListMailboxAliases", "ListGroups", "ListGroupMembers"]);
 
 export type Mail = { id: string; thread: string; labels: string[]; from: string; subject: string; text?: string; html?: string; files?: { id: string; filename: string; size: number }[]; truncated?: boolean };
 
 export const mail = (n: number, more: Partial<Mail> = {}): Mail => ({ id: `m${n}`, thread: `t${n}`, labels: ["INBOX"], from: "安安", subject: `第 ${n} 封`, text: `正文 ${n}`, ...more });
 
-export async function setup(page: Page, opts: { signedIn?: boolean; boxes?: Box[]; mails?: Mail[] } = {}) {
+export type Dom = { id: string; name: string; status: string; expiresAt: string; max: number };
+export const dom = (n: number, name: string, more: Partial<Dom> = {}): Dom => ({ id: id(n), name, status: "ACTIVE", expiresAt: iso(90), max: 3, ...more });
+
+export async function setup(page: Page, opts: { signedIn?: boolean; domains?: Dom[]; boxes?: Box[]; mails?: Mail[] } = {}) {
   const accounts = createFakeAccounts({ navigation: { ozid: { origin: OZID, paths: ["/security"] }, mail: { origin: APP_ORIGIN, paths: ["/mailboxes/*", "/domains", "/domains/*"] } } });
   await installFakeAccounts(page, accounts);
   const account = accounts.addAccount({ email: "owner@example.com", password: "correct horse battery", displayName: "小林", roles: [] });
@@ -47,6 +50,13 @@ export async function setup(page: Page, opts: { signedIn?: boolean; boxes?: Box[
     /** One-shot refusals by method. */
     refuse: new Map<string, Out>(),
     mails: opts.mails ?? [],
+    domains: opts.domains ?? [],
+    /** The DNS records of the domains are visible. */
+    dnsReady: false,
+    boxesOf: new Map<string, Box[]>(),
+    aliasesOf: new Map<string, string[]>(),
+    groups: [] as { id: string; email: string; name: string; members: { id: string; email: string }[] }[],
+    seq: 60,
     settings: {
       aliases: ["hi@mail.example.test"],
       forwarding: { enabled: false, address: "", disposition: "FORWARDING_DISPOSITION_KEEP", addresses: [] as { email: string; verified: boolean }[] },
@@ -61,6 +71,19 @@ export async function setup(page: Page, opts: { signedIn?: boolean; boxes?: Box[
     refuseDownload: undefined as { status: number; reason: string } | undefined,
   };
   const out = (b: Box) => ({ ...b, status: `MAILBOX_STATUS_${b.status}` });
+  const boxesOf = (d: Dom) => state.boxesOf.get(d.id) ?? [];
+  const domainOut = (d: Dom) => ({
+    id: d.id, name: d.name, status: `DOMAIN_STATUS_${d.status}`, expiresAt: d.expiresAt, mailboxesUsed: boxesOf(d).length, mailboxesMax: d.max,
+    dnsRecords: ["PENDING_DNS", "ACTIVE"].includes(d.status) ? [{ type: "TXT", name: "@", value: "google-site-verification=abc" }, { type: "MX", name: "@", value: "smtp.google.com", priority: 1 }] : [],
+  });
+  const groupOut = (g: { id: string; email: string; name: string; members: unknown[] }) => ({ id: g.id, email: g.email, name: g.name, memberCount: g.members.length });
+  /** Answers for one domain; a handler may return a refusal instead of a body. */
+  const onDomain = (b: Body, f: (d: Dom) => Body | Out): Out => {
+    const d = state.domains.find((x) => x.id === b.domainId);
+    if (!d) return fail(404, "not_found", "not_found");
+    const res = f(d);
+    return "body" in res && "status" in res && typeof res.status === "number" ? (res as Out) : { status: 200, body: res };
+  };
   const handlers: Record<string, (b: Body) => Out> = {
     ListMailboxes: () => ({ status: 200, body: { mailboxes: state.boxes.map(out) } }),
     GetMailbox: (b) => {
@@ -99,6 +122,57 @@ export async function setup(page: Page, opts: { signedIn?: boolean; boxes?: Box[
           })),
         },
       };
+    },
+    ListDomains: () => ({ status: 200, body: { domains: state.domains.map(domainOut) } }),
+    GetDomain: (b) => onDomain(b, (d) => ({ domain: domainOut(d) })),
+    VerifyDomain: (b) =>
+      state.dnsReady ? onDomain(b, (d) => ((d.status = "ACTIVE"), { domain: domainOut(d) })) : fail(400, "failed_precondition", "dns_not_found"),
+    ListDomainMailboxes: (b) => onDomain(b, (d) => ({ mailboxes: boxesOf(d).map(out) })),
+    CreateDomainMailbox: (b) =>
+      onDomain(b, (d) => {
+        if (boxesOf(d).some((m) => m.email === `${b.localPart}@${d.name}`)) return fail(409, "already_exists", "address_in_use");
+        const m = box(++state.seq, "x", { email: `${b.localPart}@${d.name}`, status: "PROVISIONING", passwordSet: false, givenName: b.givenName, familyName: b.familyName });
+        state.boxesOf.set(d.id, [...boxesOf(d), m]);
+        return { mailbox: out(m) };
+      }),
+    DeleteDomainMailbox: (b) => onDomain(b, (d) => {
+      const m = boxesOf(d).find((x) => x.id === b.mailboxId)!;
+      m.status = "CANCELLED";
+      return { mailbox: out(m) };
+    }),
+    ListMailboxAliases: (b) => ({ status: 200, body: { aliases: state.aliasesOf.get(b.mailboxId) ?? [] } }),
+    CreateMailboxAlias: (b) =>
+      onDomain(b, (d) => {
+        const alias = `${b.localPart}@${d.name}`;
+        state.aliasesOf.set(b.mailboxId, [...(state.aliasesOf.get(b.mailboxId) ?? []), alias]);
+        return { alias };
+      }),
+    DeleteMailboxAlias: (b) => {
+      state.aliasesOf.set(b.mailboxId, (state.aliasesOf.get(b.mailboxId) ?? []).filter((a) => a !== b.alias));
+      return { status: 200, body: {} };
+    },
+    ListGroups: () => ({ status: 200, body: { groups: state.groups.map(groupOut), maxGroups: 50 } }),
+    CreateGroup: (b) =>
+      onDomain(b, (d) => {
+        const g = { id: `g${++state.seq}`, email: `${b.localPart}@${d.name}`, name: b.name, members: [] };
+        state.groups.push(g);
+        return { group: groupOut(g) };
+      }),
+    DeleteGroup: (b) => {
+      state.groups = state.groups.filter((g) => g.id !== b.groupId);
+      return { status: 200, body: {} };
+    },
+    ListGroupMembers: (b) => ({ status: 200, body: { members: state.groups.find((g) => g.id === b.groupId)?.members ?? [] } }),
+    AddGroupMember: (b) => {
+      if (!String(b.email).includes("@")) return fail(400, "invalid_argument", "invalid_member");
+      const member = { id: `m${++state.seq}`, email: b.email };
+      state.groups.find((g) => g.id === b.groupId)!.members.push(member);
+      return { status: 200, body: { member } };
+    },
+    RemoveGroupMember: (b) => {
+      const g = state.groups.find((x) => x.id === b.groupId)!;
+      g.members = g.members.filter((m) => m.id !== b.memberId);
+      return { status: 200, body: {} };
     },
     ListAliases: () => ({ status: 200, body: { aliases: state.settings.aliases } }),
     GetForwarding: () => ({ status: 200, body: { forwarding: state.settings.forwarding } }),

@@ -1,6 +1,7 @@
 import { Link } from "@/lib/router";
 import { MAIL_SECTIONS, MAIL_TITLES, mailPathOf, type MailSection } from "@/lib/routes.ts";
 import AuditPage from "./AuditPage";
+import DomainsPage from "./DomainsPage";
 import MailboxesPage from "./MailboxesPage";
 import PlansPage from "./PlansPage";
 import UsagePage from "./UsagePage";
@@ -11,7 +12,7 @@ export default function MailPage({ section }: { section: MailSection }) {
     <div className="grid gap-5">
       <h1 className="text-xl font-semibold">邮箱</h1>
       <MailTabs current={section} />
-      {section === "mailboxes" ? <MailboxesPage /> : section === "plans" ? <PlansPage /> : section === "usage" ? <UsagePage /> : <AuditPage />}
+      {section === "mailboxes" ? <MailboxesPage /> : section === "domains" ? <DomainsPage /> : section === "plans" ? <PlansPage /> : section === "usage" ? <UsagePage /> : <AuditPage />}
     </div>
   );
 }
