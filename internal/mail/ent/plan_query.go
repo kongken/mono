@@ -16,17 +16,19 @@ import (
 	"github.com/kongken/mono/internal/mail/ent/order"
 	"github.com/kongken/mono/internal/mail/ent/plan"
 	"github.com/kongken/mono/internal/mail/ent/predicate"
+	"github.com/kongken/mono/internal/mail/ent/purchase"
 )
 
 // PlanQuery is the builder for querying Plan entities.
 type PlanQuery struct {
 	config
-	ctx        *QueryContext
-	order      []plan.OrderOption
-	inters     []Interceptor
-	predicates []predicate.Plan
-	withOrders *OrderQuery
-	modifiers  []func(*sql.Selector)
+	ctx           *QueryContext
+	order         []plan.OrderOption
+	inters        []Interceptor
+	predicates    []predicate.Plan
+	withOrders    *OrderQuery
+	withPurchases *PurchaseQuery
+	modifiers     []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -78,6 +80,28 @@ func (_q *PlanQuery) QueryOrders() *OrderQuery {
 			sqlgraph.From(plan.Table, plan.FieldID, selector),
 			sqlgraph.To(order.Table, order.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, plan.OrdersTable, plan.OrdersColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryPurchases chains the current query on the "purchases" edge.
+func (_q *PlanQuery) QueryPurchases() *PurchaseQuery {
+	query := (&PurchaseClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(plan.Table, plan.FieldID, selector),
+			sqlgraph.To(purchase.Table, purchase.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, plan.PurchasesTable, plan.PurchasesColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -272,12 +296,13 @@ func (_q *PlanQuery) Clone() *PlanQuery {
 		return nil
 	}
 	return &PlanQuery{
-		config:     _q.config,
-		ctx:        _q.ctx.Clone(),
-		order:      append([]plan.OrderOption{}, _q.order...),
-		inters:     append([]Interceptor{}, _q.inters...),
-		predicates: append([]predicate.Plan{}, _q.predicates...),
-		withOrders: _q.withOrders.Clone(),
+		config:        _q.config,
+		ctx:           _q.ctx.Clone(),
+		order:         append([]plan.OrderOption{}, _q.order...),
+		inters:        append([]Interceptor{}, _q.inters...),
+		predicates:    append([]predicate.Plan{}, _q.predicates...),
+		withOrders:    _q.withOrders.Clone(),
+		withPurchases: _q.withPurchases.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
@@ -292,6 +317,17 @@ func (_q *PlanQuery) WithOrders(opts ...func(*OrderQuery)) *PlanQuery {
 		opt(query)
 	}
 	_q.withOrders = query
+	return _q
+}
+
+// WithPurchases tells the query-builder to eager-load the nodes that are connected to
+// the "purchases" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *PlanQuery) WithPurchases(opts ...func(*PurchaseQuery)) *PlanQuery {
+	query := (&PurchaseClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withPurchases = query
 	return _q
 }
 
@@ -373,8 +409,9 @@ func (_q *PlanQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Plan, e
 	var (
 		nodes       = []*Plan{}
 		_spec       = _q.querySpec()
-		loadedTypes = [1]bool{
+		loadedTypes = [2]bool{
 			_q.withOrders != nil,
+			_q.withPurchases != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -405,6 +442,13 @@ func (_q *PlanQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Plan, e
 			return nil, err
 		}
 	}
+	if query := _q.withPurchases; query != nil {
+		if err := _q.loadPurchases(ctx, query, nodes,
+			func(n *Plan) { n.Edges.Purchases = []*Purchase{} },
+			func(n *Plan, e *Purchase) { n.Edges.Purchases = append(n.Edges.Purchases, e) }); err != nil {
+			return nil, err
+		}
+	}
 	return nodes, nil
 }
 
@@ -423,6 +467,36 @@ func (_q *PlanQuery) loadOrders(ctx context.Context, query *OrderQuery, nodes []
 	}
 	query.Where(predicate.Order(func(s *sql.Selector) {
 		s.Where(sql.InValues(s.C(plan.OrdersColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.PlanID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "plan_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *PlanQuery) loadPurchases(ctx context.Context, query *PurchaseQuery, nodes []*Plan, init func(*Plan), assign func(*Plan, *Purchase)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Plan)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(purchase.FieldPlanID)
+	}
+	query.Where(predicate.Purchase(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(plan.PurchasesColumn), fks...))
 	}))
 	neighbors, err := query.All(ctx)
 	if err != nil {

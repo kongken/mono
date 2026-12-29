@@ -19,6 +19,7 @@ import (
 	"github.com/kongken/mono/internal/mail/ent/order"
 	"github.com/kongken/mono/internal/mail/ent/plan"
 	"github.com/kongken/mono/internal/mail/ent/providerjob"
+	"github.com/kongken/mono/internal/mail/ent/purchase"
 	"github.com/kongken/mono/internal/mail/ent/receipt"
 )
 
@@ -87,6 +88,7 @@ func checkColumn(t, c string) error {
 			order.Table:        order.ValidColumn,
 			plan.Table:         plan.ValidColumn,
 			providerjob.Table:  providerjob.ValidColumn,
+			purchase.Table:     purchase.ValidColumn,
 			receipt.Table:      receipt.ValidColumn,
 		})
 	})

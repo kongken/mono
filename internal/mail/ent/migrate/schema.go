@@ -248,6 +248,8 @@ var (
 		{Name: "currency", Type: field.TypeString, Size: 3},
 		{Name: "max_mailboxes", Type: field.TypeInt, Default: 1},
 		{Name: "active", Type: field.TypeBool, Default: true},
+		{Name: "purchasable", Type: field.TypeBool, Default: false},
+		{Name: "renewable", Type: field.TypeBool, Default: false},
 		{Name: "revision", Type: field.TypeInt64, Default: 1},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},
@@ -290,6 +292,98 @@ var (
 			},
 		},
 	}
+	// PurchasesColumns holds the columns for the "purchases" table.
+	PurchasesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString, Size: 36},
+		{Name: "user_id", Type: field.TypeString, Nullable: true, Size: 36},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"new", "renew"}},
+		{Name: "local_part", Type: field.TypeString, Size: 64},
+		{Name: "domain", Type: field.TypeString, Size: 253},
+		{Name: "years", Type: field.TypeInt},
+		{Name: "amount_minor", Type: field.TypeInt64},
+		{Name: "currency", Type: field.TypeString, Size: 3},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"awaiting_payment", "fulfilled", "closed", "rejected", "refunded"}, Default: "awaiting_payment"},
+		{Name: "reason_code", Type: field.TypeString, Size: 64, Default: ""},
+		{Name: "reserved_until", Type: field.TypeTime},
+		{Name: "payment_id", Type: field.TypeString, Size: 36, Default: ""},
+		{Name: "fulfilled_at", Type: field.TypeTime, Nullable: true},
+		{Name: "period_starts_at", Type: field.TypeTime, Nullable: true},
+		{Name: "period_ends_at", Type: field.TypeTime, Nullable: true},
+		{Name: "revision", Type: field.TypeInt64, Default: 1},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+		{Name: "order_id", Type: field.TypeString, Nullable: true, Size: 36},
+		{Name: "plan_id", Type: field.TypeString, Size: 36},
+	}
+	// PurchasesTable holds the schema information for the "purchases" table.
+	PurchasesTable = &schema.Table{
+		Name:       "purchases",
+		Columns:    PurchasesColumns,
+		PrimaryKey: []*schema.Column{PurchasesColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "purchases_orders_purchases",
+				Columns:    []*schema.Column{PurchasesColumns[18]},
+				RefColumns: []*schema.Column{OrdersColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "purchases_plans_purchases",
+				Columns:    []*schema.Column{PurchasesColumns[19]},
+				RefColumns: []*schema.Column{PlansColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "purchase_user_id_waiting",
+				Unique:  true,
+				Columns: []*schema.Column{PurchasesColumns[1]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "status = 'awaiting_payment' AND kind = 'new'",
+				},
+			},
+			{
+				Name:    "purchase_address_waiting",
+				Unique:  true,
+				Columns: []*schema.Column{PurchasesColumns[4], PurchasesColumns[3]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "status = 'awaiting_payment' AND kind = 'new'",
+				},
+			},
+			{
+				Name:    "purchase_order_id_waiting",
+				Unique:  true,
+				Columns: []*schema.Column{PurchasesColumns[18]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "status = 'awaiting_payment' AND kind = 'renew'",
+				},
+			},
+			{
+				Name:    "purchase_payment_id",
+				Unique:  true,
+				Columns: []*schema.Column{PurchasesColumns[11]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "payment_id <> ''",
+				},
+			},
+			{
+				Name:    "purchase_order_id_fulfilled_at",
+				Unique:  false,
+				Columns: []*schema.Column{PurchasesColumns[18], PurchasesColumns[12]},
+			},
+			{
+				Name:    "purchase_status_reserved_until",
+				Unique:  false,
+				Columns: []*schema.Column{PurchasesColumns[8], PurchasesColumns[10]},
+			},
+			{
+				Name:    "purchase_user_id_created_at",
+				Unique:  false,
+				Columns: []*schema.Column{PurchasesColumns[1], PurchasesColumns[16]},
+			},
+		},
+	}
 	// MutationReceiptsColumns holds the columns for the "mutation_receipts" table.
 	MutationReceiptsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString, Size: 36},
@@ -322,6 +416,7 @@ var (
 		OrdersTable,
 		PlansTable,
 		ProviderJobsTable,
+		PurchasesTable,
 		MutationReceiptsTable,
 	}
 )
@@ -365,9 +460,22 @@ func init() {
 	PlansTable.Annotation.Checks = map[string]string{
 		"plans_max_mailboxes":      "max_mailboxes > 0",
 		"plans_price_not_negative": "price_minor >= 0",
+		"plans_sellable":           "NOT (purchasable OR renewable) OR (kind = 'mailbox' AND currency = 'USD' AND price_minor > 0)",
 	}
 	ProviderJobsTable.Annotation = &entsql.Annotation{
 		Table: "provider_jobs",
+	}
+	PurchasesTable.ForeignKeys[0].RefTable = OrdersTable
+	PurchasesTable.ForeignKeys[1].RefTable = PlansTable
+	PurchasesTable.Annotation = &entsql.Annotation{
+		Table: "purchases",
+	}
+	PurchasesTable.Annotation.Checks = map[string]string{
+		"purchases_amount_positive":     "amount_minor > 0",
+		"purchases_currency":            "currency = 'USD'",
+		"purchases_fulfilled_has_order": "status <> 'fulfilled' OR (order_id IS NOT NULL AND fulfilled_at IS NOT NULL)",
+		"purchases_renewal_has_order":   "kind <> 'renew' OR order_id IS NOT NULL",
+		"purchases_years":               "years BETWEEN 1 AND 10",
 	}
 	MutationReceiptsTable.Annotation = &entsql.Annotation{
 		Table: "mutation_receipts",

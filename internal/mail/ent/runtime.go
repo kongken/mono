@@ -12,6 +12,7 @@ import (
 	"github.com/kongken/mono/internal/mail/ent/order"
 	"github.com/kongken/mono/internal/mail/ent/plan"
 	"github.com/kongken/mono/internal/mail/ent/providerjob"
+	"github.com/kongken/mono/internal/mail/ent/purchase"
 	"github.com/kongken/mono/internal/mail/ent/receipt"
 	"github.com/kongken/mono/internal/mail/ent/schema"
 )
@@ -498,16 +499,24 @@ func init() {
 	planDescActive := planFields[7].Descriptor()
 	// plan.DefaultActive holds the default value on creation for the active field.
 	plan.DefaultActive = planDescActive.Default.(bool)
+	// planDescPurchasable is the schema descriptor for purchasable field.
+	planDescPurchasable := planFields[8].Descriptor()
+	// plan.DefaultPurchasable holds the default value on creation for the purchasable field.
+	plan.DefaultPurchasable = planDescPurchasable.Default.(bool)
+	// planDescRenewable is the schema descriptor for renewable field.
+	planDescRenewable := planFields[9].Descriptor()
+	// plan.DefaultRenewable holds the default value on creation for the renewable field.
+	plan.DefaultRenewable = planDescRenewable.Default.(bool)
 	// planDescRevision is the schema descriptor for revision field.
-	planDescRevision := planFields[8].Descriptor()
+	planDescRevision := planFields[10].Descriptor()
 	// plan.DefaultRevision holds the default value on creation for the revision field.
 	plan.DefaultRevision = planDescRevision.Default.(int64)
 	// planDescCreatedAt is the schema descriptor for created_at field.
-	planDescCreatedAt := planFields[9].Descriptor()
+	planDescCreatedAt := planFields[11].Descriptor()
 	// plan.DefaultCreatedAt holds the default value on creation for the created_at field.
 	plan.DefaultCreatedAt = planDescCreatedAt.Default.(func() time.Time)
 	// planDescUpdatedAt is the schema descriptor for updated_at field.
-	planDescUpdatedAt := planFields[10].Descriptor()
+	planDescUpdatedAt := planFields[12].Descriptor()
 	// plan.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	plan.DefaultUpdatedAt = planDescUpdatedAt.Default.(func() time.Time)
 	// plan.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
@@ -583,6 +592,134 @@ func init() {
 	// providerjob.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	providerjob.IDValidator = func() func(string) error {
 		validators := providerjobDescID.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(id string) error {
+			for _, fn := range fns {
+				if err := fn(id); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	purchaseFields := schema.Purchase{}.Fields()
+	_ = purchaseFields
+	// purchaseDescUserID is the schema descriptor for user_id field.
+	purchaseDescUserID := purchaseFields[1].Descriptor()
+	// purchase.UserIDValidator is a validator for the "user_id" field. It is called by the builders before save.
+	purchase.UserIDValidator = purchaseDescUserID.Validators[0].(func(string) error)
+	// purchaseDescPlanID is the schema descriptor for plan_id field.
+	purchaseDescPlanID := purchaseFields[3].Descriptor()
+	// purchase.PlanIDValidator is a validator for the "plan_id" field. It is called by the builders before save.
+	purchase.PlanIDValidator = func() func(string) error {
+		validators := purchaseDescPlanID.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(plan string) error {
+			for _, fn := range fns {
+				if err := fn(plan); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// purchaseDescOrderID is the schema descriptor for order_id field.
+	purchaseDescOrderID := purchaseFields[4].Descriptor()
+	// purchase.OrderIDValidator is a validator for the "order_id" field. It is called by the builders before save.
+	purchase.OrderIDValidator = purchaseDescOrderID.Validators[0].(func(string) error)
+	// purchaseDescLocalPart is the schema descriptor for local_part field.
+	purchaseDescLocalPart := purchaseFields[5].Descriptor()
+	// purchase.LocalPartValidator is a validator for the "local_part" field. It is called by the builders before save.
+	purchase.LocalPartValidator = func() func(string) error {
+		validators := purchaseDescLocalPart.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(local_part string) error {
+			for _, fn := range fns {
+				if err := fn(local_part); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// purchaseDescDomain is the schema descriptor for domain field.
+	purchaseDescDomain := purchaseFields[6].Descriptor()
+	// purchase.DomainValidator is a validator for the "domain" field. It is called by the builders before save.
+	purchase.DomainValidator = func() func(string) error {
+		validators := purchaseDescDomain.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(domain string) error {
+			for _, fn := range fns {
+				if err := fn(domain); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// purchaseDescCurrency is the schema descriptor for currency field.
+	purchaseDescCurrency := purchaseFields[9].Descriptor()
+	// purchase.CurrencyValidator is a validator for the "currency" field. It is called by the builders before save.
+	purchase.CurrencyValidator = func() func(string) error {
+		validators := purchaseDescCurrency.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(currency string) error {
+			for _, fn := range fns {
+				if err := fn(currency); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// purchaseDescReasonCode is the schema descriptor for reason_code field.
+	purchaseDescReasonCode := purchaseFields[11].Descriptor()
+	// purchase.DefaultReasonCode holds the default value on creation for the reason_code field.
+	purchase.DefaultReasonCode = purchaseDescReasonCode.Default.(string)
+	// purchase.ReasonCodeValidator is a validator for the "reason_code" field. It is called by the builders before save.
+	purchase.ReasonCodeValidator = purchaseDescReasonCode.Validators[0].(func(string) error)
+	// purchaseDescPaymentID is the schema descriptor for payment_id field.
+	purchaseDescPaymentID := purchaseFields[13].Descriptor()
+	// purchase.DefaultPaymentID holds the default value on creation for the payment_id field.
+	purchase.DefaultPaymentID = purchaseDescPaymentID.Default.(string)
+	// purchase.PaymentIDValidator is a validator for the "payment_id" field. It is called by the builders before save.
+	purchase.PaymentIDValidator = purchaseDescPaymentID.Validators[0].(func(string) error)
+	// purchaseDescRevision is the schema descriptor for revision field.
+	purchaseDescRevision := purchaseFields[17].Descriptor()
+	// purchase.DefaultRevision holds the default value on creation for the revision field.
+	purchase.DefaultRevision = purchaseDescRevision.Default.(int64)
+	// purchaseDescCreatedAt is the schema descriptor for created_at field.
+	purchaseDescCreatedAt := purchaseFields[18].Descriptor()
+	// purchase.DefaultCreatedAt holds the default value on creation for the created_at field.
+	purchase.DefaultCreatedAt = purchaseDescCreatedAt.Default.(func() time.Time)
+	// purchaseDescUpdatedAt is the schema descriptor for updated_at field.
+	purchaseDescUpdatedAt := purchaseFields[19].Descriptor()
+	// purchase.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	purchase.DefaultUpdatedAt = purchaseDescUpdatedAt.Default.(func() time.Time)
+	// purchase.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	purchase.UpdateDefaultUpdatedAt = purchaseDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// purchaseDescID is the schema descriptor for id field.
+	purchaseDescID := purchaseFields[0].Descriptor()
+	// purchase.DefaultID holds the default value on creation for the id field.
+	purchase.DefaultID = purchaseDescID.Default.(func() string)
+	// purchase.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	purchase.IDValidator = func() func(string) error {
+		validators := purchaseDescID.Validators
 		fns := [...]func(string) error{
 			validators[0].(func(string) error),
 			validators[1].(func(string) error),

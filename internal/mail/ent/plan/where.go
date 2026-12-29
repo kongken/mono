@@ -95,6 +95,16 @@ func Active(v bool) predicate.Plan {
 	return predicate.Plan(sql.FieldEQ(FieldActive, v))
 }
 
+// Purchasable applies equality check predicate on the "purchasable" field. It's identical to PurchasableEQ.
+func Purchasable(v bool) predicate.Plan {
+	return predicate.Plan(sql.FieldEQ(FieldPurchasable, v))
+}
+
+// Renewable applies equality check predicate on the "renewable" field. It's identical to RenewableEQ.
+func Renewable(v bool) predicate.Plan {
+	return predicate.Plan(sql.FieldEQ(FieldRenewable, v))
+}
+
 // Revision applies equality check predicate on the "revision" field. It's identical to RevisionEQ.
 func Revision(v int64) predicate.Plan {
 	return predicate.Plan(sql.FieldEQ(FieldRevision, v))
@@ -415,6 +425,26 @@ func ActiveNEQ(v bool) predicate.Plan {
 	return predicate.Plan(sql.FieldNEQ(FieldActive, v))
 }
 
+// PurchasableEQ applies the EQ predicate on the "purchasable" field.
+func PurchasableEQ(v bool) predicate.Plan {
+	return predicate.Plan(sql.FieldEQ(FieldPurchasable, v))
+}
+
+// PurchasableNEQ applies the NEQ predicate on the "purchasable" field.
+func PurchasableNEQ(v bool) predicate.Plan {
+	return predicate.Plan(sql.FieldNEQ(FieldPurchasable, v))
+}
+
+// RenewableEQ applies the EQ predicate on the "renewable" field.
+func RenewableEQ(v bool) predicate.Plan {
+	return predicate.Plan(sql.FieldEQ(FieldRenewable, v))
+}
+
+// RenewableNEQ applies the NEQ predicate on the "renewable" field.
+func RenewableNEQ(v bool) predicate.Plan {
+	return predicate.Plan(sql.FieldNEQ(FieldRenewable, v))
+}
+
 // RevisionEQ applies the EQ predicate on the "revision" field.
 func RevisionEQ(v int64) predicate.Plan {
 	return predicate.Plan(sql.FieldEQ(FieldRevision, v))
@@ -550,6 +580,29 @@ func HasOrders() predicate.Plan {
 func HasOrdersWith(preds ...predicate.Order) predicate.Plan {
 	return predicate.Plan(func(s *sql.Selector) {
 		step := newOrdersStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasPurchases applies the HasEdge predicate on the "purchases" edge.
+func HasPurchases() predicate.Plan {
+	return predicate.Plan(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, PurchasesTable, PurchasesColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasPurchasesWith applies the HasEdge predicate on the "purchases" edge with a given conditions (other predicates).
+func HasPurchasesWith(preds ...predicate.Purchase) predicate.Plan {
+	return predicate.Plan(func(s *sql.Selector) {
+		step := newPurchasesStep()
 		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
 			for _, p := range preds {
 				p(s)

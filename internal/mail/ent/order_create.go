@@ -16,6 +16,7 @@ import (
 	"github.com/kongken/mono/internal/mail/ent/mailbox"
 	"github.com/kongken/mono/internal/mail/ent/order"
 	"github.com/kongken/mono/internal/mail/ent/plan"
+	"github.com/kongken/mono/internal/mail/ent/purchase"
 )
 
 // OrderCreate is the builder for creating a Order entity.
@@ -179,6 +180,21 @@ func (_c *OrderCreate) AddDomains(v ...*Domain) *OrderCreate {
 		ids[i] = v[i].ID
 	}
 	return _c.AddDomainIDs(ids...)
+}
+
+// AddPurchaseIDs adds the "purchases" edge to the Purchase entity by IDs.
+func (_c *OrderCreate) AddPurchaseIDs(ids ...string) *OrderCreate {
+	_c.mutation.AddPurchaseIDs(ids...)
+	return _c
+}
+
+// AddPurchases adds the "purchases" edges to the Purchase entity.
+func (_c *OrderCreate) AddPurchases(v ...*Purchase) *OrderCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddPurchaseIDs(ids...)
 }
 
 // Mutation returns the OrderMutation object of the builder.
@@ -421,6 +437,22 @@ func (_c *OrderCreate) createSpec() (*Order, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(domain.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.PurchasesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   order.PurchasesTable,
+			Columns: []string{order.PurchasesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(purchase.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {

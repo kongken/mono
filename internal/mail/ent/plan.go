@@ -31,6 +31,10 @@ type Plan struct {
 	MaxMailboxes int `json:"max_mailboxes,omitempty"`
 	// Active holds the value of the "active" field.
 	Active bool `json:"active,omitempty"`
+	// Purchasable holds the value of the "purchasable" field.
+	Purchasable bool `json:"purchasable,omitempty"`
+	// Renewable holds the value of the "renewable" field.
+	Renewable bool `json:"renewable,omitempty"`
 	// Revision holds the value of the "revision" field.
 	Revision int64 `json:"revision,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
@@ -47,9 +51,11 @@ type Plan struct {
 type PlanEdges struct {
 	// Orders holds the value of the orders edge.
 	Orders []*Order `json:"orders,omitempty"`
+	// Purchases holds the value of the purchases edge.
+	Purchases []*Purchase `json:"purchases,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [1]bool
+	loadedTypes [2]bool
 }
 
 // OrdersOrErr returns the Orders value or an error if the edge
@@ -61,12 +67,21 @@ func (e PlanEdges) OrdersOrErr() ([]*Order, error) {
 	return nil, &NotLoadedError{edge: "orders"}
 }
 
+// PurchasesOrErr returns the Purchases value or an error if the edge
+// was not loaded in eager-loading.
+func (e PlanEdges) PurchasesOrErr() ([]*Purchase, error) {
+	if e.loadedTypes[1] {
+		return e.Purchases, nil
+	}
+	return nil, &NotLoadedError{edge: "purchases"}
+}
+
 // scanValues returns the types for scanning values from sql.Rows.
 func (*Plan) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case plan.FieldActive:
+		case plan.FieldActive, plan.FieldPurchasable, plan.FieldRenewable:
 			values[i] = new(sql.NullBool)
 		case plan.FieldPriceMinor, plan.FieldMaxMailboxes, plan.FieldRevision:
 			values[i] = new(sql.NullInt64)
@@ -137,6 +152,18 @@ func (_m *Plan) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Active = value.Bool
 			}
+		case plan.FieldPurchasable:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field purchasable", values[i])
+			} else if value.Valid {
+				_m.Purchasable = value.Bool
+			}
+		case plan.FieldRenewable:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field renewable", values[i])
+			} else if value.Valid {
+				_m.Renewable = value.Bool
+			}
 		case plan.FieldRevision:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
 				return fmt.Errorf("unexpected type %T for field revision", values[i])
@@ -171,6 +198,11 @@ func (_m *Plan) Value(name string) (ent.Value, error) {
 // QueryOrders queries the "orders" edge of the Plan entity.
 func (_m *Plan) QueryOrders() *OrderQuery {
 	return NewPlanClient(_m.config).QueryOrders(_m)
+}
+
+// QueryPurchases queries the "purchases" edge of the Plan entity.
+func (_m *Plan) QueryPurchases() *PurchaseQuery {
+	return NewPlanClient(_m.config).QueryPurchases(_m)
 }
 
 // Update returns a builder for updating this Plan.
@@ -216,6 +248,12 @@ func (_m *Plan) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("active=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Active))
+	builder.WriteString(", ")
+	builder.WriteString("purchasable=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Purchasable))
+	builder.WriteString(", ")
+	builder.WriteString("renewable=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Renewable))
 	builder.WriteString(", ")
 	builder.WriteString("revision=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Revision))

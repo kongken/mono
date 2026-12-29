@@ -26,6 +26,8 @@ type Tx struct {
 	Plan *PlanClient
 	// ProviderJob is the client for interacting with the ProviderJob builders.
 	ProviderJob *ProviderJobClient
+	// Purchase is the client for interacting with the Purchase builders.
+	Purchase *PurchaseClient
 	// Receipt is the client for interacting with the Receipt builders.
 	Receipt *ReceiptClient
 
@@ -166,6 +168,7 @@ func (tx *Tx) init() {
 	tx.Order = NewOrderClient(tx.config)
 	tx.Plan = NewPlanClient(tx.config)
 	tx.ProviderJob = NewProviderJobClient(tx.config)
+	tx.Purchase = NewPurchaseClient(tx.config)
 	tx.Receipt = NewReceiptClient(tx.config)
 }
 
