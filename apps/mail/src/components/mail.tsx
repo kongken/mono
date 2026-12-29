@@ -1,51 +1,24 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect } from "react";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { timestampDate, type Timestamp } from "@bufbuild/protobuf/wkt";
 import { classifyAccountError } from "@kongken/account/errors";
-import { createEpoch } from "@kongken/account/latest";
 import { Notice } from "@kongken/account/ui";
-import { DomainStatus } from "@kongken/api-client/bff/mail/v1/domain_pb";
-import { ErrorDetailSchema } from "@kongken/api-client/bff/mail/v1/error_pb";
-import { MailboxStatus } from "@kongken/api-client/bff/mail/v1/mailbox_pb";
+import type { DomainStatus } from "@kongken/api-client/bff/mail/v1/domain_pb";
+import type { MailboxStatus } from "@kongken/api-client/bff/mail/v1/mailbox_pb";
+import { reasonOf as callReason } from "@kongken/mail-core/reason";
+import { domainStateOf, stateOf } from "@kongken/mail-core/status";
 import { Button } from "@kongken/ui/button";
 import { cn } from "@kongken/ui/utils";
 import { goToOzid } from "@/lib/ozid";
 import { DownloadError } from "@/lib/rpc";
 import { useSession } from "@/lib/session";
-import { DOMAIN_LABEL, reasonText, STATE_LABEL, type BoxState, type DomainState } from "@/lib/text.ts";
-
-const STATES: Record<MailboxStatus, BoxState> = {
-  [MailboxStatus.UNSPECIFIED]: "provisioning",
-  [MailboxStatus.PROVISIONING]: "provisioning",
-  [MailboxStatus.FAILED]: "failed",
-  [MailboxStatus.ACTIVE]: "active",
-  [MailboxStatus.SUSPENDED]: "suspended",
-  [MailboxStatus.EXPIRED]: "expired",
-  [MailboxStatus.CANCELLED]: "cancelled",
-  [MailboxStatus.DELETED]: "deleted",
-};
-
-export const stateOf = (s: MailboxStatus): BoxState => STATES[s] ?? "provisioning";
+import { DOMAIN_LABEL, reasonText, STATE_LABEL } from "@/lib/text.ts";
 
 export function StateBadge({ status }: { status: MailboxStatus }) {
   const s = stateOf(status);
   const tone = s === "active" ? "bg-secondary text-secondary-foreground" : s === "failed" ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground";
   return <span className={cn("inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium", tone)}>{STATE_LABEL[s]}</span>;
 }
-
-const DOMAIN_STATES: Record<DomainStatus, DomainState> = {
-  [DomainStatus.UNSPECIFIED]: "provisioning",
-  [DomainStatus.PROVISIONING]: "provisioning",
-  [DomainStatus.FAILED]: "failed",
-  [DomainStatus.PENDING_DNS]: "pending_dns",
-  [DomainStatus.ACTIVE]: "active",
-  [DomainStatus.SUSPENDED]: "suspended",
-  [DomainStatus.EXPIRED]: "expired",
-  [DomainStatus.CANCELLED]: "cancelled",
-  [DomainStatus.DELETED]: "deleted",
-};
-
-export const domainStateOf = (s: DomainStatus): DomainState => DOMAIN_STATES[s] ?? "provisioning";
 
 export function DomainBadge({ status }: { status: DomainStatus }) {
   const s = domainStateOf(status);
@@ -56,8 +29,8 @@ export function DomainBadge({ status }: { status: DomainStatus }) {
 const dayFmt = new Intl.DateTimeFormat("zh-CN", { dateStyle: "long" });
 export const day = (t: Timestamp | undefined) => (t ? dayFmt.format(timestampDate(t)) : "—");
 
-/** The machine-readable reason of a refusal, or "". */
-export const reasonOf = (e: unknown) => (e instanceof DownloadError ? e.reason : (ConnectError.from(e).findDetails(ErrorDetailSchema)[0]?.reason ?? ""));
+/** The machine-readable reason of a refused call or download, or "". */
+const reasonOf = (e: unknown) => (e instanceof DownloadError ? e.reason : callReason(e));
 
 const isLost = (e: unknown) => (e instanceof DownloadError ? e.status === 401 : ConnectError.from(e).code === Code.Unauthenticated);
 
@@ -91,40 +64,6 @@ export function Problem({ error, retry, texts = {} }: { error: unknown; retry?: 
       ) : null}
     </div>
   );
-}
-
-export type Loaded<T> = { kind: "loading" } | { kind: "ready"; value: T } | { kind: "failed"; error: unknown };
-
-/** Loads something for a page; only the newest answer counts, and a reload keeps what is shown. */
-export function useLoad<T>(read: () => Promise<T>, deps: unknown[]): { state: Loaded<T>; reload: () => void; put: (value: T) => void } {
-  const [state, setState] = useState<Loaded<T>>({ kind: "loading" });
-  const [reads] = useState(createEpoch);
-  const latest = useRef(read);
-  latest.current = read;
-  const load = useCallback(
-    (fresh: boolean) => {
-      const current = reads.begin();
-      if (fresh) setState({ kind: "loading" });
-      latest.current().then(
-        (value) => current() && setState({ kind: "ready", value }),
-        (error: unknown) => current() && setState({ kind: "failed", error }),
-      );
-    },
-    [reads],
-  );
-  useEffect(() => {
-    load(true);
-    return () => reads.invalidate();
-  }, [load, reads, ...deps]);
-  const reload = useCallback(() => load(false), [load]);
-  const put = useCallback(
-    (value: T) => {
-      reads.invalidate();
-      setState({ kind: "ready", value });
-    },
-    [reads],
-  );
-  return { state, reload, put };
 }
 
 /** Looks again every few seconds while `active`: a mailbox that is being set up becomes usable on its own. */

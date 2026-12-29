@@ -5,10 +5,12 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/mail/package.json apps/mail/package.json
 COPY packages/account/package.json packages/account/package.json
+COPY packages/mail-core/package.json packages/mail-core/package.json
 COPY packages/ui/package.json packages/ui/package.json
 COPY packages/api-client/package.json packages/api-client/package.json
-RUN npm ci -w @kongken/mail -w @kongken/account -w @kongken/ui -w @kongken/api-client --include-workspace-root
+RUN npm ci -w @kongken/mail -w @kongken/account -w @kongken/mail-core -w @kongken/ui -w @kongken/api-client --include-workspace-root
 COPY packages/account packages/account
+COPY packages/mail-core packages/mail-core
 COPY packages/ui packages/ui
 COPY packages/api-client packages/api-client
 # The browser tests (apps/mail/tests) are not needed to build the image.

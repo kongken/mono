@@ -1,5 +1,6 @@
+import { useLoad } from "@kongken/mail-core/load";
 import { Spinner } from "@/components/Layout";
-import { Table, useLoad } from "@/components/mail";
+import { Table } from "@/components/mail";
 import { Problem } from "@/components/Problem";
 import { mailAdmin } from "@/lib/rpc";
 

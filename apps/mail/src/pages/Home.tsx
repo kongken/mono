@@ -1,8 +1,10 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { MailboxStatus, type Mailbox } from "@kongken/api-client/bff/mail/v1/mailbox_pb";
 import { Notice } from "@kongken/account/ui";
+import { useLoad } from "@kongken/mail-core/load";
+import { stateOf } from "@kongken/mail-core/status";
 import { Spinner } from "@/components/Layout";
-import { day, Problem, StateBadge, stateOf, useLoad, usePolling } from "@/components/mail";
+import { day, Problem, StateBadge, usePolling } from "@/components/mail";
 import { Link } from "@/lib/router";
 import { mailboxes } from "@/lib/rpc";
 import { mailboxPath, mailPath } from "@/lib/routes.ts";

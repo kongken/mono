@@ -1,5 +1,5 @@
+import { useLoad } from "@kongken/mail-core/load";
 import { Card, CardState } from "@/components/Card";
-import { useLoad } from "@/components/mail";
 import { mailboxes } from "@/lib/rpc";
 import { fileSize } from "@/lib/text.ts";
 

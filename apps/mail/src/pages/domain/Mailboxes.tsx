@@ -4,8 +4,10 @@ import { MailboxStatus, type Mailbox } from "@kongken/api-client/bff/mail/v1/mai
 import { FORM_CLASS, Notice, TextField } from "@kongken/account/ui";
 import { Button } from "@kongken/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@kongken/ui/dialog";
+import { useLoad } from "@kongken/mail-core/load";
+import { stateOf } from "@kongken/mail-core/status";
 import { Card, CardState, useChange } from "@/components/Card";
-import { Problem, StateBadge, stateOf, useLoad, usePolling } from "@/components/mail";
+import { Problem, StateBadge, usePolling } from "@/components/mail";
 import { Link } from "@/lib/router";
 import { domains, write } from "@/lib/rpc";
 import { mailboxPath } from "@/lib/routes.ts";

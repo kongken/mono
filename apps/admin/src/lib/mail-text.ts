@@ -1,15 +1,13 @@
 // The words of the OzMail administration, and the rules of what a mailbox offers. Pure, so
 // node:test can cover it. The server decides every change again.
 
-export type BoxState = "provisioning" | "failed" | "active" | "suspended" | "expired" | "cancelled" | "deleted";
+import type { BoxState, DomainState } from "@kongken/mail-core/status";
 
 export const BOX_STATES: BoxState[] = ["provisioning", "failed", "active", "suspended", "expired", "cancelled", "deleted"];
 
 export const BOX_LABEL: Record<BoxState, string> = {
   provisioning: "开通中", failed: "开通失败", active: "正常", suspended: "已停用", expired: "已到期", cancelled: "已取消", deleted: "已删除",
 };
-
-export type DomainState = "provisioning" | "failed" | "pending_dns" | "active" | "suspended" | "expired" | "cancelled" | "deleted";
 
 export const DOMAIN_STATES: DomainState[] = ["provisioning", "failed", "pending_dns", "active", "suspended", "expired", "cancelled", "deleted"];
 

@@ -1,6 +1,6 @@
 // The words of OzMail and the small rules behind them. Pure, so node:test can cover it.
 
-export type BoxState = "provisioning" | "failed" | "active" | "suspended" | "expired" | "cancelled" | "deleted";
+import type { BoxState, DomainState } from "@kongken/mail-core/status";
 
 export const STATE_LABEL: Record<BoxState, string> = {
   provisioning: "开通中", failed: "开通失败", active: "可用", suspended: "已停用", expired: "已到期", cancelled: "已取消", deleted: "已删除",
@@ -16,8 +16,6 @@ export const STATE_HINT: Record<BoxState, string> = {
   cancelled: "邮箱已取消并停用，之后会被删除。",
   deleted: "",
 };
-
-export type DomainState = "provisioning" | "failed" | "pending_dns" | "active" | "suspended" | "expired" | "cancelled" | "deleted";
 
 export const DOMAIN_LABEL: Record<DomainState, string> = {
   provisioning: "登记中", failed: "登记失败", pending_dns: "等待 DNS 验证", active: "可用", suspended: "已停用", expired: "已到期", cancelled: "已取消", deleted: "已删除",

@@ -3,8 +3,9 @@ import type { AppToken } from "@kongken/api-client/bff/mail/v1/mailbox_pb";
 import { Notice } from "@kongken/account/ui";
 import { Button } from "@kongken/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@kongken/ui/dialog";
+import { useLoad } from "@kongken/mail-core/load";
 import { Card, CardState, useChange } from "@/components/Card";
-import { Problem, useLoad } from "@/components/mail";
+import { Problem } from "@/components/mail";
 import { mailboxes, write } from "@/lib/rpc";
 
 export default function SecurityCard({ mailboxId }: { mailboxId: string }) {

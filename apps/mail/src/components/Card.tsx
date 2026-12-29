@@ -1,7 +1,8 @@
 import { useId, useState, type ReactNode } from "react";
 import { useRunner } from "@kongken/account/ui";
+import type { Loaded } from "@kongken/mail-core/load";
 import { Spinner } from "./Layout";
-import { Problem, type Loaded } from "./mail";
+import { Problem } from "./mail";
 
 /** One group of settings. */
 export function Card({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {

@@ -1,8 +1,5 @@
 // The pages of OzMail. Pure, so node:test can cover it.
 
-/** What a registry entry for OzMail allows beside "/" (the BFF's navigation.apps.mail.paths). */
-export const RETURN_PATHS_DOC = '["/mailboxes/*", "/domains", "/domains/*"]';
-
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export type Route = { name: "home" } | { name: "mailbox"; id: string } | { name: "mail"; id: string; thread: string } | { name: "domains" } | { name: "domain"; id: string } | { name: "not-found" };

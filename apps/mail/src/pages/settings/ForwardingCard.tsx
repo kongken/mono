@@ -2,8 +2,9 @@ import { useState, type FormEvent } from "react";
 import { ForwardingDisposition, type Forwarding } from "@kongken/api-client/bff/mail/v1/mailbox_pb";
 import { Field, FORM_CLASS, Notice, TextField } from "@kongken/account/ui";
 import { Button } from "@kongken/ui/button";
+import { useLoad } from "@kongken/mail-core/load";
 import { Card, CardState, useChange } from "@/components/Card";
-import { Problem, useLoad } from "@/components/mail";
+import { Problem } from "@/components/mail";
 import { SELECT_CLASS } from "@/lib/style.ts";
 import { mailboxes, write } from "@/lib/rpc";
 

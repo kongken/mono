@@ -3,8 +3,9 @@ import type { Domain, Group } from "@kongken/api-client/bff/mail/v1/domain_pb";
 import { FORM_CLASS, Notice, TextField } from "@kongken/account/ui";
 import { Button } from "@kongken/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@kongken/ui/dialog";
+import { useLoad } from "@kongken/mail-core/load";
 import { Card, CardState, useChange } from "@/components/Card";
-import { Problem, useLoad } from "@/components/mail";
+import { Problem } from "@/components/mail";
 import { domains, write } from "@/lib/rpc";
 
 type Open = { kind: "new" } | { kind: "members" | "remove"; group: Group };

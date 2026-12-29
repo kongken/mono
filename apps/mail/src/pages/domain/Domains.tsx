@@ -1,8 +1,10 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { DomainStatus } from "@kongken/api-client/bff/mail/v1/domain_pb";
 import { Notice } from "@kongken/account/ui";
+import { useLoad } from "@kongken/mail-core/load";
+import { domainStateOf } from "@kongken/mail-core/status";
 import { Spinner } from "@/components/Layout";
-import { day, DomainBadge, domainStateOf, Problem, useLoad, usePolling } from "@/components/mail";
+import { day, DomainBadge, Problem, usePolling } from "@/components/mail";
 import { Link } from "@/lib/router";
 import { domains } from "@/lib/rpc";
 import { domainPath } from "@/lib/routes.ts";
