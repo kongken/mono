@@ -3,6 +3,7 @@ package ingress
 import (
 	"strings"
 
+	"github.com/kongken/mono/pkg/proto/bff/billing/v1/bffbillingv1connect"
 	"github.com/kongken/mono/pkg/proto/bff/flight/v1/bffflightv1connect"
 	"github.com/kongken/mono/pkg/proto/bff/mail/v1/bffmailv1connect"
 	"github.com/kongken/mono/pkg/proto/bff/metro/v1/bffmetrov1connect"
@@ -107,6 +108,10 @@ var readOnlyProcedures = map[string]bool{
 	bffmailv1connect.DomainServiceListGroupsProcedure:          true,
 	bffmailv1connect.DomainServiceListGroupMembersProcedure:    true,
 
+	bffmailv1connect.PurchaseServiceListOffersProcedure:    true,
+	bffmailv1connect.PurchaseServiceGetPurchaseProcedure:   true,
+	bffmailv1connect.PurchaseServiceListPurchasesProcedure: true,
+
 	// OzMail administrator reads: admin perimeter and the mail-admin role, no CSRF.
 	bffmailv1connect.MailAdminServiceListPlansProcedure:          true,
 	bffmailv1connect.MailAdminServiceListAdminMailboxesProcedure: true,
@@ -115,6 +120,11 @@ var readOnlyProcedures = map[string]bool{
 	bffmailv1connect.MailAdminServiceListAdminDomainsProcedure:   true,
 	bffmailv1connect.MailAdminServiceGetAdminDomainProcedure:     true,
 	bffmailv1connect.MailAdminServiceListAuditLogsProcedure:      true,
+
+	// Payment administrator reads: admin perimeter and the billing-admin role, no CSRF.
+	bffbillingv1connect.BillingAdminServiceListPaymentsProcedure:  true,
+	bffbillingv1connect.BillingAdminServiceGetPaymentProcedure:    true,
+	bffbillingv1connect.BillingAdminServiceListAuditLogsProcedure: true,
 
 	// Administrator reads. They still need the metro-admin role.
 	bffmetrov1connect.AdminServiceListAdminCitiesProcedure:             true,

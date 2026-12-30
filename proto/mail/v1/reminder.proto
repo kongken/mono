@@ -1,0 +1,41 @@
+syntax = "proto3";
+
+package mail.v1;
+
+import "platform/v1/options.proto";
+
+option go_package = "github.com/kongken/mono/pkg/proto/mail/v1;mailv1";
+
+// ReminderService hands out the reminders of mailboxes that end soon. Mail knows when, usersrv knows
+// the address and sends; the BFF carries one to the other. Only its background identity may call it.
+service ReminderService {
+  // ClaimReminders leases what is due 30, 7 and 1 days before the end. Each is handed out until it is
+  // acknowledged, and none for an order that was renewed meanwhile.
+  rpc ClaimReminders(ClaimRemindersRequest) returns (ClaimRemindersResponse) {
+    option (platform.v1.required_role) = "platform-worker";
+  }
+  rpc AckReminder(AckReminderRequest) returns (AckReminderResponse) {
+    option (platform.v1.required_role) = "platform-worker";
+  }
+}
+
+message Reminder {
+  string id = 1;
+  string user_id = 2;
+  // days_left is rounded up.
+  int32 days_left = 3;
+}
+
+message ClaimRemindersRequest {
+  int32 limit = 1;
+}
+
+message ClaimRemindersResponse {
+  repeated Reminder reminders = 1;
+}
+
+message AckReminderRequest {
+  string reminder_id = 1;
+}
+
+message AckReminderResponse {}

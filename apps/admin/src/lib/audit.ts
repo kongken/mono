@@ -102,6 +102,8 @@ const ACTION_LABEL: Record<string, string> = {
   "role.revoke:metro-admin": "收回地铁目录管理员",
   "role.grant:mail-admin": "授予邮箱管理员",
   "role.revoke:mail-admin": "收回邮箱管理员",
+  "role.grant:billing-admin": "授予支付管理员",
+  "role.revoke:billing-admin": "收回支付管理员",
   "role.grant:ozid-admin": "授予平台管理员",
   "role.revoke:ozid-admin": "收回平台管理员",
   "account.create": "创建账号",

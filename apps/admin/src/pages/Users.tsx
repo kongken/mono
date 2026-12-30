@@ -111,6 +111,7 @@ export default function UsersPage() {
               <option value="ozid-admin">平台管理员</option>
               <option value="metro-admin">地铁目录管理员</option>
               <option value="mail-admin">邮箱管理员</option>
+              <option value="billing-admin">支付管理员</option>
             </select>
           )}
         </Field>

@@ -38,6 +38,8 @@ const (
 // The codes kept in last_error_code.
 const (
 	codeAddressTaken = "address_taken"
+	// codeAddressConflict: Google refuses the address although no account has it.
+	codeAddressConflict = "address_conflict"
 	// codeMismatch halts a deletion: the account found is not the one this mailbox stands for.
 	codeMismatch = "ownership_mismatch"
 	// codeUnmanaged halts a deletion as well: the domain left the configuration.
@@ -69,7 +71,7 @@ func errorCode(err error) string {
 	case errors.Is(err, provider.ErrInvalid):
 		return codeRefused
 	case errors.Is(err, provider.ErrConflict):
-		return "address_conflict"
+		return codeAddressConflict
 	case errors.Is(err, provider.ErrNotFound):
 		return codeMissing
 	case errors.Is(err, provider.ErrNotReady):
@@ -97,13 +99,16 @@ func (s *Service) Run(ctx context.Context) {
 	}
 }
 
-// Tick does one pass: ended orders, due deletions, then every due job, those the jobs themselves
+// Tick does one pass: ended orders, due deletions, purchases nobody paid for, then every due job, those the jobs themselves
 // ask for included. A job that has to be repeated is due later, so the loop ends.
 func (s *Service) Tick(ctx context.Context) error {
 	if _, err := s.ExpireDue(ctx); err != nil {
 		return err
 	}
 	if _, err := s.DeleteDue(ctx); err != nil {
+		return err
+	}
+	if _, err := s.CloseUnpaid(ctx); err != nil {
 		return err
 	}
 	for {
@@ -171,7 +176,12 @@ func (s *Service) attempt(ctx context.Context, j *ent.ProviderJob) (outcome, err
 	}
 	switch j.Action {
 	case providerjob.ActionProvision:
-		return s.provision(ctx, m)
+		out, err := s.provision(ctx, m)
+		if err == nil && out == again(codeAddressConflict) && j.Attempts+1 >= maxProvisionAttempts {
+			// Google has said so for more than an hour: a group or an alias holds the address.
+			return done, s.giveUp(ctx, m.ID, codeAddressConflict)
+		}
+		return out, err
 	case providerjob.ActionSync:
 		return s.sync(ctx, m)
 	default:
@@ -273,7 +283,7 @@ func (s *Service) provision(ctx context.Context, m *ent.Mailbox) (outcome, error
 		if errors.Is(err, provider.ErrConflict) {
 			// Taken between the look and the creation, or held by a group or an alias.
 			if u, err = s.dir.GetUser(ctx, byAddress); errors.Is(err, provider.ErrNotFound) {
-				return again("address_conflict"), nil
+				return again(codeAddressConflict), nil
 			}
 		}
 	}
@@ -312,8 +322,20 @@ func (s *Service) provision(ctx context.Context, m *ent.Mailbox) (outcome, error
 	})
 }
 
+// giveUp ends the attempts to make an account. When the address is not to be had, what was paid for it
+// is rejected and refunded; for any other reason an administrator decides.
 func (s *Service) giveUp(ctx context.Context, id, code string) error {
-	return s.tx(ctx, func(tx *ent.Tx) error { return s.failProvision(ctx, tx, id, code) })
+	return s.tx(ctx, func(tx *ent.Tx) error {
+		// The order is locked first, as everywhere: a mailbox that was paid for is ended with it.
+		_, o, err := lockMailbox(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if err = s.failProvision(ctx, tx, id, code); err != nil || (code != codeAddressTaken && code != codeAddressConflict) {
+			return err
+		}
+		return s.undeliverable(ctx, tx, o, id, codeAddressTaken)
+	})
 }
 
 func (s *Service) failProvision(ctx context.Context, tx *ent.Tx, id, code string) error {

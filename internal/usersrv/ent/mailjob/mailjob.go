@@ -115,6 +115,7 @@ const (
 	SourceKindAccountToken  SourceKind = "account_token"
 	SourceKindAuthChallenge SourceKind = "auth_challenge"
 	SourceKindNotification  SourceKind = "notification"
+	SourceKindReminder      SourceKind = "reminder"
 )
 
 func (sk SourceKind) String() string {
@@ -124,7 +125,7 @@ func (sk SourceKind) String() string {
 // SourceKindValidator is a validator for the "source_kind" field enum values. It is called by the builders before save.
 func SourceKindValidator(sk SourceKind) error {
 	switch sk {
-	case SourceKindAccountToken, SourceKindAuthChallenge, SourceKindNotification:
+	case SourceKindAccountToken, SourceKindAuthChallenge, SourceKindNotification, SourceKindReminder:
 		return nil
 	default:
 		return fmt.Errorf("mailjob: invalid enum value for source_kind field: %q", sk)

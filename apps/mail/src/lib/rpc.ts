@@ -6,6 +6,7 @@ import { parseApiBase, parseOrigin } from "@kongken/account/navigation";
 import { DomainService } from "@kongken/api-client/bff/mail/v1/domain_pb";
 import { MailboxService } from "@kongken/api-client/bff/mail/v1/mailbox_pb";
 import { MessageService } from "@kongken/api-client/bff/mail/v1/message_pb";
+import { PurchaseService } from "@kongken/api-client/bff/mail/v1/purchase_pb";
 import { AuthService } from "@kongken/api-client/bff/v1/auth_pb";
 
 /** The stable app ID of OzMail in the BFF's navigation registry. Not a host name. */
@@ -63,6 +64,9 @@ export const domains = createClient(DomainService, transport);
 
 /** Reading mail. The service has no method that changes anything. */
 export const messages = createClient(MessageService, transport);
+
+/** Buying and renewing. Nothing here makes a purchase paid; the server learns that from Stripe. */
+export const purchases = createClient(PurchaseService, transport);
 
 /** A download the server refused; `reason` is its machine-readable reason, "" when there is none. */
 export class DownloadError extends Error {

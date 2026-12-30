@@ -4,7 +4,9 @@ import { Notice } from "@kongken/account/ui";
 import { ShieldCheck } from "@phosphor-icons/react";
 import { Link, usePath } from "@/lib/router";
 import { ozidHome } from "@/lib/ozid";
-import { mailOffered, useMail } from "@/lib/mail";
+import { offered } from "@/lib/availability";
+import { useBilling } from "@/lib/billing";
+import { useMail } from "@/lib/mail";
 import { metroOffered, useMetro } from "@/lib/metro";
 import { useRoles, useSession } from "@/lib/session";
 import { sectionsFor } from "@/lib/sections";
@@ -26,7 +28,7 @@ export function Layout({ children }: { children: ReactNode }) {
       setBusy(false);
     }
   };
-  const sections = sectionsFor(roles, metroOffered(useMetro()), mailOffered(useMail()));
+  const sections = sectionsFor(roles, metroOffered(useMetro()), offered(useMail()), offered(useBilling()));
   return (
     <div className="flex min-h-screen flex-col">
       <header className="border-b bg-card">

@@ -12,8 +12,9 @@ import (
 
 // CloseAccount is the mail step of closing an OzID account. Every mailbox of the user is
 // cancelled and detached at once and will be deleted after the retention without further
-// confirmation; until then its address stays taken. It does not call Google, so a Google outage
-// does not hold up the closing, and it can be repeated.
+// confirmation; until then its address stays taken. Unpaid purchases end; what remains of paid ones
+// is not refunded. It does not call Google, so a Google outage does not hold up the closing, and it
+// can be repeated.
 func (s *Service) CloseAccount(ctx context.Context, userID string) error {
 	if !validID(userID) {
 		return invalid("invalid_user_id", "user_id must be a UUID")
@@ -27,7 +28,11 @@ func (s *Service) CloseAccount(ctx context.Context, userID string) error {
 			return err
 		}
 		now := s.time()
+		neverUsed := map[string]bool{}
 		for _, m := range boxes {
+			if m.Status == mailbox.StatusProvisioning || m.Status == mailbox.StatusFailed {
+				neverUsed[m.OrderID] = true
+			}
 			u := tx.Mailbox.UpdateOneID(m.ID).ClearUserID().SetGivenName("").SetFamilyName("").AddRevision(1)
 			// A mailbox already on its way to deletion only loses its owner.
 			done := m.Status == mailbox.StatusDeleted || (m.Status == mailbox.StatusCancelled && m.AutoDelete)
@@ -49,6 +54,9 @@ func (s *Service) CloseAccount(ctx context.Context, userID string) error {
 			}
 		}
 		if err = s.closeDomains(ctx, tx, userID); err != nil {
+			return err
+		}
+		if err = s.closePurchases(ctx, tx, userID, neverUsed); err != nil {
 			return err
 		}
 		if err = tx.Order.Update().Where(order.UserID(userID)).SetStatus(order.StatusCancelled).ClearUserID().AddRevision(1).Exec(ctx); err != nil {

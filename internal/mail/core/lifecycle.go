@@ -10,6 +10,7 @@ import (
 	"github.com/kongken/mono/internal/mail/ent/mailbox"
 	"github.com/kongken/mono/internal/mail/ent/order"
 	"github.com/kongken/mono/internal/mail/ent/providerjob"
+	"github.com/kongken/mono/internal/mail/ent/purchase"
 	"google.golang.org/grpc/codes"
 )
 
@@ -19,6 +20,7 @@ var (
 	errOrderExpired   = refuse(codes.FailedPrecondition, "order_expired", "the order has ended; extend it first")
 	errOrderCancelled = refuse(codes.FailedPrecondition, "order_cancelled", "the order is cancelled")
 	errRetention      = refuse(codes.FailedPrecondition, "retention_not_over", "the mailbox has not been suspended for 30 days yet")
+	errRenewalPending = refuse(codes.FailedPrecondition, "renewal_pending", "the owner is paying for a renewal; try again when that has ended")
 )
 
 func wrongState(status mailbox.Status) *Error {
@@ -154,7 +156,7 @@ func (s *Service) restore(ctx context.Context, tx *ent.Tx, id string) error {
 
 // Cancel ends a mailbox. Its Workspace account is suspended now and may be deleted after the
 // retention, once an administrator confirms that. A mailbox that never came into use has nothing
-// to retain and is cleaned up at once.
+// to retain and is cleaned up at once; if it was bought, the money goes back in full.
 func (s *Service) Cancel(ctx context.Context, a Actor, id string, expected int64) error {
 	return s.change(ctx, a, "mailbox.cancel", id, expected, func(tx *ent.Tx, m *ent.Mailbox, o *ent.Order) error {
 		switch m.Status {
@@ -165,7 +167,15 @@ func (s *Service) Cancel(ctx context.Context, a Actor, id string, expected int64
 		if err := s.cancelMailbox(ctx, tx, m); err != nil {
 			return err
 		}
-		return cancelOwnOrder(ctx, tx, o)
+		if err := cancelOwnOrder(ctx, tx, o); err != nil || m.Status != mailbox.StatusFailed {
+			return err
+		}
+		p, err := undelivered(ctx, tx, o.ID)
+		if err != nil || p == nil {
+			return err
+		}
+		_, _, err = s.reject(ctx, tx, p, reasonNotProvisioned)
+		return err
 	})
 }
 
@@ -205,6 +215,12 @@ func (s *Service) ConfirmDelete(ctx context.Context, a Actor, id string, expecte
 		}
 		if !Deletable(m, s.time()) {
 			return errRetention
+		}
+		// Creating a renewal takes the lock of the order as well, so none can slip in.
+		if open, err := tx.Purchase.Query().Where(purchase.OrderID(o.ID), purchase.KindEQ(purchase.KindRenew), purchase.StatusEQ(purchase.StatusAwaitingPayment)).Exist(ctx); err != nil {
+			return err
+		} else if open {
+			return errRenewalPending
 		}
 		if err := tx.Mailbox.UpdateOneID(id).SetStatus(mailbox.StatusCancelled).SetAutoDelete(true).SetLastErrorCode("").AddRevision(1).Exec(ctx); err != nil {
 			return err
@@ -257,20 +273,26 @@ func (s *Service) ExtendOrder(ctx context.Context, a Actor, id string, expected 
 		if !expires.After(o.ExpiresAt) {
 			return invalid("invalid_expiry", "the new end must be later than the current one")
 		}
-		if err = tx.Order.UpdateOneID(id).SetExpiresAt(expires).SetStatus(order.StatusActive).AddRevision(1).Exec(ctx); err != nil {
-			return err
-		}
 		if err = writeAudit(ctx, tx.AuditLog, s.time(), a, "order.extend", orderTarget(id), "ok"); err != nil {
 			return err
 		}
-		if err = s.restoreExpiredDomain(ctx, tx, id); err != nil {
-			return err
-		}
-		return s.eachMailbox(ctx, tx, id, mailbox.StatusExpired, "mailbox.restore", func(m *ent.Mailbox) error {
-			return s.restore(ctx, tx, m.ID)
-		})
+		return s.moveEnd(ctx, tx, id, expires)
 	})
 	return s.refused(ctx, a, "order.extend", orderTarget(id), err)
+}
+
+// moveEnd makes an order run until a later end and restores what had expired with it. The caller
+// holds its lock.
+func (s *Service) moveEnd(ctx context.Context, tx *ent.Tx, id string, expires time.Time) error {
+	if err := tx.Order.UpdateOneID(id).SetExpiresAt(expires).SetStatus(order.StatusActive).AddRevision(1).Exec(ctx); err != nil {
+		return err
+	}
+	if err := s.restoreExpiredDomain(ctx, tx, id); err != nil {
+		return err
+	}
+	return s.eachMailbox(ctx, tx, id, mailbox.StatusExpired, "mailbox.restore", func(m *ent.Mailbox) error {
+		return s.restore(ctx, tx, m.ID)
+	})
 }
 
 // eachMailbox locks the mailboxes of an order in one state, changes them and records it as the
@@ -313,26 +335,31 @@ func (s *Service) ExpireDue(ctx context.Context) (int, error) {
 			if o.ExpiresAt.After(s.time()) { // extended meanwhile
 				return nil
 			}
-			if o.Status == order.StatusActive {
-				if err = tx.Order.UpdateOneID(id).SetStatus(order.StatusExpired).AddRevision(1).Exec(ctx); err != nil {
-					return err
-				}
-			}
-			if err = s.expireDomain(ctx, tx, id); err != nil {
-				return err
-			}
-			return s.eachMailbox(ctx, tx, id, mailbox.StatusActive, "mailbox.expire", func(m *ent.Mailbox) error {
-				if err := s.stopping(tx.Mailbox.UpdateOneID(m.ID), m).SetStatus(mailbox.StatusExpired).AddRevision(1).Exec(ctx); err != nil {
-					return err
-				}
-				return s.syncMailbox(ctx, tx, m.ID)
-			})
+			return s.expireOrder(ctx, tx, o)
 		})
 		if err != nil {
 			return i, err
 		}
 	}
 	return len(ids), nil
+}
+
+// expireOrder stops what runs under an order that has ended. The caller holds its lock.
+func (s *Service) expireOrder(ctx context.Context, tx *ent.Tx, o *ent.Order) error {
+	if o.Status == order.StatusActive {
+		if err := tx.Order.UpdateOneID(o.ID).SetStatus(order.StatusExpired).AddRevision(1).Exec(ctx); err != nil {
+			return err
+		}
+	}
+	if err := s.expireDomain(ctx, tx, o.ID); err != nil {
+		return err
+	}
+	return s.eachMailbox(ctx, tx, o.ID, mailbox.StatusActive, "mailbox.expire", func(m *ent.Mailbox) error {
+		if err := s.stopping(tx.Mailbox.UpdateOneID(m.ID), m).SetStatus(mailbox.StatusExpired).AddRevision(1).Exec(ctx); err != nil {
+			return err
+		}
+		return s.syncMailbox(ctx, tx, m.ID)
+	})
 }
 
 // DeleteDue queues the deletion of cancelled mailboxes whose retention is over and that need no

@@ -9,7 +9,9 @@ import (
 	"github.com/kongken/mono/internal/mail/ent/mailbox"
 	"github.com/kongken/mono/internal/mail/ent/order"
 	"github.com/kongken/mono/internal/mail/ent/plan"
+	"github.com/kongken/mono/internal/mail/ent/predicate"
 	"github.com/kongken/mono/internal/mail/ent/providerjob"
+	"github.com/kongken/mono/internal/mail/ent/purchase"
 	"google.golang.org/grpc/codes"
 )
 
@@ -19,6 +21,8 @@ const defaultFamilyName = "OzMail"
 var (
 	errDomainFull   = refuse(codes.ResourceExhausted, "domain_full", "the mail domain has reached its account limit")
 	errAddressInUse = refuse(codes.AlreadyExists, "address_in_use", "the address is already registered")
+
+	errNotConfigured = refuse(codes.FailedPrecondition, "domain_not_configured", "the plan's domain is not a configured mail domain")
 )
 
 // GrantInput describes one mailbox to grant.
@@ -54,8 +58,9 @@ func grantablePlan(ctx context.Context, tx *ent.Tx, id string, kind plan.Kind) (
 	return p, nil
 }
 
-func createOrder(ctx context.Context, tx *ent.Tx, id, userID string, p *ent.Plan, starts, expires time.Time) error {
-	return tx.Order.Create().SetID(id).SetUserID(userID).SetPlanID(p.ID).SetKind(order.Kind(p.Kind)).SetPriceMinor(p.PriceMinor).
+// createOrder registers how long something runs. price is that of one year.
+func createOrder(ctx context.Context, tx *ent.Tx, id, userID string, p *ent.Plan, price int64, starts, expires time.Time) error {
+	return tx.Order.Create().SetID(id).SetUserID(userID).SetPlanID(p.ID).SetKind(order.Kind(p.Kind)).SetPriceMinor(price).
 		SetCurrency(p.Currency).SetStartsAt(starts).SetExpiresAt(expires).Exec(ctx)
 }
 
@@ -63,6 +68,46 @@ func createOrder(ctx context.Context, tx *ent.Tx, id, userID string, p *ent.Plan
 // state: only a confirmed deletion frees the place.
 func occupied(ctx context.Context, c *ent.MailboxClient, domain string) (int, error) {
 	return c.Query().Where(mailbox.Domain(domain), mailbox.ReleasedAtIsNil()).Count(ctx)
+}
+
+// holding selects the purchases that hold an address and a place at now.
+func holding(now time.Time) predicate.Purchase {
+	return purchase.And(purchase.KindEQ(purchase.KindNew), purchase.StatusEQ(purchase.StatusAwaitingPayment), purchase.ReservedUntilGT(now))
+}
+
+// reserved counts the places of a domain held by unpaid purchases other than except.
+func (s *Service) reserved(ctx context.Context, c *ent.PurchaseClient, domain, except string) (int, error) {
+	return c.Query().Where(purchase.Domain(domain), holding(s.time()), purchase.IDNEQ(except)).Count(ctx)
+}
+
+// room refuses when a configured domain has no place left. Administrators' grants and purchases go
+// through it under the same row lock, so together they cannot exceed the limit. except is the
+// purchase that asks for its own place.
+func (s *Service) room(ctx context.Context, tx *ent.Tx, domain string, limit int, except string) error {
+	used, err := occupied(ctx, tx.Mailbox, domain)
+	if err != nil {
+		return err
+	}
+	held, err := s.reserved(ctx, tx.Purchase, domain, except)
+	if err != nil {
+		return err
+	}
+	if used+held >= limit {
+		return errDomainFull
+	}
+	return nil
+}
+
+// addressFree refuses an address that has a mailbox or is held by a purchase other than except.
+func (s *Service) addressFree(ctx context.Context, tx *ent.Tx, local, domain, except string) error {
+	taken, err := tx.Mailbox.Query().Where(mailbox.Email(local+"@"+domain), mailbox.ReleasedAtIsNil()).Exist(ctx)
+	if err == nil && !taken {
+		taken, err = tx.Purchase.Query().Where(purchase.Domain(domain), purchase.LocalPart(local), holding(s.time()), purchase.IDNEQ(except)).Exist(ctx)
+	}
+	if err == nil && taken {
+		return errAddressInUse
+	}
+	return err
 }
 
 // lockHostedDomain takes the row lock that serializes counting and registering on a configured domain.
@@ -75,20 +120,17 @@ func lockHostedDomain(ctx context.Context, tx *ent.Tx, domain string) error {
 }
 
 // registerMailbox adds the row and its provisioning job. The caller holds the lock of the domain
-// and has checked the limit.
+// and has checked the limit and the address.
 func (s *Service) registerMailbox(ctx context.Context, tx *ent.Tx, m *ent.MailboxCreate, id, local, domain string) error {
-	email := local + "@" + domain
-	taken, err := tx.Mailbox.Query().Where(mailbox.Email(email), mailbox.ReleasedAtIsNil()).Exist(ctx)
-	if err != nil {
-		return err
-	}
-	if taken {
-		return errAddressInUse
-	}
-	if err = m.SetID(id).SetEmail(email).SetDomain(domain).Exec(ctx); err != nil {
+	if err := m.SetID(id).SetEmail(local + "@" + domain).SetDomain(domain).Exec(ctx); err != nil {
 		return err
 	}
 	return s.enqueue(ctx, tx, providerjob.TargetKindMailbox, id, providerjob.ActionProvision)
+}
+
+// newMailbox starts the row of a mailbox on a configured domain; the owner chooses a name later.
+func newMailbox(tx *ent.Tx, orderID, userID, local string) *ent.MailboxCreate {
+	return tx.Mailbox.Create().SetOrderID(orderID).SetUserID(userID).SetGivenName(local[:min(len(local), 60)]).SetFamilyName(defaultFamilyName)
 }
 
 // GrantMailbox registers an order and its mailbox and queues the Workspace account. Counting
@@ -123,25 +165,23 @@ func (s *Service) grantMailbox(ctx context.Context, a Actor, mutationID string, 
 		}
 		host, ok := s.domains.Configured(p.Domain)
 		if !ok {
-			return refuse(codes.FailedPrecondition, "domain_not_configured", "the plan's domain is not a configured mail domain")
+			return errNotConfigured
 		}
 		if err = lockHostedDomain(ctx, tx, p.Domain); err != nil {
 			return err
 		}
-		used, err := occupied(ctx, tx.Mailbox, p.Domain)
-		if err != nil {
+		if err = s.room(ctx, tx, p.Domain, host.MaxAccounts, ""); err != nil {
 			return err
 		}
-		if used >= host.MaxAccounts {
-			return errDomainFull
+		if err = s.addressFree(ctx, tx, local, p.Domain, ""); err != nil {
+			return err
 		}
 		now := s.time()
 		orderID := newID()
-		if err = createOrder(ctx, tx, orderID, in.UserID, p, now, expires); err != nil {
+		if err = createOrder(ctx, tx, orderID, in.UserID, p, p.PriceMinor, now, expires); err != nil {
 			return err
 		}
-		m := tx.Mailbox.Create().SetOrderID(orderID).SetUserID(in.UserID).SetGivenName(local[:min(len(local), 60)]).SetFamilyName(defaultFamilyName)
-		if err = s.registerMailbox(ctx, tx, m, id, local, p.Domain); err != nil {
+		if err = s.registerMailbox(ctx, tx, newMailbox(tx, orderID, in.UserID, local), id, local, p.Domain); err != nil {
 			return err
 		}
 		return writeAudit(ctx, tx.AuditLog, now, a, "mailbox.grant", mailboxTarget(id), "ok")

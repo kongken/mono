@@ -75,6 +75,9 @@ auth:
     # and cors_allowed_origins.
     ozid:
       origin: http://localhost:5175
+    # Optional: where the expiry reminders of OzMail lead. Without it they lead to OzID.
+    # mail:
+    #   origin: http://localhost:5182
     # Optional, transition only: product origins for mails that were issued (or queued)
     # before the central landing existed. No new mail is ever linked here. Remove them
     # once those mails have expired (at most the longer of registration_ttl and reset_ttl).

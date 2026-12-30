@@ -32,6 +32,10 @@ export const DOMAIN_HINT: Record<DomainState, string> = {
   deleted: "",
 };
 
+/** An expired mailbox its owner can renew: what renewing does, and from when it may be gone. */
+export const expiredHint = (deletableFrom: string) =>
+  `邮箱已到期并停用，邮件还在。续费后会自动恢复，有效期从付款到账时重新计算。${deletableFrom ? `一直不续费的话，${deletableFrom}之后可能会被永久删除。` : ""}`;
+
 /** The reasons the mail service refuses with (ErrorDetail.reason). */
 const REASONS: Record<string, string> = {
   not_found: "没有找到这个邮箱。",
@@ -65,6 +69,18 @@ const REASONS: Record<string, string> = {
   account_missing: "Google 里暂时找不到这个邮箱账号，请稍后再试；如果一直这样，请联系管理员。",
   too_large: "文件超过 25 MB，请用 Gmail 或邮件客户端下载。",
   invalid_query: "搜索内容最长 500 个字符。",
+  plan_not_for_sale: "这个套餐现在不出售了，请返回重新选择。",
+  plan_not_found: "没有找到这个套餐，请返回重新选择。",
+  not_renewable: "这个邮箱现在不能自己续费，请联系管理员。",
+  purchase_pending: "你有一笔还没有付款的购买，请先完成或取消它。",
+  price_changed: "价格刚刚有变化，请核对新的金额后再提交。",
+  term_too_long: "续费后的总有效期不能超过十年，请减少年数。",
+  invalid_years: "一次可以购买 1 到 3 年。",
+  purchases_disabled: "这里没有开放购买，邮箱由管理员发放。",
+  billing_unavailable: "付款服务暂时不可用，没有扣款，请稍后再试。读信和邮箱设置不受影响。",
+  payment_refused: "付款服务没有接受这笔付款，没有扣款。请稍后重新购买，或联系管理员。",
+  payment_processing: "这笔付款正在处理，现在不能取消。请稍后刷新查看结果。",
+  checkout_window_closed: "保留时间快到了，来不及完成付款。请取消后重新购买。",
   unmanaged_domain: "这个邮箱的域名已不由本服务管理，请联系管理员。",
 };
 
@@ -126,9 +142,10 @@ const DAY = 24 * 60 * 60 * 1000;
  * The reminder for an active mailbox that ends soon: from seven days before the end, and more
  * urgently on the last day. Undefined when there is nothing to say yet.
  */
-export function expiryNotice(expiresAt: Date, now: Date, what = "邮箱"): { urgent: boolean; text: string } | undefined {
+export function expiryNotice(expiresAt: Date, now: Date, what = "邮箱", renewable = false): { urgent: boolean; text: string } | undefined {
   const left = expiresAt.getTime() - now.getTime();
   if (left <= 0 || left > 7 * DAY) return undefined;
-  if (left <= DAY) return { urgent: true, text: `${what}将在 24 小时内到期，到期立即停用。请尽快联系管理员延期。` };
-  return { urgent: false, text: `${what}将在 ${Math.ceil(left / DAY)} 天后到期，到期立即停用。需要继续使用请联系管理员延期。` };
+  const how = renewable ? "续费" : "联系管理员延期";
+  if (left <= DAY) return { urgent: true, text: `${what}将在 24 小时内到期，到期立即停用。请尽快${how}。` };
+  return { urgent: false, text: `${what}将在 ${Math.ceil(left / DAY)} 天后到期，到期立即停用。需要继续使用请${how}。` };
 }

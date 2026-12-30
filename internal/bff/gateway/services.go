@@ -79,6 +79,12 @@ var Services = []Service{{
 	GRPC:     true,
 	Optional: true,
 }, {
+	// Billing is optional: without it nothing is sold and administrators still grant mailboxes. Its
+	// health is reported separately (/readyz/billing), and an outage only stops new payments.
+	Name:     "billing",
+	GRPC:     true,
+	Optional: true,
+}, {
 	// Flight is opt-in and its health is reported separately by the BFF app:
 	// a catalog outage must not remove other products from service.
 	Name:     "flight",
@@ -130,6 +136,9 @@ var BFFOwnedRoutes = []Route{
 	// The metro MCP endpoint (MCP Streamable HTTP, stateless). It takes a Bearer
 	// management token only and ignores Cookies; the handler is internal/bff/metro/mcp.
 	{Path: "/mcp/metro", Method: "POST"},
+	// Stripe's webhooks. The body and the signature header go to billing unread; no Cookie is looked at
+	// and the path carries nothing. The handler is internal/bff/billing.
+	{Path: "/api/billing/webhooks/stripe", Method: "POST"},
 	// OzMail downloads: attachments and .eml files, streamed for the session's own mailbox. The IDs in the
 	// path are not credentials, but say what somebody reads; the handler is internal/bff/mail.
 	{Path: "/api/mail/mailboxes/", Trace: "/api/mail/mailboxes/[redacted]"},

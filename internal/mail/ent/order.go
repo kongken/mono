@@ -54,9 +54,13 @@ type OrderEdges struct {
 	Mailboxes []*Mailbox `json:"mailboxes,omitempty"`
 	// Domains holds the value of the domains edge.
 	Domains []*Domain `json:"domains,omitempty"`
+	// Purchases holds the value of the purchases edge.
+	Purchases []*Purchase `json:"purchases,omitempty"`
+	// Reminders holds the value of the reminders edge.
+	Reminders []*Reminder `json:"reminders,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [3]bool
+	loadedTypes [5]bool
 }
 
 // PlanOrErr returns the Plan value or an error if the edge
@@ -86,6 +90,24 @@ func (e OrderEdges) DomainsOrErr() ([]*Domain, error) {
 		return e.Domains, nil
 	}
 	return nil, &NotLoadedError{edge: "domains"}
+}
+
+// PurchasesOrErr returns the Purchases value or an error if the edge
+// was not loaded in eager-loading.
+func (e OrderEdges) PurchasesOrErr() ([]*Purchase, error) {
+	if e.loadedTypes[3] {
+		return e.Purchases, nil
+	}
+	return nil, &NotLoadedError{edge: "purchases"}
+}
+
+// RemindersOrErr returns the Reminders value or an error if the edge
+// was not loaded in eager-loading.
+func (e OrderEdges) RemindersOrErr() ([]*Reminder, error) {
+	if e.loadedTypes[4] {
+		return e.Reminders, nil
+	}
+	return nil, &NotLoadedError{edge: "reminders"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -213,6 +235,16 @@ func (_m *Order) QueryMailboxes() *MailboxQuery {
 // QueryDomains queries the "domains" edge of the Order entity.
 func (_m *Order) QueryDomains() *DomainQuery {
 	return NewOrderClient(_m.config).QueryDomains(_m)
+}
+
+// QueryPurchases queries the "purchases" edge of the Order entity.
+func (_m *Order) QueryPurchases() *PurchaseQuery {
+	return NewOrderClient(_m.config).QueryPurchases(_m)
+}
+
+// QueryReminders queries the "reminders" edge of the Order entity.
+func (_m *Order) QueryReminders() *ReminderQuery {
+	return NewOrderClient(_m.config).QueryReminders(_m)
 }
 
 // Update returns a builder for updating this Order.

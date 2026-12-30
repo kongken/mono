@@ -34,6 +34,7 @@ const REASONS: Record<string, string> = {
   invalid_expiry: "到期时间必须晚于现在和原来的到期时间，并且在十年以内。",
   invalid_plan_name: "套餐名称需要 1 到 40 个字符。",
   invalid_price: "价格不能是负数。",
+  plan_not_sellable: "只有以 USD 定价、价格大于零的单邮箱套餐可以销售。",
   invalid_currency: "币种是三个大写字母，例如 CNY。",
   invalid_max_mailboxes: "邮箱数量需要在 1 到 1000 之间。",
   invalid_state: "当前的状态不允许这个操作，请刷新后再看。",
@@ -51,7 +52,7 @@ export const reasonText = (reason: string) => REASONS[reason] ?? "";
 /** What last_error_code says to an administrator. */
 const CODES: Record<string, string> = {
   address_taken: "Workspace 里已经有这个地址，而且不是本服务创建的。原账号没有任何改动。",
-  address_conflict: "Google 说这个地址或域名已被占用（可能是群组、别名，或在别的 Workspace 里），正在重试。",
+  address_conflict: "Google 说这个地址或域名已被占用（可能是群组、别名，或在别的 Workspace 里）。会重试一个多小时；仍然占用时开通失败，用户付过款的自动退款。",
   domain_taken: "Workspace 里已经有这个域名，而且不是本服务添加的。原域名没有任何改动。",
   waiting_for_mailboxes: "正在等域名下的邮箱全部删除。",
   ownership_mismatch: "Workspace 里的账号或域名和这条记录对不上，没有改动它。请先在 Google 管理控制台核对；要删除的，核对后重新确认删除。",
@@ -100,7 +101,7 @@ export const DOMAIN_ACTION_TEXT: Record<Exclude<BoxAction, "extend">, ActionText
 export const ACTION_TEXT: Record<Exclude<BoxAction, "extend">, ActionText> = {
   suspend: { label: "停用", title: "停用这个邮箱？", body: "用户立即不能登录和使用网页邮箱。之后可以恢复；延期不会自动恢复管理员停用的邮箱。", danger: false },
   resume: { label: "恢复", title: "恢复这个邮箱？", body: "用户可以重新登录和使用。", danger: false },
-  cancel: { label: "取消", title: "取消这个邮箱？", body: "邮箱立即停用，不能再恢复。Workspace 账号保留 30 天，之后由管理员确认删除；删除之前地址不能再次发放。", danger: true },
+  cancel: { label: "取消", title: "取消这个邮箱？", body: "邮箱立即停用，不能再恢复。Workspace 账号保留 30 天，之后由管理员确认删除；删除之前地址不能再次发放。如果是用户付款购买、但一直没有开通成功的邮箱，会立即清理并自动全额退款。", danger: true },
   delete: { label: "确认删除", title: "永久删除这个邮箱？", body: "会删除 Workspace 账号和其中的全部邮件，不能撤销。删除完成后地址可以再次发放。", danger: true },
   retry: { label: "重试开通", title: "重新开通？", body: "会再次核对地址并创建 Workspace 账号。", danger: false },
 };
@@ -115,7 +116,8 @@ const AUDIT_ACTIONS: Record<string, string> = {
   "domain.suspend": "停用域名", "domain.resume": "恢复域名", "domain.cancel": "取消域名", "domain.confirm_delete": "确认删除域名", "domain.delete": "移除 Workspace 域名",
   "domain.groups_delete": "删除域名的全部群组", "domain.retry": "重试登记域名", "domain.expire": "域名到期", "domain.restore": "域名延期恢复", "domain.account_closed": "账号注销（域名）", "alias.create": "新建别名", "alias.delete": "删除别名",
   "group.create": "新建群组", "group.delete": "删除群组", "group.member_add": "添加群组成员", "group.member_remove": "移除群组成员",
-  "order.extend": "订单延期",
+  "order.extend": "订单延期", "order.shorten": "退款收回年数", "mailbox.refunded": "退款取消邮箱",
+  "purchase.create": "提交购买", "purchase.fulfil": "交付购买", "purchase.close": "购买关闭", "purchase.reject": "不能交付，退款", "purchase.refunded": "购买已退款",
 };
 
 export const auditActionText = (action: string) => AUDIT_ACTIONS[action] ?? action;

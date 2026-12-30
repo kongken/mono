@@ -276,7 +276,7 @@ func (a *AuthConfig) AdminSessionLimit() time.Duration {
 //
 // filesrv holds the uploaded files of the products; it is cleaned last, after the products have
 // dropped their references (CleanupProducts, Validate).
-var UserDataProducts = []string{"tripmap", "metro", "timeline", "mail", "filesrv"}
+var UserDataProducts = []string{"tripmap", "metro", "timeline", "mail", "billing", "filesrv"}
 
 // CleanupProducts returns the products whose data an account deletion removes: the
 // configured auth.account_cleanup, or by default tripmap plus every other user-data
@@ -400,6 +400,15 @@ func (c *Config) Validate(services []string) error {
 	}
 	if _, err := navigation.New(c.Navigation, c.CORSAllowedOrigins, c.Auth.CookieSecure); err != nil {
 		return err
+	}
+	if c.Upstreams["billing"] != "" && c.Upstreams["mail"] != "" {
+		// A checkout page leads back to the page of the purchase: without it nobody could be sent to pay.
+		registry, _ := navigation.New(c.Navigation, c.CORSAllowedOrigins, c.Auth.CookieSecure)
+		for _, path := range []string{"/purchases/id", "/purchases/id/return"} {
+			if _, err := registry.Resolve(navigation.AppMail, path); err != nil {
+				return fmt.Errorf("upstreams.billing and upstreams.mail are set, so navigation.apps.%s must be registered and its paths must allow /purchases/*: the checkout page leads back there", navigation.AppMail)
+			}
+		}
 	}
 	if slices.Contains(services, AccountService) {
 		// The account procedures are answered for the user center's registered origin only, so a BFF that

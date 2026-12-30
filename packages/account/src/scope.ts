@@ -11,5 +11,11 @@ export const ACCOUNT_PRODUCT_SCOPE: { id: string; name: string; data: string }[]
   { id: "mail", name: "OzMail", data: "全部邮箱和其中的邮件，以及自有域名、别名与群组。注销后邮箱立即停用，群组立即删除；其余内容满 30 天后自动永久删除，期间也不能恢复" },
 ];
 
+/** What closing does about payments (docs/billing/spec.md). Unlike the products' data the records are kept. */
+export const ACCOUNT_PAYMENT_NOTE = {
+  strong: "剩余期限的费用不退",
+  rest: "没付款的收银页会立即失效；已付款但还没有开通的，以及注销之后才到账的款项，会自动全额退回。付款和退款记录会保留用于对账，但不再关联你的账号。",
+};
+
 /** The word the user types to confirm; the request itself always carries "DELETE". */
 export const DELETE_CONFIRM_WORD = "注销";

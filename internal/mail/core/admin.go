@@ -2,58 +2,16 @@ package core
 
 import (
 	"context"
-	"encoding/base64"
-	"fmt"
-	"strconv"
 	"strings"
-	"time"
 
-	"entgo.io/ent/dialect/sql"
 	"github.com/kongken/mono/internal/mail/ent"
 	"github.com/kongken/mono/internal/mail/ent/auditlog"
 	"github.com/kongken/mono/internal/mail/ent/mailbox"
 	"github.com/kongken/mono/internal/mail/ent/order"
 	"github.com/kongken/mono/internal/mail/ent/predicate"
 	"github.com/kongken/mono/internal/mail/ent/providerjob"
+	"github.com/kongken/mono/internal/platform/keyset"
 )
-
-const (
-	defaultPageSize = 50
-	maxPageSize     = 100
-)
-
-func pageSize(n int32) int {
-	if n <= 0 {
-		return defaultPageSize
-	}
-	return min(int(n), maxPageSize)
-}
-
-// cursor is a position in a newest-first list.
-func cursor(at time.Time, id string) string {
-	return base64.RawURLEncoding.EncodeToString(fmt.Appendf(nil, "%d|%s", at.UnixMicro(), id))
-}
-
-func parseCursor(token string) (time.Time, string, error) {
-	bad := invalid("invalid_page_token", "page_token is not valid")
-	raw, err := base64.RawURLEncoding.DecodeString(token)
-	if err != nil {
-		return time.Time{}, "", bad
-	}
-	at, id, ok := strings.Cut(string(raw), "|")
-	micros, err := strconv.ParseInt(at, 10, 64)
-	if !ok || err != nil || !validID(id) {
-		return time.Time{}, "", bad
-	}
-	return time.UnixMicro(micros).UTC(), id, nil
-}
-
-// older selects what comes after a cursor in a list ordered by (created_at, id) descending.
-func older(at time.Time, id string) func(*sql.Selector) {
-	return func(s *sql.Selector) {
-		s.Where(sql.CompositeLT([]string{s.C("created_at"), s.C("id")}, at, id))
-	}
-}
 
 // MailboxFilter narrows ListMailboxes.
 type MailboxFilter struct {
@@ -88,13 +46,13 @@ func (s *Service) ListMailboxes(ctx context.Context, f MailboxFilter) ([]*ent.Ma
 			mailbox.DeleteAfterLTE(s.time()), mailbox.Or(mailbox.AutoDelete(false), mailbox.LastErrorCodeIn(codeMismatch, codeUnmanaged)))
 	}
 	if f.PageToken != "" {
-		at, id, err := parseCursor(f.PageToken)
+		at, id, err := keyset.Parse(f.PageToken)
 		if err != nil {
 			return nil, "", err
 		}
-		where = append(where, older(at, id))
+		where = append(where, keyset.Older(at, id))
 	}
-	size := pageSize(f.PageSize)
+	size := keyset.Size(f.PageSize)
 	list, err := s.db.Mailbox.Query().Where(where...).WithOrder(func(q *ent.OrderQuery) { q.WithPlan() }).WithOwnDomain().
 		Order(ent.Desc(mailbox.FieldCreatedAt), ent.Desc(mailbox.FieldID)).Limit(size + 1).All(ctx)
 	if err != nil {
@@ -103,7 +61,7 @@ func (s *Service) ListMailboxes(ctx context.Context, f MailboxFilter) ([]*ent.Ma
 	next := ""
 	if len(list) > size {
 		list = list[:size]
-		next = cursor(list[size-1].CreatedAt, list[size-1].ID)
+		next = keyset.Cursor(list[size-1].CreatedAt, list[size-1].ID)
 	}
 	return list, next, nil
 }
@@ -145,10 +103,11 @@ func (s *Service) Pending(ctx context.Context, ids ...string) (map[string]bool, 
 	return out, err
 }
 
-// Usage is how full a configured mail domain is.
+// Usage is how full a configured mail domain is. Reserved is the part of Used that unpaid purchases hold.
 type Usage struct {
 	Domain      string
 	Used        int
+	Reserved    int
 	MaxAccounts int
 }
 
@@ -159,7 +118,11 @@ func (s *Service) DomainUsage(ctx context.Context) ([]Usage, error) {
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, Usage{Domain: d.Domain, Used: n, MaxAccounts: d.MaxAccounts})
+		held, err := s.reserved(ctx, s.db.Purchase, d.Domain, "")
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, Usage{Domain: d.Domain, Used: n + held, Reserved: held, MaxAccounts: d.MaxAccounts})
 	}
 	return out, nil
 }
@@ -190,13 +153,13 @@ func (s *Service) ListAudit(ctx context.Context, f AuditFilter) ([]*ent.AuditLog
 		where = append(where, auditlog.Action(f.Action))
 	}
 	if f.PageToken != "" {
-		at, id, err := parseCursor(f.PageToken)
+		at, id, err := keyset.Parse(f.PageToken)
 		if err != nil {
 			return nil, "", err
 		}
-		where = append(where, older(at, id))
+		where = append(where, keyset.Older(at, id))
 	}
-	size := pageSize(f.PageSize)
+	size := keyset.Size(f.PageSize)
 	list, err := s.db.AuditLog.Query().Where(where...).Order(ent.Desc(auditlog.FieldCreatedAt), ent.Desc(auditlog.FieldID)).Limit(size + 1).All(ctx)
 	if err != nil {
 		return nil, "", err
@@ -204,7 +167,7 @@ func (s *Service) ListAudit(ctx context.Context, f AuditFilter) ([]*ent.AuditLog
 	next := ""
 	if len(list) > size {
 		list = list[:size]
-		next = cursor(list[size-1].CreatedAt, list[size-1].ID)
+		next = keyset.Cursor(list[size-1].CreatedAt, list[size-1].ID)
 	}
 	return list, next, nil
 }

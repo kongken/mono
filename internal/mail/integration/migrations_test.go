@@ -85,7 +85,29 @@ func TestVersionedMigrationsMatchEntAndEnforceInvariants(t *testing.T) {
 	if err = dom("dlive", "o2", "own.example.test", "pending_dns", "NULL"); err != nil {
 		t.Fatal(err)
 	}
+	if err = exec(`INSERT INTO plans (id, kind, name, domain, currency, price_minor, purchasable, created_at, updated_at) VALUES ('sold','mailbox','x','mail.example.test','USD',100,true,now(),now())`); err != nil {
+		t.Fatal(err)
+	}
+	buy := func(id, user, local, kind, status, order string) error {
+		return exec(`INSERT INTO purchases (id, user_id, kind, plan_id, order_id, local_part, domain, years, amount_minor, currency, status, reserved_until, created_at, updated_at)
+			VALUES ($1,$2,$3,'sold',`+order+`,$4,'mail.example.test',1,100,'USD',$5,now(),now(),now())`, id, user, kind, local, status)
+	}
+	for _, err := range []error{buy("b1", "u1", "one", "new", "awaiting_payment", "NULL"), buy("b2", "u1", "one", "new", "closed", "NULL"),
+		buy("b3", "u1", "two", "renew", "awaiting_payment", "'o1'"), buy("b4", "u1", "two", "renew", "closed", "'o1'")} {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
 	for what, err := range map[string]error{
+		"a second unpaid purchase of a user":         buy("c1", "u1", "three", "new", "awaiting_payment", "NULL"),
+		"a second unpaid purchase of an address":     buy("c2", "u2", "one", "new", "awaiting_payment", "NULL"),
+		"a second unpaid renewal of an order":        buy("c3", "u2", "two", "renew", "awaiting_payment", "'o1'"),
+		"a renewal of nothing":                       buy("c4", "u2", "two", "renew", "awaiting_payment", "NULL"),
+		"a delivered purchase without an order":      buy("c5", "u2", "four", "new", "fulfilled", "NULL"),
+		"a free purchase":                            exec(`UPDATE purchases SET amount_minor = 0`),
+		"a custom domain for sale":                   exec(`INSERT INTO plans (id, kind, name, domain, currency, price_minor, renewable, created_at, updated_at) VALUES ('d','custom_domain','x','mail.example.test','USD',100,true,now(),now())`),
+		"a plan for sale without a price":            exec(`UPDATE plans SET price_minor = 0 WHERE id = 'sold'`),
+		"a plan for sale in another currency":        exec(`UPDATE plans SET currency = 'CNY' WHERE id = 'sold'`),
 		"a second unreleased domain of one name":     dom("ddup", "o3", "own.example.test", "failed", "NULL"),
 		"a domain in use that was never verified":    dom("dact", "o4", "new.example.test", "active", "NULL"),
 		"a released domain that is not deleted":      dom("drel", "o4", "new.example.test", "cancelled", "now()"),
@@ -100,6 +122,38 @@ func TestVersionedMigrationsMatchEntAndEnforceInvariants(t *testing.T) {
 		if err == nil {
 			t.Errorf("the database accepted %s", what)
 		}
+	}
+}
+
+// Scenario 17: a database that already has plans is upgraded, and none of them is for sale.
+func TestUpgradeSellsNothing(t *testing.T) {
+	scoped := testutil.Schema(t)
+	files, err := filepath.Glob(filepath.Join(migrationsDir, "*.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sort.Strings(files)
+	upgraded := false
+	for _, f := range files {
+		if strings.HasSuffix(f, "_purchases.sql") {
+			upgraded = true
+			for _, currency := range []string{"USD", "CNY"} {
+				if _, err = scoped.ExecContext(t.Context(), `INSERT INTO plans (id, kind, name, domain, price_minor, currency, created_at, updated_at) VALUES ($1,'mailbox','x','mail.example.test',4321,$1,now(),now())`, currency); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		body, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = scoped.ExecContext(t.Context(), string(body)); err != nil {
+			t.Fatalf("%s: %v", filepath.Base(f), err)
+		}
+	}
+	var plans, sold int
+	if err = scoped.QueryRowContext(t.Context(), `SELECT count(*), count(*) FILTER (WHERE purchasable OR renewable) FROM plans`).Scan(&plans, &sold); err != nil || !upgraded || plans != 2 || sold != 0 {
+		t.Fatalf("%d of %d plans are for sale after the upgrade (%v)", sold, plans, err)
 	}
 }
 

@@ -1,0 +1,15 @@
+syntax = "proto3";
+
+package billing.v1;
+
+option go_package = "github.com/kongken/mono/pkg/proto/billing/v1;billingv1";
+
+// ErrorDetail is attached to the domain failures of every billing method, so a client can act
+// on a stable reason instead of the message text.
+message ErrorDetail {
+  // reason is a lower_snake_case code such as "payment_closed" or "revision_conflict"; the list
+  // is in docs/billing/spec.md.
+  string reason = 1;
+  // current_revision is set with "revision_conflict".
+  int64 current_revision = 2;
+}

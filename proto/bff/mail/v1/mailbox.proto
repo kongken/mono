@@ -63,6 +63,8 @@ message Mailbox {
   google.protobuf.Timestamp created_at = 6;
   string given_name = 7;
   string family_name = 8;
+  // delete_after is the earliest moment a stopped mailbox may be deleted; unset while it is in use.
+  google.protobuf.Timestamp delete_after = 9;
 }
 
 message ListMailboxesRequest {}

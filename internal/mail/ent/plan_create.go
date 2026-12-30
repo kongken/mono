@@ -14,6 +14,7 @@ import (
 	"entgo.io/ent/schema/field"
 	"github.com/kongken/mono/internal/mail/ent/order"
 	"github.com/kongken/mono/internal/mail/ent/plan"
+	"github.com/kongken/mono/internal/mail/ent/purchase"
 )
 
 // PlanCreate is the builder for creating a Plan entity.
@@ -90,6 +91,34 @@ func (_c *PlanCreate) SetNillableActive(v *bool) *PlanCreate {
 	return _c
 }
 
+// SetPurchasable sets the "purchasable" field.
+func (_c *PlanCreate) SetPurchasable(v bool) *PlanCreate {
+	_c.mutation.SetPurchasable(v)
+	return _c
+}
+
+// SetNillablePurchasable sets the "purchasable" field if the given value is not nil.
+func (_c *PlanCreate) SetNillablePurchasable(v *bool) *PlanCreate {
+	if v != nil {
+		_c.SetPurchasable(*v)
+	}
+	return _c
+}
+
+// SetRenewable sets the "renewable" field.
+func (_c *PlanCreate) SetRenewable(v bool) *PlanCreate {
+	_c.mutation.SetRenewable(v)
+	return _c
+}
+
+// SetNillableRenewable sets the "renewable" field if the given value is not nil.
+func (_c *PlanCreate) SetNillableRenewable(v *bool) *PlanCreate {
+	if v != nil {
+		_c.SetRenewable(*v)
+	}
+	return _c
+}
+
 // SetRevision sets the "revision" field.
 func (_c *PlanCreate) SetRevision(v int64) *PlanCreate {
 	_c.mutation.SetRevision(v)
@@ -161,6 +190,21 @@ func (_c *PlanCreate) AddOrders(v ...*Order) *PlanCreate {
 	return _c.AddOrderIDs(ids...)
 }
 
+// AddPurchaseIDs adds the "purchases" edge to the Purchase entity by IDs.
+func (_c *PlanCreate) AddPurchaseIDs(ids ...string) *PlanCreate {
+	_c.mutation.AddPurchaseIDs(ids...)
+	return _c
+}
+
+// AddPurchases adds the "purchases" edges to the Purchase entity.
+func (_c *PlanCreate) AddPurchases(v ...*Purchase) *PlanCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddPurchaseIDs(ids...)
+}
+
 // Mutation returns the PlanMutation object of the builder.
 func (_c *PlanCreate) Mutation() *PlanMutation {
 	return _c.mutation
@@ -207,6 +251,14 @@ func (_c *PlanCreate) defaults() {
 	if _, ok := _c.mutation.Active(); !ok {
 		v := plan.DefaultActive
 		_c.mutation.SetActive(v)
+	}
+	if _, ok := _c.mutation.Purchasable(); !ok {
+		v := plan.DefaultPurchasable
+		_c.mutation.SetPurchasable(v)
+	}
+	if _, ok := _c.mutation.Renewable(); !ok {
+		v := plan.DefaultRenewable
+		_c.mutation.SetRenewable(v)
 	}
 	if _, ok := _c.mutation.Revision(); !ok {
 		v := plan.DefaultRevision
@@ -268,6 +320,12 @@ func (_c *PlanCreate) check() error {
 	}
 	if _, ok := _c.mutation.Active(); !ok {
 		return &ValidationError{Name: "active", err: errors.New(`ent: missing required field "Plan.active"`)}
+	}
+	if _, ok := _c.mutation.Purchasable(); !ok {
+		return &ValidationError{Name: "purchasable", err: errors.New(`ent: missing required field "Plan.purchasable"`)}
+	}
+	if _, ok := _c.mutation.Renewable(); !ok {
+		return &ValidationError{Name: "renewable", err: errors.New(`ent: missing required field "Plan.renewable"`)}
 	}
 	if _, ok := _c.mutation.Revision(); !ok {
 		return &ValidationError{Name: "revision", err: errors.New(`ent: missing required field "Plan.revision"`)}
@@ -347,6 +405,14 @@ func (_c *PlanCreate) createSpec() (*Plan, *sqlgraph.CreateSpec) {
 		_spec.SetField(plan.FieldActive, field.TypeBool, value)
 		_node.Active = value
 	}
+	if value, ok := _c.mutation.Purchasable(); ok {
+		_spec.SetField(plan.FieldPurchasable, field.TypeBool, value)
+		_node.Purchasable = value
+	}
+	if value, ok := _c.mutation.Renewable(); ok {
+		_spec.SetField(plan.FieldRenewable, field.TypeBool, value)
+		_node.Renewable = value
+	}
 	if value, ok := _c.mutation.Revision(); ok {
 		_spec.SetField(plan.FieldRevision, field.TypeInt64, value)
 		_node.Revision = value
@@ -368,6 +434,22 @@ func (_c *PlanCreate) createSpec() (*Plan, *sqlgraph.CreateSpec) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(order.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.PurchasesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   plan.PurchasesTable,
+			Columns: []string{plan.PurchasesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(purchase.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {
@@ -496,6 +578,30 @@ func (u *PlanUpsert) SetActive(v bool) *PlanUpsert {
 // UpdateActive sets the "active" field to the value that was provided on create.
 func (u *PlanUpsert) UpdateActive() *PlanUpsert {
 	u.SetExcluded(plan.FieldActive)
+	return u
+}
+
+// SetPurchasable sets the "purchasable" field.
+func (u *PlanUpsert) SetPurchasable(v bool) *PlanUpsert {
+	u.Set(plan.FieldPurchasable, v)
+	return u
+}
+
+// UpdatePurchasable sets the "purchasable" field to the value that was provided on create.
+func (u *PlanUpsert) UpdatePurchasable() *PlanUpsert {
+	u.SetExcluded(plan.FieldPurchasable)
+	return u
+}
+
+// SetRenewable sets the "renewable" field.
+func (u *PlanUpsert) SetRenewable(v bool) *PlanUpsert {
+	u.Set(plan.FieldRenewable, v)
+	return u
+}
+
+// UpdateRenewable sets the "renewable" field to the value that was provided on create.
+func (u *PlanUpsert) UpdateRenewable() *PlanUpsert {
+	u.SetExcluded(plan.FieldRenewable)
 	return u
 }
 
@@ -667,6 +773,34 @@ func (u *PlanUpsertOne) SetActive(v bool) *PlanUpsertOne {
 func (u *PlanUpsertOne) UpdateActive() *PlanUpsertOne {
 	return u.Update(func(s *PlanUpsert) {
 		s.UpdateActive()
+	})
+}
+
+// SetPurchasable sets the "purchasable" field.
+func (u *PlanUpsertOne) SetPurchasable(v bool) *PlanUpsertOne {
+	return u.Update(func(s *PlanUpsert) {
+		s.SetPurchasable(v)
+	})
+}
+
+// UpdatePurchasable sets the "purchasable" field to the value that was provided on create.
+func (u *PlanUpsertOne) UpdatePurchasable() *PlanUpsertOne {
+	return u.Update(func(s *PlanUpsert) {
+		s.UpdatePurchasable()
+	})
+}
+
+// SetRenewable sets the "renewable" field.
+func (u *PlanUpsertOne) SetRenewable(v bool) *PlanUpsertOne {
+	return u.Update(func(s *PlanUpsert) {
+		s.SetRenewable(v)
+	})
+}
+
+// UpdateRenewable sets the "renewable" field to the value that was provided on create.
+func (u *PlanUpsertOne) UpdateRenewable() *PlanUpsertOne {
+	return u.Update(func(s *PlanUpsert) {
+		s.UpdateRenewable()
 	})
 }
 
@@ -1010,6 +1144,34 @@ func (u *PlanUpsertBulk) SetActive(v bool) *PlanUpsertBulk {
 func (u *PlanUpsertBulk) UpdateActive() *PlanUpsertBulk {
 	return u.Update(func(s *PlanUpsert) {
 		s.UpdateActive()
+	})
+}
+
+// SetPurchasable sets the "purchasable" field.
+func (u *PlanUpsertBulk) SetPurchasable(v bool) *PlanUpsertBulk {
+	return u.Update(func(s *PlanUpsert) {
+		s.SetPurchasable(v)
+	})
+}
+
+// UpdatePurchasable sets the "purchasable" field to the value that was provided on create.
+func (u *PlanUpsertBulk) UpdatePurchasable() *PlanUpsertBulk {
+	return u.Update(func(s *PlanUpsert) {
+		s.UpdatePurchasable()
+	})
+}
+
+// SetRenewable sets the "renewable" field.
+func (u *PlanUpsertBulk) SetRenewable(v bool) *PlanUpsertBulk {
+	return u.Update(func(s *PlanUpsert) {
+		s.SetRenewable(v)
+	})
+}
+
+// UpdateRenewable sets the "renewable" field to the value that was provided on create.
+func (u *PlanUpsertBulk) UpdateRenewable() *PlanUpsertBulk {
+	return u.Update(func(s *PlanUpsert) {
+		s.UpdateRenewable()
 	})
 }
 

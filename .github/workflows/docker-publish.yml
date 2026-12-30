@@ -69,6 +69,10 @@ jobs:
           - image: mail
             suffix: '-mail'
             dockerfile: deploy/mail/Dockerfile
+          # The only service with Stripe keys: they are mounted at run time, the image holds none.
+          - image: billing
+            suffix: '-billing'
+            dockerfile: deploy/billing/Dockerfile
           # Like metro-web below: built for reserved example addresses, a build check and not a deployable.
           - image: mail-web
             suffix: '-mail-web'

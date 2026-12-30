@@ -26,8 +26,12 @@ type Tx struct {
 	Plan *PlanClient
 	// ProviderJob is the client for interacting with the ProviderJob builders.
 	ProviderJob *ProviderJobClient
+	// Purchase is the client for interacting with the Purchase builders.
+	Purchase *PurchaseClient
 	// Receipt is the client for interacting with the Receipt builders.
 	Receipt *ReceiptClient
+	// Reminder is the client for interacting with the Reminder builders.
+	Reminder *ReminderClient
 
 	// lazily loaded.
 	client     *Client
@@ -166,7 +170,9 @@ func (tx *Tx) init() {
 	tx.Order = NewOrderClient(tx.config)
 	tx.Plan = NewPlanClient(tx.config)
 	tx.ProviderJob = NewProviderJobClient(tx.config)
+	tx.Purchase = NewPurchaseClient(tx.config)
 	tx.Receipt = NewReceiptClient(tx.config)
+	tx.Reminder = NewReminderClient(tx.config)
 }
 
 // txDriver wraps the given dialect.Tx with a nop dialect.Driver implementation.

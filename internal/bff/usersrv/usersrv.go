@@ -106,11 +106,13 @@ type Client struct {
 	external usersrvv1.ExternalIdentityServiceClient
 	account  usersrvv1.AccountServiceClient
 	admin    usersrvv1.UserAdminServiceClient
+	reminder usersrvv1.ReminderServiceClient
 }
 
 // New returns a client over the usersrv connection.
 func New(conn grpc.ClientConnInterface) *Client {
-	return &Client{account: usersrvv1.NewAccountServiceClient(conn), admin: usersrvv1.NewUserAdminServiceClient(conn), external: usersrvv1.NewExternalIdentityServiceClient(conn)}
+	return &Client{account: usersrvv1.NewAccountServiceClient(conn), admin: usersrvv1.NewUserAdminServiceClient(conn), external: usersrvv1.NewExternalIdentityServiceClient(conn),
+		reminder: usersrvv1.NewReminderServiceClient(conn)}
 }
 
 // anonymous describes a call without a user: the client address and request ID of
@@ -508,6 +510,13 @@ func auditChannelName(c usersrvv1.AuditChannel) string {
 		return "system"
 	}
 	return ""
+}
+
+// SendExpiryReminder queues the reminder that a mailbox of userID ends soon. It is background work: ctx
+// carries the BFF's own identity. It reports false for an account that gets no mail.
+func (c *Client) SendExpiryReminder(ctx context.Context, reminderID, userID string, daysLeft int32) (bool, error) {
+	res, err := c.reminder.SendExpiryReminder(ctx, &usersrvv1.SendExpiryReminderRequest{ReminderId: reminderID, UserId: userID, DaysLeft: daysLeft})
+	return res.GetQueued(), err
 }
 
 // GetUser reads one account for the administrator operatorID; a missing account is ErrNotFound.

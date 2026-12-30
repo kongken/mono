@@ -3,7 +3,7 @@ import { Button } from "@kongken/ui/button";
 import { ArrowCounterClockwise } from "@phosphor-icons/react";
 import type { AccountApi, AccountUser, ReturnFrom, SessionInfo } from "./api.ts";
 import { classifyAccountError, type AccountField, type AccountFailure } from "./errors.ts";
-import { ACCOUNT_PRODUCT_SCOPE, ACCOUNT_SHARED_SCOPE, DELETE_CONFIRM_WORD } from "./scope.ts";
+import { ACCOUNT_PAYMENT_NOTE, ACCOUNT_PRODUCT_SCOPE, ACCOUNT_SHARED_SCOPE, DELETE_CONFIRM_WORD } from "./scope.ts";
 import {
   checkAvatarUrl,
   checkDisplayName,
@@ -861,6 +861,9 @@ export function DeleteAccountPanel({ api, appName, warning, prepare, onNotStarte
             </li>
           ))}
         </ul>
+        <p>
+          已经付费的产品：<strong>{ACCOUNT_PAYMENT_NOTE.strong}</strong>。{ACCOUNT_PAYMENT_NOTE.rest}
+        </p>
         <p className="text-muted-foreground">不会删除你浏览器里没登录时保存的本地内容。同一个邮箱以后可以重新注册，但得到的是全新的空账号。</p>
         {warning}
       </div>

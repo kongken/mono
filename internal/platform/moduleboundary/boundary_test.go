@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-var businessTrees = []string{"bff", "tripmap", "timeline", "metro", "usersrv", "filesrv", "flight", "mail"}
+var businessTrees = []string{"bff", "tripmap", "timeline", "metro", "usersrv", "filesrv", "flight", "mail", "billing"}
 
 // Each service binary must only depend on its own business tree and platform:
 // no business tree may reach into another, and the BFF reaches products only
@@ -23,6 +23,7 @@ var boundaries = forbidOtherTrees(map[string]string{
 	"timeline": "timeline",
 	"filesrv":  "filesrv",
 	"mail":     "mail",
+	"billing":  "billing",
 	// The flight service and its offline catalog tools (airport importer, airline seed checker) share one business tree.
 	"flight":                    "flight",
 	"flight-import-airports":    "flight",
@@ -133,6 +134,26 @@ func TestBusinessTreesDoNotImportEachOther(t *testing.T) {
 			for _, other := range businessTrees {
 				if other != tree && hasTree(dep, other) {
 					t.Errorf("internal/%s must not import internal/%s (found %s)", tree, other, dep)
+				}
+			}
+		}
+	}
+}
+
+// Inside the BFF the packages of the products do not import each other either. Payments are shared by the
+// products that sell something: they may import internal/bff/billing, which knows none of them.
+func TestBFFProductsDoNotImportEachOther(t *testing.T) {
+	root := moduleRoot(t)
+	const shared = "billing"
+	products := []string{"tripmap", "metro", "timeline", "flight", "mail", shared}
+	for _, product := range products {
+		if _, err := os.Stat(filepath.Join(root, "internal", "bff", product)); err != nil {
+			continue // service images copy only their own tree
+		}
+		for _, dep := range depsOf(t, "./internal/bff/"+product+"/...") {
+			for _, other := range products {
+				if other != product && other != shared && hasTree(dep, "bff/"+other) {
+					t.Errorf("internal/bff/%s must not import internal/bff/%s (found %s)", product, other, dep)
 				}
 			}
 		}

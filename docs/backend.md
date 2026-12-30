@@ -194,13 +194,23 @@ filesrv 是唯一持有 S3 配置、凭据、S3 客户端、图片处理和物�
 
 ## mail 服务（OzMail，可选）
 
-`cmd/mail`（`internal/mail`）是唯一持有 Google 凭证的服务，通过内部 gRPC `mail.v1` 提供 `MailboxService`（邮箱列表、密码与自助设置）、`MessageService`（只读读信）、`ContentService`（附件与 .eml 的流式下载）、`DomainService`（自有域名、别名与群组）、`MailAdminService`（要求 `mail-admin`）、`AccountCleanupService` 与 `SystemService`；HTTP 只有 `/ping`、`/readyz`（本地 18094，gRPC 18095）。需要自己的数据库（`migrations/mail`）和 Redis（只做限流与短期锁）。Google 不是就绪条件：它不可用时服务照常应答，改动留在 `provider_jobs` 里重试。
+`cmd/mail`（`internal/mail`）是唯一持有 Google 凭证的服务，通过内部 gRPC `mail.v1` 提供 `MailboxService`（邮箱列表、密码与自助设置）、`MessageService`（只读读信）、`ContentService`（附件与 .eml 的流式下载）、`DomainService`（自有域名、别名与群组）、`MailAdminService`（要求 `mail-admin`）、`PurchaseService`（用户的购买单）、`SettlementService` 与 `ReminderService`（只给 BFF 后台任务；其中 `GetRefundTerms` 要求 `billing-admin`）、`AccountCleanupService` 与 `SystemService`；HTTP 只有 `/ping`、`/readyz`（本地 18094，gRPC 18095）。需要自己的数据库（`migrations/mail`）和 Redis（只做限流与短期锁）。Google 不是就绪条件：它不可用时服务照常应答，改动留在 `provider_jobs` 里重试。
 
 - 启动时校验配置：每个域名必须有 `max_accounts`，缺失时拒绝启动（`config.mail.example.yaml`）。
 - 修改 `internal/mail/ent/schema` 后运行 `make ent-mail` 与 `make mail-migration NAME=... DEV_DSN=...`。
 - 测试用 `internal/mail/fakegoogle`（本地假 Google）和 `TRIPMAP_TEST_POSTGRES_DSN`、`TRIPMAP_TEST_REDIS_ADDR`：`make test-integration-mail`。
 
 规则见 [OzMail 规格](mail/spec.md)，配置与部署见[运维说明](mail/operations.md)。
+
+## billing 服务（支付，可选）
+
+`cmd/billing`（`internal/billing`）是唯一持有 Stripe 密钥的服务，通过内部 gRPC `billing.v1` 提供 `PaymentService`（支付单、收银会话、回调，以及只给 BFF 后台任务的 `ClaimSettlements`/`AckSettlement`）、`BillingAdminService`（要求 `billing-admin`）、`AccountCleanupService` 与 `SystemService`；HTTP 只有 `/ping`、`/readyz`（本地 18096，gRPC 18097）。需要自己的数据库（`migrations/billing`），不用 Redis。Stripe 不是就绪条件：它不可用时服务照常应答，稍后补上。
+
+- 启动时校验密钥类型与 `stripe.mode` 一致，不一致时拒绝启动（`config.billing.example.yaml`）。
+- 修改 `internal/billing/ent/schema` 后运行 `make ent-billing` 与 `make billing-migration NAME=... DEV_DSN=...`。
+- 测试用 `internal/billing/fakestripe`（本地假 Stripe）和 `TRIPMAP_TEST_POSTGRES_DSN`：`make test-integration-billing`。
+
+规则见 [billing 规格](billing/spec.md)，配置与部署见[运维说明](billing/operations.md)。
 
 ## 前端独立运行
 
@@ -761,7 +771,7 @@ BFF 的 `20261024161800_usersrv_sessions.sql` 给会话和管理令牌增加 `au
 - 总锁序为 external-key 事务 advisory lock → users 行锁 → identity 行锁 → 按 ID 排序的 challenges → receipt；新注册在 key 锁下插入 users/identity 后锁挑战并重验，任何并发邮件修改都回滚整个临时建号。纯密码/禁用/注销路径保持 users-first，不反向请求 external key；provider 网络始终在事务外。同账号同 provider 一条、同键一个 owner，禁止覆盖/转移；最后凭据在用户锁下重算。旧 identity ID 与旧回执不能删除后来重绑的新记录。
 - `auth_operation_receipts` 绑定原会话和规范请求 hash，24 小时内在版本检查前识别同请求；不同请求复用 mutation 为 `MUTATION_REPLAY_MISMATCH`。成功绑定/解绑原子提升 `auth_version`，消费挑战，写审计、回执、唯一通知事件及加密 outbox；同身份同账号返回 `already_applied`，不重复升版本或发通知。结果查询/重放只展示旧结果，不授权旧会话执行新操作。现有 ResetPassword 在用户/token 锁下首次设密，消费所有 reset token、提升版本、记录 `password.set_first/account.recovery` 和唯一通知；重复 reset 仍中性 `TOKEN_INVALID`，不自动登录，原身份保留。
 - `auth.registration_enabled` 关闭仍允许已有身份登录、已有账号 Link/操作邮件、解绑和首次设密；仅外部新建号分支被拒。最终建号事务重新读当前门禁。进程内配置准入读锁覆盖最终提交，关闭动作等待已准入事务排空后才返回；部署替换启动配置仍必须排空所有旧实例，不承诺集群热更新 API。全局/provider 门禁只约束登录/注册/Link，解绑、首次设密、通知和本地清理不要求 provider 在线。
-- `auth_notifications` 唯一键为 `(source_kind, source_id, notification_kind)`，绑定/解绑 source 为 receipt ID、首次设密为 reset token ID；收件人只能是原 OzID 已验证邮箱。`mail_jobs.source_kind` 区分旧 token、新挑战、通知，均用现有加密、固定厂商/配置代次、有限重试和 uncertain 不重发规则。通知只有安全说明与固定 `/security` 链接，无 token/一键撤销；投递失败不回滚账号。到期维护擦除证明/邮件摘要、清理 24 小时回执和 7 天通知事件。新增流程 DTO/证明的 fmt/slog 脱敏，审计只含内部 UUID、固定动作/结果、provider 与 request/mutation ID。
+- `auth_notifications` 唯一键为 `(source_kind, source_id, notification_kind)`，绑定/解绑 source 为 receipt ID、首次设密为 reset token ID；收件人只能是原 OzID 已验证邮箱。`mail_jobs.source_kind` 区分旧 token、新挑战、通知和 OzMail 的到期提醒（`reminder`），均用现有加密、固定厂商/配置代次、有限重试和 uncertain 不重发规则。通知只有安全说明与固定 `/security` 链接，无 token/一键撤销；投递失败不回滚账号。到期维护擦除证明/邮件摘要、清理 24 小时回执和 7 天通知事件。新增流程 DTO/证明的 fmt/slog 脱敏，审计只含内部 UUID、固定动作/结果、provider 与 request/mutation ID。
 
 迁移为 `20261102182653_external_security_core.sql` 及 `20261102182700_security_mail_templates.sql`，后者显式替换旧模板 CHECK（Ent 不自动 diff 已有 CHECK 表达式）；开发 `auto_migrate` 同步更新该约束。生产须先完整应用迁移，暂停并排空旧 outbox worker，再切换新 usersrv；新模板只交给新 worker 投递。旧排队邮件默认 `source_kind=account_token`、密文不变；出现新模板后不能回退不能识别它们的旧 worker，新挑战/回执也不能交给旧代码继续。无密码账号的 S2 回滚限制继续成立。
 
@@ -784,7 +794,7 @@ S3c 自动化使用隔离 PostgreSQL/Redis、真实签名 usersrv gRPC、真实�
 | --- | --- |
 | `users` | UUID 主键、`email_canonical`（唯一）、`email_verified_at`、`password_hash`（Sensitive，可空 PHC 字符串；NULL 表示无密码）、`password_set_at`（历史未知为 NULL，真实设置/修改/重置时写入）、`status`、`auth_version`（≥1）、`display_name`、`avatar_url`、`profile_version`、注销标记（`deletion_started_at`、`deletion_mutation_id`）、时间戳 |
 | `external_identities` | UUID、`user_id` 外键级联删除、`provider/issuer/subject` 全局唯一、`user_id/provider` 唯一、可空 provider 资料快照、不可变 `linked_at`、`last_authenticated_at/updated_at`；subject/邮箱快照标为 Sensitive，不存 token/code/claims；S2 只落地模型，生产写入路径待 S3 |
-| `user_roles` | `(user_id, role)` 唯一，外键 `ON DELETE CASCADE`；目前只有 `metro-admin` |
+| `user_roles` | `(user_id, role)` 唯一，外键 `ON DELETE CASCADE`；白名单是 `metro-admin`、`ozid-admin`、`mail-admin`、`billing-admin` |
 | `account_tokens` | 唯一的 32 字节 `token_hash`（只存哈希）、用途（注册/重置）及与用途绑定的约束、过期与使用时间、可空的返回上下文 `return_app_id`/`return_path`（成对出现）；由 P2 的 outbox 签发，P3 的注册/重置流程消费 |
 | `security_audit` | 用户 ID（可空）、操作者、动作、结果、请求 ID，以及 CLI 的 `reason`；只增不改，不含邮箱 |
 | `deletion_tombstones` | 用户 UUID、工作流 ID、完成与过期时间；不含邮箱 |
@@ -819,7 +829,9 @@ bin/usersrv-admin -config config.usersrv.yaml disable -user-id <uuid> -operator 
 - 任务固定签发时的 provider 与 `mail.generation`，与当前不一致则取消（`config_changed`）。切换厂商：先排空队列、递增 `generation`、换 provider，之后用户重新申请。轮换加密 key：新增 key，设为 `active_key_id`，旧 key 保留到不再有用它加密的任务；队列里任务缺少解密 key 时 usersrv 拒绝启动（`mail_key_missing`），不会悄悄丢弃。
 - 记录保留 7 天，janitor 每小时清理过期记录；`BeginDeletion`/`FinishDeletion` 取消该用户未发的账号邮件。
 
-**固定链接**：`auth.apps.ozid.origin`（必填，中央 OzID 来源）的精确 origin（必须 HTTPS；仅在 `auth.allow_loopback_http` 开启时回环主机可用 HTTP）加固定路径 `/account/verify-email` 或 `/account/reset-password`，令牌放在 `#token=` 片段里，不进入服务端日志。所有新邮件都链接到这里，与申请来自哪个应用无关；收件人和请求都不能指定任何 URL、origin 或链接用的应用。`auth.apps` 里其他条目（`trip-map`、`metro`）只在过渡期服务升级前签发或已排队的旧邮件（见 [OzID 功能描述](ozid/features.md#邮件流程t2)）。Mailgun 与 SendGrid 请求关闭点击/打开跟踪（否则令牌会经厂商域名）；SMTP2GO 需在账户里关闭。
+**到期提醒**：`usersrv.v1.ReminderService.SendExpiryReminder` 只接受 BFF 的后台身份，参数只有提醒 ID、用户 ID 和剩余天数。提醒 ID 就是任务 ID，重复调用只发一封；在队列里超过 1 小时作废。规则见 [OzMail 规格](mail/spec.md#到期提醒)。
+
+**固定链接**：`auth.apps.ozid.origin`（必填，中央 OzID 来源）的精确 origin（必须 HTTPS；仅在 `auth.allow_loopback_http` 开启时回环主机可用 HTTP）加固定路径 `/account/verify-email` 或 `/account/reset-password`，令牌放在 `#token=` 片段里，不进入服务端日志。所有新的账号邮件都链接到这里，与申请来自哪个应用无关；收件人和请求都不能指定任何 URL、origin 或链接用的应用。`auth.apps` 里其他条目（`trip-map`、`metro`）只在过渡期服务升级前签发或已排队的旧邮件（见 [OzID 功能描述](ozid/features.md#邮件流程t2)）；可选的 `mail` 只用于 OzMail 的到期提醒，没有配置时提醒也链接到 OzID。Mailgun 与 SendGrid 请求关闭点击/打开跟踪（否则令牌会经厂商域名）；SMTP2GO 需在账户里关闭。
 
 **限流**（`outbox.Guard`，Redis 原子，邮箱按独立 HMAC 摘要作 key，Redis 不可用时返回 `UNAVAILABLE`）：顺序为每客户端 IP、全服务、每邮箱 60 秒冷却、每邮箱每用途、每邮箱合计。邮箱维度超限为“抑制”（调用方仍应给统一的中性成功应答，不发信，避免泄露邮箱是否存在）；IP 与全服务超限返回 `RESOURCE_EXHAUSTED`。默认值见示例配置的 `rate_limit`。
 

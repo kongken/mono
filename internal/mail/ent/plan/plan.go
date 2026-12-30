@@ -29,6 +29,10 @@ const (
 	FieldMaxMailboxes = "max_mailboxes"
 	// FieldActive holds the string denoting the active field in the database.
 	FieldActive = "active"
+	// FieldPurchasable holds the string denoting the purchasable field in the database.
+	FieldPurchasable = "purchasable"
+	// FieldRenewable holds the string denoting the renewable field in the database.
+	FieldRenewable = "renewable"
 	// FieldRevision holds the string denoting the revision field in the database.
 	FieldRevision = "revision"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
@@ -37,6 +41,8 @@ const (
 	FieldUpdatedAt = "updated_at"
 	// EdgeOrders holds the string denoting the orders edge name in mutations.
 	EdgeOrders = "orders"
+	// EdgePurchases holds the string denoting the purchases edge name in mutations.
+	EdgePurchases = "purchases"
 	// Table holds the table name of the plan in the database.
 	Table = "plans"
 	// OrdersTable is the table that holds the orders relation/edge.
@@ -46,6 +52,13 @@ const (
 	OrdersInverseTable = "orders"
 	// OrdersColumn is the table column denoting the orders relation/edge.
 	OrdersColumn = "plan_id"
+	// PurchasesTable is the table that holds the purchases relation/edge.
+	PurchasesTable = "purchases"
+	// PurchasesInverseTable is the table name for the Purchase entity.
+	// It exists in this package in order to avoid circular dependency with the "purchase" package.
+	PurchasesInverseTable = "purchases"
+	// PurchasesColumn is the table column denoting the purchases relation/edge.
+	PurchasesColumn = "plan_id"
 )
 
 // Columns holds all SQL columns for plan fields.
@@ -58,6 +71,8 @@ var Columns = []string{
 	FieldCurrency,
 	FieldMaxMailboxes,
 	FieldActive,
+	FieldPurchasable,
+	FieldRenewable,
 	FieldRevision,
 	FieldCreatedAt,
 	FieldUpdatedAt,
@@ -86,6 +101,10 @@ var (
 	DefaultMaxMailboxes int
 	// DefaultActive holds the default value on creation for the "active" field.
 	DefaultActive bool
+	// DefaultPurchasable holds the default value on creation for the "purchasable" field.
+	DefaultPurchasable bool
+	// DefaultRenewable holds the default value on creation for the "renewable" field.
+	DefaultRenewable bool
 	// DefaultRevision holds the default value on creation for the "revision" field.
 	DefaultRevision int64
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
@@ -166,6 +185,16 @@ func ByActive(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldActive, opts...).ToFunc()
 }
 
+// ByPurchasable orders the results by the purchasable field.
+func ByPurchasable(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPurchasable, opts...).ToFunc()
+}
+
+// ByRenewable orders the results by the renewable field.
+func ByRenewable(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRenewable, opts...).ToFunc()
+}
+
 // ByRevision orders the results by the revision field.
 func ByRevision(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldRevision, opts...).ToFunc()
@@ -194,10 +223,31 @@ func ByOrders(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newOrdersStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByPurchasesCount orders the results by purchases count.
+func ByPurchasesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newPurchasesStep(), opts...)
+	}
+}
+
+// ByPurchases orders the results by purchases terms.
+func ByPurchases(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newPurchasesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newOrdersStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(OrdersInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, OrdersTable, OrdersColumn),
+	)
+}
+func newPurchasesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(PurchasesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, PurchasesTable, PurchasesColumn),
 	)
 }

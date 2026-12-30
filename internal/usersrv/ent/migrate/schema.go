@@ -291,7 +291,7 @@ var (
 	MailJobsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeUUID},
 		{Name: "challenge_id", Type: field.TypeUUID},
-		{Name: "source_kind", Type: field.TypeEnum, Enums: []string{"account_token", "auth_challenge", "notification"}, Default: "account_token"},
+		{Name: "source_kind", Type: field.TypeEnum, Enums: []string{"account_token", "auth_challenge", "notification", "reminder"}, Default: "account_token"},
 		{Name: "provider", Type: field.TypeString},
 		{Name: "generation", Type: field.TypeInt},
 		{Name: "template", Type: field.TypeString},
@@ -548,9 +548,9 @@ func init() {
 		"mail_jobs_lease":      "(status = 'sending') = (lease_owner IS NOT NULL AND lease_expires_at IS NOT NULL)",
 		"mail_jobs_provider":   "provider IN ('mailgun', 'sendgrid', 'smtp', 'smtp2go')",
 		"mail_jobs_result":     "char_length(result_class) <= 64",
-		"mail_jobs_source":     "source_kind IN ('account_token','auth_challenge','notification')",
+		"mail_jobs_source":     "source_kind IN ('account_token','auth_challenge','notification','reminder')",
 		"mail_jobs_status":     "status IN ('pending', 'sending', 'accepted', 'failed', 'uncertain', 'expired', 'cancelled')",
-		"mail_jobs_template":   "template IN ('verify_email', 'reset_password', 'external_registration', 'identity_operation', 'identity_link', 'identity_unlink', 'password_set_first')",
+		"mail_jobs_template":   "template IN ('verify_email', 'reset_password', 'external_registration', 'identity_operation', 'identity_link', 'identity_unlink', 'password_set_first', 'mailbox_expiry')",
 	}
 	SecurityAuditTable.Annotation = &entsql.Annotation{
 		Table: "security_audit",
@@ -581,6 +581,6 @@ func init() {
 		Table: "user_roles",
 	}
 	UserRolesTable.Annotation.Checks = map[string]string{
-		"user_roles_role": "role IN ('metro-admin', 'ozid-admin', 'mail-admin')",
+		"user_roles_role": "role IN ('metro-admin', 'ozid-admin', 'mail-admin', 'billing-admin')",
 	}
 }

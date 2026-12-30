@@ -22,11 +22,20 @@ const (
 	KindIdentityLink         Kind = "identity_link"
 	KindIdentityUnlink       Kind = "identity_unlink"
 	KindPasswordSetFirst     Kind = "password_set_first"
+	// KindMailboxExpiry reminds the owner of an OzMail mailbox that it ends soon.
+	KindMailboxExpiry Kind = "mailbox_expiry"
 )
+
+// ReminderApp is the product the expiry reminder is about. Its link leads there when auth.apps names
+// the origin, and to the user center otherwise.
+const ReminderApp = "mail"
+
+// MaxReminderDays bounds the number of days a reminder may announce.
+const MaxReminderDays = 30
 
 // Valid reports whether k is a known template type.
 func (k Kind) Valid() bool {
-	return k == KindVerifyEmail || k == KindResetPassword || k == KindExternalRegistration || k == KindIdentityOperation || k.Notification()
+	return k == KindVerifyEmail || k == KindResetPassword || k == KindExternalRegistration || k == KindIdentityOperation || k == KindMailboxExpiry || k.Notification()
 }
 func (k Kind) Notification() bool {
 	return k == KindIdentityLink || k == KindIdentityUnlink || k == KindPasswordSetFirst
@@ -52,6 +61,9 @@ func (k Kind) path() string {
 	}
 	if k.Notification() {
 		return "/security"
+	}
+	if k == KindMailboxExpiry {
+		return "/"
 	}
 	if k == KindVerifyEmail {
 		return VerifyEmailPath
@@ -136,7 +148,7 @@ func (l *Links) Build(kind Kind, appID, token string) (string, error) {
 	if !kind.Valid() {
 		return "", errors.New("mailer: unknown template")
 	}
-	if kind.Notification() {
+	if kind.Notification() || kind == KindMailboxExpiry {
 		if token != "" {
 			return "", errors.New("mailer: notifications carry no token")
 		}

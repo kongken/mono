@@ -42,6 +42,8 @@ func (Plan) Annotations() []schema.Annotation {
 	return table("plans", map[string]string{
 		"plans_price_not_negative": "price_minor >= 0",
 		"plans_max_mailboxes":      "max_mailboxes > 0",
+		// Only a mailbox with a price in USD can be sold.
+		"plans_sellable": "NOT (purchasable OR renewable) OR (kind = 'mailbox' AND currency = 'USD' AND price_minor > 0)",
 	})
 }
 
@@ -53,15 +55,22 @@ func (Plan) Fields() []ent.Field {
 		// domain is a configured mail domain: where mailboxes are created, or, for custom_domain,
 		// the domain whose Workspace tenant hosts the user's own.
 		field.String("domain").NotEmpty().MaxLen(253).Immutable(),
+		// price_minor is the price of one year.
 		field.Int64("price_minor").Default(0),
 		field.String("currency").NotEmpty().MaxLen(3),
 		field.Int("max_mailboxes").Default(1),
 		field.Bool("active").Default(true),
+		// purchasable and renewable let users buy and renew by themselves. Off until an
+		// administrator turns them on, for the plans that existed before as well.
+		field.Bool("purchasable").Default(false),
+		field.Bool("renewable").Default(false),
 		field.Int64("revision").Default(1),
 	}, timestamps()...)
 }
 
-func (Plan) Edges() []ent.Edge { return []ent.Edge{edge.To("orders", Order.Type)} }
+func (Plan) Edges() []ent.Edge {
+	return []ent.Edge{edge.To("orders", Order.Type), edge.To("purchases", Purchase.Type)}
+}
 
 // Order is one grant: how long it runs and what the plan cost at that moment.
 type Order struct{ ent.Schema }
@@ -94,6 +103,8 @@ func (Order) Edges() []ent.Edge {
 		edge.From("plan", Plan.Type).Ref("orders").Field("plan_id").Unique().Required().Immutable(),
 		edge.To("mailboxes", Mailbox.Type),
 		edge.To("domains", Domain.Type),
+		edge.To("purchases", Purchase.Type),
+		edge.To("reminders", Reminder.Type),
 	}
 }
 
@@ -212,6 +223,106 @@ func (Domain) Indexes() []ent.Index {
 		index.Fields("status", "delete_after"),
 		index.Fields("created_at", "id"),
 	}
+}
+
+// Purchase is what a user buys and pays for: a new mailbox or more years for one. Its payment makes or
+// extends an Order. While it
+// waits for the payment it holds the address and one place of its domain. It knows the amount and
+// the ID of the payment, and nothing about the payer or the payment processor.
+type Purchase struct{ ent.Schema }
+
+func (Purchase) Annotations() []schema.Annotation {
+	return table("purchases", map[string]string{
+		"purchases_amount_positive": "amount_minor > 0",
+		"purchases_years":           "years BETWEEN 1 AND 10",
+		"purchases_currency":        "currency = 'USD'",
+		// What is delivered has an order, and a renewal always had one.
+		"purchases_fulfilled_has_order": "status <> 'fulfilled' OR (order_id IS NOT NULL AND fulfilled_at IS NOT NULL)",
+		"purchases_renewal_has_order":   "kind <> 'renew' OR order_id IS NOT NULL",
+	})
+}
+
+func (Purchase) Fields() []ent.Field {
+	return append([]ent.Field{
+		id(),
+		// user_id is the OzID account; cleared when that account is closed.
+		field.String("user_id").Optional().Nillable().MaxLen(36),
+		field.Enum("kind").Values("new", "renew").Immutable(),
+		field.String("plan_id").NotEmpty().MaxLen(36).Immutable(),
+		// order_id is the order to renew, or the one a new purchase led to.
+		field.String("order_id").Optional().Nillable().MaxLen(36),
+		field.String("local_part").NotEmpty().MaxLen(64).Immutable(),
+		// domain is the plan's, for counting the reservations of a domain.
+		field.String("domain").NotEmpty().MaxLen(253).Immutable(),
+		field.Int("years").Immutable(),
+		// amount_minor is fixed when the purchase is made; a later change of the plan does not reach it.
+		field.Int64("amount_minor").Immutable(),
+		field.String("currency").NotEmpty().MaxLen(3).Immutable(),
+		field.Enum("status").Values("awaiting_payment", "fulfilled", "closed", "rejected", "refunded").Default("awaiting_payment"),
+		// reason_code says why it was closed, rejected or refunded.
+		field.String("reason_code").Default("").MaxLen(64),
+		// reserved_until ends the reservation, whatever happened to the payment.
+		field.Time("reserved_until").Immutable(),
+		field.String("payment_id").Default("").MaxLen(36),
+		field.Time("fulfilled_at").Optional().Nillable(),
+		// period_starts_at and period_ends_at are the years this purchase added to its order.
+		field.Time("period_starts_at").Optional().Nillable(),
+		field.Time("period_ends_at").Optional().Nillable(),
+		field.Int64("revision").Default(1),
+	}, timestamps()...)
+}
+
+func (Purchase) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("plan", Plan.Type).Ref("purchases").Field("plan_id").Unique().Required().Immutable(),
+		edge.From("order", Order.Type).Ref("purchases").Field("order_id").Unique(),
+	}
+}
+
+func (Purchase) Indexes() []ent.Index {
+	waiting := func(kind string) *entsql.IndexAnnotation {
+		return entsql.IndexWhere("status = 'awaiting_payment' AND kind = '" + kind + "'")
+	}
+	return []ent.Index{
+		// One unpaid purchase of a new mailbox per user and per address, one unpaid renewal per order.
+		index.Fields("user_id").Unique().StorageKey("purchase_user_id_waiting").Annotations(waiting("new")),
+		index.Fields("domain", "local_part").Unique().StorageKey("purchase_address_waiting").Annotations(waiting("new")),
+		index.Fields("order_id").Unique().StorageKey("purchase_order_id_waiting").Annotations(waiting("renew")),
+		index.Fields("payment_id").Unique().Annotations(entsql.IndexWhere("payment_id <> ''")),
+		index.Fields("order_id", "fulfilled_at"),
+		index.Fields("status", "reserved_until"),
+		index.Fields("user_id", "created_at"),
+	}
+}
+
+// Reminder is one mail about the end of an order: at most one per order, end and number of days. An
+// order that was renewed has another end, so what was said about the old one does not matter any more.
+type Reminder struct{ ent.Schema }
+
+func (Reminder) Annotations() []schema.Annotation {
+	return table("reminders", map[string]string{"reminders_days": "days IN (30, 7, 1)"})
+}
+
+func (Reminder) Fields() []ent.Field {
+	return []ent.Field{
+		id(),
+		field.String("order_id").NotEmpty().MaxLen(36).Immutable(),
+		// ends_at is the end of the order the reminder is about.
+		field.Time("ends_at").Immutable(),
+		field.Int("days").Immutable(),
+		field.Time("lease_until").Optional().Nillable(),
+		// sent_at is when the reminder was handed to the mail queue, or found to have no recipient.
+		field.Time("sent_at").Optional().Nillable(),
+		field.Time("created_at").Default(now).Immutable(),
+	}
+}
+
+func (Reminder) Edges() []ent.Edge {
+	return []ent.Edge{edge.From("order", Order.Type).Ref("reminders").Field("order_id").Unique().Required().Immutable()}
+}
+
+func (Reminder) Indexes() []ent.Index {
+	return []ent.Index{index.Fields("order_id", "ends_at", "days").Unique()}
 }
 
 // ProviderJob is a change that Workspace still has to see. It is written in the transaction that

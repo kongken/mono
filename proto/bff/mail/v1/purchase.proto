@@ -1,0 +1,164 @@
+syntax = "proto3";
+
+// The browser contract for buying and renewing a mailbox. Unlike the other files of this package it is
+// not a copy of the internal one (mail/v1/purchase.proto): the BFF puts together what mail knows about
+// the purchase and billing about its payment.
+package bff.mail.v1;
+
+import "bff/mail/v1/mailbox.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/kongken/mono/pkg/proto/bff/mail/v1;bffmailv1";
+
+// PurchaseService works on the purchases of the signed-in user. Somebody else's purchase is NOT_FOUND
+// like one that does not exist. Nothing here makes a purchase paid: that is only ever learned from the
+// payment processor, in the background.
+service PurchaseService {
+  // ListOffers lists what can be bought or, for a mailbox, its renewal. enabled is false where nothing
+  // is sold; the page then shows no way to buy.
+  rpc ListOffers(ListOffersRequest) returns (ListOffersResponse);
+  // CreatePurchase reserves the address and opens the checkout page. Repeating a mutation_id returns the
+  // same purchase and the same page. Without checkout_url the purchase exists, but its page could not be
+  // opened yet: ResumeCheckout tries again.
+  rpc CreatePurchase(CreatePurchaseRequest) returns (CreatePurchaseResponse);
+  rpc GetPurchase(GetPurchaseRequest) returns (GetPurchaseResponse);
+  rpc ListPurchases(ListPurchasesRequest) returns (ListPurchasesResponse);
+  // ResumeCheckout returns the checkout page of an unpaid purchase again.
+  rpc ResumeCheckout(ResumeCheckoutRequest) returns (ResumeCheckoutResponse);
+  // CancelPurchase ends the checkout page and then releases the reservation. When the payment was
+  // faster the purchase is returned as paid.
+  rpc CancelPurchase(CancelPurchaseRequest) returns (CancelPurchaseResponse);
+}
+
+enum PurchaseKind {
+  PURCHASE_KIND_UNSPECIFIED = 0;
+  PURCHASE_KIND_NEW = 1;
+  PURCHASE_KIND_RENEW = 2;
+}
+
+enum PurchaseState {
+  PURCHASE_STATE_UNSPECIFIED = 0;
+  // Nothing is paid yet; the reservation holds until reserved_until.
+  PURCHASE_STATE_AWAITING_PAYMENT = 1;
+  // The money has arrived and is being matched with the purchase.
+  PURCHASE_STATE_CONFIRMING = 2;
+  // Paid; the mailbox is being made.
+  PURCHASE_STATE_PROVISIONING = 3;
+  PURCHASE_STATE_COMPLETED = 4;
+  // Ended without a payment.
+  PURCHASE_STATE_CLOSED = 5;
+  PURCHASE_STATE_REFUNDING = 6;
+  PURCHASE_STATE_REFUNDED = 7;
+}
+
+// OfferTerm is one length to choose, with what it costs and until when it runs.
+message OfferTerm {
+  int32 years = 1;
+  int64 amount_minor = 2;
+  google.protobuf.Timestamp expires_at = 3;
+}
+
+message Offer {
+  string plan_id = 1;
+  string name = 2;
+  // domain is where the mailbox is.
+  string domain = 3;
+  // price_minor is the price of one year.
+  int64 price_minor = 4;
+  string currency = 5;
+  bool available = 6;
+  // unavailable_reason says why it cannot be bought now, such as "domain_full".
+  string unavailable_reason = 7;
+  repeated OfferTerm terms = 8;
+}
+
+message ListOffersRequest {
+  // mailbox_id asks for the renewal of a mailbox; empty for new mailboxes.
+  string mailbox_id = 1;
+}
+
+message ListOffersResponse {
+  repeated Offer offers = 1;
+  // enabled says that something is sold here at all.
+  bool enabled = 2;
+  // payments_available is false while payments cannot be taken; offers are shown but not for sale.
+  bool payments_available = 3;
+}
+
+message Purchase {
+  string id = 1;
+  PurchaseKind kind = 2;
+  PurchaseState state = 3;
+  string plan_id = 4;
+  string plan_name = 5;
+  string email = 6;
+  int32 years = 7;
+  int64 amount_minor = 8;
+  string currency = 9;
+  // reason says why it was closed or refunded, such as "expired" or "address_in_use".
+  string reason = 10;
+  // reserved_until is how long an unpaid purchase holds its place.
+  google.protobuf.Timestamp reserved_until = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp fulfilled_at = 13;
+  // period_ends_at is the end of the order this purchase led to.
+  google.protobuf.Timestamp period_ends_at = 14;
+  // mailbox_id is set for a renewal, and for a new mailbox once it exists.
+  string mailbox_id = 15;
+  MailboxStatus mailbox_status = 16;
+}
+
+message CreatePurchaseRequest {
+  string mutation_id = 1;
+  PurchaseKind kind = 2;
+  // plan_id and local_part describe a new mailbox.
+  string plan_id = 3;
+  string local_part = 4;
+  // mailbox_id is the mailbox to renew.
+  string mailbox_id = 5;
+  int32 years = 6;
+  // expected_amount_minor is the total the user was shown. The amount is computed by the server; when it
+  // differs the request is refused with "price_changed".
+  int64 expected_amount_minor = 7;
+}
+
+message CreatePurchaseResponse {
+  Purchase purchase = 1;
+  // checkout_url is on https://checkout.stripe.com.
+  string checkout_url = 2;
+}
+
+message GetPurchaseRequest {
+  string purchase_id = 1;
+}
+
+message GetPurchaseResponse {
+  Purchase purchase = 1;
+}
+
+message ListPurchasesRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+}
+
+message ListPurchasesResponse {
+  repeated Purchase purchases = 1;
+  string next_page_token = 2;
+}
+
+message ResumeCheckoutRequest {
+  string purchase_id = 1;
+}
+
+message ResumeCheckoutResponse {
+  Purchase purchase = 1;
+  string checkout_url = 2;
+}
+
+message CancelPurchaseRequest {
+  string purchase_id = 1;
+}
+
+message CancelPurchaseResponse {
+  Purchase purchase = 1;
+}

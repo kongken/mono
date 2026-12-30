@@ -14,6 +14,7 @@ import (
 	"github.com/kongken/mono/internal/mail/ent/order"
 	"github.com/kongken/mono/internal/mail/ent/plan"
 	"github.com/kongken/mono/internal/mail/ent/predicate"
+	"github.com/kongken/mono/internal/mail/ent/purchase"
 )
 
 // PlanUpdate is the builder for updating Plan entities.
@@ -113,6 +114,34 @@ func (_u *PlanUpdate) SetNillableActive(v *bool) *PlanUpdate {
 	return _u
 }
 
+// SetPurchasable sets the "purchasable" field.
+func (_u *PlanUpdate) SetPurchasable(v bool) *PlanUpdate {
+	_u.mutation.SetPurchasable(v)
+	return _u
+}
+
+// SetNillablePurchasable sets the "purchasable" field if the given value is not nil.
+func (_u *PlanUpdate) SetNillablePurchasable(v *bool) *PlanUpdate {
+	if v != nil {
+		_u.SetPurchasable(*v)
+	}
+	return _u
+}
+
+// SetRenewable sets the "renewable" field.
+func (_u *PlanUpdate) SetRenewable(v bool) *PlanUpdate {
+	_u.mutation.SetRenewable(v)
+	return _u
+}
+
+// SetNillableRenewable sets the "renewable" field if the given value is not nil.
+func (_u *PlanUpdate) SetNillableRenewable(v *bool) *PlanUpdate {
+	if v != nil {
+		_u.SetRenewable(*v)
+	}
+	return _u
+}
+
 // SetRevision sets the "revision" field.
 func (_u *PlanUpdate) SetRevision(v int64) *PlanUpdate {
 	_u.mutation.ResetRevision()
@@ -155,6 +184,21 @@ func (_u *PlanUpdate) AddOrders(v ...*Order) *PlanUpdate {
 	return _u.AddOrderIDs(ids...)
 }
 
+// AddPurchaseIDs adds the "purchases" edge to the Purchase entity by IDs.
+func (_u *PlanUpdate) AddPurchaseIDs(ids ...string) *PlanUpdate {
+	_u.mutation.AddPurchaseIDs(ids...)
+	return _u
+}
+
+// AddPurchases adds the "purchases" edges to the Purchase entity.
+func (_u *PlanUpdate) AddPurchases(v ...*Purchase) *PlanUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddPurchaseIDs(ids...)
+}
+
 // Mutation returns the PlanMutation object of the builder.
 func (_u *PlanUpdate) Mutation() *PlanMutation {
 	return _u.mutation
@@ -179,6 +223,27 @@ func (_u *PlanUpdate) RemoveOrders(v ...*Order) *PlanUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveOrderIDs(ids...)
+}
+
+// ClearPurchases clears all "purchases" edges to the Purchase entity.
+func (_u *PlanUpdate) ClearPurchases() *PlanUpdate {
+	_u.mutation.ClearPurchases()
+	return _u
+}
+
+// RemovePurchaseIDs removes the "purchases" edge to Purchase entities by IDs.
+func (_u *PlanUpdate) RemovePurchaseIDs(ids ...string) *PlanUpdate {
+	_u.mutation.RemovePurchaseIDs(ids...)
+	return _u
+}
+
+// RemovePurchases removes "purchases" edges to Purchase entities.
+func (_u *PlanUpdate) RemovePurchases(v ...*Purchase) *PlanUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemovePurchaseIDs(ids...)
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -265,6 +330,12 @@ func (_u *PlanUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.Active(); ok {
 		_spec.SetField(plan.FieldActive, field.TypeBool, value)
 	}
+	if value, ok := _u.mutation.Purchasable(); ok {
+		_spec.SetField(plan.FieldPurchasable, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.Renewable(); ok {
+		_spec.SetField(plan.FieldRenewable, field.TypeBool, value)
+	}
 	if value, ok := _u.mutation.Revision(); ok {
 		_spec.SetField(plan.FieldRevision, field.TypeInt64, value)
 	}
@@ -312,6 +383,51 @@ func (_u *PlanUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(order.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.PurchasesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   plan.PurchasesTable,
+			Columns: []string{plan.PurchasesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(purchase.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedPurchasesIDs(); len(nodes) > 0 && !_u.mutation.PurchasesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   plan.PurchasesTable,
+			Columns: []string{plan.PurchasesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(purchase.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.PurchasesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   plan.PurchasesTable,
+			Columns: []string{plan.PurchasesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(purchase.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {
@@ -423,6 +539,34 @@ func (_u *PlanUpdateOne) SetNillableActive(v *bool) *PlanUpdateOne {
 	return _u
 }
 
+// SetPurchasable sets the "purchasable" field.
+func (_u *PlanUpdateOne) SetPurchasable(v bool) *PlanUpdateOne {
+	_u.mutation.SetPurchasable(v)
+	return _u
+}
+
+// SetNillablePurchasable sets the "purchasable" field if the given value is not nil.
+func (_u *PlanUpdateOne) SetNillablePurchasable(v *bool) *PlanUpdateOne {
+	if v != nil {
+		_u.SetPurchasable(*v)
+	}
+	return _u
+}
+
+// SetRenewable sets the "renewable" field.
+func (_u *PlanUpdateOne) SetRenewable(v bool) *PlanUpdateOne {
+	_u.mutation.SetRenewable(v)
+	return _u
+}
+
+// SetNillableRenewable sets the "renewable" field if the given value is not nil.
+func (_u *PlanUpdateOne) SetNillableRenewable(v *bool) *PlanUpdateOne {
+	if v != nil {
+		_u.SetRenewable(*v)
+	}
+	return _u
+}
+
 // SetRevision sets the "revision" field.
 func (_u *PlanUpdateOne) SetRevision(v int64) *PlanUpdateOne {
 	_u.mutation.ResetRevision()
@@ -465,6 +609,21 @@ func (_u *PlanUpdateOne) AddOrders(v ...*Order) *PlanUpdateOne {
 	return _u.AddOrderIDs(ids...)
 }
 
+// AddPurchaseIDs adds the "purchases" edge to the Purchase entity by IDs.
+func (_u *PlanUpdateOne) AddPurchaseIDs(ids ...string) *PlanUpdateOne {
+	_u.mutation.AddPurchaseIDs(ids...)
+	return _u
+}
+
+// AddPurchases adds the "purchases" edges to the Purchase entity.
+func (_u *PlanUpdateOne) AddPurchases(v ...*Purchase) *PlanUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddPurchaseIDs(ids...)
+}
+
 // Mutation returns the PlanMutation object of the builder.
 func (_u *PlanUpdateOne) Mutation() *PlanMutation {
 	return _u.mutation
@@ -489,6 +648,27 @@ func (_u *PlanUpdateOne) RemoveOrders(v ...*Order) *PlanUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveOrderIDs(ids...)
+}
+
+// ClearPurchases clears all "purchases" edges to the Purchase entity.
+func (_u *PlanUpdateOne) ClearPurchases() *PlanUpdateOne {
+	_u.mutation.ClearPurchases()
+	return _u
+}
+
+// RemovePurchaseIDs removes the "purchases" edge to Purchase entities by IDs.
+func (_u *PlanUpdateOne) RemovePurchaseIDs(ids ...string) *PlanUpdateOne {
+	_u.mutation.RemovePurchaseIDs(ids...)
+	return _u
+}
+
+// RemovePurchases removes "purchases" edges to Purchase entities.
+func (_u *PlanUpdateOne) RemovePurchases(v ...*Purchase) *PlanUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemovePurchaseIDs(ids...)
 }
 
 // Where appends a list predicates to the PlanUpdate builder.
@@ -605,6 +785,12 @@ func (_u *PlanUpdateOne) sqlSave(ctx context.Context) (_node *Plan, err error) {
 	if value, ok := _u.mutation.Active(); ok {
 		_spec.SetField(plan.FieldActive, field.TypeBool, value)
 	}
+	if value, ok := _u.mutation.Purchasable(); ok {
+		_spec.SetField(plan.FieldPurchasable, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.Renewable(); ok {
+		_spec.SetField(plan.FieldRenewable, field.TypeBool, value)
+	}
 	if value, ok := _u.mutation.Revision(); ok {
 		_spec.SetField(plan.FieldRevision, field.TypeInt64, value)
 	}
@@ -652,6 +838,51 @@ func (_u *PlanUpdateOne) sqlSave(ctx context.Context) (_node *Plan, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(order.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.PurchasesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   plan.PurchasesTable,
+			Columns: []string{plan.PurchasesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(purchase.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedPurchasesIDs(); len(nodes) > 0 && !_u.mutation.PurchasesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   plan.PurchasesTable,
+			Columns: []string{plan.PurchasesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(purchase.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.PurchasesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   plan.PurchasesTable,
+			Columns: []string{plan.PurchasesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(purchase.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {

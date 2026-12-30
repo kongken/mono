@@ -16,6 +16,7 @@ import (
 	"github.com/kongken/mono/internal/mail/ent/predicate"
 	"github.com/kongken/mono/internal/mail/ent/providerjob"
 	"github.com/kongken/mono/internal/mail/provider"
+	"github.com/kongken/mono/internal/platform/keyset"
 	"google.golang.org/grpc/codes"
 )
 
@@ -86,7 +87,7 @@ func (s *Service) grantDomain(ctx context.Context, a Actor, mutationID string, i
 			return err
 		}
 		if _, ok := s.domains.Configured(p.Domain); !ok {
-			return refuse(codes.FailedPrecondition, "domain_not_configured", "the plan's domain is not a configured mail domain")
+			return errNotConfigured
 		}
 		taken, err := tx.Domain.Query().Where(domain.Name(name), domain.ReleasedAtIsNil()).Exist(ctx)
 		if err != nil {
@@ -96,7 +97,7 @@ func (s *Service) grantDomain(ctx context.Context, a Actor, mutationID string, i
 			return errDomainInUse
 		}
 		now, orderID := s.time(), newID()
-		if err = createOrder(ctx, tx, orderID, in.UserID, p, now, expires); err != nil {
+		if err = createOrder(ctx, tx, orderID, in.UserID, p, p.PriceMinor, now, expires); err != nil {
 			return err
 		}
 		if err = tx.Domain.Create().SetID(id).SetOrderID(orderID).SetUserID(in.UserID).SetName(name).SetHostDomain(p.Domain).Exec(ctx); err != nil {
@@ -668,13 +669,13 @@ func (s *Service) ListDomains(ctx context.Context, f DomainFilter) ([]DomainInfo
 			domain.Or(domain.AutoDelete(false), domain.LastErrorCodeIn(codeMismatch, codeUnmanaged)))
 	}
 	if f.PageToken != "" {
-		at, id, err := parseCursor(f.PageToken)
+		at, id, err := keyset.Parse(f.PageToken)
 		if err != nil {
 			return nil, "", err
 		}
-		where = append(where, older(at, id))
+		where = append(where, keyset.Older(at, id))
 	}
-	size := pageSize(f.PageSize)
+	size := keyset.Size(f.PageSize)
 	list, err := withPlan(s.db.Domain.Query().Where(where...)).Order(ent.Desc(domain.FieldCreatedAt), ent.Desc(domain.FieldID)).Limit(size + 1).All(ctx)
 	if err != nil {
 		return nil, "", err
@@ -682,7 +683,7 @@ func (s *Service) ListDomains(ctx context.Context, f DomainFilter) ([]DomainInfo
 	next := ""
 	if len(list) > size {
 		list = list[:size]
-		next = cursor(list[size-1].CreatedAt, list[size-1].ID)
+		next = keyset.Cursor(list[size-1].CreatedAt, list[size-1].ID)
 	}
 	out := make([]DomainInfo, len(list))
 	for i, d := range list {

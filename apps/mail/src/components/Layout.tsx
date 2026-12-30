@@ -4,12 +4,16 @@ import { Notice } from "@kongken/account/ui";
 import { Button } from "@kongken/ui/button";
 import { ozidHome } from "@/lib/ozid";
 import { Link, useRoute } from "@/lib/router";
-import { DOMAINS_PATH } from "@/lib/routes.ts";
+import { DOMAINS_PATH, PLANS_PATH } from "@/lib/routes.ts";
 import { useSession } from "@/lib/session";
+import { useShopOpen } from "@/lib/shop-context";
 
 export function Layout({ children }: { children: ReactNode }) {
   const { session, signOut } = useSession();
-  const onDomains = ["domains", "domain"].includes(useRoute().name);
+  const page = useRoute().name;
+  const onDomains = ["domains", "domain"].includes(page);
+  const inShop = ["plans", "plan", "purchases", "purchase"].includes(page);
+  const shopOpen = useShopOpen();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const leave = async () => {
@@ -44,8 +48,10 @@ export function Layout({ children }: { children: ReactNode }) {
         {session.status === "signed-in" ? (
           <nav aria-label="主导航" className="mx-auto flex max-w-5xl gap-1 px-4 pb-2 text-sm">
             {[
-              { to: "/", label: "我的邮箱", current: !onDomains },
+              { to: "/", label: "我的邮箱", current: !onDomains && !inShop },
               { to: DOMAINS_PATH, label: "自有域名", current: onDomains },
+              // Without payments there is nothing to buy, and no way to it either.
+              ...(shopOpen ? [{ to: PLANS_PATH, label: "购买", current: inShop }] : []),
             ].map((l) => (
               <Link
                 key={l.to}

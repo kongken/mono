@@ -26,6 +26,8 @@ var (
 	Settings = Budget{"settings", 120, time.Minute}
 	// Verify bounds asking Google to look for a DNS record.
 	Verify = Budget{"verify", 20, 10 * time.Minute}
+	// Purchase bounds creating purchases: each looks the address up in Workspace and opens a checkout page.
+	Purchase = Budget{"purchase", 10, time.Hour}
 	// Read bounds reading mail: labels, conversation lists, searches and conversations.
 	Read = Budget{"read", 120, time.Minute}
 	// Download bounds attachments and .eml files.

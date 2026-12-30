@@ -24,6 +24,24 @@ type PlanInput struct {
 	Currency     string
 	MaxMailboxes int
 	Active       bool
+	// Purchasable and Renewable open the plan for users. A new plan never has them.
+	Purchasable bool
+	Renewable   bool
+}
+
+// SaleCurrency is the only currency mailboxes are sold in.
+const SaleCurrency = "USD"
+
+// sellable refuses to sell anything but a mailbox with a price in USD. A custom domain is only ever
+// granted by an administrator.
+func (in *PlanInput) sellable() error {
+	if !in.Purchasable && !in.Renewable {
+		return nil
+	}
+	if in.Kind != plan.KindMailbox || in.Currency != SaleCurrency || in.PriceMinor <= 0 {
+		return invalid("plan_not_sellable", "only a mailbox plan with a price in USD can be sold")
+	}
+	return nil
 }
 
 func (in *PlanInput) check() error {
@@ -80,7 +98,7 @@ func (s *Service) createPlan(ctx context.Context, a Actor, mutationID string, in
 	})
 }
 
-// UpdatePlan replaces the editable fields. Existing orders keep their price; a lower
+// UpdatePlan replaces the editable fields. Existing orders and unpaid purchases keep their price; a lower
 // max_mailboxes only stops new mailboxes.
 func (s *Service) UpdatePlan(ctx context.Context, a Actor, id string, expected int64, in PlanInput) (*ent.Plan, error) {
 	if !validID(id) {
@@ -101,8 +119,11 @@ func (s *Service) UpdatePlan(ctx context.Context, a Actor, id string, expected i
 		if err = in.check(); err != nil {
 			return err
 		}
+		if err = in.sellable(); err != nil {
+			return err
+		}
 		if err = tx.Plan.UpdateOneID(id).SetName(in.Name).SetPriceMinor(in.PriceMinor).SetCurrency(in.Currency).
-			SetMaxMailboxes(in.MaxMailboxes).SetActive(in.Active).AddRevision(1).Exec(ctx); err != nil {
+			SetMaxMailboxes(in.MaxMailboxes).SetActive(in.Active).SetPurchasable(in.Purchasable).SetRenewable(in.Renewable).AddRevision(1).Exec(ctx); err != nil {
 			return err
 		}
 		return writeAudit(ctx, tx.AuditLog, s.time(), a, "plan.update", planTarget(id), "ok")

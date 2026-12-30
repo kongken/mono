@@ -10,6 +10,33 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// Selling mailboxes needs the page the checkout leads back to.
+func TestBillingNeedsThePurchasePages(t *testing.T) {
+	base := func(paths ...string) *Config {
+		c := &Config{Upstreams: map[string]string{"mail": "http://mail", "billing": "http://billing"}, CORSAllowedOrigins: []string{"https://id.example.com", "https://ozmail.example.com"}}
+		c.Navigation = navigation.Config{APIOrigin: "https://api.example.com", Apps: map[string]navigation.App{"ozid": {Origin: "https://id.example.com"}}}
+		if paths != nil {
+			c.Navigation.Apps["mail"] = navigation.App{Origin: "https://ozmail.example.com", Paths: paths}
+		}
+		c.Auth.AccountCleanup = []string{"mail", "billing"}
+		return c
+	}
+	services := []string{"mail", "billing"}
+	for name, c := range map[string]*Config{"without the app": base(), "without the paths": base("/mailboxes/*")} {
+		if err := c.Validate(services); err == nil || !strings.Contains(err.Error(), "/purchases/*") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if err := base("/purchases/*").Validate(services); err != nil {
+		t.Error(err)
+	}
+	forgotten := base("/purchases/*")
+	forgotten.Auth.AccountCleanup = []string{"mail"}
+	if err := forgotten.Validate(services); err == nil || !strings.Contains(err.Error(), "billing") {
+		t.Errorf("billing left out of the account cleanup: %v", err)
+	}
+}
+
 func TestValidate(t *testing.T) {
 	services := []string{"tripmap"}
 	ok := func() Config {

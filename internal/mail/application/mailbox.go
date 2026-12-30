@@ -35,7 +35,7 @@ var statusOut = map[mailbox.Status]mailv1.MailboxStatus{
 func (s *MailboxService) out(m *ent.Mailbox) *mailv1.Mailbox {
 	return &mailv1.Mailbox{
 		Id: m.ID, Email: m.Email, Status: statusOut[s.core.Status(m)], ExpiresAt: timestamppb.New(m.Edges.Order.ExpiresAt),
-		PasswordSet: m.PasswordSetAt != nil, CreatedAt: timestamppb.New(m.CreatedAt), GivenName: m.GivenName, FamilyName: m.FamilyName,
+		PasswordSet: m.PasswordSetAt != nil, CreatedAt: timestamppb.New(m.CreatedAt), GivenName: m.GivenName, FamilyName: m.FamilyName, DeleteAfter: stamp(m.DeleteAfter),
 	}
 }
 

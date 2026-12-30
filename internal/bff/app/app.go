@@ -23,6 +23,8 @@ import (
 	"github.com/kongken/mono/internal/bff/accesstoken"
 	"github.com/kongken/mono/internal/bff/adminguard"
 	bffauth "github.com/kongken/mono/internal/bff/auth"
+	"github.com/kongken/mono/internal/bff/background"
+	bffbilling "github.com/kongken/mono/internal/bff/billing"
 	"github.com/kongken/mono/internal/bff/config"
 	"github.com/kongken/mono/internal/bff/ent"
 	bfffilesrv "github.com/kongken/mono/internal/bff/filesrv"
@@ -81,12 +83,16 @@ type Handlers struct {
 	files         atomic.Pointer[bfffilesrv.Client]
 	outbox        atomic.Pointer[bfffilesrv.Outbox]
 	stopOutbox    atomic.Pointer[context.CancelFunc]
+	settler       atomic.Pointer[bffbilling.Settler]
+	settlerRun    background.Runner
+	reminders     atomic.Pointer[bffmail.Reminders]
+	remindersRun  background.Runner
 	flightRelease atomic.Pointer[flightrelease.Handler]
 }
 
 // isolatedProducts report their health on their own endpoint (/readyz/<name>) instead of the global
 // readiness, so an outage of one of them never takes the others out of service.
-var isolatedProducts = []string{bffflight.Service, bffmail.Service}
+var isolatedProducts = []string{bffflight.Service, bffmail.Service, bffbilling.Service}
 
 // OutboxInterval is how often undelivered file releases are retried.
 const OutboxInterval = 30 * time.Second
@@ -138,6 +144,8 @@ func (h *Handlers) Bootstrap() error {
 		}
 		h.public.Store(&public)
 		h.startDeletionRunner()
+		h.startSettler(clients)
+		h.startReminders(clients)
 	}
 	probes := gw.Probes()
 	if r := h.resources.Load(); r != nil && r.DB != nil {
@@ -155,7 +163,7 @@ func (h *Handlers) Bootstrap() error {
 		probes = append(probes, upstream.GRPCProbes(clients, grpcServices)...)
 	}
 	h.gateway.Store(gw)
-	// Only flight and mail are isolated. Existing products retain their aggregate readiness
+	// Only flight, mail and billing are isolated. Existing products retain their aggregate readiness
 	// semantics, including optional metro/timeline once configured.
 	var required []health.Probe
 	products := map[string][]health.Probe{}
@@ -360,7 +368,18 @@ func (h *Handlers) publicAPI(clients *upstream.Clients) (http.Handler, error) {
 			bffmetro.MountRPC(mux, metroConn, opts)
 		}
 		if mailConn := clients.Conn(bffmail.Service); mailConn != nil {
-			bffmail.MountRPC(mux, mailConn, h.usersClient.Load(), opts)
+			payments, err := h.mailPayments(clients)
+			if err != nil {
+				return nil, err
+			}
+			bffmail.MountRPC(mux, mailConn, h.usersClient.Load(), payments, opts)
+		}
+		if billingConn := clients.Conn(bffbilling.Service); billingConn != nil {
+			policies := map[string]bffbilling.RefundPolicy{}
+			if mailConn := clients.Conn(bffmail.Service); mailConn != nil {
+				policies[bffmail.Service] = bffmail.NewSettlement(mailConn)
+			}
+			bffbilling.MountRPC(mux, billingConn, policies, opts)
 		}
 		if timelineConn := clients.Conn(bfftimeline.Service); timelineConn != nil {
 			route, handler := bfftimelinev1connect.NewTimelineServiceHandler(bfftimeline.NewHandler(timelineConn, h.releaser()), opts...)
@@ -371,6 +390,54 @@ func (h *Handlers) publicAPI(clients *upstream.Clients) (http.Handler, error) {
 	}
 	return http.StripPrefix("/api", mux), nil
 }
+
+// mailPayments lets OzMail sell mailboxes when billing is deployed. The addresses a checkout page leads
+// back to come from the navigation registry.
+func (h *Handlers) mailPayments(clients *upstream.Clients) (bffmail.Payments, error) {
+	conn := clients.Conn(bffbilling.Service)
+	if conn == nil {
+		return bffmail.Payments{}, nil
+	}
+	registry, err := navigation.New(h.cfg.Navigation, h.cfg.CORSAllowedOrigins, h.cfg.Auth.CookieSecure)
+	if err != nil {
+		return bffmail.Payments{}, fmt.Errorf("navigation: %w", err)
+	}
+	return bffmail.Payments{Conn: conn, ReturnURL: func(path string) (string, error) {
+		target, err := registry.Resolve(navigation.AppMail, path)
+		return target.URL, err
+	}}, nil
+}
+
+// startSettler carries the results of payments from billing to OzMail in the background.
+func (h *Handlers) startSettler(clients *upstream.Clients) {
+	billingConn, mailConn, users := clients.Conn(bffbilling.Service), clients.Conn(bffmail.Service), h.usersClient.Load()
+	if billingConn == nil || mailConn == nil || users == nil {
+		return
+	}
+	settler := bffbilling.NewSettler(billingConn, users, map[string]bffbilling.Product{bffmail.Service: bffmail.NewSettlement(mailConn)})
+	h.settler.Store(settler)
+	h.settlerRun.Start(settler.Run)
+}
+
+// startReminders mails the owners of mailboxes that end soon, whether or not anything is sold here.
+func (h *Handlers) startReminders(clients *upstream.Clients) {
+	conn, users := clients.Conn(bffmail.Service), h.usersClient.Load()
+	if conn == nil || users == nil {
+		return
+	}
+	reminders := bffmail.NewReminders(conn, users)
+	h.reminders.Store(reminders)
+	h.remindersRun.Start(reminders.Run)
+}
+
+// Reminders exposes the reminder run for tests.
+func (h *Handlers) Reminders() *bffmail.Reminders { return h.reminders.Load() }
+
+// Settler exposes the delivery of payment results for tests, and StopSettler ends its background runner
+// like a process that is gone.
+func (h *Handlers) Settler() *bffbilling.Settler { return h.settler.Load() }
+
+func (h *Handlers) StopSettler() { h.settlerRun.Stop() }
 
 // cleaners builds the account-deletion cleaners of the products enabled by
 // auth.account_cleanup.
@@ -390,6 +457,8 @@ func (h *Handlers) cleaners(clients *upstream.Clients) []bffauth.UserDataCleaner
 			out = append(out, bfftimeline.NewCleaner(conn))
 		case bffmail.Service:
 			out = append(out, bffmail.NewCleaner(conn))
+		case bffbilling.Service:
+			out = append(out, bffbilling.NewCleaner(conn))
 		case bfffilesrv.Service:
 			out = append(out, bfffilesrv.NewCleaner(conn))
 		}
@@ -526,6 +595,17 @@ func (h *Handlers) mountMailDownloads(r *gin.Engine) {
 	handler.Mount(r, cors)
 }
 
+// mountStripeWebhook serves Stripe's webhooks when billing is deployed.
+func (h *Handlers) mountStripeWebhook(r *gin.Engine) {
+	clients := h.upstreams.Load()
+	if clients == nil {
+		return
+	}
+	if conn := clients.Conn(bffbilling.Service); conn != nil {
+		bffbilling.MountPublicHTTP(r, conn)
+	}
+}
+
 func (h *Handlers) mountPublicHTTP(r *gin.Engine) {
 	clients := h.upstreams.Load()
 	if clients == nil {
@@ -550,6 +630,8 @@ func (h *Handlers) Shutdown() error {
 	if stop := h.stopOutbox.Swap(nil); stop != nil {
 		(*stop)()
 	}
+	h.settlerRun.Stop()
+	h.remindersRun.Stop()
 	if c := h.upstreams.Swap(nil); c != nil {
 		errs = append(errs, c.Close())
 	}
@@ -601,6 +683,7 @@ func (h *Handlers) Routes(r *gin.Engine) {
 	h.mountPublicHTTP(r)
 	h.mountMCP(r)
 	h.mountMailDownloads(r)
+	h.mountStripeWebhook(r)
 	h.mountFlightRelease(r)
 	r.NoRoute(func(c *gin.Context) {
 		gw := h.gateway.Load()

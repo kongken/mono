@@ -2,11 +2,16 @@ import { Gate } from "@/components/Gate";
 import { Layout } from "@/components/Layout";
 import { Link, useRoute } from "@/lib/router";
 import { SessionProvider } from "@/lib/session";
+import { ShopProvider } from "@/lib/shop-context";
 import DomainPage from "@/pages/domain/Domain";
 import DomainsPage from "@/pages/domain/Domains";
 import HomePage from "@/pages/Home";
 import MailboxPage from "@/pages/Mailbox";
 import MailPage from "@/pages/Mail";
+import PlansPage from "@/pages/shop/Plans";
+import { BuyPage, RenewPage } from "@/pages/shop/Buy";
+import PurchasePage from "@/pages/shop/Purchase";
+import PurchasesPage from "@/pages/shop/Purchases";
 
 function Routes() {
   const route = useRoute();
@@ -27,6 +32,16 @@ function Routes() {
         <DomainsPage />
       ) : route.name === "domain" ? (
         <DomainPage key={route.id} id={route.id} />
+      ) : route.name === "plans" ? (
+        <PlansPage />
+      ) : route.name === "plan" ? (
+        <BuyPage key={route.id} planId={route.id} />
+      ) : route.name === "renew" ? (
+        <RenewPage key={route.id} mailboxId={route.id} />
+      ) : route.name === "purchases" ? (
+        <PurchasesPage />
+      ) : route.name === "purchase" ? (
+        <PurchasePage key={route.id} id={route.id} returned={route.returned} />
       ) : (
         <MailboxPage key={route.id} id={route.id} />
       )}
@@ -37,9 +52,11 @@ function Routes() {
 export default function App() {
   return (
     <SessionProvider>
-      <Layout>
-        <Routes />
-      </Layout>
+      <ShopProvider>
+        <Layout>
+          <Routes />
+        </Layout>
+      </ShopProvider>
     </SessionProvider>
   );
 }

@@ -1,0 +1,156 @@
+syntax = "proto3";
+
+package billing.v1;
+
+import "billing/v1/payment.proto";
+import "google/protobuf/timestamp.proto";
+import "platform/v1/options.proto";
+
+option go_package = "github.com/kongken/mono/pkg/proto/billing/v1;billingv1";
+
+// BillingAdminService looks up payments and refunds them. Every method requires the billing-admin
+// role; no other role implies it and it implies no other. Nothing here returns the payer's data: billing
+// does not have any.
+service BillingAdminService {
+  rpc ListPayments(ListPaymentsRequest) returns (ListPaymentsResponse) {
+    option (platform.v1.required_role) = "billing-admin";
+  }
+  rpc GetPayment(BillingAdminServiceGetPaymentRequest) returns (BillingAdminServiceGetPaymentResponse) {
+    option (platform.v1.required_role) = "billing-admin";
+  }
+  // RefundPayment requests the full refund of a paid payment. While a refund has not failed, asking
+  // again answers with that one. Whether the product allows the refund is checked by the caller.
+  rpc RefundPayment(RefundPaymentRequest) returns (RefundPaymentResponse) {
+    option (platform.v1.required_role) = "billing-admin";
+  }
+  // RetrySettlement delivers a result again right away, also one that was put aside as a mismatch.
+  rpc RetrySettlement(RetrySettlementRequest) returns (RetrySettlementResponse) {
+    option (platform.v1.required_role) = "billing-admin";
+  }
+  rpc ListAuditLogs(ListAuditLogsRequest) returns (ListAuditLogsResponse) {
+    option (platform.v1.required_role) = "billing-admin";
+  }
+}
+
+enum RefundStatus {
+  REFUND_STATUS_UNSPECIFIED = 0;
+  REFUND_STATUS_REQUESTED = 1;
+  // Stripe accepted it; the money is on its way.
+  REFUND_STATUS_SUBMITTED = 2;
+  REFUND_STATUS_SUCCEEDED = 3;
+  REFUND_STATUS_FAILED = 4;
+}
+
+message AdminRefund {
+  string id = 1;
+  int64 amount_minor = 2;
+  // reason_code is "admin", "external" (made in the Stripe dashboard) or why the product could not
+  // deliver.
+  string reason_code = 3;
+  // note is what the administrator wrote.
+  string note = 4;
+  RefundStatus status = 5;
+  string provider_refund_id = 6;
+  // requested_by is the administrator's user ID; empty for the service itself.
+  string requested_by = 7;
+  string last_error_code = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp updated_at = 10;
+}
+
+message AdminSettlement {
+  string id = 1;
+  SettlementKind kind = 2;
+  int32 attempts = 3;
+  // result is the last answer of the product: "delivered", "rejected", "deferred" or "mismatch".
+  string result = 4;
+  string reason = 5;
+  google.protobuf.Timestamp next_run_at = 6;
+  google.protobuf.Timestamp acked_at = 7;
+  google.protobuf.Timestamp created_at = 8;
+}
+
+message AdminPayment {
+  Payment payment = 1;
+  // user_id is empty once the account is closed.
+  string user_id = 2;
+  string provider_session_id = 3;
+  string provider_payment_id = 4;
+  bool livemode = 5;
+  // close_reason says why a closed payment ended: "expired", "cancelled", "account_closed",
+  // "failed" or "not_opened".
+  string close_reason = 6;
+  // refunded_minor is everything Stripe reports as refunded, partial refunds included.
+  int64 refunded_minor = 7;
+  // dispute_status is Stripe's status of the latest dispute; empty without one.
+  string dispute_status = 8;
+  // attention lists what an administrator has to look at; see docs/billing/spec.md.
+  repeated string attention = 9;
+  repeated AdminRefund refunds = 10;
+  repeated AdminSettlement settlements = 11;
+  int64 revision = 12;
+  google.protobuf.Timestamp created_at = 13;
+}
+
+message ListPaymentsRequest {
+  // query is a payment ID, a reference, a user ID, or a Stripe session or payment ID.
+  string query = 1;
+  PaymentStatus status = 2;
+  bool needs_attention = 3;
+  int32 page_size = 4;
+  string page_token = 5;
+}
+
+message ListPaymentsResponse {
+  repeated AdminPayment payments = 1;
+  string next_page_token = 2;
+}
+
+message BillingAdminServiceGetPaymentRequest {
+  string payment_id = 1;
+}
+
+message BillingAdminServiceGetPaymentResponse {
+  AdminPayment payment = 1;
+}
+
+message RefundPaymentRequest {
+  string payment_id = 1;
+  int64 expected_revision = 2;
+  // note says why; required.
+  string note = 3;
+}
+
+message RefundPaymentResponse {
+  AdminPayment payment = 1;
+}
+
+message RetrySettlementRequest {
+  string settlement_id = 1;
+}
+
+message RetrySettlementResponse {
+  AdminPayment payment = 1;
+}
+
+message AuditLog {
+  string id = 1;
+  string actor_id = 2;
+  string actor_kind = 3;
+  string action = 4;
+  string target = 5;
+  string result = 6;
+  google.protobuf.Timestamp created_at = 7;
+}
+
+message ListAuditLogsRequest {
+  string target = 1;
+  string action = 2;
+  int32 page_size = 3;
+  string page_token = 4;
+}
+
+message ListAuditLogsResponse {
+  repeated AuditLog logs = 1;
+  string next_page_token = 2;
+}

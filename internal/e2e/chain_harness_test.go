@@ -46,6 +46,11 @@ import (
 	"github.com/kongken/mono/internal/bff/navigation"
 	"github.com/kongken/mono/internal/bff/session"
 	bfftestutil "github.com/kongken/mono/internal/bff/testutil"
+	billingapp "github.com/kongken/mono/internal/billing/app"
+	billingconfig "github.com/kongken/mono/internal/billing/config"
+	billingent "github.com/kongken/mono/internal/billing/ent"
+	"github.com/kongken/mono/internal/billing/fakestripe"
+	billingtestutil "github.com/kongken/mono/internal/billing/testutil"
 	filesrvapp "github.com/kongken/mono/internal/filesrv/app"
 	filesrvconfig "github.com/kongken/mono/internal/filesrv/config"
 	filesrvent "github.com/kongken/mono/internal/filesrv/ent"
@@ -82,6 +87,7 @@ import (
 	usersrvmailer "github.com/kongken/mono/internal/usersrv/mailer"
 	usersrvoutbox "github.com/kongken/mono/internal/usersrv/outbox"
 	usersrvtestutil "github.com/kongken/mono/internal/usersrv/testutil"
+	"github.com/kongken/mono/pkg/proto/bff/billing/v1/bffbillingv1connect"
 	"github.com/kongken/mono/pkg/proto/bff/mail/v1/bffmailv1connect"
 	bffmetrov1connect "github.com/kongken/mono/pkg/proto/bff/metro/v1/bffmetrov1connect"
 	bfftripmapv1 "github.com/kongken/mono/pkg/proto/bff/tripmap/v1"
@@ -136,6 +142,17 @@ type ChainHarness struct {
 	Google   *mailfake.Server
 	MailHTTP *httptest.Server
 
+	// Billing, its database and the fake Stripe behind it are set only with ChainBilling.
+	Billing     *billingapp.Handlers
+	BillingDB   *billingent.Client
+	BillingSQL  *sql.DB
+	Stripe      *fakestripe.Server
+	BillingHTTP *httptest.Server
+	// restartMail and restartBilling end the service, run whileDown, and start another process of it
+	// on the same address and database.
+	restartMail    func(whileDown func())
+	restartBilling func(whileDown func())
+
 	// bffCfg and bffRes are what BFF was built from; RestartBFF builds another one from them.
 	bffCfg *bffconfig.Config
 	bffRes *bffapp.Resources
@@ -161,6 +178,8 @@ type Browser struct {
 	MetroRider bffmetrov1connect.RiderServiceClient
 	Mailbox    bffmailv1connect.MailboxServiceClient
 	MailAdmin  bffmailv1connect.MailAdminServiceClient
+	Purchases  bffmailv1connect.PurchaseServiceClient
+	Billing    bffbillingv1connect.BillingAdminServiceClient
 	Messages   bffmailv1connect.MessageServiceClient
 	Domains    bffmailv1connect.DomainServiceClient
 	Foot       bfftripmapv1connect.FootprintServiceClient
@@ -196,6 +215,12 @@ type ChainMetro struct{}
 // ChainMail adds the mail service, with an isolated database and a local fake of Google.
 type ChainMail struct{}
 
+// ChainBilling adds the billing service, with an isolated database and a local fake of Stripe.
+type ChainBilling struct{}
+
+// ozmailOrigin is where OzMail is registered when mailboxes are sold.
+const ozmailOrigin = "http://ozmail.localhost:5182"
+
 // ChainFlight adds the local airport catalog, without any new backing stores.
 // Empty Path uses the importer's pilot golden output.
 type ChainFlight struct{ Path string }
@@ -221,7 +246,7 @@ func NewChainHarness(t *testing.T, extras ...any) *ChainHarness {
 	var httpOptions ChainHTTPOptions
 	var mutate []func(*tripmapconfig.AppConfig)
 	var tripUnary []grpc.UnaryServerInterceptor
-	withMetro, withMail := false, false
+	withMetro, withMail, withBilling := false, false, false
 	var flightOption *ChainFlight
 	var metroUnary []grpc.UnaryServerInterceptor
 	var filesUnary []grpc.UnaryServerInterceptor
@@ -239,6 +264,8 @@ func NewChainHarness(t *testing.T, extras ...any) *ChainHarness {
 			withMetro = true
 		case ChainMail:
 			withMail = true
+		case ChainBilling:
+			withBilling = true
 		case ChainMetroUnary:
 			metroUnary = v
 		case ChainFilesrvUnary:
@@ -480,6 +507,27 @@ func NewChainHarness(t *testing.T, extras ...any) *ChainHarness {
 		}
 		h.Mail.StartWorker()
 		t.Cleanup(func() { _ = h.Mail.Shutdown() })
+		h.restartMail = func(whileDown func()) {
+			t.Helper()
+			mailCfg.GRPC.Listen = h.Mail.GRPCAddr()
+			// The database is not part of the process: the old one lets go of it without closing it.
+			h.Mail.StopWorker()
+			h.Mail.SetResources(&mailapp.Resources{})
+			_ = h.Mail.Shutdown()
+			whileDown()
+			res, err := mailapp.NewResources(mailCfg, h.MailDB, mailRedis, h.Google.ServiceAccount(), []health.Probe{{Name: "postgres", Check: h.MailSQL.PingContext}},
+				[]mailgoogle.Option{mailgoogle.WithEndpoints(h.Google.Endpoints())})
+			if err != nil {
+				t.Fatal(err)
+			}
+			next := mailapp.New(mailCfg)
+			next.SetResources(res)
+			if err = next.StartGRPC(); err != nil {
+				t.Fatal(err)
+			}
+			next.StartWorker()
+			h.Mail = next
+		}
 		router := gin.New()
 		h.Mail.Routes(router)
 		h.MailHTTP = httptest.NewServer(router)
@@ -490,6 +538,59 @@ func NewChainHarness(t *testing.T, extras ...any) *ChainHarness {
 			svc = bffconfig.GRPCService{Address: h.Mail.GRPCAddr(), Transport: "h2c"}
 		}
 		bffCfg.GRPC.Services["mail"] = svc
+	}
+	if withBilling {
+		h.BillingDB, h.BillingSQL = billingtestutil.DB(t)
+		h.Stripe = fakestripe.New(t)
+		billingGRPC := grpcx.ServerConfig{Transport: transport, Listen: "127.0.0.1:0"}
+		if transport == "tls" {
+			cert := ca.Issue(t, "billing.internal")
+			billingGRPC.CertFile, billingGRPC.KeyFile = cert.CertFile, cert.KeyFile
+		}
+		billingRes, err := billingapp.NewResources(h.BillingDB, h.Stripe.Credentials(), []health.Probe{{Name: "postgres", Check: h.BillingSQL.PingContext}}, h.Stripe.Options())
+		if err != nil {
+			t.Fatal(err)
+		}
+		billingCfg := &billingconfig.AppConfig{
+			GRPC:         billingGRPC,
+			InternalAuth: servicetoken.VerifyConfig{Issuer: issuer, Audience: "billing", TrustedKeys: []servicetoken.TrustedKey{{KID: "k1", PublicKeyFile: keys.PublicFile}}},
+		}
+		h.Billing = billingapp.New(billingCfg)
+		h.Billing.SetResources(billingRes)
+		if err = h.Billing.StartGRPC(); err != nil {
+			t.Fatal(err)
+		}
+		h.Billing.StartWorker()
+		t.Cleanup(func() { _ = h.Billing.Shutdown() })
+		h.restartBilling = func(whileDown func()) {
+			t.Helper()
+			billingCfg.GRPC.Listen = h.Billing.GRPCAddr()
+			h.Billing.StopWorker()
+			h.Billing.SetResources(&billingapp.Resources{})
+			_ = h.Billing.Shutdown()
+			whileDown()
+			res, err := billingapp.NewResources(h.BillingDB, h.Stripe.Credentials(), []health.Probe{{Name: "postgres", Check: h.BillingSQL.PingContext}}, h.Stripe.Options())
+			if err != nil {
+				t.Fatal(err)
+			}
+			next := billingapp.New(billingCfg)
+			next.SetResources(res)
+			if err = next.StartGRPC(); err != nil {
+				t.Fatal(err)
+			}
+			next.StartWorker()
+			h.Billing = next
+		}
+		router := gin.New()
+		h.Billing.Routes(router)
+		h.BillingHTTP = httptest.NewServer(router)
+		t.Cleanup(h.BillingHTTP.Close)
+		bffCfg.Upstreams["billing"] = h.BillingHTTP.URL
+		svc := bffconfig.GRPCService{Address: h.Billing.GRPCAddr(), ServerName: "billing.internal"}
+		if transport == "h2c" {
+			svc = bffconfig.GRPCService{Address: h.Billing.GRPCAddr(), Transport: "h2c"}
+		}
+		bffCfg.GRPC.Services["billing"] = svc
 	}
 	if flightOption != nil {
 		flightGRPC := grpcx.ServerConfig{Transport: transport, Listen: "127.0.0.1:0"}
@@ -536,6 +637,13 @@ func NewChainHarness(t *testing.T, extras ...any) *ChainHarness {
 		// registered for tests that are not about the registry; one that configures its own keeps it.
 		bffCfg.Navigation = navigation.Config{APIOrigin: baseURL, Apps: map[string]navigation.App{navigation.AppOzID: {Origin: baseURL}}}
 		bffCfg.CORSAllowedOrigins = append(bffCfg.CORSAllowedOrigins, baseURL)
+	}
+	if withMail && withBilling {
+		// A checkout page leads back to OzMail, so it has to be registered.
+		apps := maps.Clone(bffCfg.Navigation.Apps)
+		apps[navigation.AppMail] = navigation.App{Origin: ozmailOrigin, Paths: []string{"/purchases/*"}}
+		bffCfg.Navigation.Apps = apps
+		bffCfg.CORSAllowedOrigins = append(bffCfg.CORSAllowedOrigins, ozmailOrigin)
 	}
 	h.BFF = bffapp.New(bffCfg)
 	h.bffCfg = bffCfg
@@ -687,6 +795,8 @@ func (h *ChainHarness) FreshBrowser() *Browser {
 		Domains:    bffmailv1connect.NewDomainServiceClient(hc, api),
 		Messages:   bffmailv1connect.NewMessageServiceClient(hc, api),
 		MailAdmin:  bffmailv1connect.NewMailAdminServiceClient(hc, api, consoleOrigin),
+		Purchases:  bffmailv1connect.NewPurchaseServiceClient(hc, api),
+		Billing:    bffbillingv1connect.NewBillingAdminServiceClient(hc, api, consoleOrigin),
 		Foot:       bfftripmapv1connect.NewFootprintServiceClient(hc, api),
 		Snap:       bfftripmapv1connect.NewSnapshotServiceClient(hc, api),
 		Friends:    bfftripmapv1connect.NewFriendServiceClient(hc, api),
@@ -945,7 +1055,7 @@ func (b *Browser) LoginWithRoles(ctx context.Context, subject string, roles ...s
 		return err
 	}
 	for _, role := range roles {
-		if role != "metro-admin" && role != "ozid-admin" && role != "mail-admin" {
+		if role != "metro-admin" && role != "ozid-admin" && role != "mail-admin" && role != "billing-admin" {
 			continue
 		}
 		if _, err := b.h.Accounts.GrantRole(ctx, usersrvaccount.Operator{Name: "e2e", Reason: "test"}, id, role); err != nil {

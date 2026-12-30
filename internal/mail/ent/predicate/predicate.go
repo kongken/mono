@@ -27,5 +27,11 @@ type Plan func(*sql.Selector)
 // ProviderJob is the predicate function for providerjob builders.
 type ProviderJob func(*sql.Selector)
 
+// Purchase is the predicate function for purchase builders.
+type Purchase func(*sql.Selector)
+
 // Receipt is the predicate function for receipt builders.
 type Receipt func(*sql.Selector)
+
+// Reminder is the predicate function for reminder builders.
+type Reminder func(*sql.Selector)

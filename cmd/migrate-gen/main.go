@@ -1,5 +1,5 @@
 // Command migrate-gen writes the next versioned PostgreSQL migration from the
-// Ent schema (internal/tripmap/ent/schema, internal/bff/ent/schema, internal/metro/ent/schema, internal/usersrv/ent/schema, internal/filesrv/ent/schema or internal/mail/ent/schema, chosen by -dir), for deployments that run with
+// Ent schema (internal/tripmap/ent/schema, internal/bff/ent/schema, internal/metro/ent/schema, internal/usersrv/ent/schema, internal/filesrv/ent/schema, internal/mail/ent/schema or internal/billing/ent/schema, chosen by -dir), for deployments that run with
 // auto_migrate: false. It replays the existing files in -dir on an empty scratch
 // schema of the -dev database, diffs the result against the Ent schema and writes
 // the difference plus atlas.sum. The -dev DSN only needs CREATEDB: a scratch
@@ -26,6 +26,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
 	bffmigrate "github.com/kongken/mono/internal/bff/ent/migrate"
+	billingmigrate "github.com/kongken/mono/internal/billing/ent/migrate"
 	filesrvmigrate "github.com/kongken/mono/internal/filesrv/ent/migrate"
 	mailmigrate "github.com/kongken/mono/internal/mail/ent/migrate"
 	metromigrate "github.com/kongken/mono/internal/metro/ent/migrate"
@@ -39,7 +40,7 @@ func main() {
 	dev := flag.String("dev", os.Getenv("DEV_DSN"), "DSN of a PostgreSQL server where a scratch database may be created")
 	flag.Parse()
 	if *name == "" || *dev == "" {
-		log.Fatal("usage: migrate-gen -name <change> -dev <dsn> [-dir migrations/tripmap|migrations/bff|migrations/metro|migrations/usersrv|migrations/filesrv|migrations/mail]")
+		log.Fatal("usage: migrate-gen -name <change> -dev <dsn> [-dir migrations/tripmap|migrations/bff|migrations/metro|migrations/usersrv|migrations/filesrv|migrations/mail|migrations/billing]")
 	}
 	tables := entmigrate.Tables
 	switch {
@@ -53,6 +54,8 @@ func main() {
 		tables = filesrvmigrate.Tables
 	case strings.HasSuffix(*dir, "/mail"):
 		tables = mailmigrate.Tables
+	case strings.HasSuffix(*dir, "/billing"):
+		tables = billingmigrate.Tables
 	}
 	if err := run(context.Background(), *dir, *name, *dev, tables); err != nil {
 		log.Fatal(err)

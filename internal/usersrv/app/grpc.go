@@ -34,6 +34,7 @@ func (h *Handlers) StartGRPC(extra ...func(grpc.ServiceRegistrar)) error {
 			usersrvv1.RegisterAccountServiceServer(r, application.NewAccountService(res.Accounts, res.Limiter, res.Limits))
 			usersrvv1.RegisterExternalIdentityServiceServer(r, application.NewExternalIdentityService(res.Accounts, res.Limiter, res.Limits))
 			usersrvv1.RegisterUserAdminServiceServer(r, application.NewUserAdminService(res.Accounts))
+			usersrvv1.RegisterReminderServiceServer(r, application.NewReminderService(res.Mail))
 		}
 		for _, register := range extra {
 			register(r)

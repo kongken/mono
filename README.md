@@ -29,7 +29,7 @@ apps/trip-map/        山海足迹前端应用
 apps/metro/           地铁足迹前端应用（含管理后台）
 apps/ozid/            OzID 用户中心前端应用
 apps/admin/           统一管理控制台前端应用（受控入口，T4；T8 起含 metro 目录管理）
-apps/mail/            OzMail 前端应用（邮箱、只读读信、设置与自有域名；可选产品）
+apps/mail/            OzMail 前端应用（邮箱、只读读信、设置、自有域名与购买续费；可选产品）
 apps/homepage/        Oz Studio 站点前端应用（首页与 Chrome 插件列表）
 apps/maps/            Oz 地图前端应用（静态 MapLibre 地图，无后端）
 apps/city-operator/   城市经营原型前端应用（静态 MapLibre + H3 沙盘，无后端）
@@ -48,6 +48,7 @@ cmd/
   tripmap/            旅行业务服务入口
   metro/              地铁足迹业务服务入口
   mail/               OzMail 业务服务入口（可选，唯一持有 Google 凭证，见 [运维说明](docs/mail/operations.md)）
+  billing/            支付服务入口（可选，唯一持有 Stripe 密钥，见 [运维说明](docs/billing/operations.md)）
   usersrv/            用户系统账号核心（由 BFF 经内部 gRPC 调用）
   usersrv-admin/      usersrv 的角色与账号状态运维命令
   flight/             flight 内部服务入口（本地机场目录 → 内网 gRPC 查询，默认不部署，见 [说明](docs/flight/service.md)；独立镜像与预览验收见 [预览](docs/flight/preview.md)）
@@ -132,21 +133,22 @@ Vite 将 `/api`、`/s/` 和健康检查请求代理到 BFF `http://127.0.0.1:180
 | 前端 | `npm run dev:pulsegrid`、`npm run build:pulsegrid`、`npm run preview:pulsegrid`、`npm run test:pulsegrid`、`npm run test:e2e:pulsegrid` | 城市脉搏（`apps/pulsegrid`）：开发（端口 5180）、构建（无必填变量，可用 `VITE_PULSEGRID_STYLE_URL` 换样式）、单元与脚本测试、Playwright 测试（应答保留域名，不连真实地图服务） |
 | 前端 | `npm run dev:mail`、`npm run build:mail`、`npm run test:mail`、`npm run test:e2e:mail` | OzMail（`apps/mail`）：开发、构建（需 `VITE_API_BASE_URL` 与 `VITE_OZID_ORIGIN`）、单元测试与 Playwright 测试（模拟 BFF） |
 | 地图与数据 | `npm run check:maps` | 检查地图、区域索引及前后端数据副本 |
-| 后端 | `make build` | 构建 BFF、tripmap、metro、mail、usersrv、usersrv-admin、flight、flight-import-airports、flight-import-ourairports 与 flight-check-airlines 至 `bin/` |
+| 后端 | `make build` | 构建 BFF、tripmap、metro、mail、billing、usersrv、usersrv-admin、flight、flight-import-airports、flight-import-ourairports 与 flight-check-airlines 至 `bin/` |
 | 后端 | `make test-integration-usersrv` | 用本地 PostgreSQL 与 Redis 运行 usersrv 的全部测试（独立 schema 与 key 前缀） |
 | 后端 | `make test-integration-mail` | 用本地 PostgreSQL、Redis 与假 Google 运行 OzMail 的全部测试 |
+| 后端 | `make test-integration-billing` | 用本地 PostgreSQL、Redis、假 Stripe 与假 Google 运行支付服务和购买链路的测试 |
 | 后端 | `make test` | 运行 Go 测试，未配置存储连接时相关集成测试跳过 |
 | 后端 | `make test-integration` | 在独立的 Compose 开发依赖上验证存储与服务链路 |
 | 服务边界 | `make check-import-boundaries` | 检查后端模块依赖边界 |
 | 文档 | `make check-docs` | 检查 Markdown 相对链接的目标路径 |
 
-修改 `proto/` 后运行 `make buf`；修改 tripmap / BFF / metro / usersrv / mail Ent schema 后分别运行 `make ent` / `make ent-bff` / `make ent-metro` / `make ent-usersrv` / `make ent-mail`，生成文件随变更一起提交。生产关闭各服务的 `auto_migrate`，使用 `migrations/<服务>/` 中评审过的迁移，详见 [版本化数据库迁移](docs/backend.md#版本化数据库迁移)。
+修改 `proto/` 后运行 `make buf`；修改 tripmap / BFF / metro / usersrv / mail / billing Ent schema 后分别运行 `make ent` / `make ent-bff` / `make ent-metro` / `make ent-usersrv` / `make ent-mail` / `make ent-billing`，生成文件随变更一起提交。生产关闭各服务的 `auto_migrate`，使用 `migrations/<服务>/` 中评审过的迁移，详见 [版本化数据库迁移](docs/backend.md#版本化数据库迁移)。
 
 地图文件位于 `apps/trip-map/public/maps/`，区域、坐标、搜索索引与分享预览几何的更新命令和兼容规则见 [数据与地图说明](docs/trip-map/data-and-maps.md)。
 
 ## 部署
 
-trip-map-web、BFF、usersrv、tripmap 与可选的 metro、metro-web、mail、mail-web 分别构建镜像，构建上下文均为仓库根目录：
+trip-map-web、BFF、usersrv、tripmap 与可选的 metro、metro-web、mail、mail-web、billing 分别构建镜像，构建上下文均为仓库根目录：
 
 | 部署单元 | Dockerfile |
 | --- | --- |
@@ -158,8 +160,9 @@ trip-map-web、BFF、usersrv、tripmap 与可选的 metro、metro-web、mail、m
 | metro-web | `deploy/metro-web/Dockerfile` |
 | mail | `deploy/mail/Dockerfile` |
 | mail-web | `deploy/mail-web/Dockerfile` |
+| billing | `deploy/billing/Dockerfile` |
 
-GitHub Actions 按矩阵构建并发布各镜像，镜像名由当前 GitHub 仓库名加组件后缀生成（`-tripmap`、`-trip-map-web`、`-bff`、`-usersrv`、`-metro`、`-metro-web`、`-mail`、`-mail-web`）；PR 仅构建。前端容器提供静态资源并把 API 与分享页请求转发到 BFF，业务服务只在内网暴露。部署拓扑、配置挂载与发布流程见 [部署与发布](docs/deployment.md) 和 [Docker 镜像与 Actions](docs/docker-images.md)。
+GitHub Actions 按矩阵构建并发布各镜像，镜像名由当前 GitHub 仓库名加组件后缀生成（`-tripmap`、`-trip-map-web`、`-bff`、`-usersrv`、`-metro`、`-metro-web`、`-mail`、`-mail-web`、`-billing`）；PR 仅构建。前端容器提供静态资源并把 API 与分享页请求转发到 BFF，业务服务只在内网暴露。部署拓扑、配置挂载与发布流程见 [部署与发布](docs/deployment.md) 和 [Docker 镜像与 Actions](docs/docker-images.md)。
 
 usersrv 是唯一账号来源，运行时已没有 Logto，旧的 Logto 账号与测试账号不迁移。手动清理的对象、目标库、执行顺序及限制见 [Logto 退役与手动清理](docs/usersrv/retirement.md) 与 [自建用户系统的数据迁移](docs/deployment.md#自建用户系统的数据迁移)；脚本不会自动执行。
 
