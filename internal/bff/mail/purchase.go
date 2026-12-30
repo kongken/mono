@@ -104,6 +104,10 @@ func purchaseState(p *mailv1.Purchase, pay billingv1.PaymentStatus) bffmailv1.Pu
 			return bffmailv1.PurchaseState_PURCHASE_STATE_CLOSED
 		}
 		if p.GetStatus() == mailv1.PurchaseStatus_PURCHASE_STATUS_CLOSED {
+			if pay == billingv1.PaymentStatus_PAYMENT_STATUS_OPEN {
+				// The reservation is over, but Stripe has not said yet that nobody paid.
+				return bffmailv1.PurchaseState_PURCHASE_STATE_CONFIRMING
+			}
 			return bffmailv1.PurchaseState_PURCHASE_STATE_CLOSED
 		}
 		return bffmailv1.PurchaseState_PURCHASE_STATE_AWAITING_PAYMENT
@@ -128,8 +132,15 @@ func purchaseOut(p *mailv1.Purchase, pay billingv1.PaymentStatus) *bffmailv1.Pur
 		MailboxStatus: bffmailv1.MailboxStatus(p.GetMailboxStatus())}
 }
 
-// view adds the state of the payment where it matters: until mail has settled the purchase. A payment
-// that cannot be looked up leaves the purchase as mail sees it.
+// ranOut reports whether mail closed the purchase only because its time was over. It has not heard from
+// billing then, so the money may still be on its way.
+func ranOut(p *mailv1.Purchase) bool {
+	return p.GetStatus() == mailv1.PurchaseStatus_PURCHASE_STATUS_CLOSED && p.GetReason() == "expired"
+}
+
+// view adds the state of the payment where it matters: until mail has settled the purchase. While the
+// payment cannot be looked up, one that ran out is still being confirmed: nobody may be told that they
+// were not charged, and led to pay again, before that is known.
 func (h *purchaseHandler) view(ctx context.Context, p *mailv1.Purchase) *bffmailv1.Purchase {
 	open := p.GetStatus() == mailv1.PurchaseStatus_PURCHASE_STATUS_AWAITING_PAYMENT || p.GetStatus() == mailv1.PurchaseStatus_PURCHASE_STATUS_CLOSED
 	if h.payments == nil || !open {
@@ -138,6 +149,9 @@ func (h *purchaseHandler) view(ctx context.Context, p *mailv1.Purchase) *bffmail
 	pay, err := h.payment(ctx, p.GetId())
 	if err != nil && status.Code(err) != codes.NotFound {
 		slog.Warn("the payment of a purchase cannot be looked up", "purchase", p.GetId(), "code", status.Code(err).String())
+		if ranOut(p) {
+			return purchaseOut(p, billingv1.PaymentStatus_PAYMENT_STATUS_OPEN)
+		}
 	}
 	return purchaseOut(p, pay.GetStatus())
 }
@@ -241,8 +255,8 @@ func (h *purchaseHandler) ListPurchases(ctx context.Context, req *connect.Reques
 	out := &bffmailv1.ListPurchasesResponse{NextPageToken: res.GetNextPageToken(), Purchases: make([]*bffmailv1.Purchase, len(res.GetPurchases()))}
 	var wg sync.WaitGroup
 	for i, p := range res.GetPurchases() {
-		// Only an unpaid purchase needs a look at its payment, and a user has few of them.
-		if p.GetStatus() != mailv1.PurchaseStatus_PURCHASE_STATUS_AWAITING_PAYMENT {
+		// The others are settled: what mail says is final.
+		if p.GetStatus() != mailv1.PurchaseStatus_PURCHASE_STATUS_AWAITING_PAYMENT && !ranOut(p) {
 			out.Purchases[i] = purchaseOut(p, 0)
 			continue
 		}

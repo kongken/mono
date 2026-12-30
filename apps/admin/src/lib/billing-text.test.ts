@@ -6,7 +6,8 @@ import { BILLING_SECTIONS, matchRoute, returnPathOf, roleOf, RETURN_PATHS_DOC } 
 import { BILLING_SECTION, sectionsFor } from "./sections.ts";
 
 const ID = "00000000-0000-4000-8000-000000000001";
-const proto = readFileSync(new URL("../../../../proto/bff/billing/v1/admin.proto", import.meta.url), "utf8");
+// Read as text: node cannot strip the enums of the generated client. The image build has packages/, not proto/.
+const contract = readFileSync(new URL("../../../../packages/api-client/src/bff/billing/v1/admin_pb.ts", import.meta.url), "utf8");
 
 test("payments are /billing, one page per section and one per payment", () => {
   assert.deepEqual(matchRoute("/billing"), { name: "billing", section: "payments" });
@@ -29,14 +30,19 @@ test("only billing-admin gets the section, and only while the service is deploye
 });
 
 test("the states are the numbers of the contract", () => {
-  const values = (name: string, prefix: string) => [...proto.matchAll(new RegExp(`^  ${prefix}_([A-Z]+) = (\\d+);`, "gm"))].map((m) => [m[1]!.toLowerCase(), Number(m[2])] as const).filter(([k]) => k !== "unspecified" || !name);
-  for (const [k, n] of values("PaymentStatus", "PAYMENT_STATUS")) {
+  const values = (name: string) => {
+    const body = contract.split(`export enum ${name} {`)[1]!.split("\n}")[0]!;
+    return [...body.matchAll(/^  ([A-Z]+) = (\d+),/gm)].map((m) => [m[1]!.toLowerCase(), Number(m[2])] as const).filter(([k]) => k !== "unspecified");
+  };
+  assert.equal(values("PaymentStatus").length, 5);
+  assert.equal(values("RefundStatus").length, 4);
+  for (const [k, n] of values("PaymentStatus")) {
     assert.equal(payStateOf(n), k);
     assert.equal(payStatusOf(k), n);
   }
-  for (const [k, n] of values("RefundStatus", "REFUND_STATUS")) assert.equal(refundStateOf(n), k);
+  for (const [k, n] of values("RefundStatus")) assert.equal(refundStateOf(n), k);
   assert.deepEqual([1, 2, 3].map(settlementKind), ["付款", "关闭", "退款"]);
-  assert.equal(PAY_STATES.length, values("PaymentStatus", "PAYMENT_STATUS").length);
+  assert.equal(PAY_STATES.length, values("PaymentStatus").length);
   assert.equal(payStatusOf(""), 0);
   assert.equal(payStateOf(42), "unknown");
 });

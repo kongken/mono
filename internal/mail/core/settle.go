@@ -51,6 +51,10 @@ const (
 // its refund.
 func (s *Service) SettlePurchase(ctx context.Context, in Settlement) (Outcome, string, error) {
 	mismatch := func(reason string) (Outcome, string, error) {
+		if in.Kind == PaymentClosed || in.Kind == PaymentRefunded {
+			// The money never came or is gone again, and nothing was given for this payment.
+			return Delivered, "", nil
+		}
 		slog.Error("mail: ALERT a payment does not match its purchase; nothing was delivered", "purchase", in.PurchaseID, "payment", in.PaymentID, "reason", reason)
 		return Mismatch, reason, nil
 	}
@@ -67,7 +71,9 @@ func (s *Service) SettlePurchase(ctx context.Context, in Settlement) (Outcome, s
 	if found.PaymentID != "" && found.PaymentID != in.PaymentID {
 		return mismatch("payment_mismatch")
 	}
-	if found.AmountMinor != in.AmountMinor || found.Currency != in.Currency {
+	// Only a payment that arrived is held against the amount: one that was closed or refunded over
+	// another amount still ends the purchase it was made for.
+	if in.Kind != PaymentClosed && in.Kind != PaymentRefunded && (found.AmountMinor != in.AmountMinor || found.Currency != in.Currency) {
 		return mismatch("amount_mismatch")
 	}
 	outcome, reason := Delivered, ""
@@ -252,16 +258,24 @@ func (s *Service) fulfil(ctx context.Context, tx *ent.Tx, p *ent.Purchase, order
 	return writeAudit(ctx, tx.AuditLog, now, system, "purchase.fulfil", purchaseTarget(p.ID), "ok")
 }
 
+// undelivered is the purchase that led to an order whose mailbox never came into use, or nil when an
+// administrator granted it. Its settlement is still open, so once the purchase is rejected billing
+// hears about it and sends the money back. The caller holds the lock of the order.
+func undelivered(ctx context.Context, tx *ent.Tx, orderID string) (*ent.Purchase, error) {
+	p, err := tx.Purchase.Query().Where(purchase.OrderID(orderID), purchase.KindEQ(purchase.KindNew), purchase.StatusEQ(purchase.StatusFulfilled)).ForUpdate().Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil, nil
+	}
+	return p, err
+}
+
 // undeliverable ends what a paid purchase led to after its address turned out to be somebody
 // else's: the mailbox and the order are cancelled and the purchase is rejected, so that the open
 // settlement reports it and the money goes back. A mailbox an administrator granted has no
 // purchase and just stays failed. The caller holds the locks of the order and the mailbox.
 func (s *Service) undeliverable(ctx context.Context, tx *ent.Tx, o *ent.Order, mailboxID, reason string) error {
-	p, err := tx.Purchase.Query().Where(purchase.OrderID(o.ID), purchase.KindEQ(purchase.KindNew), purchase.StatusEQ(purchase.StatusFulfilled)).ForUpdate().Only(ctx)
-	if ent.IsNotFound(err) {
-		return nil
-	}
-	if err != nil {
+	p, err := undelivered(ctx, tx, o.ID)
+	if err != nil || p == nil {
 		return err
 	}
 	m, err := tx.Mailbox.Get(ctx, mailboxID)

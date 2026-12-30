@@ -156,7 +156,7 @@ func (s *Service) restore(ctx context.Context, tx *ent.Tx, id string) error {
 
 // Cancel ends a mailbox. Its Workspace account is suspended now and may be deleted after the
 // retention, once an administrator confirms that. A mailbox that never came into use has nothing
-// to retain and is cleaned up at once.
+// to retain and is cleaned up at once; if it was bought, the money goes back in full.
 func (s *Service) Cancel(ctx context.Context, a Actor, id string, expected int64) error {
 	return s.change(ctx, a, "mailbox.cancel", id, expected, func(tx *ent.Tx, m *ent.Mailbox, o *ent.Order) error {
 		switch m.Status {
@@ -167,7 +167,15 @@ func (s *Service) Cancel(ctx context.Context, a Actor, id string, expected int64
 		if err := s.cancelMailbox(ctx, tx, m); err != nil {
 			return err
 		}
-		return cancelOwnOrder(ctx, tx, o)
+		if err := cancelOwnOrder(ctx, tx, o); err != nil || m.Status != mailbox.StatusFailed {
+			return err
+		}
+		p, err := undelivered(ctx, tx, o.ID)
+		if err != nil || p == nil {
+			return err
+		}
+		_, _, err = s.reject(ctx, tx, p, reasonNotProvisioned)
+		return err
 	})
 }
 

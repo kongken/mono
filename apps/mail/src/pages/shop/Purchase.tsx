@@ -110,7 +110,7 @@ function Status({ p, stage, slow }: { p: Purchase; stage: Stage; slow: boolean }
     case "confirming":
       return (
         <Notice kind="info">
-          {slow ? "确认比平时慢一些。你可以离开这个页面，付款确认后会自动处理，随时可以在购买记录里查看结果。请不要再次付款。" : "正在确认付款，通常只需要几秒。这个页面会自动更新，不需要再次付款。"}
+          {slow ? "确认比平时慢一些。你可以离开这个页面，付款确认后会自动处理，随时可以在购买记录里查看结果。请不要再次付款；如果你没有完成付款，这笔购买会自动关闭，不会扣款。" : "正在确认付款，通常只需要几秒。这个页面会自动更新，不需要再次付款。"}
         </Notice>
       );
     case "provisioning":

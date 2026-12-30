@@ -113,6 +113,8 @@ func TestPurchaseState(t *testing.T) {
 		{waiting, renew, active, billingv1.PaymentStatus_PAYMENT_STATUS_PAID, bffmailv1.PurchaseState_PURCHASE_STATE_CONFIRMING},
 		{waiting, isNew, 0, billingv1.PaymentStatus_PAYMENT_STATUS_CLOSED, bffmailv1.PurchaseState_PURCHASE_STATE_CLOSED},
 		{closed, isNew, 0, 0, bffmailv1.PurchaseState_PURCHASE_STATE_CLOSED},
+		{closed, isNew, 0, billingv1.PaymentStatus_PAYMENT_STATUS_CREATED, bffmailv1.PurchaseState_PURCHASE_STATE_CLOSED},
+		{closed, isNew, 0, billingv1.PaymentStatus_PAYMENT_STATUS_OPEN, bffmailv1.PurchaseState_PURCHASE_STATE_CONFIRMING},
 		{closed, isNew, 0, billingv1.PaymentStatus_PAYMENT_STATUS_PAID, bffmailv1.PurchaseState_PURCHASE_STATE_CONFIRMING},
 		{done, isNew, making, 0, bffmailv1.PurchaseState_PURCHASE_STATE_PROVISIONING},
 		{done, isNew, failed, 0, bffmailv1.PurchaseState_PURCHASE_STATE_PROVISIONING},

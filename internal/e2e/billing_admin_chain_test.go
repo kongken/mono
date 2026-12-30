@@ -3,6 +3,7 @@ package e2e_test
 import (
 	"context"
 	"errors"
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
@@ -13,6 +14,7 @@ import (
 	"github.com/kongken/mono/internal/billing/ent/payment"
 	mailboxes "github.com/kongken/mono/internal/mail/ent/mailbox"
 	"github.com/kongken/mono/internal/mail/ent/purchase"
+	mailfake "github.com/kongken/mono/internal/mail/fakegoogle"
 	"github.com/kongken/mono/internal/platform/rpcauth"
 	bffbillingv1 "github.com/kongken/mono/pkg/proto/bff/billing/v1"
 	"github.com/kongken/mono/pkg/proto/bff/billing/v1/bffbillingv1connect"
@@ -294,6 +296,57 @@ func TestChainBillingAdminMismatch(t *testing.T) {
 	}
 	s.wait(b, p.GetId(), completed)
 	s.counts(1)
+
+	// Refunding it is the other way out, and then nothing is left to look at.
+	other := s.customer("mismatch-refunded")
+	p, page = s.buy(other, s.order("mismatch-two", 1))
+	if _, err := s.MailSQL.ExecContext(ctx, `UPDATE purchases SET amount_minor = amount_minor + 1 WHERE id = $1`, p.GetId()); err != nil {
+		t.Fatal(err)
+	}
+	s.Stripe.Pay(page.ID)
+	s.deliverWebhooks()
+	eventually(t, "the second mismatch is put aside", func() bool { return len(s.look(cashier, p.GetId()).GetPayment().GetAttention()) == 1 })
+	if _, err := s.refund(cashier, p.GetId(), false); err != nil {
+		t.Fatal(err)
+	}
+	s.wait(other, p.GetId(), refundedDone)
+	eventually(t, "every result is taken and nothing needs attention", func() bool {
+		got := s.look(cashier, p.GetId()).GetPayment()
+		return len(got.GetSettlements()) == 2 && len(got.GetAttention()) == 0 &&
+			!slices.ContainsFunc(got.GetSettlements(), func(r *bffbillingv1.AdminSettlement) bool { return r.GetAckedAt() == nil })
+	})
+	s.counts(1)
+}
+
+// Paid, never made, and then cancelled by a mail administrator who knows nothing of payments: the money
+// goes back by itself.
+func TestChainBillingCancelledBeforeUseIsRefunded(t *testing.T) {
+	s := newShop(t)
+	ctx := t.Context()
+	b := s.customer("never-made")
+	p, page := s.buy(b, s.order("never", 1))
+	s.Google.FailWith(func(mailfake.Request) int { return http.StatusServiceUnavailable })
+	s.Stripe.Pay(page.ID)
+	s.deliverWebhooks()
+	s.wait(b, p.GetId(), bffmailv1.PurchaseState_PURCHASE_STATE_PROVISIONING)
+	// More than an hour later the service has given up.
+	for _, q := range []string{`DELETE FROM provider_jobs`, `UPDATE mailboxes SET status = 'failed', last_error_code = 'provider_unavailable'`} {
+		if _, err := s.MailSQL.ExecContext(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.Google.FailWith(nil)
+	m := s.MailDB.Mailbox.Query().OnlyX(ctx)
+	if _, err := s.admin.MailAdmin.CancelMailbox(ctx, mailWrite(s.admin, &bffmailv1.CancelMailboxRequest{MailboxId: m.ID, ExpectedRevision: m.Revision})); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the money is back", func() bool {
+		s.hurry()
+		return s.state(b, p.GetId()).GetState() == refundedDone && s.Stripe.Charged() == 0
+	})
+	if got := s.state(b, p.GetId()); got.GetReason() != "not_provisioned" || len(s.Stripe.Refunds()) != 1 {
+		t.Fatalf("%v after %d refunds", got, len(s.Stripe.Refunds()))
+	}
 }
 
 // While mail cannot be asked about the terms nothing is refunded.

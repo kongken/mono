@@ -593,6 +593,19 @@ func TestChainBillingOutage(t *testing.T) {
 	if got := s.state(b, bought.GetId()); got.GetState() != awaiting || !s.Stripe.Pay(page.ID) {
 		t.Fatalf("the open purchase: %v", got)
 	}
+	// Paid, and the reservation runs out before anybody can ask: nobody is told that they were not charged.
+	if err = s.MailDB.Purchase.UpdateOneID(bought.GetId()).SetStatus(purchase.StatusClosed).SetReasonCode("expired").Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	list, err := b.Purchases.ListPurchases(ctx, connect.NewRequest(&bffmailv1.ListPurchasesRequest{}))
+	if err != nil {
+		t.Fatalf("history %v %v", list, err)
+	}
+	for _, got := range []bffmailv1.PurchaseState{s.state(b, bought.GetId()).GetState(), list.Msg.GetPurchases()[0].GetState()} {
+		if got != bffmailv1.PurchaseState_PURCHASE_STATE_CONFIRMING {
+			t.Errorf("paid while billing is down: %v", got)
+		}
+	}
 	for path, want := range map[string]int{"/readyz": http.StatusOK, "/readyz/mail": http.StatusOK, "/readyz/billing": http.StatusServiceUnavailable} {
 		if got := httpStatus(t, s.BFFURL+path); got != want {
 			t.Errorf("%s: %d", path, got)

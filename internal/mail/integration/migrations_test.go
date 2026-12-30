@@ -125,6 +125,38 @@ func TestVersionedMigrationsMatchEntAndEnforceInvariants(t *testing.T) {
 	}
 }
 
+// Scenario 17: a database that already has plans is upgraded, and none of them is for sale.
+func TestUpgradeSellsNothing(t *testing.T) {
+	scoped := testutil.Schema(t)
+	files, err := filepath.Glob(filepath.Join(migrationsDir, "*.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sort.Strings(files)
+	upgraded := false
+	for _, f := range files {
+		if strings.HasSuffix(f, "_purchases.sql") {
+			upgraded = true
+			for _, currency := range []string{"USD", "CNY"} {
+				if _, err = scoped.ExecContext(t.Context(), `INSERT INTO plans (id, kind, name, domain, price_minor, currency, created_at, updated_at) VALUES ($1,'mailbox','x','mail.example.test',4321,$1,now(),now())`, currency); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		body, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = scoped.ExecContext(t.Context(), string(body)); err != nil {
+			t.Fatalf("%s: %v", filepath.Base(f), err)
+		}
+	}
+	var plans, sold int
+	if err = scoped.QueryRowContext(t.Context(), `SELECT count(*), count(*) FILTER (WHERE purchasable OR renewable) FROM plans`).Scan(&plans, &sold); err != nil || !upgraded || plans != 2 || sold != 0 {
+		t.Fatalf("%d of %d plans are for sale after the upgrade (%v)", sold, plans, err)
+	}
+}
+
 func pending(t *testing.T, ctx context.Context, c *ent.Client) string {
 	t.Helper()
 	var b bytes.Buffer

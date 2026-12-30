@@ -40,6 +40,7 @@ const WHY: Record<string, string> = {
   account_closed: "账号已注销",
   address_in_use: "付款到账时，这个地址已被别人使用",
   address_taken: "开通时发现这个地址已被占用",
+  not_provisioned: "邮箱没有开通成功",
   domain_full: "付款到账时，邮箱名额已满",
   not_renewable: "付款期间邮箱被停用或取消，不能续费",
   term_too_long: "续费后的总有效期超过了十年",

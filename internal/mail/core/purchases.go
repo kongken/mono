@@ -28,6 +28,8 @@ const (
 	reasonExpired   = "expired"
 	reasonCancelled = "cancelled"
 	reasonClosed    = "account_closed"
+	// reasonNotProvisioned: an administrator gave up on a mailbox that could not be made.
+	reasonNotProvisioned = "not_provisioned"
 )
 
 var (

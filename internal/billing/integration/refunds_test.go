@@ -1,7 +1,10 @@
 package integration
 
 import (
+	"bytes"
+	"log/slog"
 	"net/http"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -157,6 +160,17 @@ func TestMismatchWaitsForAnAdministrator(t *testing.T) {
 // Scenario 13: a refund that fails is an open problem until another one succeeds.
 func TestFailedRefunds(t *testing.T) {
 	w := newWorld(t)
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelError})))
+	defer slog.SetDefault(previous)
+	alerted := func(what, paymentID string) {
+		t.Helper()
+		if out := logs.String(); !strings.Contains(out, "billing: ALERT "+what) || !strings.Contains(out, paymentID) {
+			t.Errorf("no alert %q for the payment in:\n%s", what, out)
+		}
+		logs.Reset()
+	}
 	// Refused at once: nothing is taken back from the user.
 	p := w.paid()
 	w.fake.RefuseRefunds("charge_disputed")
@@ -164,6 +178,7 @@ func TestFailedRefunds(t *testing.T) {
 	w.tick()
 	w.status(p.ID, payment.StatusPaid)
 	w.wantAttention(p.ID, core.AttentionRefundFailed)
+	alerted("the refund was refused", p.ID)
 	if w.kinds(p.ID)[settlement.KindRefunded] != 0 {
 		t.Fatal("the product was told about a refund that did not happen")
 	}
@@ -188,6 +203,7 @@ func TestFailedRefunds(t *testing.T) {
 	w.tick()
 	w.status(p.ID, payment.StatusRefunded)
 	w.wantAttention(p.ID, core.AttentionRefundFailed)
+	alerted("a refund failed", p.ID)
 	w.fake.StartRefundsAs("succeeded")
 	w.must(w.refund(p))
 	w.tick()

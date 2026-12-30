@@ -394,6 +394,25 @@ func TestMismatchingPaymentsAreNotDelivered(t *testing.T) {
 	if outcome, reason, _ := w.core.SettlePurchase(w.ctx(), in); outcome != core.Mismatch || reason != "payment_mismatch" {
 		t.Errorf("a second payment: %s (%s)", outcome, reason)
 	}
+	// Once that money is gone again, or never came, nothing is left to put right.
+	for _, kind := range []core.SettlementKind{core.PaymentRefunded, core.PaymentClosed} {
+		in.Kind = kind
+		if outcome, reason, err := w.core.SettlePurchase(w.ctx(), in); err != nil || outcome != core.Delivered {
+			t.Errorf("a second payment, %s: %s (%s) %v", kind, outcome, reason, err)
+		}
+	}
+	w.want(p, purchase.StatusFulfilled, "")
+	for kind, want := range map[core.SettlementKind]purchase.Status{core.PaymentRefunded: purchase.StatusRefunded, core.PaymentClosed: purchase.StatusClosed} {
+		other := w.buy(uuid.NewString(), newBox(w.forSale(otherDomain), "rob"+string(kind[0]), 1))
+		in = result(other, kind)
+		in.AmountMinor--
+		if outcome, reason, err := w.core.SettlePurchase(w.ctx(), in); err != nil || outcome != core.Delivered {
+			t.Errorf("another amount, %s: %s (%s) %v", kind, outcome, reason, err)
+		}
+		if got := w.purchase(other.ID); got.Status != want {
+			t.Errorf("another amount, %s: purchase is %s", kind, got.Status)
+		}
+	}
 }
 
 // Scenario 9: an active order runs on from its end, an expired one from now and its mailbox comes
@@ -602,6 +621,62 @@ func TestProvisioningOutageAfterPayment(t *testing.T) {
 	w.tick()
 	w.settle(good, core.PaymentPaid, core.Delivered, "")
 	w.settle(bad, core.PaymentPaid, core.Rejected, "address_taken")
+}
+
+// The address is held by a group: no account has it, so it could be sold, and Google refuses it for good.
+// That is a taken address too, and the money goes back; what an administrator granted just fails.
+func TestAddressHeldByAGroup(t *testing.T) {
+	w := newWorld(t, 5)
+	for _, name := range []string{"team", "staff"} {
+		w.fake.AddGroup(fakegoogle.Group{Email: name + "@" + mainDomain, Name: name})
+	}
+	p := w.settle(w.buy(uuid.NewString(), newBox(w.forSale(mainDomain), "team", 1)), core.PaymentPaid, core.Deferred, "")
+	granted := w.grant(uuid.NewString(), "staff", 30*day)
+	w.tick()
+	w.settle(p, core.PaymentPaid, core.Deferred, "provisioning") // it may still go away
+	for range 12 {
+		w.clock.advance(20 * time.Minute)
+		w.tick()
+	}
+	w.settle(p, core.PaymentPaid, core.Rejected, "address_taken")
+	p = w.want(p, purchase.StatusRejected, "address_taken")
+	if o := p.Edges.Order; o.Status != order.StatusCancelled || o.Edges.Mailboxes[0].Status != mailbox.StatusDeleted {
+		t.Fatalf("order %s, mailbox %s", o.Status, o.Edges.Mailboxes[0].Status)
+	}
+	if m := w.status(granted, mailbox.StatusFailed); m.LastErrorCode != "address_conflict" {
+		t.Fatalf("the granted mailbox: %s", m.LastErrorCode)
+	}
+	if len(w.fake.Groups(mainDomain)) != 2 {
+		t.Fatal("a group was changed")
+	}
+}
+
+// An administrator gives up on a mailbox that was paid for and could not be made: the user got nothing,
+// so everything goes back. Once a mailbox has been in use, cancelling it is no refund.
+func TestCancellingWhatNeverCameIntoUse(t *testing.T) {
+	w := newWorld(t, 5)
+	p := w.settle(w.buy(uuid.NewString(), newBox(w.forSale(mainDomain), "gus", 1)), core.PaymentPaid, core.Deferred, "")
+	w.fake.FailWith(func(fakegoogle.Request) int { return http.StatusServiceUnavailable })
+	for range 12 {
+		w.tick()
+		w.clock.advance(20 * time.Minute)
+	}
+	w.fake.FailWith(nil)
+	box := p.Edges.Order.Edges.Mailboxes[0].ID
+	w.settle(p, core.PaymentPaid, core.Deferred, "provisioning_failed")
+	w.must(w.core.Cancel(w.ctx(), w.admin, box, w.status(box, mailbox.StatusFailed).Revision))
+	w.want(p, purchase.StatusRejected, "not_provisioned")
+	w.tick()
+	w.status(box, mailbox.StatusDeleted)
+	w.settle(p, core.PaymentPaid, core.Rejected, "not_provisioned")
+	w.settle(p, core.PaymentPaid, core.Rejected, "not_provisioned")
+	w.settle(p, core.PaymentRefunded, core.Delivered, "")
+	w.want(p, purchase.StatusRefunded, "not_provisioned")
+
+	used, usedBox := w.bought(uuid.NewString(), "hal", 1)
+	w.must(w.core.Cancel(w.ctx(), w.admin, usedBox, w.get(usedBox).Revision))
+	w.settle(used, core.PaymentPaid, core.Delivered, "")
+	w.want(used, purchase.StatusFulfilled, "")
 }
 
 // Scenario 12: refunding a new mailbox stops it, and it can only be deleted after 30 days; refunding

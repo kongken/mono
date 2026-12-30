@@ -116,7 +116,7 @@ billing 替各产品收款：登记支付单、打开 Stripe 托管收银页、�
 | 5 | 争抢最后一个名额或同一地址只有一个能付款；管理员发放不占用已预留的名额 | `TestReservationsAndGrantsShareTheLimit`、`TestReservedPlaceIsHonoured` |
 | 6 | 过期或取消后释放预留 | `TestUnpaidPurchasesMakeWay`、`TestChainBillingCancelling` |
 | 7 | 取消与付款同时发生，只能是已交付，或已关闭且没有扣款 | `TestCancellingAgainstPaying`、`TestCancellingDuringAnOutage`、`TestChainBillingCancelling` |
-| 8 | 预留释放后才到账且地址已被占用，自动全额退款，不产生订单 | `TestChainBillingUndeliverableIsRefunded`、`TestLatePayments`、`TestLatePaymentForAFullDomain`、`TestRejectedPaymentsAreRefunded` |
+| 8 | 预留释放后才到账且地址已被占用，自动全额退款，不产生订单 | `TestChainBillingUndeliverableIsRefunded`、`TestAddressTakenAfterPayment`、`TestAddressHeldByAGroup`、`TestLatePayments`、`TestLatePaymentForAFullDomain`、`TestRejectedPaymentsAreRefunded` |
 | 9 | 续费从原到期日顺延；已到期的从当前时间起算并恢复；管理员停用的不能续费 | `TestRenewals`、`TestCalendarYears`、`apps/mail/tests/shop.spec.ts` |
 | 10 | 改价不影响已创建的购买单；客户端篡改金额无效 | `TestAmountsAreFixedByTheServer`、`apps/mail/tests/shop.spec.ts` |
 | 11 | 签名错误、过期、livemode 或金额不符，都不交付 | `TestWebhookSignature`、`TestForgedAndForeignEventsChangeNothing`、`TestMismatchingPagesAreNeverSettled`、`TestMismatchingPaymentsAreNotDelivered`、`TestChainBillingWebhook` |
@@ -125,12 +125,12 @@ billing 替各产品收款：登记支付单、打开 Stripe 托管收银页、�
 | 14 | 别人的购买单是 `NOT_FOUND`；没有 `billing-admin` 不能查询支付或退款 | `TestChainBillingForeignPurchaseIsNotFound`、`TestForeignPurchaseIsNotFound`、`TestChainBillingAdminNeedsTheRole`、`TestEveryAdminMethodNeedsTheBillingRole` |
 | 15 | 付款期间注销账号，自动退款、不开通；支付记录保留但没有用户 ID | `TestChainBillingClosingTheAccount`、`TestClosingTheAccount`、`TestClosingTheAccountWithPurchases` |
 | 16 | billing 不可用时只影响新购和续费 | `TestChainBillingOutage`、`TestChainWithoutBilling`、`apps/mail/tests/shop.spec.ts` |
-| 17 | 升级后已有套餐都不可购买，直到管理员打开 | `TestSwitches`、`TestRenewingHasItsOwnSwitch`、`apps/admin/tests/billing.spec.ts` |
+| 17 | 升级后已有套餐都不可购买，直到管理员打开 | `TestUpgradeSellsNothing`、`TestSwitches`、`TestRenewingHasItsOwnSwitch`、`apps/admin/tests/billing.spec.ts` |
 | 18 | 日志和数据库里没有密钥、回调原文和付款人信息 | `TestNothingSecretIsStoredOrLogged`、`TestChainBillingLogsNothingSecret` |
 | 19 | 自有域名套餐不能销售，也不能购买或续费 | `TestSwitches` |
 | 20 | 控制台标出退款是否在政策期限内，超出时二次确认 | `TestRefundTerms`、`TestChainBillingAdminRefund`、`apps/admin/tests/billing.spec.ts` |
 
-另外：外部退款和争议 `TestRefundsMadeOutside`、`TestRefundRacesTheDashboard`、`TestDisputesAreReportedOnly`、`TestChainBillingExternalRefundAndDispute`；金额对不上时的重新交付 `TestChainBillingAdminMismatch`；产品不可用时不退款 `TestChainBillingAdminNeedsTheTerms`；后台身份 `TestChainBillingBackgroundIdentity`、`TestChainBillingUsersCannotSettle`。
+另外：外部退款和争议 `TestRefundsMadeOutside`、`TestRefundRacesTheDashboard`、`TestDisputesAreReportedOnly`、`TestChainBillingExternalRefundAndDispute`；金额对不上时的重新交付和退款 `TestChainBillingAdminMismatch`；已付款但从未开通成功的邮箱被取消时自动退款 `TestChainBillingCancelledBeforeUseIsRefunded`、`TestCancellingWhatNeverCameIntoUse`；还不能确认是否付款时不说没有扣款 `TestChainBillingOutage`；产品不可用时不退款 `TestChainBillingAdminNeedsTheTerms`；后台身份 `TestChainBillingBackgroundIdentity`、`TestChainBillingUsersCannotSettle`。
 
 Go 测试在 `internal/billing`、`internal/mail/integration` 和 `internal/e2e`，只连本地的假 Stripe 和假 Google。
 
