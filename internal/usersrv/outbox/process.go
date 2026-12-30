@@ -151,6 +151,8 @@ func (s *Service) process(ctx context.Context, id uuid.UUID) bool {
 	var sk *skip
 	if job.SourceKind == mailjob.SourceKindAccountToken {
 		sk, err = s.recheck(write, job, now)
+	} else if job.SourceKind == mailjob.SourceKindReminder {
+		sk, err = s.recheckReminder(write, job, pl)
 	} else {
 		sk, err = s.recheckSecurity(write, job, pl, now)
 	}
@@ -195,7 +197,12 @@ func (s *Service) process(ctx context.Context, id uuid.UUID) bool {
 		}
 		ttl = tok.ExpiresAt.Sub(tok.CreatedAt)
 	}
-	content, err := mailer.Render(kind, mailer.TemplateData{AppName: mailer.AppName(linkApp), Link: link, ExpiresIn: ttl})
+	appName := mailer.AppName(linkApp)
+	if job.SourceKind == mailjob.SourceKindReminder {
+		// It is about the product also where the link leads to the user center.
+		appName = mailer.AppName(pl.AppID)
+	}
+	content, err := mailer.Render(kind, mailer.TemplateData{AppName: appName, Link: link, ExpiresIn: ttl, Days: pl.Days})
 	if err != nil {
 		s.finish(write, job, mailjob.StatusFailed, "render_failed")
 		s.record(job, "failed", "render_failed", "", started, "mail_render_failed")

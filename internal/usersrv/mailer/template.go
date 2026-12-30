@@ -39,6 +39,8 @@ type TemplateData struct {
 	Link string
 	// ExpiresIn is how long the link stays valid, shown in whole minutes.
 	ExpiresIn time.Duration
+	// Days is how long a mailbox still runs; only the expiry reminder has it.
+	Days int
 }
 
 // Content is a rendered mail without envelope.
@@ -52,6 +54,7 @@ type view struct {
 	AppName string
 	Link    string
 	Minutes int
+	Days    int
 }
 
 type definition struct {
@@ -102,6 +105,11 @@ var definitions = map[Kind]definition{
 }
 
 func init() {
+	// The mail names no address and no price: whoever sees it learns only that there is a mailbox.
+	const lead = "你在{{.AppName}}的一个邮箱将在 {{.Days}} 天内到期。到期后邮箱立即停用，不能登录和收发邮件；邮件会保留一段时间，之后可能被永久删除。"
+	const footer = "需要继续使用，请登录后续费；页面上没有续费入口的邮箱，请联系管理员延期。已经续费的请忽略这封邮件。"
+	definitions[KindMailboxExpiry] = definition{subject: "【%s】邮箱即将到期", text: texttemplate.Must(texttemplate.New("expiry_text").Parse("你好，\n\n" + lead + "\n\n" + footer + "\n\n{{.Link}}\n\n—— {{.AppName}}\n")),
+		html: htmltemplate.Must(htmltemplate.New("expiry_html").Parse(htmlLayout("你好，", lead, "查看我的邮箱", footer)))}
 	for _, kind := range []Kind{KindExternalRegistration, KindIdentityOperation} {
 		definitions[kind] = definition{subject: "【%s】确认本次账号操作", text: texttemplate.Must(texttemplate.New(string(kind)).Parse("请在 {{.Minutes}} 分钟内打开链接，确认本次操作：\n\n{{.Link}}\n\n确认后，请回到发起操作的浏览器完成提交。打开链接不会创建账号或更改登录方式。如非本人操作，请忽略，不要转发链接。\n—— {{.AppName}}")), html: htmltemplate.Must(htmltemplate.New(string(kind)).Parse(htmlLayout("你好，", "请确认本次操作，随后回到发起操作的浏览器完成提交。打开链接不会创建账号或更改登录方式。", "确认本次操作", "如非本人操作，请忽略，不要转发链接。")))}
 	}
@@ -156,7 +164,10 @@ func Render(kind Kind, d TemplateData) (Content, error) {
 	if minutes < 1 {
 		minutes = 1
 	}
-	v := view{AppName: d.AppName, Link: d.Link, Minutes: minutes}
+	if (kind == KindMailboxExpiry) != (d.Days != 0) || d.Days < 0 || d.Days > MaxReminderDays {
+		return Content{}, errors.New("mailer: invalid number of days")
+	}
+	v := view{AppName: d.AppName, Link: d.Link, Minutes: minutes, Days: d.Days}
 	var text, html bytes.Buffer
 	if err := def.text.Execute(&text, v); err != nil {
 		return Content{}, fmt.Errorf("mailer: render text: %w", err)

@@ -150,6 +150,7 @@ func (h *Handlers) StartGRPC() error {
 		mailv1.RegisterDomainServiceServer(reg, application.NewDomainService(r.Core, r.Limits))
 		mailv1.RegisterPurchaseServiceServer(reg, application.NewPurchaseService(r.Core, r.Limits))
 		mailv1.RegisterSettlementServiceServer(reg, application.NewSettlementService(r.Core))
+		mailv1.RegisterReminderServiceServer(reg, application.NewReminderService(r.Core))
 		mailv1.RegisterMailAdminServiceServer(reg, application.NewAdminService(r.Core))
 		mailv1.RegisterAccountCleanupServiceServer(reg, application.NewAccountCleanupService(r.Core))
 	}, []grpc.UnaryServerInterceptor{rpcauth.UnaryServerInterceptor(v)}, []grpc.StreamServerInterceptor{rpcauth.StreamServerInterceptor(v)})

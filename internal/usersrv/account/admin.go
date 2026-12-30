@@ -32,8 +32,12 @@ const RolePlatformAdmin = "ozid-admin"
 // CLI.
 const RoleMailAdmin = "mail-admin"
 
+// RoleBillingAdmin looks up payments and refunds them. No other role implies it, mail-admin
+// included, and it is granted and revoked only through the operator CLI.
+const RoleBillingAdmin = "billing-admin"
+
 // Roles is the whitelist of grantable roles.
-var Roles = []string{RoleMetroAdmin, RolePlatformAdmin, RoleMailAdmin}
+var Roles = []string{RoleMetroAdmin, RolePlatformAdmin, RoleMailAdmin, RoleBillingAdmin}
 
 // Operator identifies who runs an operator-CLI change and why. Both are recorded
 // in the audit row of the change, whatever its result. The CLI is the only path to

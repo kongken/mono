@@ -134,6 +134,8 @@ type payload struct {
 	To      string `json:"to"`
 	AppID   string `json:"app_id"`
 	Token   string `json:"token"`
+	// Days is set for a reminder only.
+	Days int `json:"days,omitempty"`
 }
 
 func templateOf(purpose string) (mailer.Kind, bool) {

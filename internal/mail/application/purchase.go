@@ -186,3 +186,47 @@ func (s *SettlementService) SettlePurchase(ctx context.Context, req *mailv1.Sett
 	}
 	return &mailv1.SettlePurchaseResponse{Outcome: outcomeOut[outcome], Reason: reason}, nil
 }
+
+// GetRefundTerms is for the administrators of payments; the billing-admin role is checked from the
+// signed credential before it runs.
+func (s *SettlementService) GetRefundTerms(ctx context.Context, req *mailv1.GetRefundTermsRequest) (*mailv1.GetRefundTermsResponse, error) {
+	t, err := s.core.RefundTerms(ctx, req.GetPurchaseId())
+	if err != nil {
+		return nil, toStatus(ctx, "GetRefundTerms", err)
+	}
+	return &mailv1.GetRefundTermsResponse{Delivered: t.Delivered, Renewal: t.Renewal, Refundable: t.Refundable, WithinPolicy: t.WithinPolicy,
+		PolicyEndsAt: stamp(t.PolicyEndsAt), MailboxId: t.MailboxID}, nil
+}
+
+// ReminderService implements mail.v1.ReminderService for the BFF's background identity.
+type ReminderService struct {
+	mailv1.UnimplementedReminderServiceServer
+	core *core.Service
+}
+
+func NewReminderService(c *core.Service) *ReminderService { return &ReminderService{core: c} }
+
+func (s *ReminderService) ClaimReminders(ctx context.Context, req *mailv1.ClaimRemindersRequest) (*mailv1.ClaimRemindersResponse, error) {
+	if !rpcauth.IsWorker(ctx) {
+		return nil, status.Error(codes.PermissionDenied, "for background work only")
+	}
+	list, err := s.core.ClaimReminders(ctx, int(req.GetLimit()))
+	if err != nil {
+		return nil, toStatus(ctx, "ClaimReminders", err)
+	}
+	res := &mailv1.ClaimRemindersResponse{}
+	for _, r := range list {
+		res.Reminders = append(res.Reminders, &mailv1.Reminder{Id: r.ID, UserId: r.UserID, DaysLeft: int32(r.DaysLeft)})
+	}
+	return res, nil
+}
+
+func (s *ReminderService) AckReminder(ctx context.Context, req *mailv1.AckReminderRequest) (*mailv1.AckReminderResponse, error) {
+	if !rpcauth.IsWorker(ctx) {
+		return nil, status.Error(codes.PermissionDenied, "for background work only")
+	}
+	if err := s.core.AckReminder(ctx, req.GetReminderId()); err != nil {
+		return nil, toStatus(ctx, "AckReminder", err)
+	}
+	return &mailv1.AckReminderResponse{}, nil
+}

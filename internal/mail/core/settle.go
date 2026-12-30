@@ -376,3 +376,54 @@ func (s *Service) closePurchases(ctx context.Context, tx *ent.Tx, userID string,
 	}
 	return tx.Purchase.Update().Where(purchase.UserID(userID)).ClearUserID().AddRevision(1).Exec(ctx)
 }
+
+// refundWindow is how long after its delivery a new mailbox can be refunded as a matter of course.
+const refundWindow = 7 * 24 * time.Hour
+
+// RefundTerms is what the refund policy says about a purchase. The administrator decides; this only
+// tells them where they stand.
+type RefundTerms struct {
+	Delivered bool
+	Renewal   bool
+	// Refundable is false for a delivered purchase that is not the latest one of its order: taking back
+	// years in the middle would leave a later payment without what it paid for.
+	Refundable   bool
+	WithinPolicy bool
+	PolicyEndsAt *time.Time
+	MailboxID    string
+}
+
+// RefundTerms returns the terms of a purchase in any state. Seven days from the delivery for a new
+// mailbox, until the new period begins for a renewal; one that never was delivered can always go back.
+func (s *Service) RefundTerms(ctx context.Context, id string) (RefundTerms, error) {
+	if !validID(id) {
+		return RefundTerms{}, ErrNotFound
+	}
+	p, err := withPurchaseDetails(s.db.Purchase.Query().Where(purchase.ID(id))).Only(ctx)
+	if ent.IsNotFound(err) {
+		return RefundTerms{}, ErrNotFound
+	}
+	if err != nil {
+		return RefundTerms{}, err
+	}
+	out := RefundTerms{Renewal: p.Kind == purchase.KindRenew, Refundable: true, WithinPolicy: true}
+	if o := p.Edges.Order; o != nil {
+		for _, m := range o.Edges.Mailboxes {
+			out.MailboxID = m.ID
+		}
+	}
+	if p.Status != purchase.StatusFulfilled {
+		return out, nil
+	}
+	out.Delivered = true
+	last, err := s.lastDelivered(ctx, s.db.Purchase, *p.OrderID)
+	if err != nil {
+		return RefundTerms{}, err
+	}
+	ends := p.FulfilledAt.Add(refundWindow)
+	if out.Renewal {
+		ends = *p.PeriodStartsAt
+	}
+	out.Refundable, out.PolicyEndsAt, out.WithinPolicy = last.ID == p.ID, &ends, s.time().Before(ends)
+	return out, nil
+}

@@ -87,6 +87,7 @@ import (
 	usersrvmailer "github.com/kongken/mono/internal/usersrv/mailer"
 	usersrvoutbox "github.com/kongken/mono/internal/usersrv/outbox"
 	usersrvtestutil "github.com/kongken/mono/internal/usersrv/testutil"
+	"github.com/kongken/mono/pkg/proto/bff/billing/v1/bffbillingv1connect"
 	"github.com/kongken/mono/pkg/proto/bff/mail/v1/bffmailv1connect"
 	bffmetrov1connect "github.com/kongken/mono/pkg/proto/bff/metro/v1/bffmetrov1connect"
 	bfftripmapv1 "github.com/kongken/mono/pkg/proto/bff/tripmap/v1"
@@ -178,6 +179,7 @@ type Browser struct {
 	Mailbox    bffmailv1connect.MailboxServiceClient
 	MailAdmin  bffmailv1connect.MailAdminServiceClient
 	Purchases  bffmailv1connect.PurchaseServiceClient
+	Billing    bffbillingv1connect.BillingAdminServiceClient
 	Messages   bffmailv1connect.MessageServiceClient
 	Domains    bffmailv1connect.DomainServiceClient
 	Foot       bfftripmapv1connect.FootprintServiceClient
@@ -794,6 +796,7 @@ func (h *ChainHarness) FreshBrowser() *Browser {
 		Messages:   bffmailv1connect.NewMessageServiceClient(hc, api),
 		MailAdmin:  bffmailv1connect.NewMailAdminServiceClient(hc, api, consoleOrigin),
 		Purchases:  bffmailv1connect.NewPurchaseServiceClient(hc, api),
+		Billing:    bffbillingv1connect.NewBillingAdminServiceClient(hc, api, consoleOrigin),
 		Foot:       bfftripmapv1connect.NewFootprintServiceClient(hc, api),
 		Snap:       bfftripmapv1connect.NewSnapshotServiceClient(hc, api),
 		Friends:    bfftripmapv1connect.NewFriendServiceClient(hc, api),
@@ -1052,7 +1055,7 @@ func (b *Browser) LoginWithRoles(ctx context.Context, subject string, roles ...s
 		return err
 	}
 	for _, role := range roles {
-		if role != "metro-admin" && role != "ozid-admin" && role != "mail-admin" {
+		if role != "metro-admin" && role != "ozid-admin" && role != "mail-admin" && role != "billing-admin" {
 			continue
 		}
 		if _, err := b.h.Accounts.GrantRole(ctx, usersrvaccount.Operator{Name: "e2e", Reason: "test"}, id, role); err != nil {

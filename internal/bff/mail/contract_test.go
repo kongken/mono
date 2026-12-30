@@ -63,7 +63,8 @@ func TestContractsStayWireCompatible(t *testing.T) {
 }
 
 // The purchase contracts differ on purpose; the enums that are converted by number must not. Buying
-// needs no role, and settling is for the background identity only.
+// needs no role; settling and reminding are for the background identity only, and the refund terms for
+// the administrators of payments.
 func TestPurchaseContracts(t *testing.T) {
 	in, out := mailv1.File_mail_v1_purchase_proto, bffmailv1.File_bff_mail_v1_purchase_proto
 	a, b := in.Enums().ByName("PurchaseKind").Values(), out.Enums().ByName("PurchaseKind").Values()
@@ -72,9 +73,13 @@ func TestPurchaseContracts(t *testing.T) {
 			t.Fatal("PurchaseKind differs")
 		}
 	}
-	for file, want := range map[protoreflect.FileDescriptor]string{in: "", out: "", mailv1.File_mail_v1_settlement_proto: "platform-worker"} {
+	for file, want := range map[protoreflect.FileDescriptor]string{in: "", out: "", mailv1.File_mail_v1_settlement_proto: "platform-worker", mailv1.File_mail_v1_reminder_proto: "platform-worker"} {
 		methods := file.Services().Get(0).Methods()
 		for i := range methods.Len() {
+			want := want
+			if methods.Get(i).Name() == "GetRefundTerms" {
+				want = "billing-admin"
+			}
 			if got := role(methods.Get(i)); got != want {
 				t.Errorf("%s requires role %q, want %q", methods.Get(i).FullName(), got, want)
 			}

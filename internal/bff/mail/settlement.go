@@ -4,13 +4,16 @@ import (
 	"context"
 
 	"github.com/kongken/mono/internal/bff/billing"
+	bffbillingv1 "github.com/kongken/mono/pkg/proto/bff/billing/v1"
 	billingv1 "github.com/kongken/mono/pkg/proto/billing/v1"
 	mailv1 "github.com/kongken/mono/pkg/proto/mail/v1"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
-// Settlement tells the mail service what became of the payment of a purchase. ctx carries the BFF's
-// background identity.
+// Settlement tells the mail service what became of the payment of a purchase, with the BFF's background
+// identity in ctx, and asks it about refunds, with the administrator's.
 type Settlement struct {
 	client mailv1.SettlementServiceClient
 }
@@ -41,4 +44,17 @@ func (s *Settlement) Settle(ctx context.Context, d billing.Delivery) (billingv1.
 		return 0, "", err
 	}
 	return settlementOutcome[res.GetOutcome()], res.GetReason(), nil
+}
+
+// RefundTerms asks mail about a purchase as the administrator who is signed in.
+func (s *Settlement) RefundTerms(ctx context.Context, reference string) (*bffbillingv1.RefundTerms, error) {
+	res, err := s.client.GetRefundTerms(ctx, &mailv1.GetRefundTermsRequest{PurchaseId: reference})
+	if status.Code(err) == codes.NotFound {
+		return nil, billing.ErrUnknownPurchase
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &bffbillingv1.RefundTerms{Known: true, Delivered: res.GetDelivered(), Renewal: res.GetRenewal(), Refundable: res.GetRefundable(),
+		WithinPolicy: res.GetWithinPolicy(), PolicyEndsAt: res.GetPolicyEndsAt(), MailboxId: res.GetMailboxId()}, nil
 }
