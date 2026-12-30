@@ -282,11 +282,13 @@ MCP 客户端 ─ Bearer 管理令牌 → BFF → metro
 - 同一个请求可以复用一次复核结果，MCP 批量调用逐工具复核；未登录的匿名 RPC 不附带用户身份，不因 usersrv 不可用而自动变为受保护。
 - 版本变更后，**下一次复核**拒绝旧凭证；不能承诺撤回已通过复核的在途请求或已签发内部凭证，后者仍受现有 60 秒有效期与时钟偏差约束。并发登录/改密时即使 BFF 晚写入旧版本会话，也不能使用。
 - MCP 令牌仍有固定 audience、scopes、到期时间、吊销状态与角色快照，原明文只显示一次规则不变；权限取快照与当前角色交集，且版本必须匹配。角色撤销后不会继续可用到 90 天，重新授予也不恢复旧令牌；需重新登录、重新创建。
-- 另有 `mail-admin`（OzMail 管理员，见 [OzMail 规格](../mail/spec.md)）：同样只由管理 CLI 授予，与其他角色互不包含。
+- 另有 `mail-admin`（OzMail 管理员，见 [OzMail 规格](../mail/spec.md)）：同样只由管理 CLI 授予，与其他角色互不包含。`billing-admin`（支付查询与退款，见 [billing 规格](../billing/spec.md)）也是如此。
 - `metro-admin` 保持原角色名。usersrv 的管理 CLI 仅对已验证 active 账号授予，记录操作者标识/原因/结果；没有“首个用户自动管理员”、配置邮箱自动提权或浏览器自行设置 roles 的入口。
 - BFF 与业务仍独立执行 `required_role`；只在声明需要角色的方法的内部凭证里传递必要角色，不添加邮箱或密码。角色管理不给管理员读取他人私有足迹的能力。
 
 ## 7. 邮件模块
+
+除账号流程的邮件外，`usersrv.v1.ReminderService` 发送 OzMail 的到期提醒（见 [OzMail 规格](../mail/spec.md#到期提醒)）：只接受 BFF 的后台身份，调用方只给提醒 ID、用户 ID 和剩余天数，不能指定收件人、主题或正文。链接是可选的 `auth.apps.mail.origin`，没有配置时指向 OzID。
 
 ### 7.1 Interface 与四种 adapter
 

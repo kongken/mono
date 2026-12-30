@@ -12,6 +12,8 @@ Google 的接口地址写死在代码里，配置不能把凭证发到别处。
 
 BFF 侧：`upstreams.mail`、`grpc.services.mail`；如果显式写了 `auth.account_cleanup`，必须把 `mail` 放在 `filesrv` 之前，否则 BFF 拒绝启动；`navigation.apps.mail` 与 `cors_allowed_origins` 登记网页地址。
 
+usersrv 侧：可选的 `auth.apps.mail.origin` 是到期提醒邮件里的链接，填 OzMail 的网页地址；不填时链接到 OzID。
+
 ## Google 授权
 
 为 OzMail 单独建一个 service account，不与其他系统共用，开启 domain-wide delegation，只授予下面的 scope。每个 scope 单独申请令牌，缺少某一项只影响对应功能；`admin.directory.user` 是基础权限，缺少时不能开通邮箱，也不能使用已有邮箱。
@@ -30,7 +32,7 @@ BFF 侧：`upstreams.mail`、`grpc.services.mail`；如果显式写了 `auth.acc
 
 ## 部署
 
-1. 建库，按顺序应用 `migrations/mail/`；usersrv 应用 `20261229140000_mail_admin_role.sql`（允许 `mail-admin` 角色）。
+1. 建库，按顺序应用 `migrations/mail/`；usersrv 应用 `20261229140000_mail_admin_role.sql`（允许 `mail-admin` 角色）和 `20261229181000_billing_admin_and_reminders.sql`（允许到期提醒邮件）。先升级 usersrv 再升级 BFF：在那之前提醒会一直重试，不会丢失。
 2. 部署 mail 服务（`deploy/mail/Dockerfile`，HTTP 18094、gRPC 18095）。只在内网暴露，出站只需要访问 Google。
 3. 更新 BFF 配置并重启，检查 `/readyz/mail`。
 4. 用自己的地址构建 `deploy/mail-web/Dockerfile`（`VITE_API_BASE_URL`、`VITE_OZID_ORIGIN`），运行时设置 `API_ORIGIN`。网页、BFF 与 OzID 必须在同一个站点下，全部使用 HTTPS。
@@ -53,6 +55,7 @@ Compose 示例里 `mail` 和 `mail-web` 在 `mail` profile 下，默认不启动
 | 自有域名一直是“即将删除”，错误为 `provider_unavailable` | 域名下还有不是本服务创建的账号，或它仍被 Workspace 的其他设置使用。在 Google 管理控制台处理后会自动完成 |
 | `provider_unauthorized` | 缺少 scope 或管理员权限。补授权后任务会自动重试；已经失败的点“重试开通” |
 | `unmanaged_domain` | 域名从配置里移除了，但还有邮箱。恢复配置后再处理 |
+| BFF 日志里反复出现 `a mailbox reminder waits` | usersrv 不可用，或还没有应用上面的迁移。恢复后自动补发 |
 
 从配置里移除邮箱域名后，由它承载的自有域名也不再受管理。
 

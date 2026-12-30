@@ -37,14 +37,17 @@ BFF 侧：`upstreams.billing`、`grpc.services.billing`；如果显式写了 `au
 2. 部署 billing 服务（`deploy/billing/Dockerfile`，HTTP 18096、gRPC 18097）。只在内网暴露，出站只需要访问 Stripe。
 3. 更新 BFF 配置并重启，检查 `/readyz/billing`。
 4. 在 Stripe 登记回调端点，发送一个测试事件，确认返回 200。
+5. usersrv 应用 `20261229181000_billing_admin_and_reminders.sql`，再授予管理员角色：`usersrv-admin grant-role -email <邮箱> -role billing-admin -operator <操作者> -reason <原因>`。
+6. BFF 的 `navigation.apps.admin.paths` 加上 `/billing` 和 `/billing/*`，否则验证密码后回不到支付页面。
+7. 手动验证之后，由 `mail-admin` 在控制台的“套餐”里打开销售开关。
 
 Compose 示例里 `billing` 在 `billing` profile 下，默认不启动。
 
-回滚：先从 BFF 配置里移除 billing，再停服务。停用期间到账的款项不会丢失：重新启动后会主动查询。
+回滚：先从 BFF 配置里移除 billing，再停服务。停用期间到账的款项不会丢失：重新启动后会主动查询。回滚 usersrv 的迁移之前，先撤销所有 `billing-admin`。
 
 ## 日常处理
 
-日志只有支付单编号。
+日志只有支付单编号，在控制台“支付”分区按编号查找。“只看需要处理的”列出全部异常，含义见[规格](spec.md#需要管理员处理的情况)。
 
 | 现象 | 处理 |
 | --- | --- |

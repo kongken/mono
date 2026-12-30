@@ -52,6 +52,14 @@ billing 替各产品收款：登记支付单、打开 Stripe 托管收银页、�
 - **退款。** 发起前总是先列出这笔付款已有的退款，再用取自退款编号的幂等键创建，所以响应丢失、服务重启或有人同时在 Stripe 后台退款都不会退两次。Stripe 接受之后才通知产品收回权益。
 - **外部退款与争议。** 在 Stripe 后台全额退款按同样的规则处理；部分退款只记录并告警；争议只记录并告警。
 
+## 管理员退款
+
+在控制台的“支付”分区操作（见[控制台功能描述](../admin/features.md#支付mono-10)），接口是 `bff.billing.v1.BillingAdminService`，每个方法都要求 `billing-admin`。这个角色与其他角色互不包含，只能由 `usersrv-admin` 授予，同时受控制台的来源白名单和 `Origin` 限制。
+
+- **条件。** 只退全额；必须填写原因；15 分钟内验证过 OzID 密码；只能退同一订单最近一次已交付的购买，还没有交付的随时可退。每次操作都写审计。
+- **政策期限由产品判断。** BFF 退款前以管理员身份询问产品（`mail.v1.SettlementService.GetRefundTerms`）：新购看交付后是否满 7 天，续费看新周期是否已经开始；到期后才续费的新周期立即开始，所以默认不在期限内。超出期限时必须再确认一次（`confirm_outside_policy`），否则返回 `outside_policy`。产品无法回答时不退款（`terms_unavailable`）。
+- **重复点击** 只有一笔退款。失败的退款可以重新发起。
+
 ## 把结果交给产品
 
 结果与支付单的变化写在同一个事务里，BFF 后台任务领取（租约 2 分钟）、交给产品、再确认。任一步中断都会重试。产品的回答：
@@ -81,6 +89,8 @@ billing 替各产品收款：登记支付单、打开 Stripe 托管收银页、�
 
 `invalid_product`、`invalid_reference`、`invalid_amount`、`invalid_currency`、`invalid_description`、`invalid_return_url`、`invalid_user_id`、`invalid_outcome`、`invalid_note`、`invalid_page_token`、`invalid_signature`、`invalid_payload`、`livemode_mismatch`、`checkout_window_closed`、`payment_conflict`、`payment_refused`、`provider_unavailable`、`not_refundable`、`already_settled`、`revision_conflict`（带 `current_revision`）、`not_found`。
 
+管理员退款另有由 BFF 返回的 `reauth_required`、`not_latest_purchase`、`outside_policy`、`terms_unavailable`。
+
 ## 需要管理员处理的情况
 
 | 代码 | 含义 |
@@ -93,4 +103,39 @@ billing 替各产品收款：登记支付单、打开 Stripe 托管收银页、�
 | `delivery_mismatch` | 产品不认识这笔付款 |
 | `delivery_overdue` | 结果超过 15 分钟没有送达 |
 
-每一项同时写一条以 `billing: ALERT` 开头的错误日志。
+每一项同时写一条以 `billing: ALERT` 开头的错误日志，并可在控制台用“只看需要处理的”筛选出来。`delivery_mismatch` 和 `delivery_overdue` 可以在控制台重新交付。
+
+## 验收场景
+
+| # | 场景 | 自动化测试 |
+| --- | --- | --- |
+| 1 | 付款后自动开通；只有一个订单和一个邮箱 | `TestChainBillingPurchaseToMailbox`、`TestPaidPurchaseBecomesOneMailbox`、`apps/mail/tests/shop.spec.ts` |
+| 2 | 回调重复、乱序或并发，只交付一次 | `TestRepeatedAndUnorderedWebhooksSettleOnce`、`TestChainBillingPurchaseToMailbox` |
+| 3 | 完全收不到回调，主动对账仍完成交付 | `TestReconcilingWithoutWebhooks`、`TestChainBillingSurvivesRestarts` |
+| 4 | 付款后 BFF、billing 或 mail 任一重启，最终完成且不重复 | `TestChainBillingSurvivesRestarts`、`TestRestartsLoseNothing` |
+| 5 | 争抢最后一个名额或同一地址只有一个能付款；管理员发放不占用已预留的名额 | `TestReservationsAndGrantsShareTheLimit`、`TestReservedPlaceIsHonoured` |
+| 6 | 过期或取消后释放预留 | `TestUnpaidPurchasesMakeWay`、`TestChainBillingCancelling` |
+| 7 | 取消与付款同时发生，只能是已交付，或已关闭且没有扣款 | `TestCancellingAgainstPaying`、`TestCancellingDuringAnOutage`、`TestChainBillingCancelling` |
+| 8 | 预留释放后才到账且地址已被占用，自动全额退款，不产生订单 | `TestChainBillingUndeliverableIsRefunded`、`TestLatePayments`、`TestLatePaymentForAFullDomain`、`TestRejectedPaymentsAreRefunded` |
+| 9 | 续费从原到期日顺延；已到期的从当前时间起算并恢复；管理员停用的不能续费 | `TestRenewals`、`TestCalendarYears`、`apps/mail/tests/shop.spec.ts` |
+| 10 | 改价不影响已创建的购买单；客户端篡改金额无效 | `TestAmountsAreFixedByTheServer`、`apps/mail/tests/shop.spec.ts` |
+| 11 | 签名错误、过期、livemode 或金额不符，都不交付 | `TestWebhookSignature`、`TestForgedAndForeignEventsChangeNothing`、`TestMismatchingPagesAreNeverSettled`、`TestMismatchingPaymentsAreNotDelivered`、`TestChainBillingWebhook` |
+| 12 | 新购退款后停用、满 30 天才可删除；续费退款后到期日回退；重复点击只退一次 | `TestChainBillingAdminRefund`、`TestRefundsTakeBackWhatWasBought`、`TestRefundingARenewalOfAnExpiredMailbox`、`TestRefundHappensOnce`、`TestRefundSurvivesALostAnswer`、`apps/admin/tests/billing.spec.ts` |
+| 13 | 退款失败出现在异常项中并告警 | `TestChainBillingAdminFailedRefund`、`TestFailedRefunds`、`apps/admin/tests/billing.spec.ts` |
+| 14 | 别人的购买单是 `NOT_FOUND`；没有 `billing-admin` 不能查询支付或退款 | `TestChainBillingForeignPurchaseIsNotFound`、`TestForeignPurchaseIsNotFound`、`TestChainBillingAdminNeedsTheRole`、`TestEveryAdminMethodNeedsTheBillingRole` |
+| 15 | 付款期间注销账号，自动退款、不开通；支付记录保留但没有用户 ID | `TestChainBillingClosingTheAccount`、`TestClosingTheAccount`、`TestClosingTheAccountWithPurchases` |
+| 16 | billing 不可用时只影响新购和续费 | `TestChainBillingOutage`、`TestChainWithoutBilling`、`apps/mail/tests/shop.spec.ts` |
+| 17 | 升级后已有套餐都不可购买，直到管理员打开 | `TestSwitches`、`TestRenewingHasItsOwnSwitch`、`apps/admin/tests/billing.spec.ts` |
+| 18 | 日志和数据库里没有密钥、回调原文和付款人信息 | `TestNothingSecretIsStoredOrLogged`、`TestChainBillingLogsNothingSecret` |
+| 19 | 自有域名套餐不能销售，也不能购买或续费 | `TestSwitches` |
+| 20 | 控制台标出退款是否在政策期限内，超出时二次确认 | `TestRefundTerms`、`TestChainBillingAdminRefund`、`apps/admin/tests/billing.spec.ts` |
+
+另外：外部退款和争议 `TestRefundsMadeOutside`、`TestRefundRacesTheDashboard`、`TestDisputesAreReportedOnly`、`TestChainBillingExternalRefundAndDispute`；金额对不上时的重新交付 `TestChainBillingAdminMismatch`；产品不可用时不退款 `TestChainBillingAdminNeedsTheTerms`；后台身份 `TestChainBillingBackgroundIdentity`、`TestChainBillingUsersCannotSettle`。
+
+Go 测试在 `internal/billing`、`internal/mail/integration` 和 `internal/e2e`，只连本地的假 Stripe 和假 Google。
+
+## 当前限制
+
+- 没有连接过真实的 Stripe，上线前要按[运维说明](operations.md#上线前的手动验证)手动检查。
+- 告警只有错误日志和控制台筛选，没有接入通知渠道。
+- 退款失败时，已经收回的权益不会自动恢复。

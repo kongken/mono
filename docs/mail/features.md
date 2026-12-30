@@ -14,6 +14,7 @@ OzID 概览页有 OzMail 的入口。注销 OzID 账号前，注销页会说明�
 - 状态有：开通中、开通失败、可用、已停用、已到期、已取消。已删除的不显示。不可用的状态都有一句说明。
 - 有邮箱在开通中时，页面每 5 秒自动更新。
 - 可用的邮箱到期前 7 天起提示剩余天数，最后 24 小时用更醒目的提示。
+- 单个邮箱到期前 30 天、7 天和 1 天，各有一封提醒邮件发到 OzID 登录邮箱。邮件写剩余天数和 OzMail 的链接，不写邮箱地址；续费或延期后不再发旧的提醒。
 
 ### 邮箱页（`/mailboxes/<ID>`）
 
@@ -106,6 +107,8 @@ OzID 概览页有 OzMail 的入口。注销 OzID 账号前，注销页会说明�
 
 购买与续费的场景编号按 [billing 验收场景](../billing/spec.md#验收场景)，页面测试在 `apps/mail/tests/shop.spec.ts`。
 
+到期提醒邮件的测试：`internal/mail/integration/reminders_test.go`（三档各一次、续费后重新计算、中断后只补最近一档、并发领取、只提醒可用的邮箱）、`internal/usersrv/outbox/reminder_test.go`（只发一封、不含地址、账号停用不发、过时作废）、`TestChainMailExpiryReminder`（真实链路，用户和管理员都不能触发）。
+
 自有域名的测试：`TestChainMailCustomDomain`（真实链路，含其他用户调用每个方法都是 `NOT_FOUND`）、`internal/mail/integration/domains_test.go`（归属、并发上限、停用与恢复、到期与延期、删除、注销、别名、群组、承载域名被移除）、`TestDomainOperationsAreForCustomDomainsOnly`、`TestGroupsOfAnotherDomainAreOutOfReach`、`apps/mail/tests/domains.spec.ts`、`apps/admin/tests/mail.spec.ts`。
 
 自助设置的测试：`TestChainMailSettings`（含重新认证）、`internal/mail/integration/settings_test.go`（转发确认、自动回复、用量、每个 scope 缺失只影响自己的功能、账号对不上时不再使用）、`apps/mail/tests/settings.spec.ts`。
@@ -115,7 +118,7 @@ Go 测试在 `internal/mail/integration`、`internal/mail/google` 和 `internal/
 ## 当前限制
 
 - 没有对真实 Google Workspace 做过验证，上线前要按[运维说明](operations.md#上线前的手动验证)手动检查。
-- 到期提醒只在页面上显示，不发邮件。
+- 自有域名到期没有邮件提醒，只在页面上显示。
 - 邮件里引用的内嵌图片（`cid:`）不在正文中显示，作为附件下载。
 - 正文区域高度固定，可以拖动调整：页面不读取沙箱里的内容，所以无法自动适应高度。
 - 用户只能自助购买单个邮箱，不能自助申请或续费自有域名。没有自动续费、升降级和部分退款。邮箱用户不能自己取消，自有域名下的邮箱可以由所有者移除。

@@ -22,9 +22,10 @@
 | 只有 `ozid-admin` | 用户与账号审计分区；`/metro/*`：“没有权限”，不发起任何 metro 调用 | 可用 | 用户管理允许，metro 管理 `PERMISSION_DENIED` |
 | 只有 `metro-admin` | “地铁目录”分区（T8；没有 metro 上游时不显示分区） | `/users`、`/audit/users`：“没有权限” | 用户管理 `PERMISSION_DENIED`（**不**继承），metro 管理允许 |
 | 只有 `mail-admin` | “邮箱”分区（没有部署 mail 服务时不显示） | “没有权限” | 只允许 OzMail 管理，其余 `PERMISSION_DENIED` |
-| `ozid-admin` 与 `metro-admin` 都有 | 用户、账号审计与“地铁目录”分区；没有“邮箱” | 可用 | 用户与 metro 管理允许，OzMail 管理 `PERMISSION_DENIED` |
+| 只有 `billing-admin` | “支付”分区（没有部署 billing 服务时不显示） | “没有权限” | 只允许支付查询与退款，其余 `PERMISSION_DENIED` |
+| `ozid-admin` 与 `metro-admin` 都有 | 用户、账号审计与“地铁目录”分区；没有“邮箱”和“支付” | 可用 | 用户与 metro 管理允许，OzMail 管理与支付 `PERMISSION_DENIED` |
 
-匿名访问任何页面：控制台整页跳到 `OzID /login?app_id=admin&return_path=<当前页>`，登录后由 BFF 注册表（`navigation.apps.admin`）决定返回地址。未知地址（不是 `/`、`/users`、`/users/<UUID>`、`/audit/users`、`/metro`、`/mail` 及其下的页面）显示控制台自己的“没有这个页面”，不要求登录、不展示数据。会话查询本身失败（网络、服务不可用）显示故障和“重试”，**不当成已退出**。
+匿名访问任何页面：控制台整页跳到 `OzID /login?app_id=admin&return_path=<当前页>`，登录后由 BFF 注册表（`navigation.apps.admin`）决定返回地址。未知地址（不是 `/`、`/users`、`/users/<UUID>`、`/audit/users`、`/metro`、`/mail`、`/billing` 及其下的页面）显示控制台自己的“没有这个页面”，不要求登录、不展示数据。会话查询本身失败（网络、服务不可用）显示故障和“重试”，**不当成已退出**。
 
 ## 页面与交互
 
@@ -170,11 +171,25 @@ metro 的城市、线路、车型、专题（增删改）、导入/导出、目�
 - **邮箱**（`/mail`、`/mail/mailboxes`）：按地址开头、用户 ID 或状态查找；“待确认删除”列出停用满 30 天、等待确认的邮箱。“发放邮箱”需要用户 ID、单邮箱套餐、地址名和到期日，到期日当天结束时到期。提交没有收到回答时可以再点一次，不会重复发放。
 - **邮箱详情**（`/mail/mailboxes/<ID>`）：状态、订单、停用与最早删除时间、最近一次失败原因和操作记录。按状态提供停用、恢复、延期、取消、重试开通和确认删除；随所属域名停用的邮箱不能单独恢复，页面会说明。确认删除要输入完整地址。改动同步到 Workspace 期间页面自动更新。记录已被别人修改时不做任何改动，并提示刷新。
 - **自有域名**（`/mail/domains`、`/mail/domains/<ID>`）：查找、发放（用户 ID、自有域名套餐、域名和到期日）；详情页有状态、订单、邮箱数量、域名下的邮箱和操作记录，并按状态提供停用、恢复、延期、取消、重试登记和确认删除。停用和到期不影响群组，它们仍会把邮件转给成员，页面会提示；取消会立即删除群组。确认删除要输入域名，会删除其中的全部邮箱和剩下的群组。域名下的邮箱随域名延期，不单独延期。
-- **套餐**（`/mail/plans`）：新建、修改和停用。类型和域名不能修改，停用不影响已有邮箱。
-- **域名用量**（`/mail/usage`）：每个配置域名的已用数量与上限。
+- **套餐**（`/mail/plans`）：新建、修改和停用。类型和域名不能修改，停用不影响已有邮箱。单邮箱套餐有“可以购买新邮箱”和“可以续费”两个销售开关，默认关闭，只有以 USD 定价且价格大于 0 时才能打开；价格是一年的价格。停用的套餐不能购买，已有邮箱仍可按续费开关续费。
+- **域名用量**（`/mail/usage`）：每个配置域名的已用数量、其中等待付款的数量与上限。
 - **审计日志**（`/mail/audit`）：按操作筛选。记录里只有编号，没有邮箱地址。
 
 验收：`apps/admin/tests/mail.spec.ts`（界面）、`internal/e2e` 的 `TestChainMailAdmin*`（真实链路上的角色与周界）。规则见 [OzMail 规格](../mail/spec.md)。
+
+## 支付（MONO-10）
+
+`billing-admin` 的分区，其他管理角色都看不到，直接输入地址也只显示“没有权限”。没有部署 billing 服务时不显示分区。角色只能由运维用 `usersrv-admin` 授予。
+
+- **支付单**（`/billing`、`/billing/payments`）：按支付单、购买单、用户 ID 或 Stripe 编号精确查找，按状态筛选；“只看需要处理的”列出核对不符、查询失败、争议、部分退款、退款失败、交付不符和交付超时。Stripe 测试环境的支付单标出“测试”。
+- **支付单详情**（`/billing/payments/<ID>`）：金额、状态、Stripe 编号、每个异常的说明和处理办法、退款、交付和操作记录。处理期间自动更新。
+- **退款**：只能全额退款，要填写原因，并在 15 分钟内验证过 OzID 密码（过期时提示去 OzID 验证，回来后重新填写）。提交前说明会收回什么。页面标出“在政策期限内”或“已超出政策期限”以及期限；超出时要再勾选一次确认。不是最近一次交付的购买、已经退款的，以及暂时无法向产品核对的，不提供退款按钮并说明原因。提交没有收到回答时可以再点一次，不会退两次。退款失败后可以重新发起。
+- **重新交付**：结果还没有被产品接收时可以立即再试一次。
+- **审计日志**（`/billing/audit`）：按操作筛选。
+
+同时有 `mail-admin` 时，详情页可以打开对应的邮箱。
+
+验收：`apps/admin/tests/billing.spec.ts`（界面，桌面与手机）、`internal/e2e` 的 `TestChainBillingAdmin*`（真实链路）。规则见 [billing 规格](../billing/spec.md#管理员退款)。
 
 ## 查询接口与审计
 
@@ -195,7 +210,7 @@ cors_allowed_origins: [https://admin.example.com]   # 控制台 origin 必须在
 navigation:
   api_origin: https://api.example.com
   apps:
-    admin: {origin: https://admin.example.com, paths: ["/users", "/users/*", "/audit/users", "/metro", "/metro/*", "/mail", "/mail/*"]}
+    admin: {origin: https://admin.example.com, paths: ["/users", "/users/*", "/audit/users", "/metro", "/metro/*", "/mail", "/mail/*", "/billing", "/billing/*"]}
 admin:
   allowed_cidrs: ["203.0.113.0/24"]      # 空 = 全部拒绝
   trusted_proxies: ["198.51.100.0/24"]   # 直连 BFF 的代理网段；空 = 不信任任何转发头

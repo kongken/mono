@@ -312,6 +312,8 @@ var thirdParty = map[string]bool{
 	// The flight airline seed (docs/flight/airline-catalog.md) cites Wikidata's CC0 licensing and
 	// its two code properties. It is a public dataset, not a deployment.
 	"www.wikidata.org": true,
+	// Stripe's hosted checkout page, the only address OzMail sends a buyer to (docs/mail/features.md).
+	"checkout.stripe.com": true,
 	// The same doc cites the official Hong Kong International Airport airline directory page it checked
 	// the HKG sample against (www.hongkongairport.com exactly; no other hongkongairport.com host).
 	"www.hongkongairport.com": true,

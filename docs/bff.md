@@ -423,6 +423,7 @@ update、trash、restore、purge 必须携带正数 `expected_revision`；业务
 - 下载：`GET /api/mail/mailboxes/{邮箱}/messages/{邮件}/raw` 与 `/attachments/{附件}`，由 BFF 直接提供，流式转发 mail 的 `ContentService`，单个上限 25 MiB，不受内部 gRPC 消息上限影响。要求会话 Cookie；`Origin` 必须已登记或是 BFF 自己，跨站请求被拒绝。路径在追踪里脱敏。失败时返回 `{"reason": ...}`；传输中途失败时断开连接。
 - 两边契约同形，经 `internal/bff/protorelay` 按 wire 格式转换（metro 也使用它）。
 - mail 保存账号数据，所以配置了 `upstreams.mail` 时 `auth.account_cleanup` 必须包含 `mail`；注销步骤只提交状态，不等待 Google。
+- **到期提醒**（`internal/bff/mail/reminders.go`）：配置了 mail 就运行，不依赖 billing。后台任务每分钟以[后台身份](#billing支付可选)从 mail 领取到期提醒，交给 usersrv 发信后确认；没有交出去的留在 mail，下次再领，重复交给 usersrv 也只发一封。
 - 导航注册表接受应用 ID `mail`，允许的返回路径见 `config.bff.example.yaml`。
 
 规则见 [OzMail 规格](mail/spec.md)。
@@ -435,6 +436,7 @@ update、trash、restore、purge 必须携带正数 `expected_revision`；业务
 - **`bff.mail.v1.PurchaseService`**：购买和续费。BFF 先让 mail 创建购买单（校验、预留、固定金额），再用购买单的金额让 billing 打开收银页；取消时先结束收银页再释放预留。它的契约与 `mail.v1.PurchaseService` 不同形：BFF 把购买单和付款状态合成一个 `state`。`CreatePurchase` 先确认 billing 可用，不可用时返回 `billing_unavailable`，不占用名额；没有配置 billing 时 `ListOffers` 返回 `enabled: false`，其余返回 `purchases_disabled`。
 - **返回地址** 由导航注册表生成，只含购买单 ID：`/purchases/<ID>/return`（付款后）与 `/purchases/<ID>`（取消）。同时配置 mail 与 billing 时，`navigation.apps.mail` 必须登记并允许 `/purchases/*`，否则 BFF 拒绝启动。
 - **后台交付**（`internal/bff/billing/settle.go`）每 3 秒领取一次结果，交给产品后确认；多个 BFF 实例靠 billing 的租约互斥。付款成功的结果在交付前会再核对付款账号，已注销或正在注销的不交付，由 billing 全额退款。
+- **`bff.billing.v1.BillingAdminService`**：在[管理周界](#管理周界与用户查询ozid-t4账号状态与角色修改t5)之内，每个方法要求 `billing-admin`。退款前 BFF 检查 15 分钟内的密码认证，并以管理员身份向产品询问退款条件：不是最近一次交付返回 `not_latest_purchase`，超出政策又没有确认返回 `outside_policy`，产品无法回答时不退款并返回 `terms_unavailable`。
 - **后台身份**：BFF 后台任务以 `platform-worker` 角色和主体 `worker:bff` 调用内部接口（`internal/platform/rpcauth/worker.go`）。usersrv 没有这个角色，用户主体是 UUID，所以用户会话不能取得它；服务同时检查两者。
 - billing 保存付款人的用户 ID，所以配置了 `upstreams.billing` 时 `auth.account_cleanup` 必须包含 `billing`，放在 `filesrv` 之前；注销步骤不等待 Stripe。
 
