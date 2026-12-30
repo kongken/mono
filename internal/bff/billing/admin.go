@@ -37,9 +37,7 @@ type adminHandler struct {
 	now      func() time.Time
 }
 
-// NewAdmin builds the handler of bff.billing.v1.BillingAdminService. The caller mounts it inside the
-// admin perimeter.
-func NewAdmin(conn grpc.ClientConnInterface, policies map[string]RefundPolicy) bffbillingv1connect.BillingAdminServiceHandler {
+func newAdmin(conn grpc.ClientConnInterface, policies map[string]RefundPolicy) *adminHandler {
 	return &adminHandler{client: billingv1.NewBillingAdminServiceClient(conn), policies: policies, now: time.Now}
 }
 

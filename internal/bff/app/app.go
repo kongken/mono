@@ -23,6 +23,7 @@ import (
 	"github.com/kongken/mono/internal/bff/accesstoken"
 	"github.com/kongken/mono/internal/bff/adminguard"
 	bffauth "github.com/kongken/mono/internal/bff/auth"
+	"github.com/kongken/mono/internal/bff/background"
 	bffbilling "github.com/kongken/mono/internal/bff/billing"
 	"github.com/kongken/mono/internal/bff/config"
 	"github.com/kongken/mono/internal/bff/ent"
@@ -46,7 +47,6 @@ import (
 	"github.com/kongken/mono/internal/platform/grpcx"
 	"github.com/kongken/mono/internal/platform/health"
 	"github.com/kongken/mono/internal/platform/httpx"
-	"github.com/kongken/mono/pkg/proto/bff/billing/v1/bffbillingv1connect"
 	bfftimelinev1connect "github.com/kongken/mono/pkg/proto/bff/timeline/v1/bfftimelinev1connect"
 	"github.com/kongken/mono/pkg/proto/bff/v1/bffv1connect"
 	timelinev1 "github.com/kongken/mono/pkg/proto/timeline/v1"
@@ -84,9 +84,9 @@ type Handlers struct {
 	outbox        atomic.Pointer[bfffilesrv.Outbox]
 	stopOutbox    atomic.Pointer[context.CancelFunc]
 	settler       atomic.Pointer[bffbilling.Settler]
-	stopSettler   atomic.Pointer[context.CancelFunc]
+	settlerRun    background.Runner
 	reminders     atomic.Pointer[bffmail.Reminders]
-	stopReminders atomic.Pointer[context.CancelFunc]
+	remindersRun  background.Runner
 	flightRelease atomic.Pointer[flightrelease.Handler]
 }
 
@@ -379,8 +379,7 @@ func (h *Handlers) publicAPI(clients *upstream.Clients) (http.Handler, error) {
 			if mailConn := clients.Conn(bffmail.Service); mailConn != nil {
 				policies[bffmail.Service] = bffmail.NewSettlement(mailConn)
 			}
-			route, handler := bffbillingv1connect.NewBillingAdminServiceHandler(bffbilling.NewAdmin(billingConn, policies), opts...)
-			mux.Handle(route, ingress.ConnectOnly(handler))
+			bffbilling.MountRPC(mux, billingConn, policies, opts)
 		}
 		if timelineConn := clients.Conn(bfftimeline.Service); timelineConn != nil {
 			route, handler := bfftimelinev1connect.NewTimelineServiceHandler(bfftimeline.NewHandler(timelineConn, h.releaser()), opts...)
@@ -417,11 +416,7 @@ func (h *Handlers) startSettler(clients *upstream.Clients) {
 	}
 	settler := bffbilling.NewSettler(billingConn, users, map[string]bffbilling.Product{bffmail.Service: bffmail.NewSettlement(mailConn)})
 	h.settler.Store(settler)
-	ctx, cancel := context.WithCancel(context.Background())
-	if old := h.stopSettler.Swap(&cancel); old != nil {
-		(*old)()
-	}
-	go settler.Run(ctx, bffbilling.SettleInterval)
+	h.settlerRun.Start(settler.Run)
 }
 
 // startReminders mails the owners of mailboxes that end soon, whether or not anything is sold here.
@@ -432,11 +427,7 @@ func (h *Handlers) startReminders(clients *upstream.Clients) {
 	}
 	reminders := bffmail.NewReminders(conn, users)
 	h.reminders.Store(reminders)
-	ctx, cancel := context.WithCancel(context.Background())
-	if old := h.stopReminders.Swap(&cancel); old != nil {
-		(*old)()
-	}
-	go reminders.Run(ctx, bffmail.ReminderInterval)
+	h.remindersRun.Start(reminders.Run)
 }
 
 // Reminders exposes the reminder run for tests.
@@ -446,11 +437,7 @@ func (h *Handlers) Reminders() *bffmail.Reminders { return h.reminders.Load() }
 // like a process that is gone.
 func (h *Handlers) Settler() *bffbilling.Settler { return h.settler.Load() }
 
-func (h *Handlers) StopSettler() {
-	if stop := h.stopSettler.Swap(nil); stop != nil {
-		(*stop)()
-	}
-}
+func (h *Handlers) StopSettler() { h.settlerRun.Stop() }
 
 // cleaners builds the account-deletion cleaners of the products enabled by
 // auth.account_cleanup.
@@ -615,7 +602,7 @@ func (h *Handlers) mountStripeWebhook(r *gin.Engine) {
 		return
 	}
 	if conn := clients.Conn(bffbilling.Service); conn != nil {
-		r.Any(bffbilling.WebhookPath, gin.WrapH(bffbilling.NewWebhook(conn)))
+		bffbilling.MountPublicHTTP(r, conn)
 	}
 }
 
@@ -643,10 +630,8 @@ func (h *Handlers) Shutdown() error {
 	if stop := h.stopOutbox.Swap(nil); stop != nil {
 		(*stop)()
 	}
-	h.StopSettler()
-	if stop := h.stopReminders.Swap(nil); stop != nil {
-		(*stop)()
-	}
+	h.settlerRun.Stop()
+	h.remindersRun.Stop()
 	if c := h.upstreams.Swap(nil); c != nil {
 		errs = append(errs, c.Close())
 	}

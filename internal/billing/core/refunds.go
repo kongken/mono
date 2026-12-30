@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -23,8 +24,8 @@ const (
 )
 
 var (
-	refuseSettled   = refuse(codes.FailedPrecondition, "already_settled", "the product has already taken this result")
-	errNotRefunable = refuse(codes.FailedPrecondition, "not_refundable", "only a paid payment can be refunded")
+	errSettled       = refuse(codes.FailedPrecondition, "already_settled", "the product has already taken this result")
+	errNotRefundable = refuse(codes.FailedPrecondition, "not_refundable", "only a paid payment can be refunded")
 )
 
 // activeRefund returns the refund of a payment that has not failed, or nil.
@@ -40,7 +41,7 @@ func activeRefund(ctx context.Context, tx *ent.Tx, paymentID string) (*ent.Refun
 // the lock of the payment; the worker carries the refund out.
 func (s *Service) requestRefund(ctx context.Context, tx *ent.Tx, p *ent.Payment, a Actor, reason, note string) error {
 	if p.Status != payment.StatusPaid && p.Status != payment.StatusRefunded {
-		return errNotRefunable
+		return errNotRefundable
 	}
 	existing, err := activeRefund(ctx, tx, p.ID)
 	if err != nil || existing != nil {
@@ -251,14 +252,11 @@ func (s *Service) updateRefund(ctx context.Context, tx *ent.Tx, p *ent.Payment, 
 	return tx.Refund.UpdateOneID(o.ID).SetStatus(next).SetProviderRefundID(r.ID).SetLastErrorCode("").Save(ctx)
 }
 
+// settledDisputes are the states in which a dispute needs nobody: there is none, or it is over.
+var settledDisputes = []string{"", "won", "lost", "warning_closed", "prevented"}
+
 // openDispute reports whether a dispute still needs somebody.
-func openDispute(status string) bool {
-	switch status {
-	case "", "won", "lost", "warning_closed", "prevented":
-		return false
-	}
-	return true
-}
+func openDispute(status string) bool { return !slices.Contains(settledDisputes, status) }
 
 // applyDisputes records the latest dispute. Nothing is taken from the user because of it.
 func (s *Service) applyDisputes(ctx context.Context, tx *ent.Tx, p *ent.Payment, list []provider.Dispute) error {

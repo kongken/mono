@@ -1,6 +1,11 @@
 package rpcauth
 
-import "context"
+import (
+	"context"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+)
 
 // The background identity of the BFF. Work that no user asked for (carrying a payment's result
 // from billing to the product, claiming reminders) is signed with the role and the subject below.
@@ -23,4 +28,13 @@ func WithWorker(ctx context.Context) context.Context {
 func IsWorker(ctx context.Context) bool {
 	c := CallFrom(ctx)
 	return c.UserID == WorkerSubject && HasRole(c.Roles, WorkerRole)
+}
+
+// RequireWorker refuses everybody but the background identity. The role is checked from the proto option
+// before a method runs; this adds the subject, which no user can have.
+func RequireWorker(ctx context.Context) error {
+	if !IsWorker(ctx) {
+		return status.Error(codes.PermissionDenied, "for background work only")
+	}
+	return nil
 }

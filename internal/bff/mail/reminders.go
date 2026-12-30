@@ -5,14 +5,15 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/kongken/mono/internal/bff/background"
 	"github.com/kongken/mono/internal/platform/rpcauth"
 	mailv1 "github.com/kongken/mono/pkg/proto/mail/v1"
 	"google.golang.org/grpc"
 )
 
 const (
-	// ReminderInterval is how often mailboxes that end soon are looked for.
-	ReminderInterval = time.Minute
+	// reminderInterval is how often mailboxes that end soon are looked for.
+	reminderInterval = time.Minute
 	reminderBatch    = 20
 )
 
@@ -35,25 +36,8 @@ func NewReminders(conn grpc.ClientConnInterface, m ReminderMailer) *Reminders {
 }
 
 // Run looks for due reminders until ctx ends.
-func (r *Reminders) Run(ctx context.Context, interval time.Duration) {
-	ticker := time.NewTicker(interval)
-	defer ticker.Stop()
-	for {
-		for {
-			n, err := r.RunOnce(ctx)
-			if err != nil && ctx.Err() == nil {
-				slog.Warn("mailbox reminders", "error", err)
-			}
-			if err != nil || n < reminderBatch {
-				break
-			}
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		}
-	}
+func (r *Reminders) Run(ctx context.Context) {
+	background.Drain(ctx, "mailbox reminders", reminderInterval, reminderBatch, r.RunOnce)
 }
 
 // RunOnce hands over one batch and returns how many it claimed.

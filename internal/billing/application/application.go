@@ -48,15 +48,6 @@ func caller(ctx context.Context) (string, error) {
 	return id, nil
 }
 
-// worker admits the BFF's background identity only. The role is checked before any method runs;
-// this also checks the subject, which no user can have.
-func worker(ctx context.Context) error {
-	if !rpcauth.IsWorker(ctx) {
-		return status.Error(codes.PermissionDenied, "for background work only")
-	}
-	return nil
-}
-
 func stamp(t *time.Time) *timestamppb.Timestamp {
 	if t == nil {
 		return nil
@@ -143,7 +134,7 @@ var kindOut = map[settlement.Kind]billingv1.SettlementKind{
 }
 
 func (s *PaymentService) ClaimSettlements(ctx context.Context, req *billingv1.ClaimSettlementsRequest) (*billingv1.ClaimSettlementsResponse, error) {
-	if err := worker(ctx); err != nil {
+	if err := rpcauth.RequireWorker(ctx); err != nil {
 		return nil, err
 	}
 	list, err := s.core.ClaimSettlements(ctx, req.GetProducts(), int(req.GetLimit()))
@@ -166,7 +157,7 @@ var outcomeIn = map[billingv1.SettlementOutcome]core.Outcome{
 }
 
 func (s *PaymentService) AckSettlement(ctx context.Context, req *billingv1.AckSettlementRequest) (*billingv1.AckSettlementResponse, error) {
-	if err := worker(ctx); err != nil {
+	if err := rpcauth.RequireWorker(ctx); err != nil {
 		return nil, err
 	}
 	if err := s.core.AckSettlement(ctx, req.GetSettlementId(), outcomeIn[req.GetOutcome()], req.GetReason()); err != nil {

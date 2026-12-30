@@ -9,8 +9,6 @@ import (
 	"github.com/kongken/mono/internal/mail/limits"
 	"github.com/kongken/mono/internal/platform/rpcauth"
 	mailv1 "github.com/kongken/mono/pkg/proto/mail/v1"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -176,8 +174,8 @@ var outcomeOut = map[core.Outcome]mailv1.SettlementOutcome{
 // SettlePurchase is for the BFF's background identity only: the role is checked before any method
 // runs, and here the subject, which no user can have.
 func (s *SettlementService) SettlePurchase(ctx context.Context, req *mailv1.SettlePurchaseRequest) (*mailv1.SettlePurchaseResponse, error) {
-	if !rpcauth.IsWorker(ctx) {
-		return nil, status.Error(codes.PermissionDenied, "for background work only")
+	if err := rpcauth.RequireWorker(ctx); err != nil {
+		return nil, err
 	}
 	outcome, reason, err := s.core.SettlePurchase(ctx, core.Settlement{PurchaseID: req.GetPurchaseId(), PaymentID: req.GetPaymentId(), Kind: settlementKindIn[req.GetKind()],
 		AmountMinor: req.GetAmountMinor(), Currency: req.GetCurrency(), PayerGone: req.GetPayerGone()})
@@ -207,8 +205,8 @@ type ReminderService struct {
 func NewReminderService(c *core.Service) *ReminderService { return &ReminderService{core: c} }
 
 func (s *ReminderService) ClaimReminders(ctx context.Context, req *mailv1.ClaimRemindersRequest) (*mailv1.ClaimRemindersResponse, error) {
-	if !rpcauth.IsWorker(ctx) {
-		return nil, status.Error(codes.PermissionDenied, "for background work only")
+	if err := rpcauth.RequireWorker(ctx); err != nil {
+		return nil, err
 	}
 	list, err := s.core.ClaimReminders(ctx, int(req.GetLimit()))
 	if err != nil {
@@ -222,8 +220,8 @@ func (s *ReminderService) ClaimReminders(ctx context.Context, req *mailv1.ClaimR
 }
 
 func (s *ReminderService) AckReminder(ctx context.Context, req *mailv1.AckReminderRequest) (*mailv1.AckReminderResponse, error) {
-	if !rpcauth.IsWorker(ctx) {
-		return nil, status.Error(codes.PermissionDenied, "for background work only")
+	if err := rpcauth.RequireWorker(ctx); err != nil {
+		return nil, err
 	}
 	if err := s.core.AckReminder(ctx, req.GetReminderId()); err != nil {
 		return nil, toStatus(ctx, "AckReminder", err)

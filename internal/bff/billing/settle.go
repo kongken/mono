@@ -7,16 +7,17 @@ import (
 	"sync"
 	"time"
 
+	"github.com/kongken/mono/internal/bff/background"
 	"github.com/kongken/mono/internal/bff/usersrv"
 	"github.com/kongken/mono/internal/platform/rpcauth"
 	billingv1 "github.com/kongken/mono/pkg/proto/billing/v1"
 	"google.golang.org/grpc"
 )
 
-// SettleInterval is how often the BFF asks billing for results.
-const SettleInterval = 3 * time.Second
-
 const (
+	// settleInterval is how often the BFF asks billing for results.
+	settleInterval = 3 * time.Second
+
 	claimLimit = 20
 	// deliverTimeout ends one delivery well before billing's lease on it.
 	deliverTimeout = 30 * time.Second
@@ -58,26 +59,8 @@ func NewSettler(conn grpc.ClientConnInterface, accounts Accounts, products map[s
 }
 
 // Run delivers results until ctx ends.
-func (s *Settler) Run(ctx context.Context, interval time.Duration) {
-	ticker := time.NewTicker(interval)
-	defer ticker.Stop()
-	for {
-		// A full batch may have left more behind; a result that is not final is due later.
-		for {
-			n, err := s.RunOnce(ctx)
-			if err != nil && ctx.Err() == nil {
-				slog.Warn("billing settlements", "error", err)
-			}
-			if err != nil || n < claimLimit {
-				break
-			}
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		}
-	}
+func (s *Settler) Run(ctx context.Context) {
+	background.Drain(ctx, "billing settlements", settleInterval, claimLimit, s.RunOnce)
 }
 
 // RunOnce claims the due results and delivers them. It returns how many it claimed.

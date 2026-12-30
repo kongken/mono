@@ -22,8 +22,8 @@ type ReminderService struct {
 func NewReminderService(mail *outbox.Service) *ReminderService { return &ReminderService{mail: mail} }
 
 func (s *ReminderService) SendExpiryReminder(ctx context.Context, req *usersrvv1.SendExpiryReminderRequest) (*usersrvv1.SendExpiryReminderResponse, error) {
-	if !rpcauth.IsWorker(ctx) {
-		return nil, status.Error(codes.PermissionDenied, "for background work only")
+	if err := rpcauth.RequireWorker(ctx); err != nil {
+		return nil, err
 	}
 	if s.mail == nil {
 		return nil, status.Error(codes.Unavailable, "mail is not configured")

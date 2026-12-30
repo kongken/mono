@@ -59,22 +59,13 @@ func newPurchaseHandler(conn grpc.ClientConnInterface, p Payments) *purchaseHand
 func billingError(err error) error {
 	out := upstream.ToConnect(billing.Service, err)
 	var ce *connect.Error
-	if reason := billingReason(err); reason != "" && errors.As(out, &ce) {
+	if reason := billing.ReasonOf(err); reason != "" && errors.As(out, &ce) {
 		return failure(ce.Code(), reason, ce.Message())
 	}
 	if status.Code(err) == codes.Unavailable {
 		return failure(connect.CodeUnavailable, "billing_unavailable", "payments are unavailable; try again later")
 	}
 	return out
-}
-
-func billingReason(err error) string {
-	for _, d := range status.Convert(err).Details() {
-		if e, ok := d.(*billingv1.ErrorDetail); ok {
-			return e.GetReason()
-		}
-	}
-	return ""
 }
 
 // available reports whether billing can take a payment now.
@@ -195,7 +186,7 @@ func (h *purchaseHandler) checkout(ctx context.Context, p *mailv1.Purchase) (*bf
 	res, err := h.payments.CreatePayment(ctx, &billingv1.CreatePaymentRequest{Product: Service, Reference: p.GetId(), AmountMinor: p.GetAmountMinor(), Currency: p.GetCurrency(),
 		Description: p.GetPlanName(), SuccessUrl: success, CancelUrl: cancel, PayBy: p.GetReservedUntil()})
 	if err != nil {
-		if billingReason(err) == "payment_refused" {
+		if billing.ReasonOf(err) == "payment_refused" {
 			// Refused for good, and nobody ever saw a page: the place is free again.
 			if _, cerr := h.client.CancelPurchase(ctx, &mailv1.CancelPurchaseRequest{PurchaseId: p.GetId()}); cerr != nil {
 				slog.Warn("a refused purchase stays until its reservation ends", "purchase", p.GetId(), "code", status.Code(cerr).String())

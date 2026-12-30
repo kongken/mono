@@ -17,6 +17,7 @@ import (
 	"github.com/kongken/mono/internal/billing/ent"
 	"github.com/kongken/mono/internal/billing/ent/auditlog"
 	"github.com/kongken/mono/internal/billing/provider"
+	"github.com/kongken/mono/internal/platform/refusal"
 	"google.golang.org/grpc/codes"
 )
 
@@ -66,39 +67,19 @@ func (s *Service) time() time.Time { return s.now().UTC().Truncate(time.Microsec
 // Now is the service's clock.
 func (s *Service) Now() time.Time { return s.time() }
 
-// Error is a refusal the caller can act on. Reason is stable; Message is for people reading logs.
-type Error struct {
-	Code            codes.Code
-	Reason          string
-	Message         string
-	CurrentRevision int64
-}
+// Error is a refusal the caller can act on.
+type Error = refusal.Error
 
-func (e *Error) Error() string { return e.Message }
-
-func refuse(code codes.Code, reason, message string) *Error {
-	return &Error{Code: code, Reason: reason, Message: message}
-}
-
-func invalid(reason, message string) *Error { return refuse(codes.InvalidArgument, reason, message) }
-
-func conflictAt(revision int64) *Error {
-	e := refuse(codes.FailedPrecondition, "revision_conflict", "the record was changed by somebody else")
-	e.CurrentRevision = revision
-	return e
-}
+// The refusals of this package, and the reason of one.
+var (
+	refuse     = refusal.New
+	invalid    = refusal.Invalid
+	conflictAt = refusal.ConflictAt
+	ReasonOf   = refusal.ReasonOf
+)
 
 // ErrNotFound is the one answer for a payment that does not exist and for one of somebody else.
 var ErrNotFound = refuse(codes.NotFound, "not_found", "not found")
-
-// ReasonOf returns the reason of a refusal, or "error" for anything else.
-func ReasonOf(err error) string {
-	var e *Error
-	if errors.As(err, &e) {
-		return e.Reason
-	}
-	return "error"
-}
 
 // errorCode is what a failed provider call leaves on the record: the kind of failure only.
 func errorCode(err error) string {

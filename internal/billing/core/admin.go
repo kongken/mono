@@ -2,9 +2,6 @@ package core
 
 import (
 	"context"
-	"encoding/base64"
-	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
@@ -15,45 +12,8 @@ import (
 	"github.com/kongken/mono/internal/billing/ent/predicate"
 	"github.com/kongken/mono/internal/billing/ent/refund"
 	"github.com/kongken/mono/internal/billing/ent/settlement"
+	"github.com/kongken/mono/internal/platform/keyset"
 )
-
-const (
-	defaultPageSize = 50
-	maxPageSize     = 100
-)
-
-func pageSize(n int32) int {
-	if n <= 0 {
-		return defaultPageSize
-	}
-	return min(int(n), maxPageSize)
-}
-
-// cursor is a position in a newest-first list.
-func cursor(at time.Time, id string) string {
-	return base64.RawURLEncoding.EncodeToString(fmt.Appendf(nil, "%d|%s", at.UnixMicro(), id))
-}
-
-func parseCursor(token string) (time.Time, string, error) {
-	bad := invalid("invalid_page_token", "page_token is not valid")
-	raw, err := base64.RawURLEncoding.DecodeString(token)
-	if err != nil {
-		return time.Time{}, "", bad
-	}
-	at, id, ok := strings.Cut(string(raw), "|")
-	micros, err := strconv.ParseInt(at, 10, 64)
-	if !ok || err != nil || !validID(id) {
-		return time.Time{}, "", bad
-	}
-	return time.UnixMicro(micros).UTC(), id, nil
-}
-
-// older selects what comes after a cursor in a list ordered by (created_at, id) descending.
-func older(at time.Time, id string) func(*sql.Selector) {
-	return func(s *sql.Selector) {
-		s.Where(sql.CompositeLT([]string{s.C("created_at"), s.C("id")}, at, id))
-	}
-}
 
 // What an administrator has to look at.
 const (
@@ -119,7 +79,7 @@ func needsAttention(now time.Time) predicate.Payment {
 	return payment.Or(
 		payment.LastErrorCode(codeMismatch),
 		payment.CheckAttemptsGTE(unreachableAfter),
-		payment.DisputeStatusNotIn("", "won", "lost", "warning_closed", "prevented"),
+		payment.DisputeStatusNotIn(settledDisputes...),
 		payment.And(payment.RefundedMinorGT(0), func(s *sql.Selector) {
 			s.Where(sql.ColumnsLT(s.C(payment.FieldRefundedMinor), s.C(payment.FieldAmountMinor)))
 		}),
@@ -157,13 +117,13 @@ func (s *Service) ListPayments(ctx context.Context, f PaymentFilter) ([]*ent.Pay
 		where = append(where, needsAttention(s.time()))
 	}
 	if f.PageToken != "" {
-		at, id, err := parseCursor(f.PageToken)
+		at, id, err := keyset.Parse(f.PageToken)
 		if err != nil {
 			return nil, "", err
 		}
-		where = append(where, older(at, id))
+		where = append(where, keyset.Older(at, id))
 	}
-	size := pageSize(f.PageSize)
+	size := keyset.Size(f.PageSize)
 	list, err := withDetails(s.db.Payment.Query().Where(where...)).Order(ent.Desc(payment.FieldCreatedAt), ent.Desc(payment.FieldID)).Limit(size + 1).All(ctx)
 	if err != nil {
 		return nil, "", err
@@ -171,7 +131,7 @@ func (s *Service) ListPayments(ctx context.Context, f PaymentFilter) ([]*ent.Pay
 	next := ""
 	if len(list) > size {
 		list = list[:size]
-		next = cursor(list[size-1].CreatedAt, list[size-1].ID)
+		next = keyset.Cursor(list[size-1].CreatedAt, list[size-1].ID)
 	}
 	return list, next, nil
 }
@@ -205,13 +165,13 @@ func (s *Service) ListAudit(ctx context.Context, f AuditFilter) ([]*ent.AuditLog
 		where = append(where, auditlog.Action(f.Action))
 	}
 	if f.PageToken != "" {
-		at, id, err := parseCursor(f.PageToken)
+		at, id, err := keyset.Parse(f.PageToken)
 		if err != nil {
 			return nil, "", err
 		}
-		where = append(where, older(at, id))
+		where = append(where, keyset.Older(at, id))
 	}
-	size := pageSize(f.PageSize)
+	size := keyset.Size(f.PageSize)
 	list, err := s.db.AuditLog.Query().Where(where...).Order(ent.Desc(auditlog.FieldCreatedAt), ent.Desc(auditlog.FieldID)).Limit(size + 1).All(ctx)
 	if err != nil {
 		return nil, "", err
@@ -219,7 +179,7 @@ func (s *Service) ListAudit(ctx context.Context, f AuditFilter) ([]*ent.AuditLog
 	next := ""
 	if len(list) > size {
 		list = list[:size]
-		next = cursor(list[size-1].CreatedAt, list[size-1].ID)
+		next = keyset.Cursor(list[size-1].CreatedAt, list[size-1].ID)
 	}
 	return list, next, nil
 }

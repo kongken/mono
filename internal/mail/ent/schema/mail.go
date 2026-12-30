@@ -225,7 +225,8 @@ func (Domain) Indexes() []ent.Index {
 	}
 }
 
-// Purchase is one order a user places and pays for: a new mailbox or more years for one. While it
+// Purchase is what a user buys and pays for: a new mailbox or more years for one. Its payment makes or
+// extends an Order. While it
 // waits for the payment it holds the address and one place of its domain. It knows the amount and
 // the ID of the payment, and nothing about the payer or the payment processor.
 type Purchase struct{ ent.Schema }

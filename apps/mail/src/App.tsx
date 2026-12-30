@@ -9,7 +9,7 @@ import HomePage from "@/pages/Home";
 import MailboxPage from "@/pages/Mailbox";
 import MailPage from "@/pages/Mail";
 import PlansPage from "@/pages/shop/Plans";
-import { NewOrderPage, RenewPage } from "@/pages/shop/Order";
+import { BuyPage, RenewPage } from "@/pages/shop/Buy";
 import PurchasePage from "@/pages/shop/Purchase";
 import PurchasesPage from "@/pages/shop/Purchases";
 
@@ -35,7 +35,7 @@ function Routes() {
       ) : route.name === "plans" ? (
         <PlansPage />
       ) : route.name === "plan" ? (
-        <NewOrderPage key={route.id} planId={route.id} />
+        <BuyPage key={route.id} planId={route.id} />
       ) : route.name === "renew" ? (
         <RenewPage key={route.id} mailboxId={route.id} />
       ) : route.name === "purchases" ? (

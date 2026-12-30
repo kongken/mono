@@ -140,6 +140,26 @@ func TestBusinessTreesDoNotImportEachOther(t *testing.T) {
 	}
 }
 
+// Inside the BFF the packages of the products do not import each other either. Payments are shared by the
+// products that sell something: they may import internal/bff/billing, which knows none of them.
+func TestBFFProductsDoNotImportEachOther(t *testing.T) {
+	root := moduleRoot(t)
+	const shared = "billing"
+	products := []string{"tripmap", "metro", "timeline", "flight", "mail", shared}
+	for _, product := range products {
+		if _, err := os.Stat(filepath.Join(root, "internal", "bff", product)); err != nil {
+			continue // service images copy only their own tree
+		}
+		for _, dep := range depsOf(t, "./internal/bff/"+product+"/...") {
+			for _, other := range products {
+				if other != product && other != shared && hasTree(dep, "bff/"+other) {
+					t.Errorf("internal/bff/%s must not import internal/bff/%s (found %s)", product, other, dep)
+				}
+			}
+		}
+	}
+}
+
 // The offline route-resilience PoC (docs/flight/poc.md) stays a standalone
 // leaf: internal/flight/poc and cmd/flight-poc use the standard library only
 // (plus each other), and none of the flight service's entry points links the PoC,

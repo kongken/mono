@@ -159,7 +159,7 @@ func (s *Service) RetrySettlement(ctx context.Context, a Actor, id string) (stri
 		}
 		paymentID = r.PaymentID
 		if r.AckedAt != nil {
-			return refuseSettled
+			return errSettled
 		}
 		if err = tx.Settlement.UpdateOneID(id).SetNextRunAt(s.time()).Exec(ctx); err != nil {
 			return err

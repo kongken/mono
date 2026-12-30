@@ -21,7 +21,7 @@ function Back({ to, children }: { to: string; children: ReactNode }) {
 }
 
 /** A new mailbox: its name, the years, and everything to know before paying. */
-export function NewOrderPage({ planId }: { planId: string }) {
+export function BuyPage({ planId }: { planId: string }) {
   const { state, reload } = useLoad(() => purchases.listOffers({}), [planId]);
   const back = <Back to={PLANS_PATH}>返回套餐</Back>;
   if (state.kind === "loading") return <Spinner />;
@@ -44,7 +44,7 @@ export function NewOrderPage({ planId }: { planId: string }) {
       ) : !state.value.paymentsAvailable ? (
         <Notice kind="error">{PAYMENTS_DOWN}</Notice>
       ) : (
-        <OrderForm offer={offer} kind={PurchaseKind.NEW} onStale={reload} />
+        <BuyForm offer={offer} kind={PurchaseKind.NEW} onStale={reload} />
       )}
     </div>
   );
@@ -81,7 +81,7 @@ export function RenewPage({ mailboxId }: { mailboxId: string }) {
       ) : !offers.paymentsAvailable ? (
         <Notice kind="error">{PAYMENTS_DOWN}</Notice>
       ) : (
-        <OrderForm offer={offer} kind={PurchaseKind.RENEW} mailboxId={mailboxId} currentEnd={day(box.expiresAt)} expired={box.status === MailboxStatus.EXPIRED} onStale={reload} />
+        <BuyForm offer={offer} kind={PurchaseKind.RENEW} mailboxId={mailboxId} currentEnd={day(box.expiresAt)} expired={box.status === MailboxStatus.EXPIRED} onStale={reload} />
       )}
     </div>
   );
@@ -89,7 +89,7 @@ export function RenewPage({ mailboxId }: { mailboxId: string }) {
 
 type FormProps = { offer: Offer; kind: PurchaseKind; mailboxId?: string; currentEnd?: string; expired?: boolean; onStale: () => void };
 
-function OrderForm({ offer, kind, mailboxId = "", currentEnd, expired = false, onStale }: FormProps) {
+function BuyForm({ offer, kind, mailboxId = "", currentEnd, expired = false, onStale }: FormProps) {
   const isNew = kind === PurchaseKind.NEW;
   const group = useId();
   // A changed form is a new request; pressing the button again repeats the same one.

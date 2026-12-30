@@ -65,7 +65,7 @@ func (h *Webhook) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case err == nil:
 		w.WriteHeader(http.StatusOK)
 	case status.Code(err) == codes.InvalidArgument:
-		slog.Warn("stripe webhook refused", "reason", reasonOf(err))
+		slog.Warn("stripe webhook refused", "reason", ReasonOf(err))
 		w.WriteHeader(http.StatusBadRequest)
 	default:
 		// Not stored: Stripe sends it again.
@@ -74,8 +74,8 @@ func (h *Webhook) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// reasonOf returns the machine-readable reason of a refusal, or "".
-func reasonOf(err error) string {
+// ReasonOf returns the machine-readable reason of a refusal by billing, or "".
+func ReasonOf(err error) string {
 	for _, d := range status.Convert(err).Details() {
 		if e, ok := d.(*billingv1.ErrorDetail); ok {
 			return e.GetReason()

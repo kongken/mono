@@ -12,6 +12,7 @@ import (
 	"github.com/kongken/mono/internal/mail/ent/predicate"
 	"github.com/kongken/mono/internal/mail/ent/purchase"
 	"github.com/kongken/mono/internal/mail/provider"
+	"github.com/kongken/mono/internal/platform/keyset"
 	"google.golang.org/grpc/codes"
 )
 
@@ -396,13 +397,13 @@ func (s *Service) OwnedPurchase(ctx context.Context, userID, id string) (*ent.Pu
 func (s *Service) ListPurchases(ctx context.Context, userID string, size int32, token string) ([]*ent.Purchase, string, error) {
 	q := s.db.Purchase.Query().Where(purchase.UserID(userID))
 	if token != "" {
-		at, id, err := parseCursor(token)
+		at, id, err := keyset.Parse(token)
 		if err != nil {
 			return nil, "", err
 		}
-		q = q.Where(older(at, id))
+		q = q.Where(keyset.Older(at, id))
 	}
-	n := pageSize(size)
+	n := keyset.Size(size)
 	list, err := withPurchaseDetails(q).Order(ent.Desc(purchase.FieldCreatedAt), ent.Desc(purchase.FieldID)).Limit(n + 1).All(ctx)
 	if err != nil {
 		return nil, "", err
@@ -410,7 +411,7 @@ func (s *Service) ListPurchases(ctx context.Context, userID string, size int32, 
 	next := ""
 	if len(list) > n {
 		list = list[:n]
-		next = cursor(list[n-1].CreatedAt, list[n-1].ID)
+		next = keyset.Cursor(list[n-1].CreatedAt, list[n-1].ID)
 	}
 	return list, next, nil
 }

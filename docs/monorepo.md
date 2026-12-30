@@ -42,7 +42,7 @@ deploy/                 Dockerfile、Nginx 与 Compose/K8s/反代示例（deploy
 | 浏览器契约与 BFF 适配 | `proto/bff/<产品>/v1`、`internal/bff/<产品>/`（见 [BFF](bff.md#新增业务)） |
 | 产品文档 | `docs/<产品>/` |
 
-共用部分不带产品名：`packages/*`、`internal/platform`、`proto/platform`、`bff.v1`（账号与会话）、BFF 的 `auth`、`session`、`ingress`、`gateway`。
+共用部分不带产品名：`packages/*`、`internal/platform`、`proto/platform`、`bff.v1`（账号与会话）、BFF 的 `auth`、`session`、`ingress`、`gateway`、`billing`（支付，产品可以 import 它，它不 import 产品）。
 
 账号服务 usersrv 不属于任何一个产品，而是两个产品共用的服务：`cmd/usersrv`、`cmd/usersrv-admin`（运维命令）、`internal/usersrv`、`proto/usersrv/v1`、`migrations/usersrv/`、`deploy/usersrv/`，镜像 `…-usersrv`（见 [Docker 镜像](docker-images.md)、[部署](deployment.md#usersrv-的部署)）。它与业务服务一样不被其他业务 import，BFF 只经 `usersrv.v1` 内部 gRPC 调用它。
 

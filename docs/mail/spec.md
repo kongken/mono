@@ -29,7 +29,7 @@ OzMail 让用户用 OzID 账号获得一个由 Google Workspace 承载的邮箱�
 `apps/mail`（用户端）与 `apps/admin` 的“邮箱”分区 → BFF（`bff.mail.v1`，`internal/bff/mail`）→ 内部 gRPC（`mail.v1`）→ `cmd/mail`（`internal/mail`）→ `internal/mail/google` → Google。
 
 - 只有 `cmd/mail` 持有 Google 凭证。它没有公网入口，不 import 其他业务。
-- `mail.v1` 与 `bff.mail.v1` 的消息形状相同，BFF 按 wire 格式转换；契约测试防止两边走样。
+- `mail.v1` 与 `bff.mail.v1` 的消息形状相同，BFF 按 wire 格式转换；契约测试防止两边走样。`PurchaseService` 例外：BFF 把购买单和付款状态合成一个 `state`，两边不同形，逐字段转换。
 - PostgreSQL 保存业务数据，版本化迁移在 `migrations/mail`。Redis 只用于限流和短期锁，丢失后只会忘记当前窗口。
 - mail 是 BFF 的可选服务，健康状态单独在 `/readyz/mail`，不影响全局 `/readyz`。
 
