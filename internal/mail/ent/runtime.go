@@ -14,6 +14,7 @@ import (
 	"github.com/kongken/mono/internal/mail/ent/providerjob"
 	"github.com/kongken/mono/internal/mail/ent/purchase"
 	"github.com/kongken/mono/internal/mail/ent/receipt"
+	"github.com/kongken/mono/internal/mail/ent/reminder"
 	"github.com/kongken/mono/internal/mail/ent/schema"
 )
 
@@ -824,6 +825,50 @@ func init() {
 	// receipt.IDValidator is a validator for the "id" field. It is called by the builders before save.
 	receipt.IDValidator = func() func(string) error {
 		validators := receiptDescID.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(id string) error {
+			for _, fn := range fns {
+				if err := fn(id); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	reminderFields := schema.Reminder{}.Fields()
+	_ = reminderFields
+	// reminderDescOrderID is the schema descriptor for order_id field.
+	reminderDescOrderID := reminderFields[1].Descriptor()
+	// reminder.OrderIDValidator is a validator for the "order_id" field. It is called by the builders before save.
+	reminder.OrderIDValidator = func() func(string) error {
+		validators := reminderDescOrderID.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(_order string) error {
+			for _, fn := range fns {
+				if err := fn(_order); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// reminderDescCreatedAt is the schema descriptor for created_at field.
+	reminderDescCreatedAt := reminderFields[6].Descriptor()
+	// reminder.DefaultCreatedAt holds the default value on creation for the created_at field.
+	reminder.DefaultCreatedAt = reminderDescCreatedAt.Default.(func() time.Time)
+	// reminderDescID is the schema descriptor for id field.
+	reminderDescID := reminderFields[0].Descriptor()
+	// reminder.DefaultID holds the default value on creation for the id field.
+	reminder.DefaultID = reminderDescID.Default.(func() string)
+	// reminder.IDValidator is a validator for the "id" field. It is called by the builders before save.
+	reminder.IDValidator = func() func(string) error {
+		validators := reminderDescID.Validators
 		fns := [...]func(string) error{
 			validators[0].(func(string) error),
 			validators[1].(func(string) error),

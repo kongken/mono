@@ -407,6 +407,37 @@ var (
 			},
 		},
 	}
+	// RemindersColumns holds the columns for the "reminders" table.
+	RemindersColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString, Size: 36},
+		{Name: "ends_at", Type: field.TypeTime},
+		{Name: "days", Type: field.TypeInt},
+		{Name: "lease_until", Type: field.TypeTime, Nullable: true},
+		{Name: "sent_at", Type: field.TypeTime, Nullable: true},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "order_id", Type: field.TypeString, Size: 36},
+	}
+	// RemindersTable holds the schema information for the "reminders" table.
+	RemindersTable = &schema.Table{
+		Name:       "reminders",
+		Columns:    RemindersColumns,
+		PrimaryKey: []*schema.Column{RemindersColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "reminders_orders_reminders",
+				Columns:    []*schema.Column{RemindersColumns[6]},
+				RefColumns: []*schema.Column{OrdersColumns[0]},
+				OnDelete:   schema.NoAction,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "reminder_order_id_ends_at_days",
+				Unique:  true,
+				Columns: []*schema.Column{RemindersColumns[6], RemindersColumns[1], RemindersColumns[2]},
+			},
+		},
+	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
 		AuditLogsTable,
@@ -418,6 +449,7 @@ var (
 		ProviderJobsTable,
 		PurchasesTable,
 		MutationReceiptsTable,
+		RemindersTable,
 	}
 )
 
@@ -479,5 +511,12 @@ func init() {
 	}
 	MutationReceiptsTable.Annotation = &entsql.Annotation{
 		Table: "mutation_receipts",
+	}
+	RemindersTable.ForeignKeys[0].RefTable = OrdersTable
+	RemindersTable.Annotation = &entsql.Annotation{
+		Table: "reminders",
+	}
+	RemindersTable.Annotation.Checks = map[string]string{
+		"reminders_days": "days IN (30, 7, 1)",
 	}
 }

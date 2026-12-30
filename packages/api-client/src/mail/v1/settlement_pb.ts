@@ -4,6 +4,8 @@
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv1";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv1";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import { file_platform_v1_options } from "../../platform/v1/options_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -11,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file mail/v1/settlement.proto.
  */
 export const file_mail_v1_settlement: GenFile = /*@__PURE__*/
-  fileDesc("ChhtYWlsL3YxL3NldHRsZW1lbnQucHJvdG8SB21haWwudjEiowEKFVNldHRsZVB1cmNoYXNlUmVxdWVzdBITCgtwdXJjaGFzZV9pZBgBIAEoCRISCgpwYXltZW50X2lkGAIgASgJEiUKBGtpbmQYAyABKA4yFy5tYWlsLnYxLlNldHRsZW1lbnRLaW5kEhQKDGFtb3VudF9taW5vchgEIAEoAxIQCghjdXJyZW5jeRgFIAEoCRISCgpwYXllcl9nb25lGAYgASgIIlUKFlNldHRsZVB1cmNoYXNlUmVzcG9uc2USKwoHb3V0Y29tZRgBIAEoDjIaLm1haWwudjEuU2V0dGxlbWVudE91dGNvbWUSDgoGcmVhc29uGAIgASgJKoUBCg5TZXR0bGVtZW50S2luZBIfChtTRVRUTEVNRU5UX0tJTkRfVU5TUEVDSUZJRUQQABIYChRTRVRUTEVNRU5UX0tJTkRfUEFJRBABEhoKFlNFVFRMRU1FTlRfS0lORF9DTE9TRUQQAhIcChhTRVRUTEVNRU5UX0tJTkRfUkVGVU5ERUQQAyq8AQoRU2V0dGxlbWVudE91dGNvbWUSIgoeU0VUVExFTUVOVF9PVVRDT01FX1VOU1BFQ0lGSUVEEAASIAocU0VUVExFTUVOVF9PVVRDT01FX0RFTElWRVJFRBABEh8KG1NFVFRMRU1FTlRfT1VUQ09NRV9SRUpFQ1RFRBACEh8KG1NFVFRMRU1FTlRfT1VUQ09NRV9ERUZFUlJFRBADEh8KG1NFVFRMRU1FTlRfT1VUQ09NRV9NSVNNQVRDSBAEMnsKEVNldHRsZW1lbnRTZXJ2aWNlEmYKDlNldHRsZVB1cmNoYXNlEh4ubWFpbC52MS5TZXR0bGVQdXJjaGFzZVJlcXVlc3QaHy5tYWlsLnYxLlNldHRsZVB1cmNoYXNlUmVzcG9uc2UiE6q7GA9wbGF0Zm9ybS13b3JrZXJCMlowZ2l0aHViLmNvbS9rb25na2VuL21vbm8vcGtnL3Byb3RvL21haWwvdjE7bWFpbHYxYgZwcm90bzM", [file_platform_v1_options]);
+  fileDesc("ChhtYWlsL3YxL3NldHRsZW1lbnQucHJvdG8SB21haWwudjEiowEKFVNldHRsZVB1cmNoYXNlUmVxdWVzdBITCgtwdXJjaGFzZV9pZBgBIAEoCRISCgpwYXltZW50X2lkGAIgASgJEiUKBGtpbmQYAyABKA4yFy5tYWlsLnYxLlNldHRsZW1lbnRLaW5kEhQKDGFtb3VudF9taW5vchgEIAEoAxIQCghjdXJyZW5jeRgFIAEoCRISCgpwYXllcl9nb25lGAYgASgIIlUKFlNldHRsZVB1cmNoYXNlUmVzcG9uc2USKwoHb3V0Y29tZRgBIAEoDjIaLm1haWwudjEuU2V0dGxlbWVudE91dGNvbWUSDgoGcmVhc29uGAIgASgJIiwKFUdldFJlZnVuZFRlcm1zUmVxdWVzdBITCgtwdXJjaGFzZV9pZBgBIAEoCSKvAQoWR2V0UmVmdW5kVGVybXNSZXNwb25zZRIRCglkZWxpdmVyZWQYASABKAgSDwoHcmVuZXdhbBgCIAEoCBISCgpyZWZ1bmRhYmxlGAMgASgIEhUKDXdpdGhpbl9wb2xpY3kYBCABKAgSMgoOcG9saWN5X2VuZHNfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCm1haWxib3hfaWQYBiABKAkqhQEKDlNldHRsZW1lbnRLaW5kEh8KG1NFVFRMRU1FTlRfS0lORF9VTlNQRUNJRklFRBAAEhgKFFNFVFRMRU1FTlRfS0lORF9QQUlEEAESGgoWU0VUVExFTUVOVF9LSU5EX0NMT1NFRBACEhwKGFNFVFRMRU1FTlRfS0lORF9SRUZVTkRFRBADKrwBChFTZXR0bGVtZW50T3V0Y29tZRIiCh5TRVRUTEVNRU5UX09VVENPTUVfVU5TUEVDSUZJRUQQABIgChxTRVRUTEVNRU5UX09VVENPTUVfREVMSVZFUkVEEAESHwobU0VUVExFTUVOVF9PVVRDT01FX1JFSkVDVEVEEAISHwobU0VUVExFTUVOVF9PVVRDT01FX0RFRkVSUkVEEAMSHwobU0VUVExFTUVOVF9PVVRDT01FX01JU01BVENIEAQy4QEKEVNldHRsZW1lbnRTZXJ2aWNlEmYKDlNldHRsZVB1cmNoYXNlEh4ubWFpbC52MS5TZXR0bGVQdXJjaGFzZVJlcXVlc3QaHy5tYWlsLnYxLlNldHRsZVB1cmNoYXNlUmVzcG9uc2UiE6q7GA9wbGF0Zm9ybS13b3JrZXISZAoOR2V0UmVmdW5kVGVybXMSHi5tYWlsLnYxLkdldFJlZnVuZFRlcm1zUmVxdWVzdBofLm1haWwudjEuR2V0UmVmdW5kVGVybXNSZXNwb25zZSIRqrsYDWJpbGxpbmctYWRtaW5CMlowZ2l0aHViLmNvbS9rb25na2VuL21vbm8vcGtnL3Byb3RvL21haWwvdjE7bWFpbHYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_platform_v1_options]);
 
 /**
  * @generated from message mail.v1.SettlePurchaseRequest
@@ -80,6 +82,71 @@ export type SettlePurchaseResponse = Message<"mail.v1.SettlePurchaseResponse"> &
  */
 export const SettlePurchaseResponseSchema: GenMessage<SettlePurchaseResponse> = /*@__PURE__*/
   messageDesc(file_mail_v1_settlement, 1);
+
+/**
+ * @generated from message mail.v1.GetRefundTermsRequest
+ */
+export type GetRefundTermsRequest = Message<"mail.v1.GetRefundTermsRequest"> & {
+  /**
+   * @generated from field: string purchase_id = 1;
+   */
+  purchaseId: string;
+};
+
+/**
+ * Describes the message mail.v1.GetRefundTermsRequest.
+ * Use `create(GetRefundTermsRequestSchema)` to create a new message.
+ */
+export const GetRefundTermsRequestSchema: GenMessage<GetRefundTermsRequest> = /*@__PURE__*/
+  messageDesc(file_mail_v1_settlement, 2);
+
+/**
+ * @generated from message mail.v1.GetRefundTermsResponse
+ */
+export type GetRefundTermsResponse = Message<"mail.v1.GetRefundTermsResponse"> & {
+  /**
+   * delivered says the purchase led to an order, or to more years of one.
+   *
+   * @generated from field: bool delivered = 1;
+   */
+  delivered: boolean;
+
+  /**
+   * @generated from field: bool renewal = 2;
+   */
+  renewal: boolean;
+
+  /**
+   * refundable is false for a delivered purchase that is not the latest one of its order.
+   *
+   * @generated from field: bool refundable = 3;
+   */
+  refundable: boolean;
+
+  /**
+   * @generated from field: bool within_policy = 4;
+   */
+  withinPolicy: boolean;
+
+  /**
+   * policy_ends_at is when the policy stops or stopped to allow the refund.
+   *
+   * @generated from field: google.protobuf.Timestamp policy_ends_at = 5;
+   */
+  policyEndsAt?: Timestamp;
+
+  /**
+   * @generated from field: string mailbox_id = 6;
+   */
+  mailboxId: string;
+};
+
+/**
+ * Describes the message mail.v1.GetRefundTermsResponse.
+ * Use `create(GetRefundTermsResponseSchema)` to create a new message.
+ */
+export const GetRefundTermsResponseSchema: GenMessage<GetRefundTermsResponse> = /*@__PURE__*/
+  messageDesc(file_mail_v1_settlement, 3);
 
 /**
  * @generated from enum mail.v1.SettlementKind
@@ -171,6 +238,17 @@ export const SettlementService: GenService<{
     methodKind: "unary";
     input: typeof SettlePurchaseRequestSchema;
     output: typeof SettlePurchaseResponseSchema;
+  },
+  /**
+   * GetRefundTerms says whether a purchase may be refunded and whether that is within the refund
+   * policy. It is for the administrators of payments, who need no role of the mail service for it.
+   *
+   * @generated from rpc mail.v1.SettlementService.GetRefundTerms
+   */
+  getRefundTerms: {
+    methodKind: "unary";
+    input: typeof GetRefundTermsRequestSchema;
+    output: typeof GetRefundTermsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_mail_v1_settlement, 0);

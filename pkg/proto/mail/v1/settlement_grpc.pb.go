@@ -20,6 +20,7 @@ const _ = grpc.SupportPackageIsVersion9
 
 const (
 	SettlementService_SettlePurchase_FullMethodName = "/mail.v1.SettlementService/SettlePurchase"
+	SettlementService_GetRefundTerms_FullMethodName = "/mail.v1.SettlementService/GetRefundTerms"
 )
 
 // SettlementServiceClient is the client API for SettlementService service.
@@ -32,6 +33,9 @@ type SettlementServiceClient interface {
 	// Only the BFF's background identity may call it. It can be repeated and the results may arrive
 	// in any order: a purchase is delivered at most once, and never after its refund.
 	SettlePurchase(ctx context.Context, in *SettlePurchaseRequest, opts ...grpc.CallOption) (*SettlePurchaseResponse, error)
+	// GetRefundTerms says whether a purchase may be refunded and whether that is within the refund
+	// policy. It is for the administrators of payments, who need no role of the mail service for it.
+	GetRefundTerms(ctx context.Context, in *GetRefundTermsRequest, opts ...grpc.CallOption) (*GetRefundTermsResponse, error)
 }
 
 type settlementServiceClient struct {
@@ -52,6 +56,16 @@ func (c *settlementServiceClient) SettlePurchase(ctx context.Context, in *Settle
 	return out, nil
 }
 
+func (c *settlementServiceClient) GetRefundTerms(ctx context.Context, in *GetRefundTermsRequest, opts ...grpc.CallOption) (*GetRefundTermsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetRefundTermsResponse)
+	err := c.cc.Invoke(ctx, SettlementService_GetRefundTerms_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // SettlementServiceServer is the server API for SettlementService service.
 // All implementations must embed UnimplementedSettlementServiceServer
 // for forward compatibility.
@@ -62,6 +76,9 @@ type SettlementServiceServer interface {
 	// Only the BFF's background identity may call it. It can be repeated and the results may arrive
 	// in any order: a purchase is delivered at most once, and never after its refund.
 	SettlePurchase(context.Context, *SettlePurchaseRequest) (*SettlePurchaseResponse, error)
+	// GetRefundTerms says whether a purchase may be refunded and whether that is within the refund
+	// policy. It is for the administrators of payments, who need no role of the mail service for it.
+	GetRefundTerms(context.Context, *GetRefundTermsRequest) (*GetRefundTermsResponse, error)
 	mustEmbedUnimplementedSettlementServiceServer()
 }
 
@@ -74,6 +91,9 @@ type UnimplementedSettlementServiceServer struct{}
 
 func (UnimplementedSettlementServiceServer) SettlePurchase(context.Context, *SettlePurchaseRequest) (*SettlePurchaseResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method SettlePurchase not implemented")
+}
+func (UnimplementedSettlementServiceServer) GetRefundTerms(context.Context, *GetRefundTermsRequest) (*GetRefundTermsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetRefundTerms not implemented")
 }
 func (UnimplementedSettlementServiceServer) mustEmbedUnimplementedSettlementServiceServer() {}
 func (UnimplementedSettlementServiceServer) testEmbeddedByValue()                           {}
@@ -114,6 +134,24 @@ func _SettlementService_SettlePurchase_Handler(srv interface{}, ctx context.Cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SettlementService_GetRefundTerms_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetRefundTermsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SettlementServiceServer).GetRefundTerms(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SettlementService_GetRefundTerms_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SettlementServiceServer).GetRefundTerms(ctx, req.(*GetRefundTermsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // SettlementService_ServiceDesc is the grpc.ServiceDesc for SettlementService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -124,6 +162,10 @@ var SettlementService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SettlePurchase",
 			Handler:    _SettlementService_SettlePurchase_Handler,
+		},
+		{
+			MethodName: "GetRefundTerms",
+			Handler:    _SettlementService_GetRefundTerms_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

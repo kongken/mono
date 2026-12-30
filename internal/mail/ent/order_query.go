@@ -19,6 +19,7 @@ import (
 	"github.com/kongken/mono/internal/mail/ent/plan"
 	"github.com/kongken/mono/internal/mail/ent/predicate"
 	"github.com/kongken/mono/internal/mail/ent/purchase"
+	"github.com/kongken/mono/internal/mail/ent/reminder"
 )
 
 // OrderQuery is the builder for querying Order entities.
@@ -32,6 +33,7 @@ type OrderQuery struct {
 	withMailboxes *MailboxQuery
 	withDomains   *DomainQuery
 	withPurchases *PurchaseQuery
+	withReminders *ReminderQuery
 	modifiers     []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
@@ -150,6 +152,28 @@ func (_q *OrderQuery) QueryPurchases() *PurchaseQuery {
 			sqlgraph.From(order.Table, order.FieldID, selector),
 			sqlgraph.To(purchase.Table, purchase.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, order.PurchasesTable, order.PurchasesColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryReminders chains the current query on the "reminders" edge.
+func (_q *OrderQuery) QueryReminders() *ReminderQuery {
+	query := (&ReminderClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(order.Table, order.FieldID, selector),
+			sqlgraph.To(reminder.Table, reminder.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, order.RemindersTable, order.RemindersColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -353,6 +377,7 @@ func (_q *OrderQuery) Clone() *OrderQuery {
 		withMailboxes: _q.withMailboxes.Clone(),
 		withDomains:   _q.withDomains.Clone(),
 		withPurchases: _q.withPurchases.Clone(),
+		withReminders: _q.withReminders.Clone(),
 		// clone intermediate query.
 		sql:  _q.sql.Clone(),
 		path: _q.path,
@@ -400,6 +425,17 @@ func (_q *OrderQuery) WithPurchases(opts ...func(*PurchaseQuery)) *OrderQuery {
 		opt(query)
 	}
 	_q.withPurchases = query
+	return _q
+}
+
+// WithReminders tells the query-builder to eager-load the nodes that are connected to
+// the "reminders" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *OrderQuery) WithReminders(opts ...func(*ReminderQuery)) *OrderQuery {
+	query := (&ReminderClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withReminders = query
 	return _q
 }
 
@@ -481,11 +517,12 @@ func (_q *OrderQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Order,
 	var (
 		nodes       = []*Order{}
 		_spec       = _q.querySpec()
-		loadedTypes = [4]bool{
+		loadedTypes = [5]bool{
 			_q.withPlan != nil,
 			_q.withMailboxes != nil,
 			_q.withDomains != nil,
 			_q.withPurchases != nil,
+			_q.withReminders != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -533,6 +570,13 @@ func (_q *OrderQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Order,
 		if err := _q.loadPurchases(ctx, query, nodes,
 			func(n *Order) { n.Edges.Purchases = []*Purchase{} },
 			func(n *Order, e *Purchase) { n.Edges.Purchases = append(n.Edges.Purchases, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withReminders; query != nil {
+		if err := _q.loadReminders(ctx, query, nodes,
+			func(n *Order) { n.Edges.Reminders = []*Reminder{} },
+			func(n *Order, e *Reminder) { n.Edges.Reminders = append(n.Edges.Reminders, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -656,6 +700,36 @@ func (_q *OrderQuery) loadPurchases(ctx context.Context, query *PurchaseQuery, n
 		node, ok := nodeids[*fk]
 		if !ok {
 			return fmt.Errorf(`unexpected referenced foreign-key "order_id" returned %v for node %v`, *fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *OrderQuery) loadReminders(ctx context.Context, query *ReminderQuery, nodes []*Order, init func(*Order), assign func(*Order, *Reminder)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Order)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(reminder.FieldOrderID)
+	}
+	query.Where(predicate.Reminder(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(order.RemindersColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.OrderID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "order_id" returned %v for node %v`, fk, n.ID)
 		}
 		assign(node, n)
 	}

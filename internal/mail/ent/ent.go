@@ -21,6 +21,7 @@ import (
 	"github.com/kongken/mono/internal/mail/ent/providerjob"
 	"github.com/kongken/mono/internal/mail/ent/purchase"
 	"github.com/kongken/mono/internal/mail/ent/receipt"
+	"github.com/kongken/mono/internal/mail/ent/reminder"
 )
 
 // ent aliases to avoid import conflicts in user's code.
@@ -90,6 +91,7 @@ func checkColumn(t, c string) error {
 			providerjob.Table:  providerjob.ValidColumn,
 			purchase.Table:     purchase.ValidColumn,
 			receipt.Table:      receipt.ValidColumn,
+			reminder.Table:     reminder.ValidColumn,
 		})
 	})
 	return columnCheck(t, c)

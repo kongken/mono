@@ -36,6 +36,9 @@ const (
 	// SettlementServiceSettlePurchaseProcedure is the fully-qualified name of the SettlementService's
 	// SettlePurchase RPC.
 	SettlementServiceSettlePurchaseProcedure = "/mail.v1.SettlementService/SettlePurchase"
+	// SettlementServiceGetRefundTermsProcedure is the fully-qualified name of the SettlementService's
+	// GetRefundTerms RPC.
+	SettlementServiceGetRefundTermsProcedure = "/mail.v1.SettlementService/GetRefundTerms"
 )
 
 // SettlementServiceClient is a client for the mail.v1.SettlementService service.
@@ -44,6 +47,9 @@ type SettlementServiceClient interface {
 	// Only the BFF's background identity may call it. It can be repeated and the results may arrive
 	// in any order: a purchase is delivered at most once, and never after its refund.
 	SettlePurchase(context.Context, *connect.Request[v1.SettlePurchaseRequest]) (*connect.Response[v1.SettlePurchaseResponse], error)
+	// GetRefundTerms says whether a purchase may be refunded and whether that is within the refund
+	// policy. It is for the administrators of payments, who need no role of the mail service for it.
+	GetRefundTerms(context.Context, *connect.Request[v1.GetRefundTermsRequest]) (*connect.Response[v1.GetRefundTermsResponse], error)
 }
 
 // NewSettlementServiceClient constructs a client for the mail.v1.SettlementService service. By
@@ -63,17 +69,29 @@ func NewSettlementServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithSchema(settlementServiceMethods.ByName("SettlePurchase")),
 			connect.WithClientOptions(opts...),
 		),
+		getRefundTerms: connect.NewClient[v1.GetRefundTermsRequest, v1.GetRefundTermsResponse](
+			httpClient,
+			baseURL+SettlementServiceGetRefundTermsProcedure,
+			connect.WithSchema(settlementServiceMethods.ByName("GetRefundTerms")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // settlementServiceClient implements SettlementServiceClient.
 type settlementServiceClient struct {
 	settlePurchase *connect.Client[v1.SettlePurchaseRequest, v1.SettlePurchaseResponse]
+	getRefundTerms *connect.Client[v1.GetRefundTermsRequest, v1.GetRefundTermsResponse]
 }
 
 // SettlePurchase calls mail.v1.SettlementService.SettlePurchase.
 func (c *settlementServiceClient) SettlePurchase(ctx context.Context, req *connect.Request[v1.SettlePurchaseRequest]) (*connect.Response[v1.SettlePurchaseResponse], error) {
 	return c.settlePurchase.CallUnary(ctx, req)
+}
+
+// GetRefundTerms calls mail.v1.SettlementService.GetRefundTerms.
+func (c *settlementServiceClient) GetRefundTerms(ctx context.Context, req *connect.Request[v1.GetRefundTermsRequest]) (*connect.Response[v1.GetRefundTermsResponse], error) {
+	return c.getRefundTerms.CallUnary(ctx, req)
 }
 
 // SettlementServiceHandler is an implementation of the mail.v1.SettlementService service.
@@ -82,6 +100,9 @@ type SettlementServiceHandler interface {
 	// Only the BFF's background identity may call it. It can be repeated and the results may arrive
 	// in any order: a purchase is delivered at most once, and never after its refund.
 	SettlePurchase(context.Context, *connect.Request[v1.SettlePurchaseRequest]) (*connect.Response[v1.SettlePurchaseResponse], error)
+	// GetRefundTerms says whether a purchase may be refunded and whether that is within the refund
+	// policy. It is for the administrators of payments, who need no role of the mail service for it.
+	GetRefundTerms(context.Context, *connect.Request[v1.GetRefundTermsRequest]) (*connect.Response[v1.GetRefundTermsResponse], error)
 }
 
 // NewSettlementServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -97,10 +118,18 @@ func NewSettlementServiceHandler(svc SettlementServiceHandler, opts ...connect.H
 		connect.WithSchema(settlementServiceMethods.ByName("SettlePurchase")),
 		connect.WithHandlerOptions(opts...),
 	)
+	settlementServiceGetRefundTermsHandler := connect.NewUnaryHandler(
+		SettlementServiceGetRefundTermsProcedure,
+		svc.GetRefundTerms,
+		connect.WithSchema(settlementServiceMethods.ByName("GetRefundTerms")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/mail.v1.SettlementService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case SettlementServiceSettlePurchaseProcedure:
 			settlementServiceSettlePurchaseHandler.ServeHTTP(w, r)
+		case SettlementServiceGetRefundTermsProcedure:
+			settlementServiceGetRefundTermsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -112,4 +141,8 @@ type UnimplementedSettlementServiceHandler struct{}
 
 func (UnimplementedSettlementServiceHandler) SettlePurchase(context.Context, *connect.Request[v1.SettlePurchaseRequest]) (*connect.Response[v1.SettlePurchaseResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("mail.v1.SettlementService.SettlePurchase is not implemented"))
+}
+
+func (UnimplementedSettlementServiceHandler) GetRefundTerms(context.Context, *connect.Request[v1.GetRefundTermsRequest]) (*connect.Response[v1.GetRefundTermsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("mail.v1.SettlementService.GetRefundTerms is not implemented"))
 }
