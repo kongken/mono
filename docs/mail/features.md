@@ -107,7 +107,7 @@ OzID 概览页有 OzMail 的入口。注销 OzID 账号前，注销页会说明�
 
 购买与续费的场景编号按 [billing 验收场景](../billing/spec.md#验收场景)，页面测试在 `apps/mail/tests/shop.spec.ts`。
 
-到期提醒邮件的测试：`internal/mail/integration/reminders_test.go`（三档各一次、续费后重新计算、中断后只补最近一档、并发领取、只提醒可用的邮箱）、`internal/usersrv/outbox/reminder_test.go`（只发一封、不含地址、账号停用不发、过时作废）、`TestChainMailExpiryReminder`（真实链路，用户和管理员都不能触发）。
+到期提醒邮件的测试：`internal/mail/integration/reminders_test.go`（三档各一次、续费后重新计算、中断后只补最近一档、并发领取、只提醒可用的邮箱）、`internal/usersrv/outbox/reminder_test.go`（只发一封、不含地址、账号停用不发、过时作废、缺少迁移时不丢失）、`TestChainMailExpiryReminder`（真实链路，用户和管理员都不能触发）。
 
 自有域名的测试：`TestChainMailCustomDomain`（真实链路，含其他用户调用每个方法都是 `NOT_FOUND`）、`internal/mail/integration/domains_test.go`（归属、并发上限、停用与恢复、到期与延期、删除、注销、别名、群组、承载域名被移除）、`TestDomainOperationsAreForCustomDomainsOnly`、`TestGroupsOfAnotherDomainAreOutOfReach`、`apps/mail/tests/domains.spec.ts`、`apps/admin/tests/mail.spec.ts`。
 

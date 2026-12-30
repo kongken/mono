@@ -185,12 +185,27 @@ func TestChainBillingAdminFailedRefund(t *testing.T) {
 	if len(problems()) != 0 {
 		t.Fatalf("still listed: %v", problems())
 	}
+
+	// Weeks later the bank sends the money back: listed again, and refunded a second time.
+	s.Stripe.SetRefund(s.look(cashier, p.GetId()).GetPayment().GetRefunds()[0].GetProviderRefundId(), "failed")
+	s.deliverWebhooks()
+	eventually(t, "the returned refund is listed", func() bool { return len(problems()) == 1 })
+	if got := problems()[0].GetPayment().GetStatus(); got != bffbillingv1.PaymentStatus_PAYMENT_STATUS_REFUNDED {
+		t.Fatalf("payment is %v", got)
+	}
+	if _, err := s.refund(cashier, p.GetId(), false); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the money is out again", func() bool { return len(problems()) == 0 && s.Stripe.Charged() == 0 })
+	if got := s.MailDB.Mailbox.Query().OnlyX(ctx).Status; got != mailboxes.StatusCancelled {
+		t.Fatalf("mailbox is %s", got)
+	}
 }
 
 // Scenario 14: payments need billing-admin and nothing else gives it; it gives nothing else; and the
 // console's perimeter applies.
 func TestChainBillingAdminNeedsTheRole(t *testing.T) {
-	s := newShop(t)
+	s := newShop(t, ChainTransport("h2c"))
 	ctx := t.Context()
 	calls := func(b *Browser, c bffbillingv1connect.BillingAdminServiceClient) map[string]func() error {
 		return map[string]func() error{
@@ -239,6 +254,12 @@ func TestChainBillingAdminNeedsTheRole(t *testing.T) {
 		direct := bffbillingv1connect.NewBillingAdminServiceClient(cashier.HTTP, cashier.APIURL)
 		if err := calls(cashier, direct)[name](); err == nil || connect.CodeOf(err) == connect.CodeNotFound {
 			t.Errorf("%s from another origin: %v", name, err)
+		}
+	}
+	// The services check the role again: behind the BFF nothing else opens them.
+	for name, roles := range map[string][]string{"a user": nil, "every other administrator": {"metro-admin", "ozid-admin", "mail-admin"}, "a user with the background role": {rpcauth.WorkerRole}} {
+		if _, err := s.directSettlement().GetRefundTerms(asCaller(ctx, uuid.NewString(), roles...), &mailv1.GetRefundTermsRequest{PurchaseId: uuid.NewString()}); status.Code(err) != codes.PermissionDenied {
+			t.Errorf("mail answers %s: %v", name, err)
 		}
 	}
 	if _, err := cashier.MailAdmin.ListPlans(ctx, connect.NewRequest(&bffmailv1.ListPlansRequest{})); connect.CodeOf(err) != connect.CodePermissionDenied {

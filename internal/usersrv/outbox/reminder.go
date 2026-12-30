@@ -46,7 +46,11 @@ func (s *Service) QueueReminder(ctx context.Context, reminderID, userID uuid.UUI
 		SetGeneration(s.mailer.Generation()).SetTemplate(template).SetCiphertext(cipher).SetKeyID(key).SetNextAttemptAt(now).
 		SetExpiresAt(now.Add(reminderTTL)).SetCreatedAt(now).SetUpdatedAt(now).Exec(ctx)
 	if ent.IsConstraintError(err) {
-		return true, nil // queued before
+		// Queued before; or refused for another reason, such as a migration that is still missing, and then
+		// the caller must keep the reminder.
+		if known, kerr := s.db.MailJob.Query().Where(mailjob.ID(reminderID)).Exist(ctx); kerr != nil || known {
+			return known, kerr
+		}
 	}
 	return err == nil, err
 }

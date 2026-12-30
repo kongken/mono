@@ -26,7 +26,7 @@ test.describe("who sees payments", () => {
     await page.goto("/");
     await expect(page.getByTestId("my-roles")).toHaveText("支付管理员");
     await page.getByTestId("sections").getByRole("link", { name: "支付" }).click();
-    await expect(page.getByRole("rowheader")).toHaveCount(8);
+    await expect(page.getByRole("rowheader")).toHaveCount(9);
     for (const path of ["/users", "/mail"]) {
       await page.goto(path);
       await expect(page.getByTestId("no-permission")).toBeVisible();
@@ -67,13 +67,13 @@ test("payments are found by number, state and what needs attention", async ({ pa
   const s = await setup(page, { roles: ["billing-admin"] });
   await page.goto("/billing");
   const rows = page.getByRole("rowheader");
-  await expect(rows).toHaveCount(8);
+  await expect(rows).toHaveCount(9);
   const search = page.getByRole("button", { name: "查询" });
   await page.getByLabel("只看需要处理的").check();
-  await expect(rows).toHaveCount(8); // nothing is asked before the button is pressed
+  await expect(rows).toHaveCount(9); // nothing is asked before the button is pressed
   await search.click();
-  await expect(rows).toHaveCount(3);
-  for (const label of ["交付不符", "退款失败", "争议"]) await expect(page.getByText(label, { exact: true })).toBeVisible();
+  await expect(rows).toHaveCount(4);
+  for (const label of ["交付不符", "退款失败", "争议"]) await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
   await page.getByLabel("只看需要处理的").uncheck();
   await page.getByLabel("状态").selectOption("closed");
   await search.click();
@@ -193,6 +193,22 @@ test("a failed refund can be repeated, and a delivery put aside can be tried aga
   await expect(page.getByText(/产品认不出这笔付款/)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "重新交付" })).toHaveCount(0);
   expect(s.billing.calls("RetrySettlement")).toHaveLength(1);
+});
+
+test("a refund the bank sent back is refunded again, without taking anything back twice", async ({ page }) => {
+  const s = await setup(page, { roles: ["billing-admin"] });
+  await open(page, 9);
+  await expect(page.getByText("已退款", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "全额退款" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText(/这次只重新退钱/)).toBeVisible();
+  await dialog.getByLabel("退款原因").fill("银行退回，重新退款");
+  await dialog.getByRole("button", { name: "确认退款" }).click();
+  await expect(page.getByText("等待提交")).toBeVisible();
+  s.billing.settle();
+  await expect(page.getByText("已完成", { exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("button", { name: "全额退款" })).toHaveCount(0);
+  await expect(page.getByText(/退款没有成功/)).toHaveCount(0);
 });
 
 test("the audit is filtered by action and leads to the payment", async ({ page }) => {

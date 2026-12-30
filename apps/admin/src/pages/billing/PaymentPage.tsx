@@ -28,7 +28,7 @@ export default function PaymentPage({ id }: { id: string }) {
   // A refund on its way, or a result on its way to the product: it moves on without a click.
   const waiting =
     loaded !== undefined &&
-    ((payStateOf(loaded.payment!.status) === "paid" && loaded.refunds.some((r) => refundStateOf(r.status) !== "failed")) || loaded.settlements.some((s) => !s.ackedAt && s.result !== "mismatch"));
+    (loaded.refunds.some((r) => refundStateOf(r.status) === "requested") || loaded.settlements.some((s) => !s.ackedAt && s.result !== "mismatch"));
   useEffect(() => {
     if (!waiting) return;
     const timer = window.setInterval(reload, 4000);
@@ -211,7 +211,7 @@ function RefundForm({ payment: p, terms, onClose }: { payment: AdminPayment; ter
     <>
       <DialogHeader>
         <DialogTitle>{`全额退款 ${amount}？`}</DialogTitle>
-        <DialogDescription>{`${refundEffect(terms)}退款原路退回，到账时间由发卡行决定。`}</DialogDescription>
+        <DialogDescription>{`${refundEffect(terms, payStateOf(p.payment!.status))}退款原路退回，到账时间由发卡行决定。`}</DialogDescription>
       </DialogHeader>
       <form className={FORM_CLASS} onSubmit={submit}>
         <Field label="退款原因" hint="只有管理员能看到。不要写邮箱地址或卡号。">

@@ -46,6 +46,8 @@ test("a refund is offered for what is paid, not refunded yet, and the latest of 
   assert.deepEqual(refundOffer({ state: "paid", refunds: [], terms }), { ok: true, confirm: false });
   assert.deepEqual(refundOffer({ state: "paid", refunds: ["failed"], terms }), { ok: true, confirm: false });
   assert.deepEqual(refundOffer({ state: "paid", refunds: [], terms: { ...terms, withinPolicy: false } }), { ok: true, confirm: true });
+  // Accepted by Stripe, sent back by the bank: the money still has to go out.
+  assert.deepEqual(refundOffer({ state: "refunded", refunds: ["failed"], terms }), { ok: true, confirm: false });
   for (const state of ["created", "open", "closed", "refunded", "unknown"] as const) assert.equal(refundOffer({ state, refunds: [], terms }).ok, false);
   for (const r of ["requested", "submitted", "succeeded", "unknown"] as const) assert.equal(refundOffer({ state: "paid", refunds: ["failed", r], terms }).ok, false);
   assert.equal(refundOffer({ state: "paid", refunds: [], terms: undefined }).ok, false);
@@ -54,10 +56,11 @@ test("a refund is offered for what is paid, not refunded yet, and the latest of 
 
 test("what a refund takes back depends on what was delivered", () => {
   const terms = { known: true, delivered: true, renewal: false, refundable: true, withinPolicy: true };
-  assert.match(refundEffect(terms), /保留 30 天/);
-  assert.match(refundEffect({ ...terms, renewal: true }), /收回这次续费/);
-  assert.match(refundEffect({ ...terms, delivered: false }), /不会再开通/);
-  assert.match(refundEffect({ ...terms, known: false }), /只退钱/);
+  assert.match(refundEffect(terms, "paid"), /保留 30 天/);
+  assert.match(refundEffect({ ...terms, renewal: true }, "paid"), /收回这次续费/);
+  assert.match(refundEffect({ ...terms, delivered: false }, "paid"), /不会再开通/);
+  assert.match(refundEffect({ ...terms, known: false }, "paid"), /只退钱/);
+  assert.match(refundEffect({ ...terms, delivered: false }, "refunded"), /只重新退钱/);
 });
 
 test("codes have words; unknown ones are shown as they are, not invented", () => {

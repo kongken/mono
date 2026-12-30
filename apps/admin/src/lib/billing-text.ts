@@ -75,16 +75,18 @@ export const billingActions = Object.entries(AUDIT_ACTIONS);
 
 type Terms = { known: boolean; delivered: boolean; renewal: boolean; refundable: boolean; withinPolicy: boolean };
 
-/** Whether a payment can be refunded now, or why not. */
+/** Whether a payment can be refunded now, or why not. One whose accepted refund came back from the bank can be refunded again. */
 export function refundOffer(p: { state: PayState; refunds: RefundState[]; terms: Terms | undefined }): { ok: true; confirm: boolean } | { ok: false; why: string } {
-  if (p.state !== "paid" || p.refunds.some((r) => r !== "failed")) return { ok: false, why: "" };
+  const cameBack = p.state === "refunded" && p.refunds.length > 0;
+  if ((p.state !== "paid" && !cameBack) || p.refunds.some((r) => r !== "failed")) return { ok: false, why: "" };
   if (!p.terms) return { ok: false, why: billingReasonText("terms_unavailable") };
   if (!p.terms.refundable) return { ok: false, why: billingReasonText("not_latest_purchase") };
   return { ok: true, confirm: !p.terms.withinPolicy };
 }
 
 /** What a refund takes back, for the person about to do it. */
-export function refundEffect(t: Terms): string {
+export function refundEffect(t: Terms, state: PayState): string {
+  if (state === "refunded") return "上次退款时已经收回邮箱或年数，这次只重新退钱。";
   if (!t.known) return "产品里没有对应的购买，只退钱。";
   if (!t.delivered) return "还没有交付，退款后不会再开通。";
   return t.renewal ? "会收回这次续费的年数，邮箱的到期时间随之提前；如果因此已经过期，会立即停用。" : "邮箱会立即停用并取消，保留 30 天后由管理员确认删除。";

@@ -50,6 +50,7 @@ export function createFakeBilling(accounts: FakeAccounts) {
       pay(6, "PAID", { attention: ["disputed"], dispute: "needs_response", terms: undefined }),
       pay(7, "CLOSED", { closeReason: "expired", userId: "", terms: terms({ delivered: false }) }),
       pay(8, "OPEN", { livemode: false, terms: terms({ delivered: false }) }),
+      pay(9, "REFUNDED", { attention: ["refund_failed"], terms: terms({ delivered: false, policyEndsAt: undefined }), refunds: [{ id: pid(51), status: "FAILED", reasonCode: "admin", note: "工单 13", lastErrorCode: "refund_failed", createdAt: iso(-20) }] }),
     ] as Pay[],
     logs: [{ id: pid(59), actorId: "", actorKind: "system", action: "payment.paid", target: `payment:${pid(1)}`, result: "ok", createdAt: iso(-1) }] as Body[],
     calls: [] as { method: string; body: Body }[],
@@ -147,8 +148,9 @@ export function createFakeBilling(accounts: FakeAccounts) {
         for (const r of p.refunds)
           if (r.status === "REQUESTED") {
             r.status = "SUCCEEDED";
+            const first = p.status !== "REFUNDED";
             Object.assign(p, { status: "REFUNDED", revision: p.revision + 1 });
-            p.settlements.push({ ...settled(++seq - 40), kind: "REFUNDED" });
+            if (first) p.settlements.push({ ...settled(++seq - 40), kind: "REFUNDED" });
           }
     },
   };

@@ -51,6 +51,20 @@ func TestReminderIsSentOnce(t *testing.T) {
 	assertFinal(t, job(t, e, reminder), mailjob.StatusAccepted, ResultOK)
 }
 
+// A database that does not admit reminders yet refuses them; that must not look like "queued before", or
+// the caller would drop the reminder.
+func TestReminderIsKeptWhileTheMigrationIsMissing(t *testing.T) {
+	e := newEnv(t)
+	s := newService(t, e, &fakeSender{}, testKeys(t, "k1", "k1"))
+	id, _ := makeUser(t, e, "owner@example.com")
+	if _, err := e.raw.ExecContext(ctx, `ALTER TABLE mail_jobs DROP CONSTRAINT mail_jobs_source, ADD CONSTRAINT mail_jobs_source CHECK (source_kind IN ('account_token','auth_challenge','notification'))`); err != nil {
+		t.Fatal(err)
+	}
+	if queued, err := s.QueueReminder(ctx, uuid.New(), id, 7); err == nil || queued {
+		t.Fatalf("refused by the database: %v %v", queued, err)
+	}
+}
+
 func TestReminderLeadsToTheProductWhenItIsConfigured(t *testing.T) {
 	e := newEnv(t)
 	sender := &fakeSender{}
