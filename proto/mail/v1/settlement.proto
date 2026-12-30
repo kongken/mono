@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package mail.v1;
 
+import "google/protobuf/timestamp.proto";
 import "platform/v1/options.proto";
 
 option go_package = "github.com/kongken/mono/pkg/proto/mail/v1;mailv1";
@@ -13,6 +14,11 @@ service SettlementService {
   // in any order: a purchase is delivered at most once, and never after its refund.
   rpc SettlePurchase(SettlePurchaseRequest) returns (SettlePurchaseResponse) {
     option (platform.v1.required_role) = "platform-worker";
+  }
+  // GetRefundTerms says whether a purchase may be refunded and whether that is within the refund
+  // policy. It is for the administrators of payments, who need no role of the mail service for it.
+  rpc GetRefundTerms(GetRefundTermsRequest) returns (GetRefundTermsResponse) {
+    option (platform.v1.required_role) = "billing-admin";
   }
 }
 
@@ -48,4 +54,20 @@ enum SettlementOutcome {
 message SettlePurchaseResponse {
   SettlementOutcome outcome = 1;
   string reason = 2;
+}
+
+message GetRefundTermsRequest {
+  string purchase_id = 1;
+}
+
+message GetRefundTermsResponse {
+  // delivered says the purchase led to an order, or to more years of one.
+  bool delivered = 1;
+  bool renewal = 2;
+  // refundable is false for a delivered purchase that is not the latest one of its order.
+  bool refundable = 3;
+  bool within_policy = 4;
+  // policy_ends_at is when the policy stops or stopped to allow the refund.
+  google.protobuf.Timestamp policy_ends_at = 5;
+  string mailbox_id = 6;
 }

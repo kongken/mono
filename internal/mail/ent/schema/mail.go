@@ -104,6 +104,7 @@ func (Order) Edges() []ent.Edge {
 		edge.To("mailboxes", Mailbox.Type),
 		edge.To("domains", Domain.Type),
 		edge.To("purchases", Purchase.Type),
+		edge.To("reminders", Reminder.Type),
 	}
 }
 
@@ -291,6 +292,36 @@ func (Purchase) Indexes() []ent.Index {
 		index.Fields("status", "reserved_until"),
 		index.Fields("user_id", "created_at"),
 	}
+}
+
+// Reminder is one mail about the end of an order: at most one per order, end and number of days. An
+// order that was renewed has another end, so what was said about the old one does not matter any more.
+type Reminder struct{ ent.Schema }
+
+func (Reminder) Annotations() []schema.Annotation {
+	return table("reminders", map[string]string{"reminders_days": "days IN (30, 7, 1)"})
+}
+
+func (Reminder) Fields() []ent.Field {
+	return []ent.Field{
+		id(),
+		field.String("order_id").NotEmpty().MaxLen(36).Immutable(),
+		// ends_at is the end of the order the reminder is about.
+		field.Time("ends_at").Immutable(),
+		field.Int("days").Immutable(),
+		field.Time("lease_until").Optional().Nillable(),
+		// sent_at is when the reminder was handed to the mail queue, or found to have no recipient.
+		field.Time("sent_at").Optional().Nillable(),
+		field.Time("created_at").Default(now).Immutable(),
+	}
+}
+
+func (Reminder) Edges() []ent.Edge {
+	return []ent.Edge{edge.From("order", Order.Type).Ref("reminders").Field("order_id").Unique().Required().Immutable()}
+}
+
+func (Reminder) Indexes() []ent.Index {
+	return []ent.Index{index.Fields("order_id", "ends_at", "days").Unique()}
 }
 
 // ProviderJob is a change that Workspace still has to see. It is written in the transaction that

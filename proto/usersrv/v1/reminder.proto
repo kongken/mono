@@ -1,0 +1,30 @@
+syntax = "proto3";
+
+package usersrv.v1;
+
+import "platform/v1/options.proto";
+
+option go_package = "github.com/kongken/mono/pkg/proto/usersrv/v1;usersrvv1";
+
+// ReminderService mails a fixed reminder to the login address of an account. The caller names the
+// account and the number of days and nothing else: no address, no link and no text of its own ever
+// reaches a mail through it. Only the BFF's background identity may call it.
+service ReminderService {
+  // SendExpiryReminder queues "a mailbox of yours ends in N days". Repeating a reminder_id queues
+  // nothing new. queued is false for an account that is gone, disabled or being closed.
+  rpc SendExpiryReminder(SendExpiryReminderRequest) returns (SendExpiryReminderResponse) {
+    option (platform.v1.required_role) = "platform-worker";
+  }
+}
+
+message SendExpiryReminderRequest {
+  // reminder_id is a UUID chosen by the product.
+  string reminder_id = 1;
+  string user_id = 2;
+  // days_left is 1 to 30.
+  int32 days_left = 3;
+}
+
+message SendExpiryReminderResponse {
+  bool queued = 1;
+}
