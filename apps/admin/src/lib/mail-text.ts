@@ -34,6 +34,7 @@ const REASONS: Record<string, string> = {
   invalid_expiry: "到期时间必须晚于现在和原来的到期时间，并且在十年以内。",
   invalid_plan_name: "套餐名称需要 1 到 40 个字符。",
   invalid_price: "价格不能是负数。",
+  plan_not_sellable: "只有以 USD 定价、价格大于零的单邮箱套餐可以销售。",
   invalid_currency: "币种是三个大写字母，例如 CNY。",
   invalid_max_mailboxes: "邮箱数量需要在 1 到 1000 之间。",
   invalid_state: "当前的状态不允许这个操作，请刷新后再看。",
@@ -115,7 +116,8 @@ const AUDIT_ACTIONS: Record<string, string> = {
   "domain.suspend": "停用域名", "domain.resume": "恢复域名", "domain.cancel": "取消域名", "domain.confirm_delete": "确认删除域名", "domain.delete": "移除 Workspace 域名",
   "domain.groups_delete": "删除域名的全部群组", "domain.retry": "重试登记域名", "domain.expire": "域名到期", "domain.restore": "域名延期恢复", "domain.account_closed": "账号注销（域名）", "alias.create": "新建别名", "alias.delete": "删除别名",
   "group.create": "新建群组", "group.delete": "删除群组", "group.member_add": "添加群组成员", "group.member_remove": "移除群组成员",
-  "order.extend": "订单延期",
+  "order.extend": "订单延期", "order.shorten": "退款收回年数", "mailbox.refunded": "退款取消邮箱",
+  "purchase.create": "提交购买", "purchase.fulfil": "交付购买", "purchase.close": "购买关闭", "purchase.reject": "不能交付，退款", "purchase.refunded": "购买已退款",
 };
 
 export const auditActionText = (action: string) => AUDIT_ACTIONS[action] ?? action;

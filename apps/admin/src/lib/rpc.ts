@@ -5,6 +5,7 @@ import { parseApiBase, parseOrigin } from "@kongken/account/navigation";
 import { AuthService } from "@kongken/api-client/bff/v1/auth_pb";
 import { UserAdminService } from "@kongken/api-client/bff/v1/user_admin_pb";
 import { AccessTokenService } from "@kongken/api-client/bff/v1/access_token_pb";
+import { BillingAdminService } from "@kongken/api-client/bff/billing/v1/admin_pb";
 import { MailAdminService } from "@kongken/api-client/bff/mail/v1/admin_pb";
 import { AdminService as MetroAdminService } from "@kongken/api-client/bff/metro/v1/admin_pb";
 
@@ -63,6 +64,9 @@ export const metroAdmin = createClient(MetroAdminService, transport);
 
 /** The OzMail administration: plans, granting, the lifecycle of mailboxes, usage and audit. It has no call that reads mail. */
 export const mailAdmin = createClient(MailAdminService, transport);
+
+/** Payments and refunds: looking them up, a full refund, delivering a result again, and their audit. */
+export const billingAdmin = createClient(BillingAdminService, transport);
 
 /** Management tokens for the metro MCP endpoint: create (the secret comes back once), list, revoke. */
 export const tokens = createClient(AccessTokenService, transport);

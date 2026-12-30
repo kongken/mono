@@ -22,7 +22,7 @@ const fail = (status: number, code: string, reason: string, message = reason): O
   body: { code, message, details: [{ type: "bff.mail.v1.ErrorDetail", value: Buffer.from(toBinary(ErrorDetailSchema, create(ErrorDetailSchema, { reason }))).toString("base64") }] },
 });
 
-type Plan = { id: string; kind: string; name: string; domain: string; priceMinor: number; currency: string; maxMailboxes: number; active: boolean; revision: number };
+type Plan = { id: string; kind: string; name: string; domain: string; priceMinor: number; currency: string; maxMailboxes: number; active: boolean; revision: number; purchasable?: boolean; renewable?: boolean };
 type Box = { id: string; email: string; status: string; userId: string; planId: string; expiresAt: string; suspendedAt?: string; deleteAfter?: string; autoDelete: boolean; lastErrorCode: string; pending: boolean; revision: number; orderStatus: string; orderRevision: number; createdAt: string; domainId?: string };
 type Dom = Omit<Box, "email"> & { name: string };
 type Log = { id: string; actorId: string; actorKind: string; action: string; target: string; result: string; createdAt: string };
@@ -89,7 +89,7 @@ export function createFakeMail(accounts: FakeAccounts) {
       case "ListPlans":
         return { status: 200, body: { plans: state.plans.map(planOut), domains: ["mail.example.test", "other.example.test"] } };
       case "ListDomainUsage":
-        return { status: 200, body: { domains: [{ domain: "mail.example.test", used: used(), maxAccounts: state.maxAccounts }] } };
+        return { status: 200, body: { domains: [{ domain: "mail.example.test", used: used(), reserved: 1, maxAccounts: state.maxAccounts }] } };
       case "GetAdminDomain": {
         const d = state.domains.find((x) => x.id === b.domainId);
         return d ? { status: 200, body: { domain: domainOut(d) } } : fail(404, "not_found", "not_found");
@@ -130,7 +130,8 @@ export function createFakeMail(accounts: FakeAccounts) {
     if (method === "UpdatePlan") {
       const p = state.plans.find((x) => x.id === b.planId)!;
       if (String(p.revision) !== String(b.expectedRevision)) return fail(400, "failed_precondition", "revision_conflict");
-      Object.assign(p, { name: b.name, priceMinor: Number(b.priceMinor ?? 0), currency: b.currency, maxMailboxes: b.maxMailboxes, active: b.active ?? false, revision: p.revision + 1 });
+      if ((b.purchasable || b.renewable) && (p.kind !== "PLAN_KIND_MAILBOX" || b.currency !== "USD" || !Number(b.priceMinor))) return fail(400, "invalid_argument", "plan_not_sellable");
+      Object.assign(p, { purchasable: !!b.purchasable, renewable: !!b.renewable, name: b.name, priceMinor: Number(b.priceMinor ?? 0), currency: b.currency, maxMailboxes: b.maxMailboxes, active: b.active ?? false, revision: p.revision + 1 });
       return { status: 200, body: { plan: planOut(p) } };
     }
     if (method === "GrantMailbox") {

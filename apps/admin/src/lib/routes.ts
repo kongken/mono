@@ -1,10 +1,11 @@
 // The pages of the admin console. Pure, so node:test can cover it.
 
 /**
- * Matches what a registry entry for the console allows: "/", "/users", "/users/*", "/audit/users", "/metro/*"
- * and "/mail/*" (the sections of each; "/metro" and "/mail" themselves are allowed by the same entries).
+ * Matches what a registry entry for the console allows: "/", "/users", "/users/*", "/audit/users", "/metro/*",
+ * "/mail/*" and "/billing/*" (the sections of each; "/metro", "/mail" and "/billing" themselves are allowed by the
+ * same entries).
  */
-export const RETURN_PATHS_DOC = '["/users", "/users/*", "/audit/users", "/metro/*", "/mail/*"]';
+export const RETURN_PATHS_DOC = '["/users", "/users/*", "/audit/users", "/metro/*", "/mail/*", "/billing/*"]';
 
 /** The sections of the metro catalogue administration, in the order they are offered. */
 export const METRO_SECTIONS = ["cities", "lines", "rolling-stocks", "topics", "import", "export", "audit", "tokens"] as const;
@@ -26,6 +27,15 @@ export const mailPathOf = (section: MailSection) => `/mail/${section}`;
 export const mailboxPathOf = (id: string) => `/mail/mailboxes/${id}`;
 export const mailDomainPathOf = (id: string) => `/mail/domains/${id}`;
 
+/** The sections of the payment administration, in the order they are offered. */
+export const BILLING_SECTIONS = ["payments", "audit"] as const;
+export type BillingSection = (typeof BILLING_SECTIONS)[number];
+
+export const BILLING_TITLES: Record<BillingSection, string> = { payments: "支付单", audit: "审计日志" };
+
+export const billingPathOf = (section: BillingSection) => `/billing/${section}`;
+export const paymentPathOf = (id: string) => `/billing/payments/${id}`;
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export type Route =
@@ -37,6 +47,8 @@ export type Route =
   | { name: "mail"; section: MailSection }
   | { name: "mailbox"; id: string }
   | { name: "mail-domain"; id: string }
+  | { name: "billing"; section: BillingSection }
+  | { name: "payment"; id: string }
   | { name: "not-found" };
 
 export function matchRoute(pathname: string): Route {
@@ -54,13 +66,19 @@ export function matchRoute(pathname: string): Route {
   if (box && UUID.test(box)) return { name: "mailbox", id: box };
   const own = /^\/mail\/domains\/([^/]+)$/.exec(path)?.[1];
   if (own && UUID.test(own)) return { name: "mail-domain", id: own };
+  if (path === "/billing") return { name: "billing", section: "payments" };
+  const billing = /^\/billing\/([^/]+)$/.exec(path)?.[1];
+  if (billing && (BILLING_SECTIONS as readonly string[]).includes(billing)) return { name: "billing", section: billing as BillingSection };
+  const payment = /^\/billing\/payments\/([^/]+)$/.exec(path)?.[1];
+  if (payment && UUID.test(payment)) return { name: "payment", id: payment };
   const m = /^\/users\/([^/]+)$/.exec(path);
   if (m && UUID.test(m[1]!)) return { name: "user", id: m[1]! };
   return { name: "not-found" };
 }
 
 /** Which role opens a route; "" means any signed-in administrator may see it. */
-export function roleOf(route: Route): "ozid-admin" | "metro-admin" | "mail-admin" | "" {
+export function roleOf(route: Route): "ozid-admin" | "metro-admin" | "mail-admin" | "billing-admin" | "" {
+  if (route.name === "billing" || route.name === "payment") return "billing-admin";
   if (route.name === "mail" || route.name === "mailbox" || route.name === "mail-domain") return "mail-admin";
   if (route.name === "metro") return "metro-admin";
   return route.name === "users" || route.name === "user" || route.name === "audit-users" ? "ozid-admin" : "";
@@ -80,6 +98,8 @@ export function returnPathOf(pathname: string): string {
   if (route.name === "mail") return mailPathOf(route.section);
   if (route.name === "mailbox") return mailboxPathOf(route.id);
   if (route.name === "mail-domain") return mailDomainPathOf(route.id);
+  if (route.name === "billing") return billingPathOf(route.section);
+  if (route.name === "payment") return paymentPathOf(route.id);
   return "/";
 }
 

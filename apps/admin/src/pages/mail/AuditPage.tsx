@@ -89,5 +89,5 @@ function Target({ value }: { value: string }) {
   const [kind, id = ""] = value.split(":");
   if (kind === "mailbox") return <Link to={mailboxPathOf(id)} className="font-mono text-xs text-primary underline-offset-4 hover:underline">{`邮箱 ${id.slice(0, 8)}`}</Link>;
   if (kind === "domain") return <Link to={mailDomainPathOf(id)} className="font-mono text-xs text-primary underline-offset-4 hover:underline">{`域名 ${id.slice(0, 8)}`}</Link>;
-  return <span className="font-mono text-xs">{value ? `${{ plan: "套餐", order: "订单" }[kind!] ?? kind} ${id.slice(0, 8)}` : "—"}</span>;
+  return <span className="font-mono text-xs">{value ? `${{ plan: "套餐", order: "订单", purchase: "购买" }[kind!] ?? kind} ${id.slice(0, 8)}` : "—"}</span>;
 }

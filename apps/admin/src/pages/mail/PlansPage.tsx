@@ -24,8 +24,8 @@ export default function PlansPage() {
       <div>
         <Button type="button" onClick={() => setEditing("new")}>新建套餐</Button>
       </div>
-      <Table label="套餐" head={["名称", "类型", "域名", "价格", "邮箱数", "状态", ""]}>
-        {plans.length === 0 ? <Empty span={7}>还没有套餐。</Empty> : null}
+      <Table label="套餐" head={["名称", "类型", "域名", "价格", "邮箱数", "状态", "销售", ""]}>
+        {plans.length === 0 ? <Empty span={8}>还没有套餐。</Empty> : null}
         {plans.map((p) => (
           <tr key={p.id} className="border-b last:border-0">
             <th scope="row" className="px-3 py-2 font-medium">{p.name}</th>
@@ -34,6 +34,7 @@ export default function PlansPage() {
             <td className="whitespace-nowrap px-3 py-2">{price(p.priceMinor, p.currency)}</td>
             <td className="px-3 py-2">{p.maxMailboxes}</td>
             <td className="whitespace-nowrap px-3 py-2"><Badge tone={p.active ? "ok" : "muted"}>{p.active ? "可发放" : "已停用"}</Badge></td>
+            <td className="whitespace-nowrap px-3 py-2">{[p.purchasable && "可购买", p.renewable && "可续费"].filter(Boolean).join("、") || "不销售"}</td>
             <td className="px-3 py-2 text-right">
               <Button type="button" size="sm" variant="ghost" aria-label={`修改 ${p.name}`} onClick={() => setEditing(p)}>修改</Button>
             </td>
@@ -63,6 +64,7 @@ function PlanForm({ plan, domains, onDone }: { plan?: Plan; domains: string[]; o
   const [f, setF] = useState({
     kind: plan?.kind ?? PlanKind.MAILBOX, name: plan?.name ?? "", domain: plan?.domain ?? domains[0] ?? "", currency: plan?.currency ?? "CNY",
     amount: plan ? price(plan.priceMinor, plan.currency).split(" ")[0]! : "0", max: String(plan?.maxMailboxes ?? 5), active: plan?.active ?? true,
+    purchasable: plan?.purchasable ?? false, renewable: plan?.renewable ?? false,
   });
   const [problem, setProblem] = useState("");
   const [error, setError] = useState<unknown>();
@@ -80,7 +82,7 @@ function PlanForm({ plan, domains, onDone }: { plan?: Plan; domains: string[]; o
       try {
         await write<unknown>(() =>
           plan
-            ? mailAdmin.updatePlan({ planId: plan.id, expectedRevision: plan.revision, active: f.active, ...fields })
+            ? mailAdmin.updatePlan({ planId: plan.id, expectedRevision: plan.revision, active: f.active, purchasable: f.purchasable, renewable: f.renewable, ...fields })
             : mailAdmin.createPlan({ mutationId, kind: f.kind, domain: f.domain, ...fields }),
         );
         onDone();
@@ -93,7 +95,7 @@ function PlanForm({ plan, domains, onDone }: { plan?: Plan; domains: string[]; o
     <>
       <DialogHeader>
         <DialogTitle>{plan ? "修改套餐" : "新建套餐"}</DialogTitle>
-        <DialogDescription>{plan ? "类型和域名不能修改。已有订单保留发放时的价格。" : "第一版不收费，价格只记录在订单里。"}</DialogDescription>
+        <DialogDescription>{plan ? "类型和域名不能修改。已有订单保留发放时的价格。" : "价格是一年的价格。新套餐不销售，保存后可以在“修改”里打开购买和续费。"}</DialogDescription>
       </DialogHeader>
       <form className={FORM_CLASS} onSubmit={submit}>
         {plan ? null : (
@@ -128,6 +130,20 @@ function PlanForm({ plan, domains, onDone }: { plan?: Plan; domains: string[]; o
             <input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} className="size-4 accent-primary" />
             可以发放（取消后不影响已有的邮箱）
           </label>
+        ) : null}
+        {plan && !custom ? (
+          <fieldset className="grid gap-2 text-sm">
+            <legend className="mb-1 font-medium">销售</legend>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={f.purchasable} onChange={(e) => setF({ ...f, purchasable: e.target.checked })} className="size-4 accent-primary" />
+              用户可以购买新邮箱
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={f.renewable} onChange={(e) => setF({ ...f, renewable: e.target.checked })} className="size-4 accent-primary" />
+              用户可以续费
+            </label>
+            <p className="text-xs text-muted-foreground">只有以 USD 定价、价格大于零的单邮箱套餐可以销售。停止发放后不能购买，续费不受影响。关闭开关不影响已经打开的付款页。</p>
+          </fieldset>
         ) : null}
         {problem ? <Notice kind="error">{problem}</Notice> : null}
         {error !== undefined ? <ChangeProblem error={error} /> : null}

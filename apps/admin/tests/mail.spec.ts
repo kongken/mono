@@ -111,7 +111,7 @@ test("granting: a full domain, a taken address and an unknown account are said p
   expect(new Set(ids).size).toBe(ids.length); // a changed form is a new request
   await page.keyboard.press("Escape");
   await page.getByRole("link", { name: "域名用量" }).click();
-  await expect(page.getByRole("row", { name: /mail\.example\.test 5 5 0/ })).toBeVisible();
+  await expect(page.getByRole("row", { name: /mail\.example\.test 5 1 5 0/ })).toBeVisible();
 });
 
 test("lifecycle: suspend, resume, extend, cancel; each state offers only what it allows", async ({ page }) => {

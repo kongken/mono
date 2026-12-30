@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { Gate } from "@/components/Gate";
 import { Layout } from "@/components/Layout";
 import { Spinner } from "@/components/Layout";
+import type { Availability } from "@/lib/availability";
+import { BillingProvider, useBilling } from "@/lib/billing";
 import { MailProvider, useMail } from "@/lib/mail";
 import { MetroProvider, useMetro } from "@/lib/metro";
 import { Link, useRoute } from "@/lib/router";
@@ -9,6 +11,8 @@ import { roleOf, type MetroSection } from "@/lib/routes.ts";
 import { Notice } from "@kongken/account/ui";
 import { SessionProvider } from "@/lib/session";
 import AuditUsersPage from "@/pages/AuditUsers";
+import BillingPage from "@/pages/billing/BillingPage";
+import PaymentPage from "@/pages/billing/PaymentPage";
 import HomePage from "@/pages/Home";
 import DomainPage from "@/pages/mail/DomainPage";
 import MailboxPage from "@/pages/mail/MailboxPage";
@@ -33,19 +37,26 @@ function MetroRoute({ section }: { section: MetroSection }) {
   return <MetroPage section={section} />;
 }
 
-/** An OzMail section, only while the mail service is deployed behind the BFF. */
-function MailRoute({ children }: { children: ReactNode }) {
-  const mail = useMail();
-  if (mail === "checking") return <Spinner />;
-  if (mail === "absent")
+/** A section of a service, only while that service is deployed behind the BFF. */
+function Deployed({ state, id, label, children }: { state: Availability; id: string; label: string; children: ReactNode }) {
+  if (state === "checking") return <Spinner />;
+  if (state === "absent")
     return (
-      <section className="grid max-w-lg gap-3" data-testid="mail-absent">
-        <h1 className="text-xl font-semibold">邮箱</h1>
-        <Notice kind="info">这个环境没有部署邮箱服务，这里没有可以管理的内容。</Notice>
+      <section className="grid max-w-lg gap-3" data-testid={`${id}-absent`}>
+        <h1 className="text-xl font-semibold">{label}</h1>
+        <Notice kind="info">{`这个环境没有部署${label}服务，这里没有可以管理的内容。`}</Notice>
         <Link to="/" className="text-sm text-primary underline-offset-4 hover:underline">回到控制台首页</Link>
       </section>
     );
   return children;
+}
+
+function MailRoute({ children }: { children: ReactNode }) {
+  return <Deployed state={useMail()} id="mail" label="邮箱">{children}</Deployed>;
+}
+
+function BillingRoute({ children }: { children: ReactNode }) {
+  return <Deployed state={useBilling()} id="billing" label="支付">{children}</Deployed>;
 }
 
 function Routes() {
@@ -74,6 +85,14 @@ function Routes() {
         <MailRoute>
           <DomainPage id={route.id} />
         </MailRoute>
+      ) : route.name === "billing" ? (
+        <BillingRoute>
+          <BillingPage section={route.section} />
+        </BillingRoute>
+      ) : route.name === "payment" ? (
+        <BillingRoute>
+          <PaymentPage id={route.id} />
+        </BillingRoute>
       ) : (
         <UserDetailPage id={route.id} />
       )}
@@ -86,9 +105,11 @@ export default function App() {
     <SessionProvider>
       <MetroProvider>
         <MailProvider>
-          <Layout>
-            <Routes />
-          </Layout>
+          <BillingProvider>
+            <Layout>
+              <Routes />
+            </Layout>
+          </BillingProvider>
         </MailProvider>
       </MetroProvider>
     </SessionProvider>
