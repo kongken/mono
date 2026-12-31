@@ -3,7 +3,7 @@ import { create, toBinary } from "@bufbuild/protobuf";
 import { ValidationDetailSchema } from "@kongken/api-client/bff/metro/v1/admin_pb";
 
 type Role = "user" | "admin";
-type City = { id: string; revision: number; slug: string; name: string; headerImages: string[]; mapSvgUrl: string; sortOrder: number; region?: string };
+type City = { id: string; revision: number; slug: string; name: string; headerImages: string[]; mapSvgUrl: string; sortOrder: number; region?: string; latitudeDeg?: number; longitudeDeg?: number };
 type Line = { id: string; revision: number; code: string; citySlug: string; name: string; number: number; status: string; rollingStockCode: string; cars: number; carsAddition: number; stations: number; lengthKm: number; color: string; commencedOn: string; extendedOn: string; isLoop: boolean; vehicleType?: string; stationNames?: string[] };
 
 const OPERATING = "LINE_STATUS_OPERATING";
@@ -63,7 +63,7 @@ export function fakeBackend(page: Page, opts: { signedIn?: Role | false } = {}) 
   const operating = (l: Line) => l.status === OPERATING;
   const cityJson = (c: City) => ({
     slug: c.slug, name: c.name, headerImages: c.headerImages, mapSvgUrl: c.mapSvgUrl, sortOrder: c.sortOrder,
-    region: c.region ?? "",
+    region: c.region ?? "", latitudeDeg: c.latitudeDeg, longitudeDeg: c.longitudeDeg,
     lineCount: state.lines.filter((l) => l.citySlug === c.slug && operating(l)).length,
     totalLengthKm: state.lines.filter((l) => l.citySlug === c.slug && operating(l)).reduce((s, l) => s + l.lengthKm, 0),
   });

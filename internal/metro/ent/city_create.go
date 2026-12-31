@@ -126,6 +126,34 @@ func (_c *CityCreate) SetNillableSortOrder(v *int) *CityCreate {
 	return _c
 }
 
+// SetLatitudeDeg sets the "latitude_deg" field.
+func (_c *CityCreate) SetLatitudeDeg(v float64) *CityCreate {
+	_c.mutation.SetLatitudeDeg(v)
+	return _c
+}
+
+// SetNillableLatitudeDeg sets the "latitude_deg" field if the given value is not nil.
+func (_c *CityCreate) SetNillableLatitudeDeg(v *float64) *CityCreate {
+	if v != nil {
+		_c.SetLatitudeDeg(*v)
+	}
+	return _c
+}
+
+// SetLongitudeDeg sets the "longitude_deg" field.
+func (_c *CityCreate) SetLongitudeDeg(v float64) *CityCreate {
+	_c.mutation.SetLongitudeDeg(v)
+	return _c
+}
+
+// SetNillableLongitudeDeg sets the "longitude_deg" field if the given value is not nil.
+func (_c *CityCreate) SetNillableLongitudeDeg(v *float64) *CityCreate {
+	if v != nil {
+		_c.SetLongitudeDeg(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *CityCreate) SetID(v string) *CityCreate {
 	_c.mutation.SetID(v)
@@ -340,6 +368,14 @@ func (_c *CityCreate) createSpec() (*City, *sqlgraph.CreateSpec) {
 		_spec.SetField(city.FieldSortOrder, field.TypeInt, value)
 		_node.SortOrder = value
 	}
+	if value, ok := _c.mutation.LatitudeDeg(); ok {
+		_spec.SetField(city.FieldLatitudeDeg, field.TypeFloat64, value)
+		_node.LatitudeDeg = &value
+	}
+	if value, ok := _c.mutation.LongitudeDeg(); ok {
+		_spec.SetField(city.FieldLongitudeDeg, field.TypeFloat64, value)
+		_node.LongitudeDeg = &value
+	}
 	if nodes := _c.mutation.LinesIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -513,6 +549,54 @@ func (u *CityUpsert) UpdateSortOrder() *CityUpsert {
 // AddSortOrder adds v to the "sort_order" field.
 func (u *CityUpsert) AddSortOrder(v int) *CityUpsert {
 	u.Add(city.FieldSortOrder, v)
+	return u
+}
+
+// SetLatitudeDeg sets the "latitude_deg" field.
+func (u *CityUpsert) SetLatitudeDeg(v float64) *CityUpsert {
+	u.Set(city.FieldLatitudeDeg, v)
+	return u
+}
+
+// UpdateLatitudeDeg sets the "latitude_deg" field to the value that was provided on create.
+func (u *CityUpsert) UpdateLatitudeDeg() *CityUpsert {
+	u.SetExcluded(city.FieldLatitudeDeg)
+	return u
+}
+
+// AddLatitudeDeg adds v to the "latitude_deg" field.
+func (u *CityUpsert) AddLatitudeDeg(v float64) *CityUpsert {
+	u.Add(city.FieldLatitudeDeg, v)
+	return u
+}
+
+// ClearLatitudeDeg clears the value of the "latitude_deg" field.
+func (u *CityUpsert) ClearLatitudeDeg() *CityUpsert {
+	u.SetNull(city.FieldLatitudeDeg)
+	return u
+}
+
+// SetLongitudeDeg sets the "longitude_deg" field.
+func (u *CityUpsert) SetLongitudeDeg(v float64) *CityUpsert {
+	u.Set(city.FieldLongitudeDeg, v)
+	return u
+}
+
+// UpdateLongitudeDeg sets the "longitude_deg" field to the value that was provided on create.
+func (u *CityUpsert) UpdateLongitudeDeg() *CityUpsert {
+	u.SetExcluded(city.FieldLongitudeDeg)
+	return u
+}
+
+// AddLongitudeDeg adds v to the "longitude_deg" field.
+func (u *CityUpsert) AddLongitudeDeg(v float64) *CityUpsert {
+	u.Add(city.FieldLongitudeDeg, v)
+	return u
+}
+
+// ClearLongitudeDeg clears the value of the "longitude_deg" field.
+func (u *CityUpsert) ClearLongitudeDeg() *CityUpsert {
+	u.SetNull(city.FieldLongitudeDeg)
 	return u
 }
 
@@ -690,6 +774,62 @@ func (u *CityUpsertOne) AddSortOrder(v int) *CityUpsertOne {
 func (u *CityUpsertOne) UpdateSortOrder() *CityUpsertOne {
 	return u.Update(func(s *CityUpsert) {
 		s.UpdateSortOrder()
+	})
+}
+
+// SetLatitudeDeg sets the "latitude_deg" field.
+func (u *CityUpsertOne) SetLatitudeDeg(v float64) *CityUpsertOne {
+	return u.Update(func(s *CityUpsert) {
+		s.SetLatitudeDeg(v)
+	})
+}
+
+// AddLatitudeDeg adds v to the "latitude_deg" field.
+func (u *CityUpsertOne) AddLatitudeDeg(v float64) *CityUpsertOne {
+	return u.Update(func(s *CityUpsert) {
+		s.AddLatitudeDeg(v)
+	})
+}
+
+// UpdateLatitudeDeg sets the "latitude_deg" field to the value that was provided on create.
+func (u *CityUpsertOne) UpdateLatitudeDeg() *CityUpsertOne {
+	return u.Update(func(s *CityUpsert) {
+		s.UpdateLatitudeDeg()
+	})
+}
+
+// ClearLatitudeDeg clears the value of the "latitude_deg" field.
+func (u *CityUpsertOne) ClearLatitudeDeg() *CityUpsertOne {
+	return u.Update(func(s *CityUpsert) {
+		s.ClearLatitudeDeg()
+	})
+}
+
+// SetLongitudeDeg sets the "longitude_deg" field.
+func (u *CityUpsertOne) SetLongitudeDeg(v float64) *CityUpsertOne {
+	return u.Update(func(s *CityUpsert) {
+		s.SetLongitudeDeg(v)
+	})
+}
+
+// AddLongitudeDeg adds v to the "longitude_deg" field.
+func (u *CityUpsertOne) AddLongitudeDeg(v float64) *CityUpsertOne {
+	return u.Update(func(s *CityUpsert) {
+		s.AddLongitudeDeg(v)
+	})
+}
+
+// UpdateLongitudeDeg sets the "longitude_deg" field to the value that was provided on create.
+func (u *CityUpsertOne) UpdateLongitudeDeg() *CityUpsertOne {
+	return u.Update(func(s *CityUpsert) {
+		s.UpdateLongitudeDeg()
+	})
+}
+
+// ClearLongitudeDeg clears the value of the "longitude_deg" field.
+func (u *CityUpsertOne) ClearLongitudeDeg() *CityUpsertOne {
+	return u.Update(func(s *CityUpsert) {
+		s.ClearLongitudeDeg()
 	})
 }
 
@@ -1034,6 +1174,62 @@ func (u *CityUpsertBulk) AddSortOrder(v int) *CityUpsertBulk {
 func (u *CityUpsertBulk) UpdateSortOrder() *CityUpsertBulk {
 	return u.Update(func(s *CityUpsert) {
 		s.UpdateSortOrder()
+	})
+}
+
+// SetLatitudeDeg sets the "latitude_deg" field.
+func (u *CityUpsertBulk) SetLatitudeDeg(v float64) *CityUpsertBulk {
+	return u.Update(func(s *CityUpsert) {
+		s.SetLatitudeDeg(v)
+	})
+}
+
+// AddLatitudeDeg adds v to the "latitude_deg" field.
+func (u *CityUpsertBulk) AddLatitudeDeg(v float64) *CityUpsertBulk {
+	return u.Update(func(s *CityUpsert) {
+		s.AddLatitudeDeg(v)
+	})
+}
+
+// UpdateLatitudeDeg sets the "latitude_deg" field to the value that was provided on create.
+func (u *CityUpsertBulk) UpdateLatitudeDeg() *CityUpsertBulk {
+	return u.Update(func(s *CityUpsert) {
+		s.UpdateLatitudeDeg()
+	})
+}
+
+// ClearLatitudeDeg clears the value of the "latitude_deg" field.
+func (u *CityUpsertBulk) ClearLatitudeDeg() *CityUpsertBulk {
+	return u.Update(func(s *CityUpsert) {
+		s.ClearLatitudeDeg()
+	})
+}
+
+// SetLongitudeDeg sets the "longitude_deg" field.
+func (u *CityUpsertBulk) SetLongitudeDeg(v float64) *CityUpsertBulk {
+	return u.Update(func(s *CityUpsert) {
+		s.SetLongitudeDeg(v)
+	})
+}
+
+// AddLongitudeDeg adds v to the "longitude_deg" field.
+func (u *CityUpsertBulk) AddLongitudeDeg(v float64) *CityUpsertBulk {
+	return u.Update(func(s *CityUpsert) {
+		s.AddLongitudeDeg(v)
+	})
+}
+
+// UpdateLongitudeDeg sets the "longitude_deg" field to the value that was provided on create.
+func (u *CityUpsertBulk) UpdateLongitudeDeg() *CityUpsertBulk {
+	return u.Update(func(s *CityUpsert) {
+		s.UpdateLongitudeDeg()
+	})
+}
+
+// ClearLongitudeDeg clears the value of the "longitude_deg" field.
+func (u *CityUpsertBulk) ClearLongitudeDeg() *CityUpsertBulk {
+	return u.Update(func(s *CityUpsert) {
+		s.ClearLongitudeDeg()
 	})
 }
 

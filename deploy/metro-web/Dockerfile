@@ -12,6 +12,7 @@ COPY packages/api-client/package.json packages/api-client/package.json
 COPY packages/geo-data/package.json packages/geo-data/package.json
 COPY packages/fixtures/package.json packages/fixtures/package.json
 COPY packages/metro-core/package.json packages/metro-core/package.json
+COPY packages/map-core/package.json packages/map-core/package.json
 RUN npm ci
 COPY packages packages
 # The browser tests (apps/metro/tests) are not needed to build the image.
@@ -25,8 +26,11 @@ COPY apps/metro/scripts apps/metro/scripts
 # A missing or malformed value fails the build.
 ARG VITE_API_BASE_URL
 ARG VITE_OZID_ORIGIN
-ENV VITE_API_BASE_URL=$VITE_API_BASE_URL VITE_OZID_ORIGIN=$VITE_OZID_ORIGIN
-RUN npm run test:metro && npm run build:metro
+# Optional: the vector style of the geographic city map (https://tiles.example.test/styles/liberty). Unset, the image
+# has no map tab and no map code; a value that cannot be used fails the build (docs/metro/features.md).
+ARG VITE_METRO_MAP_STYLE_URL
+ENV VITE_API_BASE_URL=$VITE_API_BASE_URL VITE_OZID_ORIGIN=$VITE_OZID_ORIGIN VITE_METRO_MAP_STYLE_URL=$VITE_METRO_MAP_STYLE_URL
+RUN npm run test:map-core && npm run test:metro && npm run build:metro
 
 FROM nginx:stable-alpine
 ENV BACKEND_UPSTREAM=bff:18081 NGINX_ENVSUBST_FILTER=BACKEND_UPSTREAM

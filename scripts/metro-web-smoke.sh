@@ -19,6 +19,8 @@ cd "$(dirname "$0")/.."
 API_BASE="https://api.example.com/api"
 OZID_ORIGIN="https://id.example.com"
 IMAGE="${IMAGE:-metro-web:smoke}"
+# The optional city map: a reserved name, only looked for in the bundle and never contacted.
+MAP_STYLE_URL="https://tiles.example.test/styles/liberty"
 tmp="$(mktemp -d)"
 containers=()
 failures=0
@@ -55,6 +57,8 @@ must_fail "a build without VITE_OZID_ORIGIN" --build-arg "VITE_API_BASE_URL=$API
 must_fail "a build without VITE_API_BASE_URL" --build-arg "VITE_OZID_ORIGIN=$OZID_ORIGIN"
 must_fail "a build with a relative VITE_API_BASE_URL" --build-arg "VITE_API_BASE_URL=/api" --build-arg "VITE_OZID_ORIGIN=$OZID_ORIGIN"
 must_fail "a build with an OzID address that is not an origin" --build-arg "VITE_API_BASE_URL=$API_BASE" --build-arg "VITE_OZID_ORIGIN=$OZID_ORIGIN/login"
+must_fail "a build with a map style address that carries a key" --build-arg "VITE_API_BASE_URL=$API_BASE" --build-arg "VITE_OZID_ORIGIN=$OZID_ORIGIN" --build-arg "VITE_METRO_MAP_STYLE_URL=$MAP_STYLE_URL?key=1"
+docker build -f deploy/metro-web/Dockerfile --build-arg "VITE_API_BASE_URL=$API_BASE" --build-arg "VITE_OZID_ORIGIN=$OZID_ORIGIN" --build-arg "VITE_METRO_MAP_STYLE_URL=$MAP_STYLE_URL" -t "$IMAGE-map" .
 
 # --- bundle --------------------------------------------------------------------------------
 cid="$(docker create "$IMAGE")"
@@ -64,6 +68,13 @@ docker cp "$cid:/usr/share/nginx/html/." "$tmp/dist"
 check "the image ships an index page" test -s "$tmp/dist/index.html"
 check "the configured backend address is in the bundle" contains "\`$API_BASE\`" "$tmp/dist"
 check "the configured OzID address is in the bundle" contains "\`$OZID_ORIGIN\`" "$tmp/dist"
+absent() { ! grep -rqiF -- "$1" "$2"; } # absent <text> <dir>
+check "without a style address the bundle has no map code" absent "maplibre" "$tmp/dist"
+cid="$(docker create "$IMAGE-map")"
+containers+=("$cid")
+mkdir -p "$tmp/dist-map"
+docker cp "$cid:/usr/share/nginx/html/." "$tmp/dist-map"
+check "with a style address the bundle carries it" contains "$MAP_STYLE_URL" "$tmp/dist-map"
 
 # --- run -----------------------------------------------------------------------------------
 cid="$(docker run -d -p 127.0.0.1::80 "$IMAGE")"
@@ -94,6 +105,15 @@ check "an old mail landing page is served" test "$(code "$START_URL/account/veri
 check "an old mail landing page is not cached" test "$(header "$START_URL/account/verify-email" cache-control)" = "Cache-Control: no-store"
 check "an old mail landing page leaks no Referer" test "$(header "$START_URL/account/reset-password" referrer-policy)" = "Referrer-Policy: no-referrer"
 check "an old mail landing page has a script CSP" header "$START_URL/account/reset-password" content-security-policy
+
+# The map's worker is a module script: a browser refuses it (nosniff) unless it is served as JavaScript.
+cid="$(docker run -d -p 127.0.0.1::80 "$IMAGE-map")"
+containers+=("$cid")
+MAP_URL="http://127.0.0.1:$(docker port "$cid" 80/tcp | head -n1 | sed 's/.*://')"
+for _ in $(seq 1 60); do curl -fsS "$MAP_URL/healthz" >/dev/null 2>&1 && break; sleep 0.5; done
+worker="$(basename "$(ls "$tmp"/dist-map/assets/maplibre-gl-worker-*.mjs)")"
+worker_type="$(header "$MAP_URL/assets/$worker" content-type)"
+check "the map worker is served as JavaScript ($worker_type)" grep -qi "javascript" <<<"$worker_type"
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures check(s) failed" >&2

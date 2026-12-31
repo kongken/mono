@@ -121,7 +121,7 @@ func cityMessage(c *ent.City, lineCount int, km float64) *metrov1.City {
 	return &metrov1.City{
 		Slug: c.Slug, Name: c.Name, HeaderImages: slices.Clone(c.HeaderImages), MapSvgUrl: c.MapSvgURL,
 		SortOrder: int32(c.SortOrder), LineCount: int32(lineCount), TotalLengthKm: roundKm(km),
-		Region: c.Region,
+		Region: c.Region, LatitudeDeg: c.LatitudeDeg, LongitudeDeg: c.LongitudeDeg,
 	}
 }
 

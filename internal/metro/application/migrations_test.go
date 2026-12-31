@@ -60,7 +60,7 @@ func TestCatalogDiscoveryMigrationPreservesExistingRows(t *testing.T) {
 	}
 	client := ent.NewClient(ent.Driver(entsql.OpenDB(dialect.Postgres, db)))
 	c, err := client.City.Get(ctx, "c1")
-	if err != nil || c.Region != "" || c.Name != "上海" {
+	if err != nil || c.Region != "" || c.LatitudeDeg != nil || c.LongitudeDeg != nil || c.Name != "上海" {
 		t.Fatalf("city: %v %v", c, err)
 	}
 	l, err := client.Line.Get(ctx, "l1")

@@ -56,7 +56,7 @@
 
 - 不做 Google Sheet / CSV 在线同步，不做旧数据导入工具。管理员可用 JSON 批量导入作为日常录入手段（见 6.3），但它不是迁移工具。
 - 不做离线优先和本地存储。本产品是在线应用，只有公开页面可以匿名浏览。
-- 不做线路地图绘制、换乘规划、实时运营信息。
+- 不做换乘规划、实时运营信息。城市页的地理底图（MONO-14）与后续的 OSM 地理线网（MONO-15～17）是可选的展示层，边界见 [10.4](#104-地理地图与-odbl-边界)；目录仍以管理员维护的数据为准，不用 OSM 判定运营线路，也不回写 `station_names`。
 - 不提供 Logto 之外的登录方式，不保留 Discourse、SAML、Google OAuth。
 - 不做多语言。界面和数据以简体中文为主。
 
@@ -128,6 +128,7 @@ PostgreSQL，Ent 定义。所有目录实体带 `revision`（从 1 起，每次�
 | `map_svg_url` | https 地址，可空（来自旧 `CityConfig.MapSvg`） |
 | `sort_order` | 整数，控制台目录列表的排序，默认 0；首页城市列表不按它排序，见 6.1 |
 | `region` | 可空（未分类），或 `east/north/south/southwest/central/northeast/northwest`；用于区域筛选 |
+| `latitude_deg`、`longitude_deg` | 城市地图的中心点（WGS 84 度数，最多六位小数），可空，必须同时填写或同时留空；由管理员录入，不得来自 OSM 抽取 |
 | `revision`、`created_at`、`updated_at` | |
 
 旧 `City.ProvinceID` 没有被任何接口使用，不带入。
@@ -254,7 +255,7 @@ PostgreSQL，Ent 定义。所有目录实体带 `revision`（从 1 起，每次�
 ```json
 {
   "format": "metro-catalog/1",
-  "cities": [{"slug": "shanghai", "name": "上海", "header_images": [], "map_svg_url": "", "sort_order": 0}],
+  "cities": [{"slug": "shanghai", "name": "上海", "header_images": [], "map_svg_url": "", "sort_order": 0, "latitude_deg": 31.2304, "longitude_deg": 121.4737}],
   "rolling_stocks": [{"code": "02A02", "length_m": 22.0, "width_m": 3.0, "capacity": 310}],
   "lines": [{"code": "sh-1", "city": "shanghai", "name": "1号线", "number": 1, "status": "operating", "rolling_stock": "02A02", "cars": 6, "cars_addition": 0, "stations": 28, "length_km": 36.9, "color": "#E4002B", "commenced_on": "1993-05-28", "is_loop": false}],
   "topics": [{"slug": "six-cars", "name": "6 节编组", "rolling_stock_codes": [], "cars": [6]}]
@@ -418,6 +419,21 @@ MCP 协议层使用官方 Go SDK `github.com/modelcontextprotocol/go-sdk`。`int
 - 沿用 `packages/ui` 与响应式布局；桌面和手机都要可用。主题色由本产品单独决定，不照搬山海足迹的手账绿（见待决问题 6）。
 - 登录走 BFF 的 `/auth/login?app=metro`，返回后用 `Me` 恢复身份；不处理授权码，不保存 token。
 - 新增前端应用的步骤按 `docs/monorepo.md`：根 `package.json` 增加 `dev:metro` 等脚本，`apps/metro/` 复制 Vite/TS 配置并加 `@source` 指向 `packages/ui`，`deploy/metro-web/Dockerfile`，CI 与镜像发布矩阵登记。
+
+### 10.4 地理地图与 ODbL 边界
+
+分两条线实施（Plane MONO-12），**目前只实现了 A 线**：
+
+| 阶段 | 状态 | 内容 |
+| --- | --- | --- |
+| A 线（MONO-13、MONO-14） | 已实现 | 城市页可选的矢量底图：`@kongken/map-core` + 懒加载 `maplibre-gl`，样式地址由构建变量 `VITE_METRO_MAP_STYLE_URL` 给出 |
+| B 线（MONO-15～17） | 待实现 | 离线 PBF 抽取的分城地理线网、`line.code` 映射表、已坐过/未坐过高亮与筛选联动；抽取工具、更新节奏和地理包托管落点在 MONO-15 开工前决定 |
+
+- **底图是 Produced Work**：只需固定署名“OpenFreeMap · © OpenMapTiles · Data from OpenStreetMap”，在加载、失败和不支持等所有状态都显示。
+- **OSM 数据不进 metro 数据库**：PostgreSQL `metro` 库、`metro-catalog/1`、管理接口和 MCP 都不保存 OSM 抽取的几何、站点坐标或站名。`cities` 的经纬度只是管理员录入的一个视角中心点。B 线的地理包将作为独立文件分发，只凭 `city_slug` / `line_code` 在展示层关联，并公开抽取工具、映射表与来源摘要以满足 ODbL 4.6。
+- **不使用**：运行期直连公共 Overpass API 或 OpenRailwayMap 瓦片；失败时静默切换到其他第三方地图。
+- **匿名请求**：地图的每个请求都以 `credentials: "omit"` 发出，OzID / BFF 会话 Cookie 不会到达瓦片主机。
+- 仓库、测试和 CI 只用保留名 `tiles.example.test`；真实瓦片主机在部署构建时注入。
 
 ## 11. 配置与部署
 

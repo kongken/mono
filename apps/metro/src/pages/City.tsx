@@ -3,6 +3,7 @@ import { Code } from "@connectrpc/connect";
 import { catalog } from "@/lib/rpc";
 import { asConnectError, describeError } from "@/lib/errors";
 import { formatKm, httpsOnly } from "@/lib/format";
+import { cityPosition } from "@/lib/city-map";
 import { useAsync } from "@/lib/useAsync";
 import { Link } from "@/lib/router";
 import { cn } from "@kongken/ui/utils";
@@ -15,6 +16,7 @@ import { container } from "@/components/Layout";
 import { LineCard } from "@/components/LineCard";
 import { RideEditor } from "@/components/RideEditor";
 import { FilterChips } from "@/components/FilterChips";
+import { CityMaps } from "@/components/map/CityMaps";
 import NotFound from "./NotFound";
 import { useRides } from "./useRides";
 
@@ -34,7 +36,6 @@ export default function CityPage({ slug }: { slug: string }) {
   const { city, lines } = res.value;
   if (!city) return <NotFound what="城市" />;
   const header = city.headerImages.map(httpsOnly).find(Boolean);
-  const map = httpsOnly(city.mapSvgUrl);
   const riddenHere = rides.signedIn ? lines.filter((l) => rides.codes.has(l.code)).length : 0;
   const shown = lines.filter((l) => (filter === "all" || !rides.ready || rides.codes.has(l.code) === (filter === "ridden")) && matchesFormation(l, formation) && matchesLine(l, query));
   const filters: [Filter, string][] = [["all", "全部"], ["ridden", "已坐过"], ["todo", "未坐过"]];
@@ -125,13 +126,7 @@ export default function CityPage({ slug }: { slug: string }) {
             ))}
           </ul>
         )}
-        {map ? (
-          <section className="mt-12" aria-labelledby="map-h">
-            <h2 id="map-h" className="mb-3 font-headline text-2xl font-bold text-ink">线路图</h2>
-            {/* Shown as an image only: an SVG from a URL is never inlined into the page. */}
-            <img src={map} alt={`${city.name}线路图`} className="w-full rounded-xl bg-white p-2 shadow-card" loading="lazy" />
-          </section>
-        ) : null}
+        <CityMaps key={city.slug} cityName={city.name} schematic={httpsOnly(city.mapSvgUrl)} position={cityPosition(city)} />
       </div>
       {rides.editing ? <RideEditor key={rides.editing.code} line={rides.editing} year={rides.records?.get(rides.editing.code)} ridden={rides.codes.has(rides.editing.code)} onSave={rides.save} onRemove={rides.remove} onClose={rides.close} /> : null}
     </>

@@ -36,6 +36,10 @@ type City struct {
 	MapSvgURL string `json:"map_svg_url,omitempty"`
 	// SortOrder holds the value of the "sort_order" field.
 	SortOrder int `json:"sort_order,omitempty"`
+	// LatitudeDeg holds the value of the "latitude_deg" field.
+	LatitudeDeg *float64 `json:"latitude_deg,omitempty"`
+	// LongitudeDeg holds the value of the "longitude_deg" field.
+	LongitudeDeg *float64 `json:"longitude_deg,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the CityQuery when eager-loading is set.
 	Edges        CityEdges `json:"edges"`
@@ -67,6 +71,8 @@ func (*City) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case city.FieldHeaderImages:
 			values[i] = new([]byte)
+		case city.FieldLatitudeDeg, city.FieldLongitudeDeg:
+			values[i] = new(sql.NullFloat64)
 		case city.FieldRevision, city.FieldSortOrder:
 			values[i] = new(sql.NullInt64)
 		case city.FieldID, city.FieldSlug, city.FieldName, city.FieldRegion, city.FieldMapSvgURL:
@@ -150,6 +156,20 @@ func (_m *City) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.SortOrder = int(value.Int64)
 			}
+		case city.FieldLatitudeDeg:
+			if value, ok := values[i].(*sql.NullFloat64); !ok {
+				return fmt.Errorf("unexpected type %T for field latitude_deg", values[i])
+			} else if value.Valid {
+				_m.LatitudeDeg = new(float64)
+				*_m.LatitudeDeg = value.Float64
+			}
+		case city.FieldLongitudeDeg:
+			if value, ok := values[i].(*sql.NullFloat64); !ok {
+				return fmt.Errorf("unexpected type %T for field longitude_deg", values[i])
+			} else if value.Valid {
+				_m.LongitudeDeg = new(float64)
+				*_m.LongitudeDeg = value.Float64
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -217,6 +237,16 @@ func (_m *City) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("sort_order=")
 	builder.WriteString(fmt.Sprintf("%v", _m.SortOrder))
+	builder.WriteString(", ")
+	if v := _m.LatitudeDeg; v != nil {
+		builder.WriteString("latitude_deg=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
+	builder.WriteString(", ")
+	if v := _m.LongitudeDeg; v != nil {
+		builder.WriteString("longitude_deg=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
+	}
 	builder.WriteByte(')')
 	return builder.String()
 }

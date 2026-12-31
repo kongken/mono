@@ -56,6 +56,9 @@ message City {
   double total_length_km = 7;
   // east, north, south, southwest, central, northeast or northwest; empty when unknown.
   string region = 8;
+  // Centre of the city's map in WGS 84 degrees, kept by the administrators; both or neither are set.
+  optional double latitude_deg = 9;
+  optional double longitude_deg = 10;
 }
 
 message Line {

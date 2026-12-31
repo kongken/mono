@@ -102,6 +102,10 @@ message CityInput {
   int32 sort_order = 5;
   // east, north, south, southwest, central, northeast or northwest; empty when unknown.
   string region = 6;
+  // Centre of the city's map in WGS 84 degrees, at most six decimals. Set both or neither; without them the
+  // city has no geographic map. Not a place for coordinates extracted from OpenStreetMap.
+  optional double latitude_deg = 7;
+  optional double longitude_deg = 8;
 }
 
 message AdminCity {

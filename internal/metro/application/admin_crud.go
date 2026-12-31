@@ -22,7 +22,7 @@ func (s *AdminService) CreateCity(ctx context.Context, req *metrov1.CreateCityRe
 	var out *ent.City
 	version, err := s.write(ctx, func(w *writer) (err error) {
 		b := w.tx.City.Create()
-		applyCity(b.Mutation(), d)
+		applyCity(b.Mutation(), d, true)
 		if out, err = b.Save(ctx); err != nil {
 			return uniqueOr(err, "city.slug")
 		}
@@ -59,7 +59,7 @@ func (s *AdminService) UpdateCity(ctx context.Context, req *metrov1.UpdateCityRe
 			return nil
 		}
 		b := w.tx.City.UpdateOneID(cur.ID).AddRevision(1)
-		applyCity(b.Mutation(), d)
+		applyCity(b.Mutation(), d, false)
 		if out, err = b.Save(ctx); err != nil {
 			return uniqueOr(err, "city.slug")
 		}

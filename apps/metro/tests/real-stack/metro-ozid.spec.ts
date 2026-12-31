@@ -1,4 +1,5 @@
 import { expect, request, test, type BrowserContext, type Page, type Request } from "@playwright/test";
+import { serveTiles, TILE_HOST } from "../map-serve";
 
 /**
  * The metro product and OzID in a real browser against the real BFF, usersrv and metro (started by
@@ -236,6 +237,32 @@ test.describe("sign in through OzID and come back", () => {
     await submitLogin(page, who);
     await page.waitForURL(`${stack.metro}/`);
     await expect(header(page).getByText(who.displayName)).toBeVisible();
+  });
+});
+
+test.describe("the geographic city map", () => {
+  test("a rider with a real session opens the map: the tile host gets no Cookie, token or account header", async ({ page, context }, info) => {
+    const who = acct("map", info);
+    const host = await serveTiles(context, stack.metro);
+    await enterViaOzid(page, who);
+    // Everything the map asks for, as the browser sends it.
+    const toTiles: Request[] = [];
+    page.on("request", (r) => void (new URL(r.url()).host === TILE_HOST && toTiles.push(r)));
+    await page.goto(`${stack.metro}/cities/shanghai`);
+    await expect(header(page).getByText(who.displayName)).toBeVisible();
+    await expect(page.getByTestId("city-map")).toHaveAttribute("data-map-state", "ready", { timeout: 30_000 });
+    expect(host.counts.tiles).toBeGreaterThan(0);
+    // The session exists, for the API host alone.
+    const cookies = await context.cookies();
+    expect(cookies.find((c) => c.name === "kongken_sid")).toBeTruthy();
+    expect(await context.cookies(`https://${TILE_HOST}/`)).toEqual([]);
+    expect(host.identified).toEqual([]);
+    expect(toTiles.length).toBeGreaterThan(0);
+    for (const r of toTiles) {
+      const sent = await r.allHeaders();
+      expect(Object.keys(sent).filter((h) => ["cookie", "authorization", "x-csrf-token", "x-kongken-user"].includes(h)), r.url()).toEqual([]);
+    }
+    expect(await noOverflow(page)).toBe(true);
   });
 });
 

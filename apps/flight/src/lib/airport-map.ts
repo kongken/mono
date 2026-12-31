@@ -71,17 +71,3 @@ export function mapLocale(airport: Pick<Airport, "iataCode" | "name">): Record<s
     "CooperativeGesturesHandler.MobileHelpText": "用两根手指移动地图",
   };
 }
-
-/** What every map request is asked with: the address as given, and no cookies, tokens or login of any kind. */
-export interface AnonymousRequest {
-  url: string;
-  credentials: "omit";
-}
-
-/**
- * The map's `transformRequest`: every request the map makes (style, TileJSON, tiles, sprites, fonts) is anonymous.
- * `credentials: "omit"` keeps cookies off cross-origin requests to the tile host; nothing else is added.
- */
-export function anonymousRequest(url: string): AnonymousRequest {
-  return { url, credentials: "omit" };
-}

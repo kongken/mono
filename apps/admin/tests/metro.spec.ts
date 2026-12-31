@@ -106,6 +106,28 @@ test.describe("records: create, edit, delete", () => {
     expect(change?.body.line.stationNames).toEqual(["富锦路", "人民广场", "莘庄"]);
   });
 
+  test("a city's map centre is optional: it is sent as numbers, shown again, and emptied by clearing both fields", async ({ page }) => {
+    const s = await setup(page, { roles: ["metro-admin"] });
+    await page.goto("/metro/cities");
+    const latitude = page.getByLabel("地图中心纬度（可空）");
+    const longitude = page.getByLabel("地图中心经度（可空）");
+    const shanghai = () => s.metro.state.cities.find((c) => c.slug === "shanghai")!;
+    await page.getByRole("button", { name: "编辑 shanghai" }).click();
+    await expect(latitude).toHaveValue("");
+    await latitude.fill("31.2304");
+    await longitude.fill("121.4737");
+    await save(page).click();
+    await expect.poll(() => [shanghai().latitudeDeg, shanghai().longitudeDeg]).toEqual([31.2304, 121.4737]);
+
+    await page.getByRole("button", { name: "编辑 shanghai" }).click();
+    await expect(latitude).toHaveValue("31.2304");
+    await expect(longitude).toHaveValue("121.4737");
+    await latitude.fill("");
+    await longitude.fill("");
+    await save(page).click();
+    await expect.poll(() => [shanghai().latitudeDeg, shanghai().longitudeDeg]).toEqual([undefined, undefined]);
+  });
+
   test("a city is created, found, edited and deleted with no password or reason asked", async ({ page }) => {
     const s = await setup(page, { roles: ["metro-admin"] });
     await page.goto("/metro/cities");

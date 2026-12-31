@@ -146,6 +146,60 @@ func (_u *CityUpdate) AddSortOrder(v int) *CityUpdate {
 	return _u
 }
 
+// SetLatitudeDeg sets the "latitude_deg" field.
+func (_u *CityUpdate) SetLatitudeDeg(v float64) *CityUpdate {
+	_u.mutation.ResetLatitudeDeg()
+	_u.mutation.SetLatitudeDeg(v)
+	return _u
+}
+
+// SetNillableLatitudeDeg sets the "latitude_deg" field if the given value is not nil.
+func (_u *CityUpdate) SetNillableLatitudeDeg(v *float64) *CityUpdate {
+	if v != nil {
+		_u.SetLatitudeDeg(*v)
+	}
+	return _u
+}
+
+// AddLatitudeDeg adds value to the "latitude_deg" field.
+func (_u *CityUpdate) AddLatitudeDeg(v float64) *CityUpdate {
+	_u.mutation.AddLatitudeDeg(v)
+	return _u
+}
+
+// ClearLatitudeDeg clears the value of the "latitude_deg" field.
+func (_u *CityUpdate) ClearLatitudeDeg() *CityUpdate {
+	_u.mutation.ClearLatitudeDeg()
+	return _u
+}
+
+// SetLongitudeDeg sets the "longitude_deg" field.
+func (_u *CityUpdate) SetLongitudeDeg(v float64) *CityUpdate {
+	_u.mutation.ResetLongitudeDeg()
+	_u.mutation.SetLongitudeDeg(v)
+	return _u
+}
+
+// SetNillableLongitudeDeg sets the "longitude_deg" field if the given value is not nil.
+func (_u *CityUpdate) SetNillableLongitudeDeg(v *float64) *CityUpdate {
+	if v != nil {
+		_u.SetLongitudeDeg(*v)
+	}
+	return _u
+}
+
+// AddLongitudeDeg adds value to the "longitude_deg" field.
+func (_u *CityUpdate) AddLongitudeDeg(v float64) *CityUpdate {
+	_u.mutation.AddLongitudeDeg(v)
+	return _u
+}
+
+// ClearLongitudeDeg clears the value of the "longitude_deg" field.
+func (_u *CityUpdate) ClearLongitudeDeg() *CityUpdate {
+	_u.mutation.ClearLongitudeDeg()
+	return _u
+}
+
 // AddLineIDs adds the "lines" edge to the Line entity by IDs.
 func (_u *CityUpdate) AddLineIDs(ids ...string) *CityUpdate {
 	_u.mutation.AddLineIDs(ids...)
@@ -289,6 +343,24 @@ func (_u *CityUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.AddedSortOrder(); ok {
 		_spec.AddField(city.FieldSortOrder, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.LatitudeDeg(); ok {
+		_spec.SetField(city.FieldLatitudeDeg, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedLatitudeDeg(); ok {
+		_spec.AddField(city.FieldLatitudeDeg, field.TypeFloat64, value)
+	}
+	if _u.mutation.LatitudeDegCleared() {
+		_spec.ClearField(city.FieldLatitudeDeg, field.TypeFloat64)
+	}
+	if value, ok := _u.mutation.LongitudeDeg(); ok {
+		_spec.SetField(city.FieldLongitudeDeg, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedLongitudeDeg(); ok {
+		_spec.AddField(city.FieldLongitudeDeg, field.TypeFloat64, value)
+	}
+	if _u.mutation.LongitudeDegCleared() {
+		_spec.ClearField(city.FieldLongitudeDeg, field.TypeFloat64)
 	}
 	if _u.mutation.LinesCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -471,6 +543,60 @@ func (_u *CityUpdateOne) AddSortOrder(v int) *CityUpdateOne {
 	return _u
 }
 
+// SetLatitudeDeg sets the "latitude_deg" field.
+func (_u *CityUpdateOne) SetLatitudeDeg(v float64) *CityUpdateOne {
+	_u.mutation.ResetLatitudeDeg()
+	_u.mutation.SetLatitudeDeg(v)
+	return _u
+}
+
+// SetNillableLatitudeDeg sets the "latitude_deg" field if the given value is not nil.
+func (_u *CityUpdateOne) SetNillableLatitudeDeg(v *float64) *CityUpdateOne {
+	if v != nil {
+		_u.SetLatitudeDeg(*v)
+	}
+	return _u
+}
+
+// AddLatitudeDeg adds value to the "latitude_deg" field.
+func (_u *CityUpdateOne) AddLatitudeDeg(v float64) *CityUpdateOne {
+	_u.mutation.AddLatitudeDeg(v)
+	return _u
+}
+
+// ClearLatitudeDeg clears the value of the "latitude_deg" field.
+func (_u *CityUpdateOne) ClearLatitudeDeg() *CityUpdateOne {
+	_u.mutation.ClearLatitudeDeg()
+	return _u
+}
+
+// SetLongitudeDeg sets the "longitude_deg" field.
+func (_u *CityUpdateOne) SetLongitudeDeg(v float64) *CityUpdateOne {
+	_u.mutation.ResetLongitudeDeg()
+	_u.mutation.SetLongitudeDeg(v)
+	return _u
+}
+
+// SetNillableLongitudeDeg sets the "longitude_deg" field if the given value is not nil.
+func (_u *CityUpdateOne) SetNillableLongitudeDeg(v *float64) *CityUpdateOne {
+	if v != nil {
+		_u.SetLongitudeDeg(*v)
+	}
+	return _u
+}
+
+// AddLongitudeDeg adds value to the "longitude_deg" field.
+func (_u *CityUpdateOne) AddLongitudeDeg(v float64) *CityUpdateOne {
+	_u.mutation.AddLongitudeDeg(v)
+	return _u
+}
+
+// ClearLongitudeDeg clears the value of the "longitude_deg" field.
+func (_u *CityUpdateOne) ClearLongitudeDeg() *CityUpdateOne {
+	_u.mutation.ClearLongitudeDeg()
+	return _u
+}
+
 // AddLineIDs adds the "lines" edge to the Line entity by IDs.
 func (_u *CityUpdateOne) AddLineIDs(ids ...string) *CityUpdateOne {
 	_u.mutation.AddLineIDs(ids...)
@@ -644,6 +770,24 @@ func (_u *CityUpdateOne) sqlSave(ctx context.Context) (_node *City, err error) {
 	}
 	if value, ok := _u.mutation.AddedSortOrder(); ok {
 		_spec.AddField(city.FieldSortOrder, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.LatitudeDeg(); ok {
+		_spec.SetField(city.FieldLatitudeDeg, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedLatitudeDeg(); ok {
+		_spec.AddField(city.FieldLatitudeDeg, field.TypeFloat64, value)
+	}
+	if _u.mutation.LatitudeDegCleared() {
+		_spec.ClearField(city.FieldLatitudeDeg, field.TypeFloat64)
+	}
+	if value, ok := _u.mutation.LongitudeDeg(); ok {
+		_spec.SetField(city.FieldLongitudeDeg, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedLongitudeDeg(); ok {
+		_spec.AddField(city.FieldLongitudeDeg, field.TypeFloat64, value)
+	}
+	if _u.mutation.LongitudeDegCleared() {
+		_spec.ClearField(city.FieldLongitudeDeg, field.TypeFloat64)
 	}
 	if _u.mutation.LinesCleared() {
 		edge := &sqlgraph.EdgeSpec{

@@ -1,0 +1,2 @@
+-- Modify "cities" table
+ALTER TABLE "cities" ADD CONSTRAINT "cities_position" CHECK (((latitude_deg IS NULL) AND (longitude_deg IS NULL)) OR ((latitude_deg IS NOT NULL) AND (longitude_deg IS NOT NULL) AND ((latitude_deg >= ('-90'::integer)::double precision) AND (latitude_deg <= (90)::double precision)) AND ((longitude_deg >= ('-180'::integer)::double precision) AND (longitude_deg <= (180)::double precision)))), ADD COLUMN "latitude_deg" double precision NULL, ADD COLUMN "longitude_deg" double precision NULL;

@@ -48,6 +48,7 @@ func (City) Annotations() []schema.Annotation {
 			"cities_slug_length":  "char_length(slug) <= 32",
 			"cities_name_length":  "char_length(name) BETWEEN 1 AND 32",
 			"cities_images_limit": "jsonb_array_length(header_images) <= 8",
+			"cities_position":     "(latitude_deg IS NULL AND longitude_deg IS NULL) OR (latitude_deg IS NOT NULL AND longitude_deg IS NOT NULL AND latitude_deg BETWEEN -90 AND 90 AND longitude_deg BETWEEN -180 AND 180)",
 			"cities_region":       "region IN ('', 'east', 'north', 'south', 'southwest', 'central', 'northeast', 'northwest')",
 		}),
 	}
@@ -61,6 +62,10 @@ func (City) Fields() []ent.Field {
 		field.JSON("header_images", []string{}).Default([]string{}),
 		field.String("map_svg_url").Default(""),
 		field.Int("sort_order").Default(0),
+		// Centre of the city's map, entered by the administrators. OpenStreetMap extracts never go into this
+		// database (ODbL, docs/metro/spec.md).
+		field.Float("latitude_deg").Optional().Nillable(),
+		field.Float("longitude_deg").Optional().Nillable(),
 	)
 }
 
