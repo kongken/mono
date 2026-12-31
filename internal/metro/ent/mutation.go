@@ -1299,6 +1299,10 @@ type CityMutation struct {
 	map_svg_url         *string
 	sort_order          *int
 	addsort_order       *int
+	latitude_deg        *float64
+	addlatitude_deg     *float64
+	longitude_deg       *float64
+	addlongitude_deg    *float64
 	clearedFields       map[string]struct{}
 	lines               map[string]struct{}
 	removedlines        map[string]struct{}
@@ -1791,6 +1795,146 @@ func (m *CityMutation) ResetSortOrder() {
 	m.addsort_order = nil
 }
 
+// SetLatitudeDeg sets the "latitude_deg" field.
+func (m *CityMutation) SetLatitudeDeg(f float64) {
+	m.latitude_deg = &f
+	m.addlatitude_deg = nil
+}
+
+// LatitudeDeg returns the value of the "latitude_deg" field in the mutation.
+func (m *CityMutation) LatitudeDeg() (r float64, exists bool) {
+	v := m.latitude_deg
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLatitudeDeg returns the old "latitude_deg" field's value of the City entity.
+// If the City object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CityMutation) OldLatitudeDeg(ctx context.Context) (v *float64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLatitudeDeg is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLatitudeDeg requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLatitudeDeg: %w", err)
+	}
+	return oldValue.LatitudeDeg, nil
+}
+
+// AddLatitudeDeg adds f to the "latitude_deg" field.
+func (m *CityMutation) AddLatitudeDeg(f float64) {
+	if m.addlatitude_deg != nil {
+		*m.addlatitude_deg += f
+	} else {
+		m.addlatitude_deg = &f
+	}
+}
+
+// AddedLatitudeDeg returns the value that was added to the "latitude_deg" field in this mutation.
+func (m *CityMutation) AddedLatitudeDeg() (r float64, exists bool) {
+	v := m.addlatitude_deg
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearLatitudeDeg clears the value of the "latitude_deg" field.
+func (m *CityMutation) ClearLatitudeDeg() {
+	m.latitude_deg = nil
+	m.addlatitude_deg = nil
+	m.clearedFields[city.FieldLatitudeDeg] = struct{}{}
+}
+
+// LatitudeDegCleared returns if the "latitude_deg" field was cleared in this mutation.
+func (m *CityMutation) LatitudeDegCleared() bool {
+	_, ok := m.clearedFields[city.FieldLatitudeDeg]
+	return ok
+}
+
+// ResetLatitudeDeg resets all changes to the "latitude_deg" field.
+func (m *CityMutation) ResetLatitudeDeg() {
+	m.latitude_deg = nil
+	m.addlatitude_deg = nil
+	delete(m.clearedFields, city.FieldLatitudeDeg)
+}
+
+// SetLongitudeDeg sets the "longitude_deg" field.
+func (m *CityMutation) SetLongitudeDeg(f float64) {
+	m.longitude_deg = &f
+	m.addlongitude_deg = nil
+}
+
+// LongitudeDeg returns the value of the "longitude_deg" field in the mutation.
+func (m *CityMutation) LongitudeDeg() (r float64, exists bool) {
+	v := m.longitude_deg
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLongitudeDeg returns the old "longitude_deg" field's value of the City entity.
+// If the City object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CityMutation) OldLongitudeDeg(ctx context.Context) (v *float64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLongitudeDeg is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLongitudeDeg requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLongitudeDeg: %w", err)
+	}
+	return oldValue.LongitudeDeg, nil
+}
+
+// AddLongitudeDeg adds f to the "longitude_deg" field.
+func (m *CityMutation) AddLongitudeDeg(f float64) {
+	if m.addlongitude_deg != nil {
+		*m.addlongitude_deg += f
+	} else {
+		m.addlongitude_deg = &f
+	}
+}
+
+// AddedLongitudeDeg returns the value that was added to the "longitude_deg" field in this mutation.
+func (m *CityMutation) AddedLongitudeDeg() (r float64, exists bool) {
+	v := m.addlongitude_deg
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearLongitudeDeg clears the value of the "longitude_deg" field.
+func (m *CityMutation) ClearLongitudeDeg() {
+	m.longitude_deg = nil
+	m.addlongitude_deg = nil
+	m.clearedFields[city.FieldLongitudeDeg] = struct{}{}
+}
+
+// LongitudeDegCleared returns if the "longitude_deg" field was cleared in this mutation.
+func (m *CityMutation) LongitudeDegCleared() bool {
+	_, ok := m.clearedFields[city.FieldLongitudeDeg]
+	return ok
+}
+
+// ResetLongitudeDeg resets all changes to the "longitude_deg" field.
+func (m *CityMutation) ResetLongitudeDeg() {
+	m.longitude_deg = nil
+	m.addlongitude_deg = nil
+	delete(m.clearedFields, city.FieldLongitudeDeg)
+}
+
 // AddLineIDs adds the "lines" edge to the Line entity by ids.
 func (m *CityMutation) AddLineIDs(ids ...string) {
 	if m.lines == nil {
@@ -1879,7 +2023,7 @@ func (m *CityMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *CityMutation) Fields() []string {
-	fields := make([]string, 0, 9)
+	fields := make([]string, 0, 11)
 	if m.revision != nil {
 		fields = append(fields, city.FieldRevision)
 	}
@@ -1907,6 +2051,12 @@ func (m *CityMutation) Fields() []string {
 	if m.sort_order != nil {
 		fields = append(fields, city.FieldSortOrder)
 	}
+	if m.latitude_deg != nil {
+		fields = append(fields, city.FieldLatitudeDeg)
+	}
+	if m.longitude_deg != nil {
+		fields = append(fields, city.FieldLongitudeDeg)
+	}
 	return fields
 }
 
@@ -1933,6 +2083,10 @@ func (m *CityMutation) Field(name string) (ent.Value, bool) {
 		return m.MapSvgURL()
 	case city.FieldSortOrder:
 		return m.SortOrder()
+	case city.FieldLatitudeDeg:
+		return m.LatitudeDeg()
+	case city.FieldLongitudeDeg:
+		return m.LongitudeDeg()
 	}
 	return nil, false
 }
@@ -1960,6 +2114,10 @@ func (m *CityMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldMapSvgURL(ctx)
 	case city.FieldSortOrder:
 		return m.OldSortOrder(ctx)
+	case city.FieldLatitudeDeg:
+		return m.OldLatitudeDeg(ctx)
+	case city.FieldLongitudeDeg:
+		return m.OldLongitudeDeg(ctx)
 	}
 	return nil, fmt.Errorf("unknown City field %s", name)
 }
@@ -2032,6 +2190,20 @@ func (m *CityMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetSortOrder(v)
 		return nil
+	case city.FieldLatitudeDeg:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLatitudeDeg(v)
+		return nil
+	case city.FieldLongitudeDeg:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLongitudeDeg(v)
+		return nil
 	}
 	return fmt.Errorf("unknown City field %s", name)
 }
@@ -2046,6 +2218,12 @@ func (m *CityMutation) AddedFields() []string {
 	if m.addsort_order != nil {
 		fields = append(fields, city.FieldSortOrder)
 	}
+	if m.addlatitude_deg != nil {
+		fields = append(fields, city.FieldLatitudeDeg)
+	}
+	if m.addlongitude_deg != nil {
+		fields = append(fields, city.FieldLongitudeDeg)
+	}
 	return fields
 }
 
@@ -2058,6 +2236,10 @@ func (m *CityMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedRevision()
 	case city.FieldSortOrder:
 		return m.AddedSortOrder()
+	case city.FieldLatitudeDeg:
+		return m.AddedLatitudeDeg()
+	case city.FieldLongitudeDeg:
+		return m.AddedLongitudeDeg()
 	}
 	return nil, false
 }
@@ -2081,6 +2263,20 @@ func (m *CityMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddSortOrder(v)
 		return nil
+	case city.FieldLatitudeDeg:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddLatitudeDeg(v)
+		return nil
+	case city.FieldLongitudeDeg:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddLongitudeDeg(v)
+		return nil
 	}
 	return fmt.Errorf("unknown City numeric field %s", name)
 }
@@ -2088,7 +2284,14 @@ func (m *CityMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *CityMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(city.FieldLatitudeDeg) {
+		fields = append(fields, city.FieldLatitudeDeg)
+	}
+	if m.FieldCleared(city.FieldLongitudeDeg) {
+		fields = append(fields, city.FieldLongitudeDeg)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -2101,6 +2304,14 @@ func (m *CityMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *CityMutation) ClearField(name string) error {
+	switch name {
+	case city.FieldLatitudeDeg:
+		m.ClearLatitudeDeg()
+		return nil
+	case city.FieldLongitudeDeg:
+		m.ClearLongitudeDeg()
+		return nil
+	}
 	return fmt.Errorf("unknown City nullable field %s", name)
 }
 
@@ -2134,6 +2345,12 @@ func (m *CityMutation) ResetField(name string) error {
 		return nil
 	case city.FieldSortOrder:
 		m.ResetSortOrder()
+		return nil
+	case city.FieldLatitudeDeg:
+		m.ResetLatitudeDeg()
+		return nil
+	case city.FieldLongitudeDeg:
+		m.ResetLongitudeDeg()
 		return nil
 	}
 	return fmt.Errorf("unknown City field %s", name)

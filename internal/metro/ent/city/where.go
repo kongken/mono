@@ -105,6 +105,16 @@ func SortOrder(v int) predicate.City {
 	return predicate.City(sql.FieldEQ(FieldSortOrder, v))
 }
 
+// LatitudeDeg applies equality check predicate on the "latitude_deg" field. It's identical to LatitudeDegEQ.
+func LatitudeDeg(v float64) predicate.City {
+	return predicate.City(sql.FieldEQ(FieldLatitudeDeg, v))
+}
+
+// LongitudeDeg applies equality check predicate on the "longitude_deg" field. It's identical to LongitudeDegEQ.
+func LongitudeDeg(v float64) predicate.City {
+	return predicate.City(sql.FieldEQ(FieldLongitudeDeg, v))
+}
+
 // RevisionEQ applies the EQ predicate on the "revision" field.
 func RevisionEQ(v int) predicate.City {
 	return predicate.City(sql.FieldEQ(FieldRevision, v))
@@ -523,6 +533,106 @@ func SortOrderLT(v int) predicate.City {
 // SortOrderLTE applies the LTE predicate on the "sort_order" field.
 func SortOrderLTE(v int) predicate.City {
 	return predicate.City(sql.FieldLTE(FieldSortOrder, v))
+}
+
+// LatitudeDegEQ applies the EQ predicate on the "latitude_deg" field.
+func LatitudeDegEQ(v float64) predicate.City {
+	return predicate.City(sql.FieldEQ(FieldLatitudeDeg, v))
+}
+
+// LatitudeDegNEQ applies the NEQ predicate on the "latitude_deg" field.
+func LatitudeDegNEQ(v float64) predicate.City {
+	return predicate.City(sql.FieldNEQ(FieldLatitudeDeg, v))
+}
+
+// LatitudeDegIn applies the In predicate on the "latitude_deg" field.
+func LatitudeDegIn(vs ...float64) predicate.City {
+	return predicate.City(sql.FieldIn(FieldLatitudeDeg, vs...))
+}
+
+// LatitudeDegNotIn applies the NotIn predicate on the "latitude_deg" field.
+func LatitudeDegNotIn(vs ...float64) predicate.City {
+	return predicate.City(sql.FieldNotIn(FieldLatitudeDeg, vs...))
+}
+
+// LatitudeDegGT applies the GT predicate on the "latitude_deg" field.
+func LatitudeDegGT(v float64) predicate.City {
+	return predicate.City(sql.FieldGT(FieldLatitudeDeg, v))
+}
+
+// LatitudeDegGTE applies the GTE predicate on the "latitude_deg" field.
+func LatitudeDegGTE(v float64) predicate.City {
+	return predicate.City(sql.FieldGTE(FieldLatitudeDeg, v))
+}
+
+// LatitudeDegLT applies the LT predicate on the "latitude_deg" field.
+func LatitudeDegLT(v float64) predicate.City {
+	return predicate.City(sql.FieldLT(FieldLatitudeDeg, v))
+}
+
+// LatitudeDegLTE applies the LTE predicate on the "latitude_deg" field.
+func LatitudeDegLTE(v float64) predicate.City {
+	return predicate.City(sql.FieldLTE(FieldLatitudeDeg, v))
+}
+
+// LatitudeDegIsNil applies the IsNil predicate on the "latitude_deg" field.
+func LatitudeDegIsNil() predicate.City {
+	return predicate.City(sql.FieldIsNull(FieldLatitudeDeg))
+}
+
+// LatitudeDegNotNil applies the NotNil predicate on the "latitude_deg" field.
+func LatitudeDegNotNil() predicate.City {
+	return predicate.City(sql.FieldNotNull(FieldLatitudeDeg))
+}
+
+// LongitudeDegEQ applies the EQ predicate on the "longitude_deg" field.
+func LongitudeDegEQ(v float64) predicate.City {
+	return predicate.City(sql.FieldEQ(FieldLongitudeDeg, v))
+}
+
+// LongitudeDegNEQ applies the NEQ predicate on the "longitude_deg" field.
+func LongitudeDegNEQ(v float64) predicate.City {
+	return predicate.City(sql.FieldNEQ(FieldLongitudeDeg, v))
+}
+
+// LongitudeDegIn applies the In predicate on the "longitude_deg" field.
+func LongitudeDegIn(vs ...float64) predicate.City {
+	return predicate.City(sql.FieldIn(FieldLongitudeDeg, vs...))
+}
+
+// LongitudeDegNotIn applies the NotIn predicate on the "longitude_deg" field.
+func LongitudeDegNotIn(vs ...float64) predicate.City {
+	return predicate.City(sql.FieldNotIn(FieldLongitudeDeg, vs...))
+}
+
+// LongitudeDegGT applies the GT predicate on the "longitude_deg" field.
+func LongitudeDegGT(v float64) predicate.City {
+	return predicate.City(sql.FieldGT(FieldLongitudeDeg, v))
+}
+
+// LongitudeDegGTE applies the GTE predicate on the "longitude_deg" field.
+func LongitudeDegGTE(v float64) predicate.City {
+	return predicate.City(sql.FieldGTE(FieldLongitudeDeg, v))
+}
+
+// LongitudeDegLT applies the LT predicate on the "longitude_deg" field.
+func LongitudeDegLT(v float64) predicate.City {
+	return predicate.City(sql.FieldLT(FieldLongitudeDeg, v))
+}
+
+// LongitudeDegLTE applies the LTE predicate on the "longitude_deg" field.
+func LongitudeDegLTE(v float64) predicate.City {
+	return predicate.City(sql.FieldLTE(FieldLongitudeDeg, v))
+}
+
+// LongitudeDegIsNil applies the IsNil predicate on the "longitude_deg" field.
+func LongitudeDegIsNil() predicate.City {
+	return predicate.City(sql.FieldIsNull(FieldLongitudeDeg))
+}
+
+// LongitudeDegNotNil applies the NotNil predicate on the "longitude_deg" field.
+func LongitudeDegNotNil() predicate.City {
+	return predicate.City(sql.FieldNotNull(FieldLongitudeDeg))
 }
 
 // HasLines applies the HasEdge predicate on the "lines" edge.

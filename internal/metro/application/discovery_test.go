@@ -2,6 +2,7 @@ package application_test
 
 import (
 	"context"
+	"math"
 	"strings"
 	"testing"
 
@@ -96,6 +97,79 @@ func TestDiscoveryFieldsAreValidatedBeforeWrites(t *testing.T) {
 			tc.mutate(in)
 			before := version(t, db)
 			_, err := admin.CreateLine(ctx, &metrov1.CreateLineRequest{Line: in})
+			if fieldErrors(t, err)[tc.field] == "" {
+				t.Fatalf("missing %s: %v", tc.field, err)
+			}
+			if version(t, db) != before {
+				t.Fatal("validation failure changed catalog")
+			}
+		})
+	}
+}
+
+func TestCityPositionSurvivesWritesReadsAndImportAndCanBeCleared(t *testing.T) {
+	db := testutil.DB(t)
+	admin := application.NewAdminService(db)
+	reader := application.NewCatalogService(db)
+	ctx := adminCtx()
+	// The equator is a position: zero must not read as "unset".
+	in := &metrov1.CityInput{Slug: "shanghai", Name: "上海", LatitudeDeg: proto.Float64(0), LongitudeDeg: proto.Float64(121.473701)}
+	c, err := admin.CreateCity(ctx, &metrov1.CreateCityRequest{City: in})
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := func() *metrov1.City {
+		t.Helper()
+		got, err := reader.GetCity(context.Background(), &metrov1.GetCityRequest{Slug: "shanghai"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got.City
+	}
+	if got := read(); got.LatitudeDeg == nil || *got.LatitudeDeg != 0 || got.GetLongitudeDeg() != 121.473701 {
+		t.Fatalf("public city lost its position: %v", got)
+	}
+	exported, err := admin.ExportCatalog(ctx, &metrov1.ExportCatalogRequest{})
+	if err != nil || !strings.Contains(exported.CatalogJson, `"latitude_deg": 0`) || !strings.Contains(exported.CatalogJson, `"longitude_deg": 121.473701`) {
+		t.Fatalf("export lost the position: %v %v", exported, err)
+	}
+	same, err := admin.ImportCatalog(ctx, &metrov1.ImportCatalogRequest{CatalogJson: exported.CatalogJson})
+	if err != nil || same.GetCatalogVersion() != exported.CatalogVersion {
+		t.Fatalf("unchanged import: %v %v", same, err)
+	}
+	cleared, err := admin.UpdateCity(ctx, &metrov1.UpdateCityRequest{Id: c.City.Id, ExpectedRevision: 1, City: &metrov1.CityInput{Slug: "shanghai", Name: "上海"}})
+	if err != nil || cleared.GetCity().GetRevision() != 2 {
+		t.Fatalf("clearing: %v %v", cleared, err)
+	}
+	if got := read(); got.LatitudeDeg != nil || got.LongitudeDeg != nil {
+		t.Fatalf("position not cleared: %v", got)
+	}
+	if _, err = admin.ImportCatalog(ctx, &metrov1.ImportCatalogRequest{CatalogJson: exported.CatalogJson}); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(); got.LatitudeDeg == nil || got.GetLongitudeDeg() != 121.473701 {
+		t.Fatalf("import did not restore the position: %v", got)
+	}
+}
+
+func TestCityPositionIsValidatedBeforeWrites(t *testing.T) {
+	db := testutil.DB(t)
+	admin := application.NewAdminService(db)
+	for _, tc := range []struct {
+		name, field string
+		lat, lng    *float64
+	}{
+		{"latitude alone", "longitude_deg", proto.Float64(31.2), nil},
+		{"longitude alone", "latitude_deg", nil, proto.Float64(121.4)},
+		{"latitude range", "latitude_deg", proto.Float64(90.000001), proto.Float64(0)},
+		{"longitude range", "longitude_deg", proto.Float64(0), proto.Float64(-180.000001)},
+		{"not a number", "latitude_deg", proto.Float64(math.NaN()), proto.Float64(0)},
+		{"infinite", "longitude_deg", proto.Float64(0), proto.Float64(math.Inf(1))},
+		{"too precise", "latitude_deg", proto.Float64(31.1234567), proto.Float64(0)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			before := version(t, db)
+			_, err := admin.CreateCity(adminCtx(), &metrov1.CreateCityRequest{City: &metrov1.CityInput{Slug: "shanghai", Name: "上海", LatitudeDeg: tc.lat, LongitudeDeg: tc.lng}})
 			if fieldErrors(t, err)[tc.field] == "" {
 				t.Fatalf("missing %s: %v", tc.field, err)
 			}

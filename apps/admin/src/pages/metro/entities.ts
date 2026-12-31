@@ -49,6 +49,8 @@ export const cities: Entity = {
     { key: "region", label: "区域", kind: "select", options: [{ value: "", label: "未分类" }, ...regions] },
     { key: "headerImages", label: "头图（每行一个 https 地址，最多 8 个）", kind: "textarea" },
     { key: "mapSvgUrl", label: "线路图 SVG 地址（https）", kind: "text", hint: "只会作为图片显示" },
+    { key: "latitudeDeg", label: "地图中心纬度（可空）", kind: "text", hint: "WGS 84 度数，最多六位小数，如 31.2304；与经度同时填写，留空则城市页没有地图。不要填写从 OpenStreetMap 抽取的坐标。" },
+    { key: "longitudeDeg", label: "地图中心经度（可空）", kind: "text", hint: "WGS 84 度数，最多六位小数，如 121.4737" },
     { key: "sortOrder", label: "排序", kind: "number" },
   ],
   async list(query, pageToken) {
@@ -57,18 +59,18 @@ export const cities: Entity = {
       rows: r.cities.map((c) => ({
         id: c.id, revision: c.revision, key: c.city?.slug ?? "",
         cells: [c.city?.slug ?? "", c.city?.name ?? "", String(c.city?.sortOrder ?? 0)],
-        form: { slug: c.city?.slug ?? "", name: c.city?.name ?? "", region: c.city?.region ?? "", headerImages: (c.city?.headerImages ?? []).join("\n"), mapSvgUrl: c.city?.mapSvgUrl ?? "", sortOrder: String(c.city?.sortOrder ?? 0) },
+        form: { slug: c.city?.slug ?? "", name: c.city?.name ?? "", region: c.city?.region ?? "", headerImages: (c.city?.headerImages ?? []).join("\n"), mapSvgUrl: c.city?.mapSvgUrl ?? "", sortOrder: String(c.city?.sortOrder ?? 0), latitudeDeg: show(c.city?.latitudeDeg), longitudeDeg: show(c.city?.longitudeDeg) },
       })),
       next: r.nextPageToken,
       total: r.total,
     };
   },
-  emptyForm: () => ({ slug: "", name: "", region: "", headerImages: "", mapSvgUrl: "", sortOrder: "0" }),
+  emptyForm: () => ({ slug: "", name: "", region: "", headerImages: "", mapSvgUrl: "", sortOrder: "0", latitudeDeg: "", longitudeDeg: "" }),
   create: (f) => write(() => admin.createCity({ city: cityInput(f) })).then(() => undefined),
   update: (id, rev, f) => write(() => admin.updateCity({ id, expectedRevision: rev, city: cityInput(f) })).then(() => undefined),
   remove: (id, rev) => write(() => admin.deleteCity({ id, expectedRevision: rev })).then(() => undefined),
 };
-const cityInput = (f: Form) => ({ slug: str(f, "slug"), name: str(f, "name"), region: str(f, "region"), headerImages: lines(str(f, "headerImages")), mapSvgUrl: str(f, "mapSvgUrl"), sortOrder: int(f, "sortOrder") });
+const cityInput = (f: Form) => ({ slug: str(f, "slug"), name: str(f, "name"), region: str(f, "region"), headerImages: lines(str(f, "headerImages")), mapSvgUrl: str(f, "mapSvgUrl"), sortOrder: int(f, "sortOrder"), latitudeDeg: optNum(f, "latitudeDeg"), longitudeDeg: optNum(f, "longitudeDeg") });
 
 export const rollingStocks: Entity = {
   id: "rolling-stocks",

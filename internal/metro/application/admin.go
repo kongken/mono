@@ -207,13 +207,15 @@ func (s *AdminService) write(ctx context.Context, fn func(w *writer) error) (int
 
 // ---- applying records to rows ----
 
-func applyCity(m *ent.CityMutation, d cityDoc) {
+func applyCity(m *ent.CityMutation, d cityDoc, create bool) {
 	m.SetSlug(d.Slug)
 	m.SetName(d.Name)
 	m.SetHeaderImages(d.HeaderImages)
 	m.SetMapSvgURL(d.MapSVGURL)
 	m.SetSortOrder(d.SortOrder)
 	m.SetRegion(d.Region)
+	setOrClear(d.LatitudeDeg, create, m.SetLatitudeDeg, m.ClearLatitudeDeg)
+	setOrClear(d.LongitudeDeg, create, m.SetLongitudeDeg, m.ClearLongitudeDeg)
 }
 
 func applyStock(m *ent.RollingStockMutation, d stockDoc, create bool) {

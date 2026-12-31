@@ -67,6 +67,14 @@ server {
         try_files $uri =404;
         expires 1y;
         add_header Cache-Control "public, immutable";
+        # The city map's worker is a module script in a .mjs file, which nginx's own table does not know; served as
+        # anything but JavaScript a browser refuses to run it.
+        location ~ \.mjs$ {
+            types { text/javascript mjs; }
+            try_files $uri =404;
+            expires 1y;
+            add_header Cache-Control "public, immutable";
+        }
     }
     # The retired browser login entry points are not routed anywhere: without this the SPA
     # fallback below would answer them with index.html and a 200.

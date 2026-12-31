@@ -33,6 +33,8 @@ type cityDoc struct {
 	MapSVGURL    string   `json:"map_svg_url"`
 	SortOrder    int      `json:"sort_order"`
 	Region       string   `json:"region,omitempty"`
+	LatitudeDeg  *float64 `json:"latitude_deg,omitempty"`
+	LongitudeDeg *float64 `json:"longitude_deg,omitempty"`
 }
 
 type stockDoc struct {
@@ -111,7 +113,8 @@ func floatPtrEqual(a, b *float64) bool {
 
 func (d cityDoc) equal(o cityDoc) bool {
 	return d.Slug == o.Slug && d.Name == o.Name && slices.Equal(d.HeaderImages, o.HeaderImages) &&
-		d.MapSVGURL == o.MapSVGURL && d.SortOrder == o.SortOrder && d.Region == o.Region
+		d.MapSVGURL == o.MapSVGURL && d.SortOrder == o.SortOrder && d.Region == o.Region &&
+		floatPtrEqual(d.LatitudeDeg, o.LatitudeDeg) && floatPtrEqual(d.LongitudeDeg, o.LongitudeDeg)
 }
 
 func (d stockDoc) equal(o stockDoc) bool {
@@ -134,7 +137,8 @@ func (d topicDoc) equal(o topicDoc) bool {
 // ---- records from stored rows ----
 
 func cityDocOf(c *ent.City) cityDoc {
-	d := cityDoc{Slug: c.Slug, Name: c.Name, HeaderImages: slices.Clone(c.HeaderImages), MapSVGURL: c.MapSvgURL, SortOrder: c.SortOrder, Region: c.Region}
+	d := cityDoc{Slug: c.Slug, Name: c.Name, HeaderImages: slices.Clone(c.HeaderImages), MapSVGURL: c.MapSvgURL, SortOrder: c.SortOrder, Region: c.Region,
+		LatitudeDeg: c.LatitudeDeg, LongitudeDeg: c.LongitudeDeg}
 	d.normalize()
 	return d
 }
@@ -176,6 +180,14 @@ func topicDocOf(t *ent.RollingStockTopic) topicDoc {
 func cityFromInput(in *metrov1.CityInput) cityDoc {
 	d := cityDoc{Slug: in.GetSlug(), Name: in.GetName(), HeaderImages: slices.Clone(in.GetHeaderImages()),
 		MapSVGURL: in.GetMapSvgUrl(), SortOrder: int(in.GetSortOrder()), Region: in.GetRegion()}
+	if in.LatitudeDeg != nil {
+		v := in.GetLatitudeDeg()
+		d.LatitudeDeg = &v
+	}
+	if in.LongitudeDeg != nil {
+		v := in.GetLongitudeDeg()
+		d.LongitudeDeg = &v
+	}
 	d.normalize()
 	return d
 }
@@ -231,7 +243,8 @@ func topicFromInput(in *metrov1.RollingStockTopicInput) topicDoc {
 
 func cityInputOf(d cityDoc) *metrov1.CityInput {
 	return &metrov1.CityInput{Slug: d.Slug, Name: d.Name, HeaderImages: slices.Clone(d.HeaderImages),
-		MapSvgUrl: d.MapSVGURL, SortOrder: int32(d.SortOrder), Region: d.Region}
+		MapSvgUrl: d.MapSVGURL, SortOrder: int32(d.SortOrder), Region: d.Region,
+		LatitudeDeg: d.LatitudeDeg, LongitudeDeg: d.LongitudeDeg}
 }
 
 func stockInputOf(d stockDoc) *metrov1.RollingStockInput {
@@ -343,6 +356,11 @@ func atMostTwoDecimals(v float64) bool {
 	return !math.IsNaN(v) && !math.IsInf(v, 0) && math.Abs(v*100-math.Round(v*100)) < 1e-6
 }
 
+// atMostSixDecimals limits a coordinate to about 0.1 m, so what is stored is what was entered.
+func atMostSixDecimals(v float64) bool {
+	return !math.IsNaN(v) && !math.IsInf(v, 0) && math.Abs(v*1e6-math.Round(v*1e6)) < 1e-4
+}
+
 // parseDate accepts only YYYY-MM-DD.
 func parseDate(s string) (time.Time, bool) {
 	if len(s) != len(dateLayout) {
@@ -381,6 +399,18 @@ func (d cityDoc) validate(p string, l *errList) {
 		l.add(p+"map_svg_url", "must be empty or an https address of at most %d characters", maxURLLength)
 	}
 	l.intRange(p+"sort_order", d.SortOrder, -maxSortOrder, maxSortOrder)
+	for _, c := range []struct {
+		field    string
+		v, other *float64
+		limit    float64
+	}{{"latitude_deg", d.LatitudeDeg, d.LongitudeDeg, 90}, {"longitude_deg", d.LongitudeDeg, d.LatitudeDeg, 180}} {
+		switch {
+		case c.v == nil && c.other != nil:
+			l.add(p+c.field, "is required when the other coordinate is set")
+		case c.v != nil && (!atMostSixDecimals(*c.v) || math.Abs(*c.v) > c.limit):
+			l.add(p+c.field, "must be between -%g and %g, with at most six decimals", c.limit, c.limit)
+		}
+	}
 }
 
 func (d stockDoc) validate(p string, l *errList) {

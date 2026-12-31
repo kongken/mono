@@ -5,7 +5,6 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import {
   airportReferencePoint,
-  anonymousRequest,
   hasMapPosition,
   MAP_INITIAL_ZOOM,
   MAP_KEYBOARD_HELP,
@@ -59,12 +58,6 @@ test("the map's built-in text is Chinese and the title is the accessible name", 
   const locale = mapLocale(HKG);
   assert.equal(locale["Map.Title"], mapAriaLabel(HKG));
   assert.match(locale["CooperativeGesturesHandler.MobileHelpText"]!, /两根手指/);
-});
-
-test("every map request is anonymous: credentials are omitted and nothing else is added", () => {
-  const request = anonymousRequest("https://tiles.example.test/planet/v1/11/1688/898.pbf");
-  assert.deepEqual(request, { url: "https://tiles.example.test/planet/v1/11/1688/898.pbf", credentials: "omit" });
-  assert.deepEqual(Object.keys(request).sort(), ["credentials", "url"]);
 });
 
 // The look comes from the token file alone (DESIGN.md, src/styles/tokens.css): a component that wrote a colour of

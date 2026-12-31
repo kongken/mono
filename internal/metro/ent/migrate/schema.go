@@ -70,6 +70,8 @@ var (
 		{Name: "header_images", Type: field.TypeJSON},
 		{Name: "map_svg_url", Type: field.TypeString, Default: ""},
 		{Name: "sort_order", Type: field.TypeInt, Default: 0},
+		{Name: "latitude_deg", Type: field.TypeFloat64, Nullable: true},
+		{Name: "longitude_deg", Type: field.TypeFloat64, Nullable: true},
 	}
 	// CitiesTable holds the schema information for the "cities" table.
 	CitiesTable = &schema.Table{
@@ -261,6 +263,7 @@ func init() {
 	CitiesTable.Annotation.Checks = map[string]string{
 		"cities_images_limit": "jsonb_array_length(header_images) <= 8",
 		"cities_name_length":  "char_length(name) BETWEEN 1 AND 32",
+		"cities_position":     "(latitude_deg IS NULL AND longitude_deg IS NULL) OR (latitude_deg IS NOT NULL AND longitude_deg IS NOT NULL AND latitude_deg BETWEEN -90 AND 90 AND longitude_deg BETWEEN -180 AND 180)",
 		"cities_region":       "region IN ('', 'east', 'north', 'south', 'southwest', 'central', 'northeast', 'northwest')",
 		"cities_slug_format":  "slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'",
 		"cities_slug_length":  "char_length(slug) <= 32",

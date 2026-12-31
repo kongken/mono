@@ -32,6 +32,10 @@ const (
 	FieldMapSvgURL = "map_svg_url"
 	// FieldSortOrder holds the string denoting the sort_order field in the database.
 	FieldSortOrder = "sort_order"
+	// FieldLatitudeDeg holds the string denoting the latitude_deg field in the database.
+	FieldLatitudeDeg = "latitude_deg"
+	// FieldLongitudeDeg holds the string denoting the longitude_deg field in the database.
+	FieldLongitudeDeg = "longitude_deg"
 	// EdgeLines holds the string denoting the lines edge name in mutations.
 	EdgeLines = "lines"
 	// Table holds the table name of the city in the database.
@@ -57,6 +61,8 @@ var Columns = []string{
 	FieldHeaderImages,
 	FieldMapSvgURL,
 	FieldSortOrder,
+	FieldLatitudeDeg,
+	FieldLongitudeDeg,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -142,6 +148,16 @@ func ByMapSvgURL(opts ...sql.OrderTermOption) OrderOption {
 // BySortOrder orders the results by the sort_order field.
 func BySortOrder(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSortOrder, opts...).ToFunc()
+}
+
+// ByLatitudeDeg orders the results by the latitude_deg field.
+func ByLatitudeDeg(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldLatitudeDeg, opts...).ToFunc()
+}
+
+// ByLongitudeDeg orders the results by the longitude_deg field.
+func ByLongitudeDeg(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldLongitudeDeg, opts...).ToFunc()
 }
 
 // ByLinesCount orders the results by lines count.

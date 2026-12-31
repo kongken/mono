@@ -65,6 +65,8 @@ func TestMetroBrowserChain(t *testing.T) {
 	h := stack0.ChainHarness
 	// A second line, so a scenario can mark one that the seeded account does not have.
 	sh := h.MetroDB.City.Query().Where(city.Slug("shanghai")).OnlyX(t.Context())
+	// A position, so the city has the geographic map; the browser answers the reserved tile host itself.
+	h.MetroDB.City.UpdateOneID(sh.ID).SetLatitudeDeg(31.2304).SetLongitudeDeg(121.4737).ExecX(t.Context())
 	h.MetroDB.Line.Create().SetCode("sh-2").SetCityID(sh.ID).SetName("2号线").SetNumber(2).SetLengthKm(64).SetColor("#97D700").SaveX(t.Context())
 
 	// One account per scenario and project (an account is only ever used by its own scenario). Each has the
@@ -76,7 +78,7 @@ func TestMetroBrowserChain(t *testing.T) {
 	}
 	accounts := map[string]seeded{}
 	for _, project := range []string{"desktop", "mobile"} {
-		for _, kind := range []string{"index", "round", "mark", "me", "out", "net", "swapa", "swapb", "csrf", "csrfa", "csrfb", "fb"} {
+		for _, kind := range []string{"index", "round", "mark", "me", "out", "net", "swapa", "swapb", "csrf", "csrfa", "csrfb", "fb", "map"} {
 			name := "mt-" + kind + "-" + project
 			_, id, _ := stack0.account(name)
 			accounts[name] = seeded{ID: id, Email: name + "@example.com", DisplayName: name}
@@ -106,7 +108,7 @@ func TestMetroBrowserChain(t *testing.T) {
 	})
 
 	run(t, root, []string{"VITE_API_BASE_URL=" + apiO + "/api"}, "npm", "run", "build", "-w", "@kongken/ozid")
-	run(t, root, []string{"VITE_API_BASE_URL=" + apiO + "/api", "VITE_OZID_ORIGIN=" + idO}, "npm", "run", "build", "-w", "@kongken/metro")
+	run(t, root, []string{"VITE_API_BASE_URL=" + apiO + "/api", "VITE_OZID_ORIGIN=" + idO, "VITE_METRO_MAP_STYLE_URL=https://tiles.example.test/styles/liberty"}, "npm", "run", "build", "-w", "@kongken/metro")
 	ozidDist := filepath.Join(root, "apps", "ozid", "dist")
 	metroDist := filepath.Join(root, "apps", "metro", "dist")
 

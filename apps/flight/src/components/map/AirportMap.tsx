@@ -4,13 +4,13 @@ import "maplibre-gl/dist/maplibre-gl.css";
 // static asset and say where it is.
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { classifyMapError, isSlowLoad, LOAD_TIMEOUT_MS, tilesUnavailable, type TileCounts } from "@kongken/map-core/errors";
+import { anonymousRequest } from "@kongken/map-core/request";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AIRPORT_HALO_LAYER_ID,
   AIRPORT_POINT_LAYER_ID,
   AIRPORT_SOURCE_ID,
   airportReferencePoint,
-  anonymousRequest,
   MAP_INITIAL_ZOOM,
   MAP_MAX_ZOOM,
   MAP_MIN_ZOOM,

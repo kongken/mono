@@ -12,6 +12,7 @@ import (
 	metrov1 "github.com/kongken/mono/pkg/proto/metro/v1"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 )
 
 func adminWrite[T any](t *testing.T, b *Browser, msg *T) *connect.Request[T] {
@@ -77,7 +78,7 @@ func TestChainMetroAdminEditsAreVisibleToAnonymousReaders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	city, err := admin.MetroAdmin.CreateCity(ctx, adminWrite(t, admin, &bffmetrov1.CreateCityRequest{City: &bffmetrov1.CityInput{Slug: "shanghai", Name: "上海", Region: "east"}}))
+	city, err := admin.MetroAdmin.CreateCity(ctx, adminWrite(t, admin, &bffmetrov1.CreateCityRequest{City: &bffmetrov1.CityInput{Slug: "shanghai", Name: "上海", Region: "east", LatitudeDeg: proto.Float64(31.2304), LongitudeDeg: proto.Float64(121.4737)}}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +94,7 @@ func TestChainMetroAdminEditsAreVisibleToAnonymousReaders(t *testing.T) {
 		t.Fatalf("reader after the edit: %+v %v", stale, err)
 	}
 	public, err := reader.Catalog.GetCity(ctx, connect.NewRequest(&bffmetrov1.GetCityRequest{Slug: "shanghai"}))
-	if err != nil || public.Msg.City.Region != "east" || public.Msg.Lines[0].VehicleType != "a" || public.Msg.Lines[0].StationNames[1] != "人民广场" {
+	if err != nil || public.Msg.City.Region != "east" || public.Msg.City.GetLatitudeDeg() != 31.2304 || public.Msg.City.GetLongitudeDeg() != 121.4737 || public.Msg.Lines[0].VehicleType != "a" || public.Msg.Lines[0].StationNames[1] != "人民广场" {
 		t.Fatalf("discovery fields did not cross the BFF and database: %v %v", public, err)
 	}
 

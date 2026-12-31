@@ -121,7 +121,7 @@ func mapCity(c *metrov1.City) *bffmetrov1.City {
 	return &bffmetrov1.City{
 		Slug: c.GetSlug(), Name: c.GetName(), HeaderImages: c.GetHeaderImages(), MapSvgUrl: c.GetMapSvgUrl(),
 		SortOrder: c.GetSortOrder(), LineCount: c.GetLineCount(), TotalLengthKm: c.GetTotalLengthKm(),
-		Region: c.GetRegion(),
+		Region: c.GetRegion(), LatitudeDeg: c.LatitudeDeg, LongitudeDeg: c.LongitudeDeg,
 	}
 }
 

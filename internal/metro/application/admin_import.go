@@ -214,7 +214,7 @@ func (s *AdminService) importDoc(ctx context.Context, doc *catalogDoc, dryRun bo
 					continue
 				}
 				b := tx.City.Create()
-				applyCity(b.Mutation(), d)
+				applyCity(b.Mutation(), d, true)
 				created, err := b.Save(ctx)
 				if err != nil {
 					return err
@@ -231,7 +231,7 @@ func (s *AdminService) importDoc(ctx context.Context, doc *catalogDoc, dryRun bo
 					continue
 				}
 				b := tx.City.UpdateOneID(cur.ID).AddRevision(1)
-				applyCity(b.Mutation(), d)
+				applyCity(b.Mutation(), d, false)
 				updated, err := b.Save(ctx)
 				if err != nil {
 					return err
