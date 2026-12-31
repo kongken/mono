@@ -8,6 +8,8 @@ export const MAP_INITIAL_ZOOM = 10;
 export const MAP_MIN_ZOOM = 4;
 /** Close enough to read the streets around a station. */
 export const MAP_MAX_ZOOM = 16;
+/** Padding around the network when the map fits it: enough that a line at the edge is not cut in half. */
+export const MAP_FIT_PADDING = 32;
 
 export type CityPosition = { latitude: number; longitude: number };
 
@@ -37,3 +39,35 @@ export function mapLocale(cityName: string): Record<string, string> {
     "CooperativeGesturesHandler.MobileHelpText": "用两根手指移动地图",
   };
 }
+
+/**
+ * Whether this build can draw the network: a package address and the map style it is drawn on. The two are checked
+ * together because a build names the package only to draw it, and vite.config.ts refuses the combination otherwise.
+ */
+export const geoOverlayConfigured = () => __METRO_GEO_BASE_URL__ !== "" && __METRO_MAP_STYLE_URL__ !== "";
+
+/** The layer ids of the overlay, named here so a test can find them without guessing. */
+export const GEO_LAYERS = {
+  /** The casing under a highlighted line: a light edge that keeps a pale colour readable on a pale base map. */
+  casing: "metro-geo-line-casing",
+  /** One layer per band of the drawing; the bands are stacked in this order. */
+  lines: {
+    unknown: "metro-geo-line-unknown",
+    muted: "metro-geo-line-muted",
+    base: "metro-geo-line-base",
+    focus: "metro-geo-line-focus-band",
+    ridden: "metro-geo-line-ridden",
+  },
+  /** The halo of the line a reader points at or has selected. */
+  focus: "metro-geo-line-focus",
+  /** An invisible, wider copy of the network: what a pointer hits, so a line can be picked without aiming at 2 px. */
+  hit: "metro-geo-line-hit",
+  stationDot: "metro-geo-station",
+  stationLabel: "metro-geo-station-label",
+} as const;
+
+/** The sources of the overlay: the whole network, and the one line a reader is pointing at or has selected. */
+export const GEO_SOURCES = {
+  city: "metro-geo-city",
+  focus: "metro-geo-focus",
+} as const;

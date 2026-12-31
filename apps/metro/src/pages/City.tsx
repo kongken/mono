@@ -28,6 +28,8 @@ export default function CityPage({ slug }: { slug: string }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [formation, setFormation] = useState<Formation>("all");
   const [query, setQuery] = useState("");
+  // The line a reader picked on the map: its card is brought into view and the map keeps it highlighted.
+  const [picked, setPicked] = useState<string | null>(null);
   if (res.status === "loading") return <div className={container}><Spinner /></div>;
   if (res.status === "error") {
     if (asConnectError(res.error).code === Code.NotFound) return <NotFound what="城市" />;
@@ -37,8 +39,18 @@ export default function CityPage({ slug }: { slug: string }) {
   if (!city) return <NotFound what="城市" />;
   const header = city.headerImages.map(httpsOnly).find(Boolean);
   const riddenHere = rides.signedIn ? lines.filter((l) => rides.codes.has(l.code)).length : 0;
+  // The map's ride set: the reader's records, but only when they touch this city. A signed-in reader with no record
+  // here sees the whole network at full strength, exactly as a visitor does, rather than a faded city.
+  const mapRides = rides.ready && riddenHere > 0 ? rides.codes : null;
   const shown = lines.filter((l) => (filter === "all" || !rides.ready || rides.codes.has(l.code) === (filter === "ridden")) && matchesFormation(l, formation) && matchesLine(l, query));
   const filters: [Filter, string][] = [["all", "全部"], ["ridden", "已坐过"], ["todo", "未坐过"]];
+  // A line picked on the map brings its card into view; picking it again (or closing the bar) lets it go. A card the
+  // current filter hides is not scrolled to, because there is nothing there to show.
+  const pick = (code: string | null) => {
+    setPicked((current) => (current === code ? null : code));
+    if (!code) return;
+    requestAnimationFrame(() => document.querySelector(`[data-testid="line-${CSS.escape(code)}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" }));
+  };
   return (
     <>
       <section className="relative overflow-hidden bg-deep text-white">
@@ -122,11 +134,25 @@ export default function CityPage({ slug }: { slug: string }) {
                 riddenYear={rides.records?.get(l.code)}
                 onEdit={rides.edit}
                 busy={rides.disabled}
+                selected={picked === l.code}
               />
             ))}
           </ul>
         )}
-        <CityMaps key={city.slug} cityName={city.name} schematic={httpsOnly(city.mapSvgUrl)} position={cityPosition(city)} />
+        <CityMaps
+          key={city.slug}
+          cityName={city.name}
+          slug={city.slug}
+          schematic={httpsOnly(city.mapSvgUrl)}
+          position={cityPosition(city)}
+          lines={lines}
+          ridden={mapRides}
+          riddenYearOf={(code) => rides.records?.get(code)}
+          filter={filter}
+          onOpenLine={rides.edit}
+          selected={picked}
+          onSelect={pick}
+        />
       </div>
       {rides.editing ? <RideEditor key={rides.editing.code} line={rides.editing} year={rides.records?.get(rides.editing.code)} ridden={rides.codes.has(rides.editing.code)} onSave={rides.save} onRemove={rides.remove} onClose={rides.close} /> : null}
     </>

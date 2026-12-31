@@ -21,6 +21,8 @@ OZID_ORIGIN="https://id.example.com"
 IMAGE="${IMAGE:-metro-web:smoke}"
 # The optional city map: a reserved name, only looked for in the bundle and never contacted.
 MAP_STYLE_URL="https://tiles.example.test/styles/liberty"
+# The optional geographic package drawn on that map: a reserved name, only looked for in the bundle.
+GEO_BASE_URL="https://geo.example.test/metro"
 tmp="$(mktemp -d)"
 containers=()
 failures=0
@@ -58,7 +60,11 @@ must_fail "a build without VITE_API_BASE_URL" --build-arg "VITE_OZID_ORIGIN=$OZI
 must_fail "a build with a relative VITE_API_BASE_URL" --build-arg "VITE_API_BASE_URL=/api" --build-arg "VITE_OZID_ORIGIN=$OZID_ORIGIN"
 must_fail "a build with an OzID address that is not an origin" --build-arg "VITE_API_BASE_URL=$API_BASE" --build-arg "VITE_OZID_ORIGIN=$OZID_ORIGIN/login"
 must_fail "a build with a map style address that carries a key" --build-arg "VITE_API_BASE_URL=$API_BASE" --build-arg "VITE_OZID_ORIGIN=$OZID_ORIGIN" --build-arg "VITE_METRO_MAP_STYLE_URL=$MAP_STYLE_URL?key=1"
+# A package needs the map it is drawn on, and an address that cannot be used must not ship.
+must_fail "a build with a package address but no map style" --build-arg "VITE_API_BASE_URL=$API_BASE" --build-arg "VITE_OZID_ORIGIN=$OZID_ORIGIN" --build-arg "VITE_METRO_GEOJSON_BASE_URL=$GEO_BASE_URL"
+must_fail "a build with a package address that carries a key" --build-arg "VITE_API_BASE_URL=$API_BASE" --build-arg "VITE_OZID_ORIGIN=$OZID_ORIGIN" --build-arg "VITE_METRO_MAP_STYLE_URL=$MAP_STYLE_URL" --build-arg "VITE_METRO_GEOJSON_BASE_URL=$GEO_BASE_URL?key=1"
 docker build -f deploy/metro-web/Dockerfile --build-arg "VITE_API_BASE_URL=$API_BASE" --build-arg "VITE_OZID_ORIGIN=$OZID_ORIGIN" --build-arg "VITE_METRO_MAP_STYLE_URL=$MAP_STYLE_URL" -t "$IMAGE-map" .
+docker build -f deploy/metro-web/Dockerfile --build-arg "VITE_API_BASE_URL=$API_BASE" --build-arg "VITE_OZID_ORIGIN=$OZID_ORIGIN" --build-arg "VITE_METRO_MAP_STYLE_URL=$MAP_STYLE_URL" --build-arg "VITE_METRO_GEOJSON_BASE_URL=$GEO_BASE_URL" -t "$IMAGE-geo" .
 
 # --- bundle --------------------------------------------------------------------------------
 cid="$(docker create "$IMAGE")"
@@ -75,6 +81,12 @@ containers+=("$cid")
 mkdir -p "$tmp/dist-map"
 docker cp "$cid:/usr/share/nginx/html/." "$tmp/dist-map"
 check "with a style address the bundle carries it" contains "$MAP_STYLE_URL" "$tmp/dist-map"
+check "without a package address the bundle asks for no package" absent "geo.example.test" "$tmp/dist-map"
+cid="$(docker create "$IMAGE-geo")"
+containers+=("$cid")
+mkdir -p "$tmp/dist-geo"
+docker cp "$cid:/usr/share/nginx/html/." "$tmp/dist-geo"
+check "with a package address the bundle carries it" contains "$GEO_BASE_URL" "$tmp/dist-geo"
 
 # --- run -----------------------------------------------------------------------------------
 cid="$(docker run -d -p 127.0.0.1::80 "$IMAGE")"

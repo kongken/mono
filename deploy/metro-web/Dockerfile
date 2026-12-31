@@ -29,7 +29,11 @@ ARG VITE_OZID_ORIGIN
 # Optional: the vector style of the geographic city map (https://tiles.example.test/styles/liberty). Unset, the image
 # has no map tab and no map code; a value that cannot be used fails the build (docs/metro/features.md).
 ARG VITE_METRO_MAP_STYLE_URL
-ENV VITE_API_BASE_URL=$VITE_API_BASE_URL VITE_OZID_ORIGIN=$VITE_OZID_ORIGIN VITE_METRO_MAP_STYLE_URL=$VITE_METRO_MAP_STYLE_URL
+# Optional, and only meaningful with the style above: the base address of the static geographic package
+# (https://geo.example.test/metro). Unset, the map stays the plain base map and no package file is ever requested; a
+# package address without a map style fails the build, because there would be nothing to draw the network on.
+ARG VITE_METRO_GEOJSON_BASE_URL
+ENV VITE_API_BASE_URL=$VITE_API_BASE_URL VITE_OZID_ORIGIN=$VITE_OZID_ORIGIN VITE_METRO_MAP_STYLE_URL=$VITE_METRO_MAP_STYLE_URL VITE_METRO_GEOJSON_BASE_URL=$VITE_METRO_GEOJSON_BASE_URL
 RUN npm run test:map-core && npm run test:metro && npm run build:metro
 
 FROM nginx:stable-alpine

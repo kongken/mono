@@ -1,17 +1,37 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 import { cn } from "@kongken/ui/utils";
+import type { LineFilter } from "@kongken/map-core/geo-package";
+import type { Line } from "@kongken/api-client/bff/metro/v1/catalog_pb";
 import type { CityPosition } from "@/lib/city-map";
 import { CityMapSlot } from "./CityMapSlot";
 
 type View = "schematic" | "geographic";
 const views: [View, string][] = [["schematic", "示意线路图"], ["geographic", "地图"]];
 
+export interface CityMapsProps {
+  cityName: string;
+  /** The city's slug: the key the geographic package is indexed by. */
+  slug: string;
+  schematic: string | undefined;
+  position: CityPosition | null;
+  /** The city's catalog lines, for the network drawn over the map. */
+  lines: readonly Line[];
+  /** The codes this reader has ridden, or null when nobody is signed in or the records are unknown. */
+  ridden: ReadonlySet<string> | null;
+  riddenYearOf?: (code: string) => number | undefined;
+  /** The city page's own filter, which the map reflects. */
+  filter: LineFilter;
+  onOpenLine?: (line: Line) => void;
+  selected?: string | null;
+  onSelect?: (code: string | null) => void;
+}
+
 /**
  * The city's maps: the schematic picture of the catalogue and, in a build with a map style address and for a city
- * with a position, the geographic map. With both there are two tabs and the schematic one is open first, so
- * nothing of the geographic map (its code, style or tiles) is fetched until the reader opens it.
+ * with a position, the geographic map. With both there are two tabs and the schematic one is open first, so nothing
+ * of the geographic map (its code, style, tiles or geographic package) is fetched until the reader opens it.
  */
-export function CityMaps({ cityName, schematic, position }: { cityName: string; schematic: string | undefined; position: CityPosition | null }) {
+export function CityMaps({ cityName, slug, schematic, position, lines, ridden, riddenYearOf, filter, onOpenLine, selected, onSelect }: CityMapsProps) {
   const [view, setView] = useState<View>("schematic");
   const tabs = useRef<Partial<Record<View, HTMLButtonElement | null>>>({});
   const geographic = __METRO_MAP_STYLE_URL__ !== "" && position !== null;
@@ -19,7 +39,20 @@ export function CityMaps({ cityName, schematic, position }: { cityName: string; 
 
   // Shown as an image only: an SVG from a URL is never inlined into the page.
   const picture = schematic ? <img src={schematic} alt={`${cityName}线路图`} className="w-full rounded-xl bg-white p-2 shadow-card" loading="lazy" /> : null;
-  const map = geographic ? <CityMapSlot cityName={cityName} position={position} /> : null;
+  const map = geographic ? (
+    <CityMapSlot
+      cityName={cityName}
+      slug={slug}
+      position={position}
+      lines={lines}
+      ridden={ridden}
+      riddenYearOf={riddenYearOf}
+      filter={filter}
+      onOpenLine={onOpenLine}
+      selected={selected}
+      onSelect={onSelect}
+    />
+  ) : null;
   const both = picture !== null && map !== null;
 
   // Two tabs: any arrow goes to the other one.

@@ -58,6 +58,7 @@
 - 修改 `apps/maps` 后运行 `npm run test:maps`、`npm run build:maps` 与 `npm run test:e2e:maps`（需要 Chromium 与 WebGL；真实 OpenFreeMap 的外观另做手动检查）。
 - 修改 `apps/pulsegrid` 后运行 `npm run test:pulsegrid`、`npm run build:pulsegrid` 与 `npm run test:e2e:pulsegrid`（需要 Chromium 与 WebGL；真实 OpenFreeMap 的外观另做手动检查）。图包 `src/data/<地图 id>.generated.ts`（上海 `shanghai-bund`、广州 `guangzhou-liwan`）只能用 `scripts/build-graph.mjs` 从 OSM 导出重新生成（广州用已提交的 `data/snapshots/` 快照可逐字节复现）；换地图或改起点后用 `npm run analyze -w @kongken/pulsegrid -- <地图 id>` 复核平衡，不要手改，也不要从渲染的瓦片推导路网；规则与数值变化时同步更新 [docs/pulsegrid/spec.md](docs/pulsegrid/spec.md)。
 - 修改 metro 的 OSM 映射表或地理包抽取器后运行 `go test ./internal/metro/osmgeo`，并用真实省级 PBF 与一份 `metro-catalog/1` 导出跑一次 `make metro-osm-geo`（见 [地理包说明](docs/metro/osm-geo.md)）；生成的包是 ODbL 衍生数据，只发布到外部静态桶，不提交进仓库，也不写入 `mono_metro` 数据库。
+- 修改 metro 的城市地图、地理线网叠加或其构建开关后运行 `npm run test:metro`、`npm run test:map-core`、`npm run typecheck:map-core`，用示例地址构建 `npm run build:metro`，并运行 `npm run test:e2e:metro`（含无地图、只有底图、底图加线网三份构建，保留名 `tiles.example.test` 与 `geo.example.test`；需要 Chromium 与 WebGL）；改动 `deploy/metro-web` 后运行 `scripts/metro-web-smoke.sh`。线网叠加只读地理包，不写 metro 数据库，也不改 `bindings.json`。
 - 用户交互改变后，在浏览器验证对应功能场景；布局改变后检查桌面及手机尺寸，清理自行创建的测试足迹。
 - 仅文档变更时检查路径、链接和描述与实现是否一致，无需为此重新构建应用。
 - 完成时说明功能与文档的变化、验证结果及仍存在的限制。

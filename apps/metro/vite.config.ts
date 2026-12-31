@@ -1,5 +1,6 @@
 import { parseApiBase, parseOrigin } from "@kongken/account/navigation";
 import { accountLandingHeaders } from "@kongken/account/vite";
+import { parseGeoBaseUrl } from "@kongken/map-core/geo-package";
 import { parseOptionalStyleUrl } from "@kongken/map-core/style-url";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -27,6 +28,14 @@ export default defineConfig(({ command, mode }) => {
   // MapLibre code; an address that cannot be used fails the build instead of shipping a map that can never draw.
   const map = parseOptionalStyleUrl(env.VITE_METRO_MAP_STYLE_URL, { name: "VITE_METRO_MAP_STYLE_URL" });
   if (!map.ok) throw new Error(`@kongken/metro cannot be built: ${map.error}.`);
+  // The static geographic package (docs/metro/osm-geo.md) is opt-in on top of that: without it the map stays the
+  // plain base map of M1 and no package file is ever requested. It needs a map to draw on, so naming a package in a
+  // build with no style address is a configuration mistake, refused rather than silently ignored.
+  const geo = parseGeoBaseUrl(env.VITE_METRO_GEOJSON_BASE_URL, { name: "VITE_METRO_GEOJSON_BASE_URL" });
+  if (!geo.ok) throw new Error(`@kongken/metro cannot be built: ${geo.error}.`);
+  if (geo.url !== null && map.url === null) {
+    throw new Error("@kongken/metro cannot be built: VITE_METRO_GEOJSON_BASE_URL needs VITE_METRO_MAP_STYLE_URL, because the line overlay is drawn on the geographic map.");
+  }
   if (command === "build") {
     const api = parseApiBase(env.VITE_API_BASE_URL);
     if (!api.ok) throw new Error(`@kongken/metro cannot be built: ${api.error}. Set it to the BFF's public API base (example: https://api.example.com/api).`);
@@ -38,7 +47,10 @@ export default defineConfig(({ command, mode }) => {
     preview: { proxy },
     // The browser tests build a second copy next to the first (METRO_OUT_DIR): one with the map and one without.
     build: { outDir: process.env.METRO_OUT_DIR ?? "dist" },
-    define: { __METRO_MAP_STYLE_URL__: JSON.stringify(map.url ?? "") },
+    define: {
+      __METRO_MAP_STYLE_URL__: JSON.stringify(map.url ?? ""),
+      __METRO_GEO_BASE_URL__: JSON.stringify(geo.url ?? ""),
+    },
     plugins: [react(), tailwindcss(), accountLandingHeaders()],
     resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   };

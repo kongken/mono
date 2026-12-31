@@ -1,13 +1,32 @@
 import type { ReactNode } from "react";
-import { MAP_ATTRIBUTION } from "@kongken/map-core/attribution";
+import { MAP_ATTRIBUTION, type AttributionLink } from "@kongken/map-core/attribution";
 import { WarningCircle } from "@phosphor-icons/react";
 import { Button } from "@kongken/ui/button";
 import { MAP_KEYBOARD_HELP, MAP_NOTE, mapAriaLabel } from "@/lib/city-map";
 
 export type MapState = "loading" | "ready" | "slow" | "error" | "unsupported";
 
-/** The frame of the geographic map, what it does and does not show, and the credit: the same in every state. */
-export function MapFrame({ cityName, state, children }: { cityName: string; state: MapState; children: ReactNode }) {
+/**
+ * The frame of the geographic map, what it does and does not show, and the credit: the same in every state.
+ *
+ * `note` and `credit` change with the overlay, because the base map and the line network are two different Produced
+ * Works: while the network is drawn, its own credit is shown on a line of its own, never merged into the base map's.
+ */
+export function MapFrame({
+  cityName,
+  state,
+  note = MAP_NOTE,
+  credit,
+  children,
+}: {
+  cityName: string;
+  state: MapState;
+  /** What the map shows and what it does not: the base map's own sentence, or the one for the network. */
+  note?: string;
+  /** The credit of the line network, when one is drawn; the base map's credit is always shown. */
+  credit?: { text: string; url?: string; testId?: string };
+  children: ReactNode;
+}) {
   return (
     <div data-testid="city-map" data-map-state={state}>
       <div className="overflow-hidden rounded-xl bg-surface-mid shadow-card">
@@ -16,17 +35,35 @@ export function MapFrame({ cityName, state, children }: { cityName: string; stat
         </div>
       </div>
       <p id="city-map-help" className="sr-only">{MAP_KEYBOARD_HELP}</p>
-      <p className="mt-3 text-xs text-on-variant" data-testid="city-map-note">{MAP_NOTE}</p>
-      {/* The credit the tiles and data require: on screen while loading, drawn, failed or unsupported. */}
+      <p className="mt-3 text-xs text-on-variant" data-testid="city-map-note">{note}</p>
+      {/* The credits the tiles and the data require: on screen while loading, drawn, failed or unsupported. */}
       <p className="mt-1 text-xs text-on-variant" aria-label="地图署名">
-        {MAP_ATTRIBUTION.map((link, i) => (
-          <span key={link.id}>
-            {i > 0 ? " · " : null}
-            <a href={link.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-ink">{link.text}</a>
-          </span>
-        ))}
+        <CreditLine links={MAP_ATTRIBUTION} />
       </p>
+      {credit ? (
+        // A separate line, not an extension of the one above: the network is a different Produced Work from the base map.
+        <p className="mt-1 text-xs text-on-variant" aria-label="地理线网署名" data-testid={credit.testId ?? "city-map-geo-credit"}>
+          {credit.url ? (
+            <a href={credit.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-ink">{credit.text}</a>
+          ) : (
+            credit.text
+          )}
+        </p>
+      ) : null}
     </div>
+  );
+}
+
+function CreditLine({ links }: { links: readonly AttributionLink[] }) {
+  return (
+    <>
+      {links.map((link, i) => (
+        <span key={link.id}>
+          {i > 0 ? " · " : null}
+          <a href={link.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-ink">{link.text}</a>
+        </span>
+      ))}
+    </>
   );
 }
 
@@ -40,6 +77,25 @@ export function MapNotice({ title, children, onRetry, alert = false }: { title: 
       </p>
       {children ? <p className="text-sm text-on-variant">{children}</p> : null}
       {onRetry ? <Button variant="outline" className="mt-1" onClick={onRetry} data-testid="map-retry">重试</Button> : null}
+    </div>
+  );
+}
+
+/**
+ * The overlay's own state, shown as a strip over the bottom of the map rather than in place of it: the base map stays
+ * usable while the network is read, and stays usable if it cannot be read.
+ */
+export function MapStrip({ children, tone = "info", onRetry, testId }: { children: ReactNode; tone?: "info" | "alert"; onRetry?: () => void; testId?: string }) {
+  return (
+    <div
+      role={tone === "alert" ? "alert" : "status"}
+      data-testid={testId ?? "city-map-strip"}
+      className="absolute inset-x-0 bottom-0 flex flex-wrap items-center gap-x-3 gap-y-2 bg-surface-lowest/95 px-3 py-2 text-xs text-on-surface shadow-float"
+    >
+      <span className="min-w-0 flex-1">{children}</span>
+      {onRetry ? (
+        <Button variant="outline" size="sm" className="h-8 shrink-0" onClick={onRetry} data-testid="city-map-geo-retry">重试</Button>
+      ) : null}
     </div>
   );
 }
