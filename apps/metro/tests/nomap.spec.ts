@@ -25,3 +25,15 @@ test("the built files hold no map code and no style address", async ({ request }
   expect(assets.length).toBeGreaterThan(0);
   for (const asset of assets) expect(await (await request.get(asset)).text(), asset).not.toMatch(/maplibre|openfreemap|openmaptiles|tiles\.example\.test/i);
 });
+
+// The build also carries no geographic package address (VITE_METRO_GEOJSON_BASE_URL), so there is no host it could
+// ask for a manifest even if the map code were there. The overlay's address lives in the map chunk, which this build
+// does not have; this asserts the fact rather than the mechanism.
+test("a build without a package address holds no package address", async ({ request }) => {
+  const html = await (await request.get("/")).text();
+  const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]!);
+  for (const asset of assets) {
+    const body = await (await request.get(asset)).text();
+    expect(body, asset).not.toMatch(/geo\.example\.test|manifest\.json|metro-osm-geo/i);
+  }
+});

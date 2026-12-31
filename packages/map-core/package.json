@@ -13,6 +13,8 @@
     "./attribution": "./src/attribution.ts",
     "./distance": "./src/distance.ts",
     "./errors": "./src/errors.ts",
+    "./geo-fetch": "./src/geo-fetch.ts",
+    "./geo-package": "./src/geo-package.ts",
     "./request": "./src/request.ts",
     "./style-url": "./src/style-url.ts",
     "./webgl": "./src/webgl.ts"

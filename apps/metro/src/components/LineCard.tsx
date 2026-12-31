@@ -4,6 +4,7 @@ import { Button } from "@kongken/ui/button";
 import { Check, Plus } from "@phosphor-icons/react";
 import { formatKm, yearOf } from "@/lib/format";
 import { vehicleTypes } from "@kongken/metro-core/catalog";
+import { cn } from "@kongken/ui/utils";
 import { markable, statusLabel } from "@/lib/status";
 import { Badge, Eyebrow } from "./extras";
 
@@ -30,6 +31,7 @@ export function LineCard({
   busy,
   riddenYear,
   showCity,
+  selected,
 }: {
   line: Line;
   /** undefined hides the toggle's state (not signed in). */
@@ -38,14 +40,20 @@ export function LineCard({
   busy?: boolean;
   riddenYear?: number;
   showCity?: boolean;
+  /** The line the map has picked: the card is marked, so the list and the map agree on what is selected. */
+  selected?: boolean;
 }) {
   const stock = stockOf(line);
   const year = yearOf(line.commencedOn);
   const canMark = markable(line.status);
   return (
     <li
-      className="group relative flex flex-col overflow-hidden rounded-xl bg-surface-lowest shadow-card transition-shadow hover:shadow-float"
+      className={cn(
+        "group relative flex flex-col overflow-hidden rounded-xl bg-surface-lowest shadow-card transition-shadow hover:shadow-float",
+        selected && "ring-2 ring-brand ring-offset-2 ring-offset-surface",
+      )}
       data-testid={`line-${line.code}`}
+      data-selected={selected ? "true" : undefined}
     >
       <div className="h-1.5 w-full shrink-0" style={{ backgroundColor: line.color }} aria-hidden />
       <div className="flex flex-1 flex-col gap-4 p-4">

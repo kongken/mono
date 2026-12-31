@@ -428,14 +428,20 @@ MCP 协议层使用官方 Go SDK `github.com/modelcontextprotocol/go-sdk`。`int
 | --- | --- | --- |
 | A 线（MONO-13、MONO-14） | 已实现 | 城市页可选的矢量底图：`@kongken/map-core` + 懒加载 `maplibre-gl`，样式地址由构建变量 `VITE_METRO_MAP_STYLE_URL` 给出 |
 | B 线 M2（MONO-15） | 已实现 | 离线 PBF 抽取器 `cmd/metro-osm-build`、仓库内 48 城 / 358 线映射表、分城 GeoJSON + `manifest.json` + `NOTICE` 的静态地理包，见 [地理包说明](osm-geo.md) |
-| B 线 M3（MONO-16） | 待实现 | 城市地图叠加地理线网、按线路着色、已坐过/未坐过高亮与筛选联动 |
+| B 线 M3（MONO-16） | 已实现 | 城市地图叠加地理线网：按目录色值着色、已坐过置顶高亮、站点按缩放显示、与页面筛选/选中/编辑抽屉联动 |
 
 - **底图是 Produced Work**：只需固定署名“OpenFreeMap · © OpenMapTiles · Data from OpenStreetMap”，在加载、失败和不支持等所有状态都显示。
 - **OSM 数据不进 metro 数据库**：PostgreSQL `metro` 库、`metro-catalog/1`、管理接口和 MCP 都不保存 OSM 抽取的几何、站点坐标或站名。`cities` 的经纬度只是管理员录入的一个视角中心点。地理包作为独立文件分发，只凭 `city_slug` / `line_code` 在展示层关联；抽取工具、映射表与来源摘要公开在仓库内，以满足 ODbL 4.6，见 [地理包说明](osm-geo.md)。
-- **地理包单独署名**：线网叠加层显示“© OpenStreetMap contributors · ODbL 1.0”，与底图的署名分开写，因为两者是不同的 Produced Work。
+- **地理包单独署名**：线网叠加层显示“© OpenStreetMap contributors · ODbL 1.0”，与底图的署名**分列两行**，因为两者是不同的 Produced Work。叠加成功时地图下方说明改为“线网与站点几何来自 OpenStreetMap（ODbL 1.0）……线路名称、编号、色值与已坐过/未坐过状态来自本站”；只有底图时保留原 M1 说明。
+- **线网叠加是第二个构建开关**：`VITE_METRO_GEOJSON_BASE_URL` 是地理包根地址（与样式地址同等级的安全校验：绝对 `http(s)`、无账号、无查询串或片段）。未设置时行为与 M1 相同，**不发任何地理包请求**；设置了它却没有样式地址的构建直接失败（没有可画的底图）。
+- **只用目录的色值与名称**：GeoJSON 只提供 `line_code` / `line_codes` 关联键；渲染时按当前城市目录匹配，颜色、名称、编号一律取目录，不采用 OSM 的 `colour` 或 `name`。GeoJSON 里有目录没有的 `line_code` 时画中性灰并置于最底层，不报错。
+- **已坐过置顶**：已坐过线路以目录原色实线加白色描边画在最上层，未坐过线路降低饱和度与线宽画在其下；游客或本城无乘坐记录时全网按正常目录色值展示。层级顺序（未知 → 被筛选隐藏 → 未坐过 → 筛选保留 → 已坐过）解决北京 1/八通、深圳 2/8、苏州 3/11 等贯通重叠段，避免未坐过线盖住已坐过线。
+- **视口与站点**：地理包读入后按文档 `bbox`（其次 `manifest` 的 `bbox`，最后目录中心点）`fitBounds` 并留 padding，覆盖澳门、金华等主城与线网略有偏移的城市；站点圆点自 12 级、站名自 13 级显示，低缩放下不堆文字。
+- **页面联动**：点击/悬停线路显示信息条（目录线路名、编号、状态、站数、里程、开通年份、已坐过状态与年份），信息条可打开同一个 `RideEditor`；保存或移除后地图立即回刷。城市页的“全部/已坐过/未坐过”筛选同步到地图（被筛掉的线路变淡但仍可见）；地图上选中的线路会给对应 `LineCard` 加选中描边并滚入视野。
+- **失败即降级**：地理包 404/5xx/超时/非 JSON/格式不符/当前城市不在 manifest 中，都在底图上方显示一条可理解的状态条并提供重试（城市不在包中不提供重试），底图浏览与下方线路列表/记录操作完全不受影响；此时不显示地理包署名。
 - **不使用**：运行期直连公共 Overpass API 或 OpenRailwayMap 瓦片；失败时静默切换到其他第三方地图。
-- **匿名请求**：地图的每个请求都以 `credentials: "omit"` 发出，OzID / BFF 会话 Cookie 不会到达瓦片主机。
-- 仓库、测试和 CI 只用保留名 `tiles.example.test`；真实瓦片主机在部署构建时注入。
+- **匿名请求**：底图的每个请求都以 `credentials: "omit"` 发出，地理包的每次 `fetch` 也显式写 `credentials: "omit"`（并带 `referrerPolicy: "no-referrer"`），OzID / BFF 会话 Cookie 不会到达瓦片主机或静态托管主机。
+- 仓库、测试和 CI 只用保留名 `tiles.example.test` 与 `geo.example.test`；真实瓦片主机与地理包地址在部署构建时注入。
 
 ## 11. 配置与部署
 

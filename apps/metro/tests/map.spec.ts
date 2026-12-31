@@ -41,6 +41,10 @@ test("the schematic map is open first and nothing of the geographic map is fetch
 
   await tab(page, "地图").click();
   await ready(page);
+  // This build names no geographic package, so the map is the plain base map: no manifest is asked for, and the note
+  // and credit are the base map's own.
+  await expect(page.getByTestId("city-map-canvas")).toHaveAttribute("data-overlay", "off");
+  expect(requests.filter((u) => /manifest\.json|\.geojson/.test(u))).toEqual([]);
   await expect(page.getByRole("img", { name: "上海线路图" })).toHaveCount(0);
   await expect(page.getByRole("tabpanel", { name: "地图" })).toBeVisible();
   // Centred on the catalogue's position.

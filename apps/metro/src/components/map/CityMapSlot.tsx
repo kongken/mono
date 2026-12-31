@@ -1,9 +1,26 @@
 import { Component, lazy, Suspense, useState, type ReactNode } from "react";
 import { webgl2Available } from "@kongken/map-core/webgl";
 import type { CityPosition } from "@/lib/city-map";
+import type { LineFilter } from "@kongken/map-core/geo-package";
+import type { Line } from "@kongken/api-client/bff/metro/v1/catalog_pb";
 import { MapFrame, MapNotice } from "./MapParts";
 
-type Props = { cityName: string; position: CityPosition };
+export interface CityMapSlotProps {
+  cityName: string;
+  /** The city's slug: the key the geographic package is indexed by. */
+  slug: string;
+  position: CityPosition;
+  /** The city's catalog lines: the overlay's colours and names come from here, never from OpenStreetMap. */
+  lines: readonly Line[];
+  /** The codes this reader has ridden, or null when nobody is signed in or the records are unknown. */
+  ridden: ReadonlySet<string> | null;
+  riddenYearOf?: (code: string) => number | undefined;
+  /** The city page's own filter, which the map reflects. */
+  filter: LineFilter;
+  onOpenLine?: (line: Line) => void;
+  selected?: string | null;
+  onSelect?: (code: string | null) => void;
+}
 
 /**
  * The geographic map's place on the city page. It holds no MapLibre: that chunk is fetched by the dynamic import
@@ -11,13 +28,13 @@ type Props = { cityName: string; position: CityPosition };
  * VITE_METRO_MAP_STYLE_URL never renders this and does not contain the map code at all (the constant is replaced
  * at build time and the import falls away with it).
  */
-export function CityMapSlot(props: Props) {
+export function CityMapSlot(props: CityMapSlotProps) {
   if (__METRO_MAP_STYLE_URL__ === "") return null;
   return <EnabledSlot {...props} />;
 }
 
-function EnabledSlot(props: Props) {
-  // Without WebGL 2 nothing is imported and nothing is asked of the style or tile host.
+function EnabledSlot(props: CityMapSlotProps) {
+  // Without WebGL 2 nothing is imported and nothing is asked of the style, tile or package host.
   const [webgl] = useState(() => webgl2Available());
   if (webgl) return <LoadedMap {...props} />;
   return (
@@ -31,7 +48,7 @@ function EnabledSlot(props: Props) {
 
 const makeMap = () => lazy(() => import("./CityMap"));
 
-function LoadedMap(props: Props) {
+function LoadedMap(props: CityMapSlotProps) {
   // A new lazy component per attempt: React keeps a failed dynamic import as failed, so a retry needs a fresh one.
   const [{ attempt, View }, setView] = useState(() => ({ attempt: 0, View: makeMap() }));
   return (
