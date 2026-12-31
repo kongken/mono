@@ -126,7 +126,7 @@ PostgreSQL，Ent 定义。所有目录实体带 `revision`（从 1 起，每次�
 | `name` | 展示名，≤32 |
 | `header_images` | https 图片地址列表，≤8 项（来自旧 `CityConfig`） |
 | `map_svg_url` | https 地址，可空（来自旧 `CityConfig.MapSvg`） |
-| `sort_order` | 整数，首页排序，默认 0 |
+| `sort_order` | 整数，控制台目录列表的排序，默认 0；首页城市列表不按它排序，见 6.1 |
 | `region` | 可空（未分类），或 `east/north/south/southwest/central/northeast/northwest`；用于区域筛选 |
 | `revision`、`created_at`、`updated_at` | |
 
@@ -214,7 +214,7 @@ PostgreSQL，Ent 定义。所有目录实体带 `revision`（从 1 起，每次�
 
 | 服务.方法 | 访问 | 说明 |
 | --- | --- | --- |
-| `CatalogService.ListCities` | 匿名 | 城市列表，含线路数；支持 `known_version`，未变化返回 `not_modified` |
+| `CatalogService.ListCities` | 匿名 | 城市列表，含线路数；默认按运营线路总里程降序（同里程按线路数降序、再按 `slug` 升序）；支持 `known_version`，未变化返回 `not_modified` |
 | `CatalogService.GetCity` | 匿名 | 按 `slug` 返回城市、线路（按 `number` 排序，未编号在后）、总线路数和总里程 |
 | `CatalogService.ListLines` | 匿名 | 可选 `city_slug`、`status`（默认 `operating`） |
 | `CatalogService.ListRollingStockTopics` / `GetRollingStockTopic` | 匿名 | 专题详情：命中的线路、按城市分组、每城线路数与里程；**不再返回随机颜色**，由前端按城市 slug 哈希出稳定颜色 |
@@ -455,7 +455,7 @@ P1 以后每个阶段都应包含对应的 Go 测试；P5、P6 包含 Playwright
 5. 删除被线路引用的城市：`FAILED_PRECONDITION`；删除有乘坐记录的线路：失败，改为 `retired` 后成功，且用户的历史记录仍可读。
 6. 导入含一条非法线路的 JSON：`dry_run=false` 时整体不写入，`catalog_state.version` 不变；`dry_run=true` 返回逐条错误且不写审计。
 7. 导入合法 JSON 两次：第二次全部“无变化”，`revision` 不增加。
-8. 目录写入成功后，`ListCities(known_version=旧值)` 返回完整数据，`known_version=新值` 返回 `not_modified`。
+8. 目录写入成功后，`ListCities(known_version=旧值)` 返回完整数据，`known_version=新值` 返回 `not_modified`；`ListCities` 的默认顺序是运营线路总里程降序，同里程按线路数降序、再按 `slug` 升序。
 9. 用户 A 标记线路 X 两次：只有一条记录，年份以最后一次为准；取消未标记的线路成功。
 10. 用户 B 的资料 `is_public=false`：`GetPublicProfile` 返回 `NOT_FOUND`，与不存在的 handle 无法区分；设为公开后可见；handle 与他人冲突返回 `ALREADY_EXISTS`。
 11. 用户 A 无法读取或修改用户 B 的乘坐记录。

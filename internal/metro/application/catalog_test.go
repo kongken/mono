@@ -127,22 +127,26 @@ func TestListCitiesKnownVersion(t *testing.T) {
 	ctx := context.Background()
 	db := testutil.DB(t)
 	s := seed{db}
-	s.city(t, "shanghai", "上海", 2)
-	s.city(t, "beijing", "北京", 1)
-	c := s.city(t, "chengdu", "成都", 1)
-	s.line(t, c, "cd-1", lineOpts{number: 1, km: 10})
-	s.line(t, c, "cd-2", lineOpts{number: 2, km: 5.5, status: "planned"})
+	sh := s.city(t, "shanghai", "上海", 2)
+	bj := s.city(t, "beijing", "北京", 1)
+	cd := s.city(t, "chengdu", "成都", 1)
+	s.line(t, cd, "cd-1", lineOpts{number: 1, km: 10})
+	s.line(t, cd, "cd-2", lineOpts{number: 2, km: 5.5, status: "planned"})
+	s.line(t, sh, "sh-1", lineOpts{number: 1, km: 40})
+	s.line(t, bj, "bj-1", lineOpts{number: 1, km: 10})
+	s.line(t, bj, "bj-2", lineOpts{number: 2, km: 10})
 	svc := application.NewCatalogService(db)
 
 	res, err := svc.ListCities(ctx, &metrov1.ListCitiesRequest{})
 	if err != nil || res.NotModified || res.Version != application.InitialVersion || len(res.Cities) != 3 {
 		t.Fatalf("first read: %+v %v", res, err)
 	}
-	// sort_order, then slug: beijing and chengdu share 1.
-	if got := []string{res.Cities[0].Slug, res.Cities[1].Slug, res.Cities[2].Slug}; !equal(got, []string{"beijing", "chengdu", "shanghai"}) {
+	// Total length descending; beijing and chengdu share 10 km, so the city with
+	// more operating lines comes first. sort_order no longer decides the order.
+	if got := []string{res.Cities[0].Slug, res.Cities[1].Slug, res.Cities[2].Slug}; !equal(got, []string{"shanghai", "beijing", "chengdu"}) {
 		t.Fatalf("city order %v", got)
 	}
-	if cd := res.Cities[1]; cd.LineCount != 1 || cd.TotalLengthKm != 10 {
+	if cd := res.Cities[2]; cd.LineCount != 1 || cd.TotalLengthKm != 10 {
 		t.Fatalf("chengdu counts only operating lines: %+v", cd)
 	}
 

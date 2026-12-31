@@ -688,7 +688,7 @@ BFF 的 `20261024161800_usersrv_sessions.sql` 给会话和管理令牌增加 `au
 | 服务 | 方法 | 访问 |
 | --- | --- | --- |
 | `metro.v1.SystemService` | `GetStatus` | 匿名（BFF 就绪探测） |
-| `metro.v1.CatalogService` | `ListCities`（`known_version` → `not_modified`）、`GetCity`、`ListLines`（默认只返回 `operating`）、`ListRollingStockTopics`、`GetRollingStockTopic` | 匿名 |
+| `metro.v1.CatalogService` | `ListCities`（`known_version` → `not_modified`；按运营线路总里程降序，同里程按线路数降序、再按 `slug` 升序）、`GetCity`、`ListLines`（默认只返回 `operating`）、`ListRollingStockTopics`、`GetRollingStockTopic` | 匿名 |
 | `metro.v1.AdminService` | 城市、车型、线路、车型专题各 `Create`/`Update`/`Delete`，`ListAdminCities`/`ListAdminRollingStocks`/`ListAdminLines`/`ListAdminRollingStockTopics`，`ImportCatalog`、`ExportCatalog`、`ListAuditLogs` | `required_role = "metro-admin"`，metro 自己再检查凭证里的角色 |
 | `metro.v1.RiderService` | `GetPublicProfile`；`GetMyProfile`、`UpdateMyProfile`、`ListMyLines`、`MarkLine`、`UnmarkLine` | 前者匿名，其余登录；用户只取自凭证 |
 | `metro.v1.AccountCleanupService` | `CleanupUserData` | 登录（凭证里的用户，`user_id` 若填必须一致） |
@@ -708,7 +708,7 @@ BFF 的 `20261024161800_usersrv_sessions.sql` 给会话和管理令牌增加 `au
 
 | 表 | 关键字段与约束 |
 | --- | --- |
-| `cities` | `slug`（唯一，≤32，小写字母数字连字符）、`name`、`header_images`（JSON，≤8）、`map_svg_url`、`sort_order`、`revision`、时间戳 |
+| `cities` | `slug`（唯一，≤32，小写字母数字连字符）、`name`、`header_images`（JSON，≤8）、`map_svg_url`、`sort_order`（控制台列表排序）、`revision`、时间戳 |
 | `rolling_stocks` | `code`（唯一，≤32）、可空的 `length_m`/`width_m`（`numeric(6,2)`，>0）和 `capacity`、`revision` |
 | `lines` | `code`（唯一，不可改，`^[a-z0-9][a-z0-9-]{1,31}$`）、`city_id`（外键 `RESTRICT`）、`name`、`number`（0 未编号）、`status`（planned / under_construction / operating / suspended / retired）、可空 `rolling_stock_id`（外键 `RESTRICT`）、`cars`、`cars_addition`、`stations`、`length_km`（`numeric(8,2)`）、`color`（`#RRGGBB`）、可空日期 `commenced_on`/`extended_on`、`is_loop`、`revision` |
 | `rolling_stock_topics` | `slug`（唯一）、`name`、`rolling_stock_codes`、`cars`（JSON 列表）、`revision` |

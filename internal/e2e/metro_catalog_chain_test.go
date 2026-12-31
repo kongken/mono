@@ -62,6 +62,7 @@ func TestChainMetroAnonymousCatalog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A second city with fewer kilometres, created later: the order is by length, not by age.
 	tx.City.Create().SetSlug("beijing").SetName("北京").SaveX(ctx)
 	if _, err = metroapplication.BumpVersion(ctx, tx); err != nil {
 		t.Fatal(err)
@@ -72,6 +73,9 @@ func TestChainMetroAnonymousCatalog(t *testing.T) {
 	fresh, err := anon.Catalog.ListCities(ctx, connect.NewRequest(&bffmetrov1.ListCitiesRequest{KnownVersion: first.Msg.Version}))
 	if err != nil || fresh.Msg.NotModified || len(fresh.Msg.Cities) != 2 || fresh.Msg.Version != first.Msg.Version+1 {
 		t.Fatalf("after write: %+v %v", fresh, err)
+	}
+	if fresh.Msg.Cities[0].Slug != "shanghai" || fresh.Msg.Cities[1].Slug != "beijing" {
+		t.Fatalf("default order must be total length descending: %+v", fresh.Msg.Cities)
 	}
 }
 

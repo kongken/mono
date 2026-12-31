@@ -84,7 +84,8 @@ export function fakeBackend(page: Page, opts: { signedIn?: Role | false } = {}) 
     "bff.metro.v1.CatalogService/ListCities": (b) =>
       b.knownVersion && BigInt(b.knownVersion) === BigInt(state.version)
         ? { body: { version: String(state.version), notModified: true } }
-        : { body: { version: String(state.version), cities: [...state.cities].sort((a, c) => a.sortOrder - c.sortOrder).map(cityJson) } },
+        // The service's default order: total length descending, then lines, then slug.
+        : { body: { version: String(state.version), cities: [...state.cities].map(cityJson).sort((a, c) => c.totalLengthKm - a.totalLengthKm || c.lineCount - a.lineCount || a.slug.localeCompare(c.slug)) } },
     "bff.metro.v1.CatalogService/GetCity": (b) => {
       const c = state.cities.find((x) => x.slug === b.slug);
       if (!c) return failure(404, "not_found", "city not found");

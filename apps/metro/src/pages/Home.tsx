@@ -4,6 +4,7 @@ import type { City } from "@kongken/api-client/bff/metro/v1/catalog_pb";
 import { regions, regionLabel } from "@kongken/metro-core/catalog";
 import { Link } from "@/lib/router";
 import { loadCities, loadLines, loadTopics } from "@/lib/catalog";
+import { citySorts, sortCities, type CitySort } from "@/lib/citySort";
 import { matchesLine } from "@/lib/discovery";
 import { describeError } from "@/lib/errors";
 import { formatKm, httpsOnly } from "@/lib/format";
@@ -58,13 +59,14 @@ export default function Home() {
   const [lines] = useAsync(loadLines, []);
   const [query, setQuery] = useState("");
   const [region, setRegion] = useState("all");
+  const [sort, setSort] = useState<CitySort>(citySorts[0].value);
   const shown = useMemo(() => {
     if (cities.status !== "ready") return [];
     const q = query.trim().toLowerCase();
     const lineCities = new Set(lines.status === "ready" && q ? lines.value.filter((l) => matchesLine(l, q)).map((l) => l.citySlug) : []);
-    return cities.value.filter((c) => (region === "all" || (region === "unknown" ? !c.region : c.region === region)) &&
-      (!q || c.name.toLowerCase().includes(q) || c.slug.toLowerCase().includes(q) || lineCities.has(c.slug)));
-  }, [cities, lines, query, region]);
+    return sortCities(cities.value.filter((c) => (region === "all" || (region === "unknown" ? !c.region : c.region === region)) &&
+      (!q || c.name.toLowerCase().includes(q) || c.slug.toLowerCase().includes(q) || lineCities.has(c.slug))), sort);
+  }, [cities, lines, query, region, sort]);
   const totals = cities.status === "ready" ? { cities: cities.value.length, lines: cities.value.reduce((n, c) => n + c.lineCount, 0), km: cities.value.reduce((n, c) => n + c.totalLengthKm, 0) } : undefined;
 
   return (
@@ -115,7 +117,8 @@ export default function Home() {
           </div>
           <div className="mb-5 grid gap-3">
             <FilterChips label="筛选区域" value={region} options={[{ value: "all", label: "全部区域" }, ...regions, { value: "unknown", label: "未分类" }]} onChange={setRegion} />
-            <p role="status" className="text-sm text-on-variant">{cities.status === "ready" ? `找到 ${shown.length} 座城市` : "正在加载城市"}</p>
+            <FilterChips label="排序" value={sort} options={citySorts} onChange={setSort} />
+            <p role="status" className="text-sm text-on-variant">{cities.status === "ready" ? `找到 ${shown.length} 座城市 · ${citySorts.find((s) => s.value === sort)?.label}` : "正在加载城市"}</p>
             {query.trim() && lines.status === "loading" ? <Spinner label="正在加载线路搜索…" /> : null}
             {lines.status === "error" ? <Alert kind="info">线路搜索暂时不可用，可以按城市名称搜索，或刷新后重试。</Alert> : null}
           </div>
