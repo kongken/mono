@@ -40,6 +40,7 @@
 - 新增、调整或删除用户可见行为时，在同一次变更中更新所属产品的功能描述的对应规则和验收场景：山海足迹是 `docs/trip-map/features.md`，地铁足迹是 `docs/metro/features.md`（目录与业务规则见 `docs/metro/spec.md`），OzMail 是 `docs/mail/features.md`，支付是 `docs/billing/spec.md`，OzID 与统一管理控制台分别是 `docs/ozid/features.md`、`docs/admin/features.md`；账号入口、返回页或会话行为改变时，同时检查产品之间共用的 `docs/ozid/features.md` 与 `docs/usersrv/spec.md`。
 - 更改数据字段、版本、备份校验、地图来源或区域映射时，同步更新 `docs/trip-map/data-and-maps.md`。
 - 后端配置、模型或接口改变时同步更新 `docs/backend.md`，BFF 路由、配置或部署拓扑改变时同步更新 `docs/bff.md`；业务功能实际实现后更新功能描述及调研状态。
+- metro 的 OSM 映射表、抽取规则、地理包输出契约或发布方式改变时，同步更新 [Metro 地理包](docs/metro/osm-geo.md)。
 - 新建专题文档后，在 `docs/README.md` 增加入口；启动或常用命令改变时，更新根目录 `README.md`。
 - 文档区分“当前已实现”与“当前限制”。尚未实现的想法如需记录，单独标明待实现，避免写成现有功能。
 - 详细功能规则以 `docs` 为主，根目录 `README.md` 保留项目简介、运行方式和文档入口，减少重复维护。
@@ -56,6 +57,7 @@
 - 修改 `internal/billing`、`internal/bff/billing` 或 OzMail 的购买与续费后运行 `make test-integration-billing`；[验收场景](docs/billing/spec.md#验收场景)与测试的对照随之更新。
 - 修改 `apps/maps` 后运行 `npm run test:maps`、`npm run build:maps` 与 `npm run test:e2e:maps`（需要 Chromium 与 WebGL；真实 OpenFreeMap 的外观另做手动检查）。
 - 修改 `apps/pulsegrid` 后运行 `npm run test:pulsegrid`、`npm run build:pulsegrid` 与 `npm run test:e2e:pulsegrid`（需要 Chromium 与 WebGL；真实 OpenFreeMap 的外观另做手动检查）。图包 `src/data/<地图 id>.generated.ts`（上海 `shanghai-bund`、广州 `guangzhou-liwan`）只能用 `scripts/build-graph.mjs` 从 OSM 导出重新生成（广州用已提交的 `data/snapshots/` 快照可逐字节复现）；换地图或改起点后用 `npm run analyze -w @kongken/pulsegrid -- <地图 id>` 复核平衡，不要手改，也不要从渲染的瓦片推导路网；规则与数值变化时同步更新 [docs/pulsegrid/spec.md](docs/pulsegrid/spec.md)。
+- 修改 metro 的 OSM 映射表或地理包抽取器后运行 `go test ./internal/metro/osmgeo`，并用真实省级 PBF 与一份 `metro-catalog/1` 导出跑一次 `make metro-osm-geo`（见 [地理包说明](docs/metro/osm-geo.md)）；生成的包是 ODbL 衍生数据，只发布到外部静态桶，不提交进仓库，也不写入 `mono_metro` 数据库。
 - 用户交互改变后，在浏览器验证对应功能场景；布局改变后检查桌面及手机尺寸，清理自行创建的测试足迹。
 - 仅文档变更时检查路径、链接和描述与实现是否一致，无需为此重新构建应用。
 - 完成时说明功能与文档的变化、验证结果及仍存在的限制。

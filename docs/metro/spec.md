@@ -422,15 +422,17 @@ MCP 协议层使用官方 Go SDK `github.com/modelcontextprotocol/go-sdk`。`int
 
 ### 10.4 地理地图与 ODbL 边界
 
-分两条线实施（Plane MONO-12），**目前只实现了 A 线**：
+分两条线实施（Plane MONO-12）：
 
 | 阶段 | 状态 | 内容 |
 | --- | --- | --- |
 | A 线（MONO-13、MONO-14） | 已实现 | 城市页可选的矢量底图：`@kongken/map-core` + 懒加载 `maplibre-gl`，样式地址由构建变量 `VITE_METRO_MAP_STYLE_URL` 给出 |
-| B 线（MONO-15～17） | 待实现 | 离线 PBF 抽取的分城地理线网、`line.code` 映射表、已坐过/未坐过高亮与筛选联动；抽取工具、更新节奏和地理包托管落点在 MONO-15 开工前决定 |
+| B 线 M2（MONO-15） | 已实现 | 离线 PBF 抽取器 `cmd/metro-osm-build`、仓库内 48 城 / 358 线映射表、分城 GeoJSON + `manifest.json` + `NOTICE` 的静态地理包，见 [地理包说明](osm-geo.md) |
+| B 线 M3（MONO-16） | 待实现 | 城市地图叠加地理线网、按线路着色、已坐过/未坐过高亮与筛选联动 |
 
 - **底图是 Produced Work**：只需固定署名“OpenFreeMap · © OpenMapTiles · Data from OpenStreetMap”，在加载、失败和不支持等所有状态都显示。
-- **OSM 数据不进 metro 数据库**：PostgreSQL `metro` 库、`metro-catalog/1`、管理接口和 MCP 都不保存 OSM 抽取的几何、站点坐标或站名。`cities` 的经纬度只是管理员录入的一个视角中心点。B 线的地理包将作为独立文件分发，只凭 `city_slug` / `line_code` 在展示层关联，并公开抽取工具、映射表与来源摘要以满足 ODbL 4.6。
+- **OSM 数据不进 metro 数据库**：PostgreSQL `metro` 库、`metro-catalog/1`、管理接口和 MCP 都不保存 OSM 抽取的几何、站点坐标或站名。`cities` 的经纬度只是管理员录入的一个视角中心点。地理包作为独立文件分发，只凭 `city_slug` / `line_code` 在展示层关联；抽取工具、映射表与来源摘要公开在仓库内，以满足 ODbL 4.6，见 [地理包说明](osm-geo.md)。
+- **地理包单独署名**：线网叠加层显示“© OpenStreetMap contributors · ODbL 1.0”，与底图的署名分开写，因为两者是不同的 Produced Work。
 - **不使用**：运行期直连公共 Overpass API 或 OpenRailwayMap 瓦片；失败时静默切换到其他第三方地图。
 - **匿名请求**：地图的每个请求都以 `credentials: "omit"` 发出，OzID / BFF 会话 Cookie 不会到达瓦片主机。
 - 仓库、测试和 CI 只用保留名 `tiles.example.test`；真实瓦片主机在部署构建时注入。
