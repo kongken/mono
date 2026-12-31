@@ -133,7 +133,7 @@ func (s *CatalogService) ListCities(ctx context.Context, req *metrov1.ListCities
 			out.NotModified = true
 			return nil
 		}
-		cities, err := tx.City.Query().Order(ent.Asc(city.FieldSortOrder), ent.Asc(city.FieldSlug)).All(ctx)
+		cities, err := tx.City.Query().All(ctx)
 		if err != nil {
 			return err
 		}
@@ -163,12 +163,26 @@ func (s *CatalogService) ListCities(ctx context.Context, req *metrov1.ListCities
 			}
 			out.Cities = append(out.Cities, cityMessage(c, t.n, t.km))
 		}
+		sortCitiesByLength(out.Cities)
 		return nil
 	})
 	if err != nil {
 		return nil, internalError("list cities", err)
 	}
 	return out, nil
+}
+
+// sortCitiesByLength orders the city list the way the public page shows it by
+// default: longest operating network first, then more lines, then slug. The
+// order is total, so equal networks never swap between two reads.
+func sortCitiesByLength(cities []*metrov1.City) {
+	slices.SortStableFunc(cities, func(a, b *metrov1.City) int {
+		return cmp.Or(
+			cmp.Compare(b.GetTotalLengthKm(), a.GetTotalLengthKm()),
+			cmp.Compare(b.GetLineCount(), a.GetLineCount()),
+			strings.Compare(a.GetSlug(), b.GetSlug()),
+		)
+	})
 }
 
 func (s *CatalogService) GetCity(ctx context.Context, req *metrov1.GetCityRequest) (*metrov1.GetCityResponse, error) {

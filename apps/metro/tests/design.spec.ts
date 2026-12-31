@@ -142,6 +142,48 @@ test("home searches line names and intersects the region filter", async ({ page 
   expect(disclaimer && navigation && disclaimer.y + disclaimer.height <= navigation.y).toBe(true);
 });
 
+test("the city list opens with the longest network first, and sorting, region and search still work", async ({ page }) => {
+  const { fake } = await setup(page);
+  // The catalogue order (sort_order) deliberately disagrees with the length order: the page sorts for display.
+  fake.state.cities = [
+    { ...fake.state.cities[0], id: "c1", slug: "shanghai", name: "上海", sortOrder: 0, region: "east" },
+    { ...fake.state.cities[0], id: "c2", slug: "beijing", name: "北京", sortOrder: 1, region: "north" },
+    { ...fake.state.cities[0], id: "c3", slug: "chengdu", name: "成都", sortOrder: 2, region: "southwest" },
+  ];
+  fake.state.lines.push(
+    { ...fake.state.lines[0], id: "l4", code: "bj-1", citySlug: "beijing", lengthKm: 200 },
+    { ...fake.state.lines[0], id: "l5", code: "cd-1", citySlug: "chengdu", lengthKm: 30 },
+    { ...fake.state.lines[0], id: "l6", code: "cd-2", citySlug: "chengdu", lengthKm: 20 },
+  );
+  const cards = page.locator('a[href^="/cities/"]');
+  const order = () => cards.evaluateAll((els) => els.map((e) => e.getAttribute("href")));
+  const regions = page.getByRole("group", { name: "筛选区域" });
+  const sorts = page.getByRole("group", { name: "排序" });
+
+  await page.goto("/");
+  // The first read is the longest network first: 200 km, 100.9 km, 50 km.
+  await expect(sorts.getByRole("button", { name: "里程降序" })).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(order).toEqual(["/cities/beijing", "/cities/shanghai", "/cities/chengdu"]);
+  await expect(page.getByText("找到 3 座城市 · 里程降序")).toBeVisible();
+
+  // The other orders, with their own ties broken (2 lines beats 1; equal counts go by length).
+  await sorts.getByRole("button", { name: "线路数降序" }).click();
+  await expect.poll(order).toEqual(["/cities/shanghai", "/cities/chengdu", "/cities/beijing"]);
+  await sorts.getByRole("button", { name: "名称升序" }).click();
+  await expect.poll(order).toEqual(["/cities/beijing", "/cities/chengdu", "/cities/shanghai"]);
+
+  // Region and search narrow the list, and the chosen order still applies to what is left.
+  await sorts.getByRole("button", { name: "里程降序" }).click();
+  await regions.getByRole("button", { name: "华东", exact: true }).click();
+  await expect.poll(order).toEqual(["/cities/shanghai"]);
+  await regions.getByRole("button", { name: "全部区域" }).click();
+  await page.getByRole("searchbox", { name: "搜索城市或线路" }).fill("成都");
+  await expect.poll(order).toEqual(["/cities/chengdu"]);
+  await page.getByRole("searchbox", { name: "搜索城市或线路" }).fill("");
+  await expect.poll(order).toEqual(["/cities/beijing", "/cities/shanghai", "/cities/chengdu"]);
+  await page.screenshot({ path: test.info().outputPath("home-city-sort.png"), fullPage: true, animations: "disabled" });
+});
+
 test("sign-in from the topic index returns to the topic index", async ({ page }) => {
   await setup(page);
   await page.goto("/topics");
