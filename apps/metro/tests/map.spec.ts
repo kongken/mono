@@ -134,13 +134,15 @@ test("without WebGL 2 the map explains itself and nothing is requested", async (
   expect(await noOverflow(page)).toBe(true);
 });
 
-for (const [what, broken, title] of [
-  ["style", "style", "地图样式没有加载成功"],
-  ["TileJSON", "tilejson", "地图瓦片没有加载成功"],
-  ["tiles", "tiles", "地图瓦片没有加载成功"],
+for (const [what, broken, how, title] of [
+  ["a failing style", "style", "fail", "地图样式没有加载成功"],
+  ["a failing TileJSON", "tilejson", "fail", "地图瓦片没有加载成功"],
+  ["failing tiles", "tiles", "fail", "地图瓦片没有加载成功"],
+  // MapLibre itself takes a 404 for an empty tile and reports nothing.
+  ["a tileset whose every tile is 404", "tiles", "missing", "地图瓦片没有加载成功"],
 ] as const) {
-  test(`a failing ${what} says so, uses no other map, and the retry draws it`, async ({ page }) => {
-    const { host } = await openCity(page, { host: (h) => (h.mode[broken] = "fail") });
+  test(`${what} says so, uses no other map, and the retry draws it`, async ({ page }) => {
+    const { host } = await openCity(page, { host: (h) => (h.mode[broken] = how) });
     await tab(page, "地图").click();
     await expect(map(page)).toHaveAttribute("data-map-state", "error", { timeout: 30000 });
     await expect(page.getByTestId("map-notice")).toContainText(title);
@@ -154,8 +156,8 @@ for (const [what, broken, title] of [
   });
 }
 
-test("the map script failing to load offers a retry, and the retry loads it", async ({ page }) => {
-  await openCity(page);
+test("the map script failing to load offers a retry, and the retry loads it, styled", async ({ page }) => {
+  const { requests } = await openCity(page);
   let down = true;
   await page.route(/\/assets\/CityMap-[^/]+\.js/, (r) => (down ? r.abort() : r.fallback()));
   await tab(page, "地图").click();
@@ -164,6 +166,9 @@ test("the map script failing to load offers a retry, and the retry loads it", as
   down = false;
   await page.getByTestId("map-retry").click();
   await ready(page);
+  // MapLibre's stylesheet is part of the script: there is no second file that could be missing after a retry.
+  await expect(page.locator("canvas.maplibregl-canvas")).toHaveCSS("position", "absolute");
+  expect(requests.filter((u) => /\/assets\/CityMap-[^/]+\.css/.test(u))).toEqual([]);
 });
 
 test("losing the WebGL context ends in a notice with a retry that draws the map again", async ({ page }) => {

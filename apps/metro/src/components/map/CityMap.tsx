@@ -1,5 +1,7 @@
 import { Map as GlMap, setWorkerUrl, type RequestParameters } from "maplibre-gl";
-import "maplibre-gl/dist/maplibre-gl.css";
+// The stylesheet travels inside this chunk. As a file of its own it could fail while the script loads, and Vite does
+// not ask for a failed stylesheet again, so a retry would draw an unstyled map.
+import mapCss from "maplibre-gl/dist/maplibre-gl.css?inline";
 // MapLibre looks for its worker next to its own chunk, which a bundler does not produce; emit it as a same-origin
 // static asset and say where it is.
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
@@ -10,6 +12,9 @@ import { MAP_INITIAL_ZOOM, MAP_MAX_ZOOM, MAP_MIN_ZOOM, mapLocale, type CityPosit
 import { MapFrame, MapNotice, type MapState } from "./MapParts";
 
 setWorkerUrl(workerUrl);
+const sheet = document.createElement("style");
+sheet.textContent = mapCss;
+document.head.append(sheet);
 
 type Failure = { title: string; text: string };
 
@@ -48,6 +53,8 @@ export default function CityMap({ cityName, position }: { cityName: string; posi
     let timer: ReturnType<typeof setTimeout> | undefined;
     let map: GlMap | null = null;
     const tiles: TileCounts = { ok: 0, failed: 0 };
+    // Tiles the host answered with 404. MapLibre loads them empty and reports no error.
+    let missing = 0;
 
     const stop = () => {
       live = false;
@@ -99,14 +106,20 @@ export default function CityMap({ cityName, position }: { cityName: string; posi
       styleReady = true;
     });
     current.on("sourcedata", (event) => {
-      const data = event as unknown as { tile?: unknown; sourceId?: string };
+      const data = event as unknown as { tile?: { latestFeatureIndex?: unknown }; sourceId?: string };
       if (!live || !data.tile || !vector(data.sourceId)) return;
+      // Only a tile that was really answered has a feature index, even when it holds no features.
+      if (!data.tile.latestFeatureIndex) {
+        missing++;
+        return;
+      }
       tiles.ok++;
       setState("ready");
     });
     current.on("idle", () => {
       if (!live) return;
-      if (tilesUnavailable(tiles, { settled: true })) return fail(TILES_FAILED);
+      // Some tiles may be missing at the edge of a tileset; none at all means there is nothing to show.
+      if (tilesUnavailable({ ok: tiles.ok, failed: tiles.failed + missing }, { settled: true })) return fail(TILES_FAILED);
       if (styleReady) setState("ready");
     });
     current.on("error", (event) => {

@@ -21,7 +21,7 @@ const style = {
 };
 
 /** `hang` never answers: the request stays open, as a host that accepts the connection and says nothing. */
-export type Behaviour = "ok" | "fail" | "abort" | "hang";
+export type Behaviour = "ok" | "fail" | "missing" | "abort" | "hang";
 
 export interface TileHost {
   /** How the style, the TileJSON and the tiles are answered; change them between a failure and its retry. */
@@ -48,7 +48,7 @@ export async function serveTiles(context: BrowserContext, origin: string): Promi
     sawControlCookie: false,
   };
   const answer = (route: Route, mode: Behaviour, ok: Parameters<Route["fulfill"]>[0]) =>
-    mode === "hang" ? new Promise<void>(() => {}) : mode === "abort" ? route.abort() : mode === "fail" ? route.fulfill({ status: 503, headers: cors, body: "unavailable" }) : route.fulfill(ok);
+    mode === "hang" ? new Promise<void>(() => {}) : mode === "abort" ? route.abort() : mode === "missing" ? route.fulfill({ status: 404, headers: cors, body: "" }) : mode === "fail" ? route.fulfill({ status: 503, headers: cors, body: "unavailable" }) : route.fulfill(ok);
 
   await context.route(`https://${TILE_HOST}/**`, async (route) => {
     const request = route.request();
