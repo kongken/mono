@@ -91,7 +91,7 @@ CLI 写出一个自包含目录，可直接用 `rclone`、`aws s3 sync` 或任�
 
 - `geo-package.ts`：根地址校验（`parseGeoBaseUrl`，与样式地址同等级）、包内路径解析（`geoPackageUrl`，拒绝越出包目录的相对路径与绝对 URL）、`manifest.json` 与分城 GeoJSON 的解析（`parseGeoManifest` / `parseGeoCity`，格式或版本不符即拒绝）、绘制分层（`planLinePaint` / `lineStyle`，未知 → 被筛选隐藏 → 未坐过 → 筛选保留 → 已坐过）、`bbox` 回退（`fitExtent`）。
 - `geo-fetch.ts`：读取 manifest 与分城文件，**每次 `fetch` 都显式 `credentials: "omit"` 并带 `referrerPolicy: "no-referrer"`**；单文件超时 12 秒；404/410 归为“不存在”，其余 HTTP 失败归为“不可用”，abort 归为“超时”，网络错误归为“网络不通”，不是 JSON 或格式不符归为“无法解析”。`cachedGeoManifest` / `cachedGeoCity` 按页面缓存，失败的读不缓存（重试会重新请求）。
-- 组件层：`apps/metro/src/components/map/useGeoOverlay.ts` 负责读取与状态，`geo-layers.ts` 负责把解析结果画成 MapLibre 图层（四个线路分层 + 白色描边 + 站点 + 站名 + 悬停/选中光晕 + 透明的点击命中层），`CityMap.tsx` 负责与页面联动。
+- 组件层：`apps/metro/src/components/map/useGeoOverlay.ts` 负责读取与状态，`geo-layers.ts` 负责把解析结果画成 MapLibre 图层（五个线路分层，其中可能全强度显示的三层各自垫一层白色描边 + 站点 + 站名 + 悬停/选中光晕 + 透明的点击命中层），`CityMap.tsx` 负责与页面联动。
 - 署名与说明：线网画出时单独一行“© OpenStreetMap contributors · ODbL 1.0”（取 `manifest.json` 的 `license.attribution_text`，链接到本包的 `NOTICE`），与底图署名分列；地图下方说明同时改为分别注明几何与目录/乘坐记录的来源。
 
 完整规则与验收场景见 [功能描述](features.md#地理线网叠加)。
