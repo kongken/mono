@@ -5,7 +5,7 @@ import { formatKm, httpsOnly, socialLink } from "@/lib/format";
 import { useAsync } from "@/lib/useAsync";
 import { Alert, Eyebrow, Spinner, Stat } from "@/components/extras";
 import { container } from "@/components/Layout";
-import { RiddenCities } from "@/components/RiddenCities";
+import { Footprints } from "@/components/Footprints";
 import NotFound from "./NotFound";
 
 const platforms: [string, string][] = [
@@ -62,7 +62,7 @@ export default function PublicProfilePage({ handle }: { handle: string }) {
           </ul>
         )}
         <h2 className="mb-4 font-headline text-2xl font-bold text-ink">乘坐记录</h2>
-        {cities.length === 0 ? <p className="text-sm text-on-variant">还没有乘坐记录。</p> : <RiddenCities cities={cities} />}
+        {cities.length === 0 ? <p className="text-sm text-on-variant">还没有乘坐记录。</p> : <Footprints cities={cities} />}
       </div>
     </>
   );

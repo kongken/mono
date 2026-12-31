@@ -1,8 +1,8 @@
-import { useRef, useState, type KeyboardEvent } from "react";
-import { cn } from "@kongken/ui/utils";
+import { useState } from "react";
 import type { LineFilter } from "@kongken/map-core/geo-package";
 import type { Line } from "@kongken/api-client/bff/metro/v1/catalog_pb";
 import type { CityPosition } from "@/lib/city-map";
+import { ViewTabs, viewPanel } from "@/components/ViewTabs";
 import { CityMapSlot } from "./CityMapSlot";
 
 type View = "schematic" | "geographic";
@@ -33,7 +33,6 @@ export interface CityMapsProps {
  */
 export function CityMaps({ cityName, slug, schematic, position, lines, ridden, riddenYearOf, filter, onOpenLine, selected, onSelect }: CityMapsProps) {
   const [view, setView] = useState<View>("schematic");
-  const tabs = useRef<Partial<Record<View, HTMLButtonElement | null>>>({});
   const geographic = __METRO_MAP_STYLE_URL__ !== "" && position !== null;
   if (!schematic && !geographic) return null;
 
@@ -55,42 +54,14 @@ export function CityMaps({ cityName, slug, schematic, position, lines, ridden, r
   ) : null;
   const both = picture !== null && map !== null;
 
-  // Two tabs: any arrow goes to the other one.
-  const onKeyDown = (e: KeyboardEvent) => {
-    const next: View | undefined =
-      e.key === "ArrowLeft" || e.key === "ArrowRight" ? (view === "schematic" ? "geographic" : "schematic") : e.key === "Home" ? "schematic" : e.key === "End" ? "geographic" : undefined;
-    if (!next) return;
-    e.preventDefault();
-    setView(next);
-    tabs.current[next]?.focus();
-  };
-
   return (
     <section className="mt-12" aria-labelledby="map-h">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h2 id="map-h" className="font-headline text-2xl font-bold text-ink">{picture ? "线路图" : "地图"}</h2>
-        {both ? (
-          <div role="tablist" aria-labelledby="map-h" className="flex gap-1 rounded-full bg-surface-high p-1" onKeyDown={onKeyDown}>
-            {views.map(([key, label]) => (
-              <button
-                key={key}
-                ref={(el) => { tabs.current[key] = el; }}
-                type="button"
-                role="tab"
-                id={`map-tab-${key}`}
-                aria-selected={view === key}
-                aria-controls="map-panel"
-                tabIndex={view === key ? 0 : -1}
-                onClick={() => setView(key)}
-                className={cn("min-h-11 rounded-full px-3.5 py-2 text-sm font-semibold transition-colors", view === key ? "bg-deep text-white" : "text-on-variant hover:text-ink")}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        ) : null}
+        {both ? <ViewTabs id="map" aria-labelledby="map-h" views={views} value={view} onChange={setView} /> : null}
       </div>
-      {both ? <div role="tabpanel" id="map-panel" aria-labelledby={`map-tab-${view}`}>{view === "schematic" ? picture : map}</div> : (picture ?? map)}
+      {/* The picture has nothing to focus, so its panel takes the focus itself; the map has its own controls. */}
+      {both ? <div {...viewPanel("map", view)} tabIndex={view === "schematic" ? 0 : undefined}>{view === "schematic" ? picture : map}</div> : (picture ?? map)}
     </section>
   );
 }

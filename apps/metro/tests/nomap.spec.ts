@@ -19,6 +19,16 @@ test("a city page has only the schematic map and asks no other host", async ({ p
   expect(requests.filter((u) => !u.startsWith(own) && !u.startsWith("https://img.example.test/"))).toEqual([]);
 });
 
+test("a rider's records are the list alone, with no tab for a map", async ({ page }) => {
+  const { fake, account } = await setup(page, { signedIn: true });
+  fake.state.ridesBy.set(account.id, new Map([["sh-1", 2019]]));
+  Object.assign(fake.state.cities[0]!, { latitudeDeg: 31.2304, longitudeDeg: 121.4737 });
+  await page.goto("/me");
+  await expect(page.getByRole("region", { name: "上海" })).toContainText("2019 年");
+  await expect(page.getByRole("tablist")).toHaveCount(0);
+  await expect(page.getByTestId("footprint-map")).toHaveCount(0);
+});
+
 test("the built files hold no map code and no style address", async ({ request }) => {
   const html = await (await request.get("/")).text();
   const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]!);

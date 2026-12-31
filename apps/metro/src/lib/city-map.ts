@@ -28,12 +28,12 @@ export const mapAriaLabel = (cityName: string) => `${cityName}地理底图`;
 export const MAP_NOTE = "这是城市的地理底图，不含本站的线路与乘坐记录；图上的轨道与站点来自 OpenStreetMap，可能与线路目录不同。";
 
 /** Keyboard help, read out with the map's name. */
-export const MAP_KEYBOARD_HELP = "地图可以用键盘操作：先聚焦地图，方向键平移，加号和减号缩放。页面上的线路列表不依赖地图。";
+export const MAP_KEYBOARD_HELP = "地图可以用键盘操作：先聚焦地图，方向键平移，加号和减号缩放。页面上的列表不依赖地图。";
 
 /** The map's built-in text, in Chinese: its accessible name and the hints shown when a gesture is held back. */
-export function mapLocale(cityName: string): Record<string, string> {
+export function mapLocale(title: string): Record<string, string> {
   return {
-    "Map.Title": mapAriaLabel(cityName),
+    "Map.Title": title,
     "CooperativeGesturesHandler.WindowsHelpText": "按住 Ctrl 并滚动来缩放地图",
     "CooperativeGesturesHandler.MacHelpText": "按住 ⌘ 并滚动来缩放地图",
     "CooperativeGesturesHandler.MobileHelpText": "用两根手指移动地图",
