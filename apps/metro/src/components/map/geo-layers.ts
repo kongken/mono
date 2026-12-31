@@ -99,13 +99,23 @@ export function lineCollection(line: PaintedLine): Collection {
 
 const EMPTY: Collection = { type: "FeatureCollection", features: [] };
 
-/** How much wider a line is drawn at a zoom, as a MapLibre expression built from {@link lineWidthAt}. */
-function zoomFactor() {
-  const stops = [4, 7, 10, 12, 14, 16].map((zoom) => [zoom, lineWidthAt(zoom)] as const);
-  return ["interpolate", ["linear"], ["zoom"], ...stops.flatMap(([zoom, factor]) => [zoom, factor])] as unknown as number;
+/** How much wider than its line a casing is, in pixels: about one on each side. */
+const CASING_EXTRA = 2.2;
+
+/**
+ * A line's width: the feature's own, scaled by {@link lineWidthAt}, plus `extra` pixels. MapLibre reads the zoom only
+ * as the input of an outermost `interpolate` or `step`, so the arithmetic belongs inside each stop. Written the other
+ * way round (`["*", ["get", "width"], ["interpolate", …]]`) the whole layer is refused, and all that says so is an
+ * `error` event.
+ */
+function lineWidth(extra = 0) {
+  const stops = [4, 7, 10, 12, 14, 16].flatMap((zoom) => {
+    const width = ["*", ["get", "width"], lineWidthAt(zoom)];
+    return [zoom, extra === 0 ? width : ["+", width, extra]];
+  });
+  return ["interpolate", ["linear"], ["zoom"], ...stops] as unknown as number;
 }
 
-const lineWidth = () => ["*", ["get", "width"], zoomFactor()] as unknown as number;
 const isTier = (tier: LineTier) => ["==", ["get", "tier"], tier] as unknown as never;
 const isKind = (kind: string) => ["==", ["get", "kind"], kind] as unknown as never;
 
@@ -128,6 +138,19 @@ export function installGeoOverlay(map: GlMap, options: { labels?: boolean } = {}
   map.addSource(GEO_SOURCES.focus, { type: "geojson", data: EMPTY as unknown as GeoJSONSourceSpecification["data"] });
 
   for (const tier of GEO_LINE_ORDER) {
+    // A white casing keeps a pale catalog colour readable on a pale base map. Each band has its own, directly beneath
+    // its lines: one casing for the whole network would lie over the highlighted lines of every band below it.
+    const casing = (GEO_LAYERS.casing as Partial<Record<LineTier, string>>)[tier];
+    if (casing) {
+      map.addLayer({
+        id: casing,
+        type: "line",
+        source: GEO_SOURCES.city,
+        filter: ["all", isTier(tier), ["==", ["get", "highlighted"], true]] as unknown as never,
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": "#ffffff", "line-opacity": 0.8, "line-width": lineWidth(CASING_EXTRA) },
+      });
+    }
     map.addLayer({
       id: GEO_LAYERS.lines[tier],
       type: "line",
@@ -137,19 +160,6 @@ export function installGeoOverlay(map: GlMap, options: { labels?: boolean } = {}
       paint: { "line-color": ["get", "color"], "line-opacity": ["get", "opacity"], "line-width": lineWidth() },
     });
   }
-  // A white casing under the highlighted lines keeps a pale catalog colour readable on a pale base map. It sits above
-  // the receded bands and below the highlighted ones, so it only ever edges a line that is meant to stand out.
-  map.addLayer(
-    {
-      id: GEO_LAYERS.casing,
-      type: "line",
-      source: GEO_SOURCES.city,
-      filter: ["==", ["get", "highlighted"], true] as unknown as never,
-      layout: { "line-cap": "round", "line-join": "round" },
-      paint: { "line-color": "#ffffff", "line-opacity": 0.8, "line-width": ["+", lineWidth(), 2.2] as unknown as number },
-    },
-    GEO_LAYERS.lines.ridden,
-  );
   // The halo of the line a reader points at or has selected, above every band but under the stations.
   map.addLayer({
     id: GEO_LAYERS.focus,

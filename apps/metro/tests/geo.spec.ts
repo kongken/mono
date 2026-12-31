@@ -54,6 +54,53 @@ async function bands(page: Page): Promise<Map<string, { tier: string; color: str
   );
 }
 
+type Rgb = readonly [number, number, number];
+/** The fake style's background: the whole of its base map, since its tiles are empty. */
+const GROUND: Rgb = [248, 244, 240];
+const rgb = (hex: string): Rgb => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as unknown as Rgb;
+/** What a colour looks like over the base map at an opacity. */
+const over = (color: Rgb, opacity: number, ground: Rgb = GROUND): Rgb => color.map((c, i) => Math.round(c * opacity + ground[i]! * (1 - opacity))) as unknown as Rgb;
+
+const RED = rgb("#E4002B"); // 1号线
+const GREEN = rgb("#97D700"); // 2号线
+const GREY = over(rgb("#8a9490"), 0.5); // a code the catalog lacks
+const CASING = over([255, 255, 255], 0.8);
+
+/**
+ * How many pixels of the map are each colour. `data-bands` is what the page meant to draw; MapLibre leaves out a
+ * layer it refuses and reports it only as an event, so whether a line is there can only be told from the picture.
+ * The browser decodes the screenshot, so no image library is needed.
+ */
+async function ink(page: Page, colors: Record<string, Rgb>): Promise<Record<string, number>> {
+  const png = (await page.locator("canvas.maplibregl-canvas").screenshot()).toString("base64");
+  return page.evaluate(
+    async ({ png, colors }) => {
+      const image = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))], { type: "image/png" }));
+      const context = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
+      context.drawImage(image, 0, 0);
+      const { data } = context.getImageData(0, 0, image.width, image.height);
+      const counts = Object.fromEntries(Object.keys(colors).map((name) => [name, 0]));
+      for (let i = 0; i < data.length; i += 4) {
+        for (const [name, color] of Object.entries(colors)) {
+          if (color.every((c, k) => Math.abs(c - data[i + k]!) <= 3)) counts[name]!++;
+        }
+      }
+      return counts;
+    },
+    { png, colors },
+  );
+}
+/** Enough pixels of one colour to be a line across the map. The thinnest one covers about 110 on a phone. */
+const LINE_INK = 50;
+/** Waits until every colour of `there` is on the map as a line and none of `gone` is. */
+async function expectInk(page: Page, there: Record<string, Rgb>, gone: Record<string, Rgb> = {}) {
+  await expect(async () => {
+    const counts = await ink(page, { ...there, ...gone });
+    for (const name of Object.keys(there)) expect(counts[name], `${name} in ${JSON.stringify(counts)}`).toBeGreaterThan(LINE_INK);
+    for (const name of Object.keys(gone)) expect(counts[name], `${name} in ${JSON.stringify(counts)}`).toBeLessThan(LINE_INK / 5);
+  }).toPass({ timeout: 15000 });
+}
+
 test("no package request is made until the map tab is opened, and then the manifest is read once", async ({ page }) => {
   const { host, requests } = await openCity(page);
   await expect(tab(page, "示意线路图")).toHaveAttribute("aria-selected", "true");
@@ -107,6 +154,24 @@ test("a visitor sees the whole network at full strength; a rider's ridden line i
   expect(painted.get("sh-99")?.tier).toBe("unknown");
   // The ridden line is the last band of the stack, so an overlapping unridden line cannot cover it.
   await expect(page.getByTestId("city-map-line-bar")).toHaveCount(0);
+});
+
+test("the lines are really on the canvas, at the strength the reader's records and the filter give them", async ({ page }) => {
+  // A visitor: both known lines in their own colours with a white casing beneath them, and the unknown one in grey.
+  await openCity(page);
+  await tab(page, "地图").click();
+  await drawn(page);
+  await expectInk(page, { red: RED, green: GREEN, grey: GREY, casing: CASING });
+
+  // A rider of 1号线: it keeps its colour and its casing, and 2号线 recedes to a tint.
+  await openCity(page, { signedIn: true, ridden: { "sh-1": 2019 } });
+  await tab(page, "地图").click();
+  await drawn(page);
+  await expectInk(page, { red: RED, casing: CASING, "receded green": over(GREEN, 0.34) }, { green: GREEN });
+
+  // "未坐过" keeps 2号线, which is then the one at full strength, and mutes the ridden line.
+  await page.getByRole("button", { name: "未坐过", exact: true }).click();
+  await expectInk(page, { green: GREEN, casing: CASING, "muted red": over(RED, 0.14) }, { red: RED });
 });
 
 test("a signed-in reader with no record in this city sees the whole network, like a visitor", async ({ page }) => {

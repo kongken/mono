@@ -48,8 +48,15 @@ export const geoOverlayConfigured = () => __METRO_GEO_BASE_URL__ !== "" && __MET
 
 /** The layer ids of the overlay, named here so a test can find them without guessing. */
 export const GEO_LAYERS = {
-  /** The casing under a highlighted line: a light edge that keeps a pale colour readable on a pale base map. */
-  casing: "metro-geo-line-casing",
+  /**
+   * The casing under a highlighted line: a light edge that keeps a pale colour readable on a pale base map. One per
+   * band that can hold a highlighted line, each directly beneath its own band.
+   */
+  casing: {
+    base: "metro-geo-line-casing-base",
+    focus: "metro-geo-line-casing-focus",
+    ridden: "metro-geo-line-casing-ridden",
+  },
   /** One layer per band of the drawing; the bands are stacked in this order. */
   lines: {
     unknown: "metro-geo-line-unknown",
