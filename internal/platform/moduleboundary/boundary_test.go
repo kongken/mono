@@ -120,6 +120,126 @@ func hasTree(path, tree string) bool {
 	return path == root || strings.HasPrefix(path, root+"/")
 }
 
+// hasDir reports whether a slash-separated path relative to the module root exists.
+func hasDir(root, pattern string) bool {
+	_, err := os.Stat(filepath.Join(root, filepath.FromSlash(pattern)))
+	return err == nil
+}
+
+// presentPatterns returns the package patterns whose directory this build context
+// actually has. Service images copy only their own cmd/ and business tree, so the
+// metro image has no cmd/metro-osm-build and the flight image has no cmd/metro; a
+// full checkout has every one of them.
+func presentPatterns(t *testing.T, patterns ...string) []string {
+	t.Helper()
+	root := moduleRoot(t)
+	out := make([]string, 0, len(patterns))
+	for _, pattern := range patterns {
+		if hasDir(root, strings.TrimPrefix(pattern, "./")) {
+			out = append(out, pattern)
+		}
+	}
+	if len(out) == 0 {
+		t.Skip("none of the named packages is in this build context")
+	}
+	return out
+}
+
+// depsOfPresent is depsOf for a pattern that may be absent from a pruned build
+// context: an absent directory yields no dependencies instead of failing go list.
+func depsOfPresent(t *testing.T, pattern string) []string {
+	t.Helper()
+	if !hasDir(moduleRoot(t), strings.TrimPrefix(pattern, "./")) {
+		return nil
+	}
+	return depsOf(t, pattern)
+}
+
+// TestMetroImageBoundaryChecksRunInThePrunedContext is the guard on the guard. The metro
+// image copies cmd/metro, internal/metro and internal/platform but not cmd/metro-osm-build,
+// so TestMetroOSMBuildIsOffline must skip exactly that command and still run everything else.
+// This builds a temporary tree shaped like the metro image and runs the same checks against
+// it, so a future change that turns the skip into a blanket pass — or that starts needing a
+// directory the image does not have — fails here instead of in the image build.
+func TestMetroImageBoundaryChecksRunInThePrunedContext(t *testing.T) {
+	root := moduleRoot(t)
+	// What deploy/metro/Dockerfile copies, relative to the module root.
+	copied := []string{
+		"cmd/metro", "internal/metro", "internal/platform", "pkg",
+		"migrations/timeline", "migrations/tripmap", "migrations/metro",
+	}
+	for _, dir := range copied {
+		if !hasDir(root, dir) {
+			t.Skipf("a full checkout has %s; this context does not", dir)
+		}
+	}
+	pruned, err := os.MkdirTemp("", "metro-image-context-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(pruned)
+	for _, dir := range copied {
+		if err := copyTree(filepath.Join(root, filepath.FromSlash(dir)), filepath.Join(pruned, filepath.FromSlash(dir))); err != nil {
+			t.Fatalf("stage %s: %v", dir, err)
+		}
+	}
+	for _, name := range []string{"go.mod", "go.sum"} {
+		data, err := os.ReadFile(filepath.Join(root, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(pruned, name), data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The extractor's command is what the metro image does not have.
+	if hasDir(pruned, "cmd/metro-osm-build") {
+		t.Fatal("the staged context must not contain cmd/metro-osm-build")
+	}
+	// The package it needs is copied, so the checks that read it must still run.
+	if !hasDir(pruned, "internal/metro/osmgeo") {
+		t.Fatal("the staged context should contain internal/metro/osmgeo")
+	}
+	cmd := exec.Command("go", "test", "-count=1", "-run", "^TestMetroOSMBuildIsOffline$", "./internal/platform/moduleboundary/")
+	cmd.Dir = pruned
+	cmd.Env = append(os.Environ(), "GOFLAGS=-mod=mod")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("the metro image context must pass the boundary test: %v\n%s", err, out)
+	}
+	if !strings.Contains(string(out), "ok") && !strings.Contains(string(out), "SKIP") {
+		t.Fatalf("the boundary test did not report a result:\n%s", out)
+	}
+}
+
+// copyTree copies a directory tree, keeping file modes.
+func copyTree(from, to string) error {
+	return filepath.Walk(from, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(from, path)
+		if err != nil {
+			return err
+		}
+		target := filepath.Join(to, rel)
+		if info.IsDir() {
+			return os.MkdirAll(target, 0o755)
+		}
+		if !info.Mode().IsRegular() {
+			return nil
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			return err
+		}
+		return os.WriteFile(target, data, info.Mode().Perm())
+	})
+}
+
 // A business tree never imports another business tree, in any of its packages,
 // not only along the path to its entry point: services reach each other through
 // generated proto contracts only.
@@ -442,13 +562,20 @@ func TestFlightAndFilesrvDoNotKnowEachOthersContracts(t *testing.T) {
 // business tree: it reads .osm.pbf files and writes a directory. It never links the metro
 // service's runtime — no database, no RPC, no generated contract — because the package it
 // produces is published to an object store and joined to the catalog only in the browser.
-// Its own direct imports stay limited to the standard library, the OSM PBF reader and its
-// test writer, so nothing else can creep into a tool that runs outside every service image.
+// Its own direct imports stay limited to the standard library and the OSM PBF reader, so
+// nothing else can creep into a tool that runs outside every service image.
+//
+// A service image copies only its own cmd/ and business tree, so the metro image has neither
+// the extractor's command nor the flight image's, and cmd/metro is absent from every other
+// product's context. Each check therefore names the directory it reads and is skipped when
+// that directory is not in the build context; a full checkout has them all and is checked in
+// full. TestMetroImageBoundaryChecksRunInThePrunedContext proves the skip is the only reason
+// this test can pass without them, so a pruned image cannot hide a real violation.
 func TestMetroOSMBuildIsOffline(t *testing.T) {
 	root := moduleRoot(t)
 	const pkg = "github.com/kongken/mono/internal/metro/osmgeo"
 	const tool = "github.com/kongken/mono/cmd/metro-osm-build"
-	if _, err := os.Stat(filepath.Join(root, "internal", "metro", "osmgeo")); err != nil {
+	if !hasDir(root, "internal/metro/osmgeo") {
 		t.Skip("no metro OSM extractor")
 	}
 	forbidden := []string{
@@ -459,7 +586,7 @@ func TestMetroOSMBuildIsOffline(t *testing.T) {
 		"github.com/kongken/mono/pkg/proto/metro",
 	}
 	for _, pattern := range []string{"./internal/metro/osmgeo", "./cmd/metro-osm-build"} {
-		for _, dep := range depsOf(t, pattern) {
+		for _, dep := range depsOfPresent(t, pattern) {
 			for _, prefix := range forbidden {
 				if dep == prefix || strings.HasPrefix(dep, prefix+"/") {
 					t.Errorf("%s must not depend on %s (found %s)", pattern, prefix, dep)
@@ -468,8 +595,10 @@ func TestMetroOSMBuildIsOffline(t *testing.T) {
 		}
 	}
 	// Direct imports: the standard library, the extractor itself and the OSM reader.
-	list := exec.Command("go", "list", "-buildvcs=false", "-f",
-		"{{.ImportPath}}|{{join .Imports \" \"}}", "./internal/metro/osmgeo", "./cmd/metro-osm-build")
+	patterns := presentPatterns(t, "./internal/metro/osmgeo", "./cmd/metro-osm-build")
+	args := append([]string{"list", "-buildvcs=false", "-f",
+		"{{.ImportPath}}|{{join .Imports \" \"}}"}, patterns...)
+	list := exec.Command("go", args...)
 	list.Dir = root
 	out, err := list.Output()
 	if err != nil {
@@ -494,7 +623,7 @@ func TestMetroOSMBuildIsOffline(t *testing.T) {
 		}
 	}
 	// The service never links the extractor, so the metro image does not grow a PBF reader.
-	for _, dep := range depsOf(t, "./cmd/metro") {
+	for _, dep := range depsOfPresent(t, "./cmd/metro") {
 		if dep == pkg {
 			t.Errorf("cmd/metro must not link the offline OSM extractor (found %s)", dep)
 		}

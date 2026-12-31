@@ -12,7 +12,10 @@ COPY migrations/timeline migrations/timeline
 COPY migrations/tripmap migrations/tripmap
 COPY pkg pkg
 COPY migrations/metro migrations/metro
-RUN go test ./internal/metro/... ./internal/platform/... ./cmd/metro/...
+# The runtime binary below is CGO_ENABLED=0, so the tests compile the same way. That matters
+# for internal/metro/osmgeo: its OSM reader has a cgo zlib path that needs C zlib headers this
+# image does not carry, and the pure-Go path is the one the binary actually uses.
+RUN CGO_ENABLED=0 go test ./internal/metro/... ./internal/platform/... ./cmd/metro/...
 RUN CGO_ENABLED=0 go build -trimpath -o /metro ./cmd/metro
 
 FROM gcr.io/distroless/static-debian12:nonroot
