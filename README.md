@@ -55,6 +55,7 @@ cmd/
   flight-import-airports/  离线导入 OurAirports 试点机场目录（flight，见 [说明](docs/flight/airport-catalog.md)）
   flight-import-ourairports/  离线全量导入 OurAirports 三表并生成质量报告（独立格式，见 [说明](docs/flight/ourairports-offline.md)）
   flight-check-airlines/   离线校验试点航司目录种子（flight，见 [说明](docs/flight/airline-catalog.md)）
+  metro-osm-build/    离线抽取 OpenStreetMap 生成 metro 地理线网包（独立格式，见 [说明](docs/metro/osm-geo.md)）
   ...                 数据迁移、存储初始化与密钥生成工具
 internal/
   bff/                BFF 认证、接口适配与 Ent schema
@@ -133,7 +134,7 @@ Vite 将 `/api`、`/s/` 和健康检查请求代理到 BFF `http://127.0.0.1:180
 | 前端 | `npm run dev:pulsegrid`、`npm run build:pulsegrid`、`npm run preview:pulsegrid`、`npm run test:pulsegrid`、`npm run test:e2e:pulsegrid` | 城市脉搏（`apps/pulsegrid`）：开发（端口 5180）、构建（无必填变量，可用 `VITE_PULSEGRID_STYLE_URL` 换样式）、单元与脚本测试、Playwright 测试（应答保留域名，不连真实地图服务） |
 | 前端 | `npm run dev:mail`、`npm run build:mail`、`npm run test:mail`、`npm run test:e2e:mail` | OzMail（`apps/mail`）：开发、构建（需 `VITE_API_BASE_URL` 与 `VITE_OZID_ORIGIN`）、单元测试与 Playwright 测试（模拟 BFF） |
 | 地图与数据 | `npm run check:maps` | 检查地图、区域索引及前后端数据副本 |
-| 后端 | `make build` | 构建 BFF、tripmap、metro、mail、billing、usersrv、usersrv-admin、flight、flight-import-airports、flight-import-ourairports 与 flight-check-airlines 至 `bin/` |
+| 后端 | `make build` | 构建 BFF、tripmap、metro、mail、billing、usersrv、usersrv-admin、flight、flight-import-airports、flight-import-ourairports、flight-check-airlines 与 metro-osm-build 至 `bin/` |
 | 后端 | `make test-integration-usersrv` | 用本地 PostgreSQL 与 Redis 运行 usersrv 的全部测试（独立 schema 与 key 前缀） |
 | 后端 | `make test-integration-mail` | 用本地 PostgreSQL、Redis 与假 Google 运行 OzMail 的全部测试 |
 | 后端 | `make test-integration-billing` | 用本地 PostgreSQL、Redis、假 Stripe 与假 Google 运行支付服务和购买链路的测试 |

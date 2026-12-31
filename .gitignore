@@ -49,3 +49,6 @@ test-results/
 /.real-stack/
 dist-vector
 dist-map
+
+# Generated metro geographic packages (ODbL) are published to a bucket, never committed.
+/metro-osm-geo/

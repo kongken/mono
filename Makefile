@@ -1,4 +1,4 @@
-.PHONY: filesrv-migration ent-filesrv mail-migration ent-mail dev-mail billing-migration ent-billing dev-billing dev-filesrv dev-flight metro-migration timeline-migration bff-migration usersrv-migration build test ent ent-bff ent-metro ent-timeline ent-usersrv buf dev dev-bff dev-tripmap dev-metro dev-timeline dev-usersrv dev-metro-web dev-secrets deps-up deps-down storage-init migration vapid-keys check-import-boundaries check-docs
+.PHONY: filesrv-migration ent-filesrv mail-migration ent-mail dev-mail billing-migration ent-billing dev-billing dev-filesrv dev-flight metro-migration timeline-migration bff-migration usersrv-migration build test ent ent-bff ent-metro ent-timeline ent-usersrv buf dev dev-bff dev-tripmap dev-metro dev-timeline dev-usersrv dev-metro-web dev-secrets deps-up deps-down storage-init migration vapid-keys check-import-boundaries check-docs metro-osm-geo
 
 build:
 	go build -o bin/bff ./cmd/bff
@@ -15,6 +15,7 @@ build:
 	go build -o bin/flight-import-ourairports ./cmd/flight-import-ourairports
 	go build -o bin/flight-airportdb ./cmd/flight-airportdb
 	go build -o bin/flight-check-airlines ./cmd/flight-check-airlines
+	go build -o bin/metro-osm-build ./cmd/metro-osm-build
 
 test:
 	go test ./...
@@ -148,6 +149,15 @@ deps-up:
 # Named volumes remain intact.
 deps-down:
 	docker compose down
+
+# Builds the metro geographic package from explicit OSM bindings (docs/metro/osm-geo.md).
+# Everything is an argument: this target never guesses a path or a build time.
+#   make metro-osm-geo CATALOG=~/data/metro-catalog.json BUILT_AT=2026-12-31T09:00:00Z \
+#        OUTPUT=~/data/metro-osm-geo/2026-12-31 EXTRACTS="~/data/osm/*.osm.pbf"
+metro-osm-geo:
+	@test -n "$(CATALOG)" && test -n "$(BUILT_AT)" && test -n "$(OUTPUT)" && test -n "$(EXTRACTS)" || \
+	  { echo "set CATALOG, BUILT_AT, OUTPUT and EXTRACTS (docs/metro/osm-geo.md)" >&2; exit 2; }
+	go run ./cmd/metro-osm-build -catalog "$(CATALOG)" -built-at "$(BUILT_AT)" -output "$(OUTPUT)" $(EXTRACTS)
 
 # Prints a VAPID key pair for notification.web_push in config.tripmap.yaml.
 vapid-keys:

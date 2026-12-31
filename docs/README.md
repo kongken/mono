@@ -46,6 +46,7 @@
 | [Logto 退役与手动清理](usersrv/retirement.md) | 退役的外部资源、旧表、Redis 状态、测试数据与 S3 对象：目标、范围、顺序、回滚与验证状态；全部手动执行 | 退役对象或脚本变化时 |
 | [usersrv 邮件厂商手动冒烟测试](usersrv/mail-smoke-test.md) | 启用 Mailgun、SendGrid、SMTP、SMTP2GO 前由运维手动执行的验证步骤；自动化测试只连本地假服务，不连真实厂商 | 邮件 adapter、跟踪或配置要求变化时 |
 | [地铁足迹（metro）规格](metro/spec.md) | 第二个产品的目标、决策、数据模型、接口、admin 与 MCP（账号与角色已改由 usersrv 提供）、`apps/metro`、分阶段交付、验收场景与待决问题（P0–P7 均已实现；实现后的当前行为以功能描述、[后端初始化](backend.md#metro-服务地铁足迹) 与 [BFF](bff.md) 为准） | 规格范围或决策变化时 |
+| [Metro 地理包（OSM 抽取与映射表）](metro/osm-geo.md) | B 线 M2：`internal/metro/osmgeo` 与 `cmd/metro-osm-build` 的合规边界、`metro-osm-bindings/1` 映射表字段与增量维护、抽取规则（多 PBF 跨省合并、孤立 route、残留 construction 标签、五种制式、stop/platform 优先级、10 m 简化）、输出契约（`manifest.json` / `NOTICE` / `report.json` / 内容哈希目录）、内容类型与压缩、发布到任意 S3 桶与回滚、实测体积与耗时、已知限制 | 映射表、抽取规则、输出契约或发布方式变化时 |
 | [项目协作说明](../AGENTS.md) | 开发约定、文档同步和验证要求 | 协作流程发生变化时 |
 | [Issue tracker](agents/issue-tracker.md) | GitHub Issues 操作、父子任务和依赖约定 | 任务跟踪方式变化时 |
 | [Triage labels](agents/triage-labels.md) | 五类标准分流角色与 GitHub 标签映射 | 标签词汇变化时 |

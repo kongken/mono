@@ -437,3 +437,66 @@ func TestFlightAndFilesrvDoNotKnowEachOthersContracts(t *testing.T) {
 		}
 	}
 }
+
+// The metro geographic extractor (docs/metro/osm-geo.md) is an offline tool of the metro
+// business tree: it reads .osm.pbf files and writes a directory. It never links the metro
+// service's runtime — no database, no RPC, no generated contract — because the package it
+// produces is published to an object store and joined to the catalog only in the browser.
+// Its own direct imports stay limited to the standard library, the OSM PBF reader and its
+// test writer, so nothing else can creep into a tool that runs outside every service image.
+func TestMetroOSMBuildIsOffline(t *testing.T) {
+	root := moduleRoot(t)
+	const pkg = "github.com/kongken/mono/internal/metro/osmgeo"
+	const tool = "github.com/kongken/mono/cmd/metro-osm-build"
+	if _, err := os.Stat(filepath.Join(root, "internal", "metro", "osmgeo")); err != nil {
+		t.Skip("no metro OSM extractor")
+	}
+	forbidden := []string{
+		"github.com/kongken/mono/internal/metro/app",
+		"github.com/kongken/mono/internal/metro/application",
+		"github.com/kongken/mono/internal/metro/ent",
+		"github.com/kongken/mono/internal/platform/blobstore",
+		"github.com/kongken/mono/pkg/proto/metro",
+	}
+	for _, pattern := range []string{"./internal/metro/osmgeo", "./cmd/metro-osm-build"} {
+		for _, dep := range depsOf(t, pattern) {
+			for _, prefix := range forbidden {
+				if dep == prefix || strings.HasPrefix(dep, prefix+"/") {
+					t.Errorf("%s must not depend on %s (found %s)", pattern, prefix, dep)
+				}
+			}
+		}
+	}
+	// Direct imports: the standard library, the extractor itself and the OSM reader.
+	list := exec.Command("go", "list", "-buildvcs=false", "-f",
+		"{{.ImportPath}}|{{join .Imports \" \"}}", "./internal/metro/osmgeo", "./cmd/metro-osm-build")
+	list.Dir = root
+	out, err := list.Output()
+	if err != nil {
+		t.Fatalf("go list: %v", err)
+	}
+	allowed := map[string]bool{
+		pkg:                              true,
+		tool:                             true,
+		"github.com/paulmach/osm":        true,
+		"github.com/paulmach/osm/osmpbf": true,
+	}
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		name, imports, _ := strings.Cut(line, "|")
+		for _, imp := range strings.Fields(imports) {
+			first, _, _ := strings.Cut(imp, "/")
+			if !strings.Contains(first, ".") {
+				continue // standard library
+			}
+			if !allowed[imp] {
+				t.Errorf("%s imports %s; the extractor may import only the standard library and the OSM reader", name, imp)
+			}
+		}
+	}
+	// The service never links the extractor, so the metro image does not grow a PBF reader.
+	for _, dep := range depsOf(t, "./cmd/metro") {
+		if dep == pkg {
+			t.Errorf("cmd/metro must not link the offline OSM extractor (found %s)", dep)
+		}
+	}
+}

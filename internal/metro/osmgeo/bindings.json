@@ -1,0 +1,6495 @@
+{
+  "format": "metro-osm-bindings/1",
+  "generated_at": "2026-12-31",
+  "source": {
+    "provider": "Geofabrik China provincial extracts (29 provinces, merged across province boundaries)",
+    "replication_timestamp": "2026-12-30T21:21:26Z",
+    "provinces": 29,
+    "license": "ODbL-1.0",
+    "license_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+    "copyright_url": "https://www.openstreetmap.org/copyright"
+  },
+  "scope": "Every operating line of the Metro catalog (48 cities, 358 lines) bound to explicit OpenStreetMap route or route_master relations. Line codes and names are Metro catalog keys; names and colours are never taken from OpenStreetMap.",
+  "cities": [
+    {
+      "slug": "beijing",
+      "lines": [
+        {
+          "code": "beijing-1",
+          "name": "1号线",
+          "stations": 22,
+          "mode": "subway",
+          "master_ids": [
+            415571
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            1667139,
+            1667140
+          ],
+          "wikidata": "Q748987",
+          "status": "through_running_overlap",
+          "note": "OSM M415571 仅含 1 号线/八通线贯通关系（苹果园↔环球度假区 35 站），与 beijing-batong 在四惠—环球度假区段重叠；渲染层建议将 beijing-batong 置顶或在抽取器裁剪"
+        },
+        {
+          "code": "beijing-10",
+          "name": "10号线",
+          "stations": 45,
+          "mode": "subway",
+          "master_ids": [
+            420835
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            1721075,
+            1721076
+          ],
+          "wikidata": "Q847886",
+          "status": "matched",
+          "note": "10 号线环线（45 站；注意 OSM 未标 roundtrip=yes，环线标记以 Metro 目录为准）"
+        },
+        {
+          "code": "beijing-11",
+          "name": "11号线",
+          "stations": 4,
+          "mode": "subway",
+          "master_ids": [
+            13623628
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            13623625,
+            13623627
+          ],
+          "wikidata": "Q6553057",
+          "status": "matched",
+          "note": "11 号线（4 站）"
+        },
+        {
+          "code": "beijing-12",
+          "name": "12号线",
+          "stations": 20,
+          "mode": "subway",
+          "master_ids": [
+            18444658
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            18441518,
+            18441519
+          ],
+          "wikidata": "Q26262009",
+          "status": "matched",
+          "note": "12 号线（20 站）"
+        },
+        {
+          "code": "beijing-13",
+          "name": "13号线",
+          "stations": 17,
+          "mode": "subway",
+          "master_ids": [
+            417951
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            1667375,
+            1667376
+          ],
+          "wikidata": "Q847744",
+          "status": "matched",
+          "note": "13 号线（17 站）"
+        },
+        {
+          "code": "beijing-14",
+          "name": "14号线",
+          "stations": 34,
+          "mode": "subway",
+          "master_ids": [
+            4624915
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            4611276,
+            4613036
+          ],
+          "wikidata": "Q6553070",
+          "status": "matched",
+          "note": "14 号线（OSM 已含 2026-12-26 新开红庙站，34 站）"
+        },
+        {
+          "code": "beijing-15",
+          "name": "15号线",
+          "stations": 20,
+          "mode": "subway",
+          "master_ids": [
+            2688949
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            1350597,
+            2688948
+          ],
+          "wikidata": "Q734917",
+          "status": "matched",
+          "note": "15 号线（20 站）"
+        },
+        {
+          "code": "beijing-16",
+          "name": "16号线",
+          "stations": 30,
+          "mode": "subway",
+          "master_ids": [
+            8324250
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            7800400,
+            8324249
+          ],
+          "wikidata": "Q6553080",
+          "status": "matched",
+          "note": "16 号线（30 站）"
+        },
+        {
+          "code": "beijing-17",
+          "name": "17号线",
+          "stations": 20,
+          "mode": "subway",
+          "master_ids": [
+            13625147
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            13625142,
+            13625144
+          ],
+          "wikidata": "Q24834015",
+          "status": "matched",
+          "note": "17 号线（20 站）"
+        },
+        {
+          "code": "beijing-18",
+          "name": "18号线",
+          "stations": 11,
+          "mode": "subway",
+          "master_ids": [
+            20010806
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            20010805,
+            20010820
+          ],
+          "wikidata": "Q135581001",
+          "status": "partial_osm_stops",
+          "note": "目录 11 站，OSM M20010806 当前仅标注 6 个 stop（马连洼—天通苑东），轨道覆盖与缺站需人工核验/上游补录"
+        },
+        {
+          "code": "beijing-19",
+          "name": "19号线",
+          "stations": 10,
+          "mode": "subway",
+          "master_ids": [
+            13625329
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            13625325,
+            13625326
+          ],
+          "wikidata": "Q6553202",
+          "status": "matched",
+          "note": "19 号线（10 站）"
+        },
+        {
+          "code": "beijing-2",
+          "name": "2号线",
+          "stations": 18,
+          "mode": "subway",
+          "master_ids": [
+            414866
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            1667236,
+            1667237
+          ],
+          "wikidata": "Q680973",
+          "status": "matched",
+          "note": "2 号线环线（18 站，roundtrip=yes）"
+        },
+        {
+          "code": "beijing-22",
+          "name": "22号线",
+          "stations": 20,
+          "mode": "subway",
+          "master_ids": [],
+          "route_ids": [
+            23161100,
+            23161101
+          ],
+          "expected_route_ids": [
+            23161100,
+            23161101
+          ],
+          "wikidata": "Q25227136",
+          "status": "new_line_and_cross_province_check",
+          "note": "2026-12-26 新开通（来自 Metro-line-updates-2026-12-31.json）；绑红庙↔平谷全程（20 站），含河北燕郊段，需确认单省 PBF 是否截断河北段"
+        },
+        {
+          "code": "beijing-3",
+          "name": "3号线",
+          "stations": 10,
+          "mode": "subway",
+          "master_ids": [
+            18420551
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            18420549,
+            18420550
+          ],
+          "wikidata": "Q6553113",
+          "status": "matched",
+          "note": "3 号线（10 站）"
+        },
+        {
+          "code": "beijing-4",
+          "name": "4号线",
+          "stations": 24,
+          "mode": "subway",
+          "master_ids": [],
+          "route_ids": [
+            2082917,
+            2082918
+          ],
+          "expected_route_ids": [
+            2082917,
+            2082918
+          ],
+          "wikidata": "Q304264",
+          "status": "matched",
+          "note": "从 M420838 仅绑定 4 号线本线子关系（安河桥北↔公益西桥 24 站），不重复包含大兴线贯通段"
+        },
+        {
+          "code": "beijing-5",
+          "name": "5号线",
+          "stations": 23,
+          "mode": "subway",
+          "master_ids": [
+            420836
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            1721064,
+            1721065
+          ],
+          "wikidata": "Q647340",
+          "status": "matched",
+          "note": "5 号线（23 站）"
+        },
+        {
+          "code": "beijing-6",
+          "name": "6号线",
+          "stations": 36,
+          "mode": "subway",
+          "master_ids": [
+            4625142
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            4625140,
+            4625141
+          ],
+          "wikidata": "Q6553138",
+          "status": "matched",
+          "note": "6 号线（36 站）"
+        },
+        {
+          "code": "beijing-7",
+          "name": "7号线",
+          "stations": 30,
+          "mode": "subway",
+          "master_ids": [
+            4624900
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            4623396,
+            4623397
+          ],
+          "wikidata": "Q6553149",
+          "status": "matched",
+          "note": "7 号线（30 站）"
+        },
+        {
+          "code": "beijing-8",
+          "name": "8号线",
+          "stations": 35,
+          "mode": "subway",
+          "master_ids": [
+            420837
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            1721067,
+            1721068
+          ],
+          "wikidata": "Q847771",
+          "status": "matched",
+          "note": "8 号线（35 站）"
+        },
+        {
+          "code": "beijing-9",
+          "name": "9号线",
+          "stations": 13,
+          "mode": "subway",
+          "master_ids": [
+            2674584
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            2063278,
+            2674583
+          ],
+          "wikidata": "Q5929508",
+          "status": "matched",
+          "note": "9 号线（13 站）"
+        },
+        {
+          "code": "beijing-batong",
+          "name": "八通线",
+          "stations": 13,
+          "mode": "subway",
+          "master_ids": [
+            13298577
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            1667272,
+            1667273
+          ],
+          "wikidata": "Q1039452",
+          "status": "matched",
+          "note": "八通线独立 master（四惠↔环球度假区，OSM 15 站含四惠/四惠东共用段）"
+        },
+        {
+          "code": "beijing-capital-airport",
+          "name": "首都机场线",
+          "stations": 5,
+          "mode": "subway",
+          "master_ids": [
+            1354082
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            2062998,
+            2062999
+          ],
+          "wikidata": "Q847767",
+          "status": "matched",
+          "note": "首都机场线（5 站单向环回 T3→T2）"
+        },
+        {
+          "code": "beijing-changping",
+          "name": "昌平线",
+          "stations": 20,
+          "mode": "subway",
+          "master_ids": [
+            1350622
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            2111424,
+            2111425
+          ],
+          "wikidata": "Q5066697",
+          "status": "matched",
+          "note": "昌平线（20 站）"
+        },
+        {
+          "code": "beijing-daxing",
+          "name": "大兴线",
+          "stations": 11,
+          "mode": "subway",
+          "master_ids": [
+            2684711
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            1355484,
+            2684710
+          ],
+          "wikidata": "Q5242742",
+          "status": "matched",
+          "note": "大兴线独立 master（新宫↔天宫院 11 站）"
+        },
+        {
+          "code": "beijing-daxing-airport",
+          "name": "大兴机场线",
+          "stations": 3,
+          "mode": "subway",
+          "master_ids": [
+            10136967
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            10136948,
+            10136949
+          ],
+          "wikidata": "Q19840478",
+          "status": "matched",
+          "note": "大兴机场线（3 站）"
+        },
+        {
+          "code": "beijing-fangshan",
+          "name": "房山线",
+          "stations": 16,
+          "mode": "subway",
+          "master_ids": [
+            1350671
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            1721084,
+            1721085
+          ],
+          "wikidata": "Q5433860",
+          "status": "matched",
+          "note": "房山线（16 站）"
+        },
+        {
+          "code": "beijing-s1",
+          "name": "S1线",
+          "stations": 8,
+          "mode": "monorail",
+          "master_ids": [
+            8008813
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            8008812,
+            8008814
+          ],
+          "wikidata": "Q4881158",
+          "status": "matched",
+          "note": "S1 线（OSM mode=monorail，8 站）"
+        },
+        {
+          "code": "beijing-xijiao",
+          "name": "西郊线",
+          "stations": 6,
+          "mode": "light_rail",
+          "master_ids": [
+            8303696
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            8008876,
+            8303695
+          ],
+          "wikidata": "Q3400451",
+          "status": "matched",
+          "note": "西郊线（OSM mode=light_rail，6 站）"
+        },
+        {
+          "code": "beijing-yanfang",
+          "name": "燕房线",
+          "stations": 9,
+          "mode": "subway",
+          "master_ids": [
+            8469061
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            8469053,
+            12798054
+          ],
+          "wikidata": "Q8048350",
+          "status": "matched",
+          "note": "燕房线（9 站）"
+        },
+        {
+          "code": "beijing-yizhuang",
+          "name": "亦庄线",
+          "stations": 14,
+          "mode": "subway",
+          "master_ids": [
+            1350576
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            2201486,
+            2201487
+          ],
+          "wikidata": "Q5944471",
+          "status": "matched",
+          "note": "亦庄线（14 站）"
+        },
+        {
+          "code": "beijing-yizhuang-t1",
+          "name": "亦庄T1线",
+          "stations": 14,
+          "mode": "tram",
+          "master_ids": [
+            12567203
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            12567201,
+            12567202
+          ],
+          "wikidata": "Q96359551",
+          "status": "matched",
+          "note": "亦庄 T1 线（OSM mode=tram，14 站）"
+        }
+      ]
+    },
+    {
+      "slug": "changchun",
+      "lines": [
+        {
+          "code": "changchun-1",
+          "name": "1号线",
+          "stations": 15,
+          "mode": "subway",
+          "master_ids": [
+            7949339
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            7875901,
+            9650341
+          ],
+          "wikidata": "Q15913092",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "changchun-2",
+          "name": "2号线",
+          "stations": 27,
+          "mode": "subway",
+          "master_ids": [
+            9642906
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            9642904,
+            9689345
+          ],
+          "wikidata": "Q15913266",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "changchun-3",
+          "name": "3号线",
+          "stations": 36,
+          "mode": "light_rail",
+          "master_ids": [
+            7875360
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            3066645,
+            7875359
+          ],
+          "wikidata": "Q6123656",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "changchun-4",
+          "name": "4号线",
+          "stations": 21,
+          "mode": "light_rail",
+          "master_ids": [
+            7875301
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            3066646,
+            7875300
+          ],
+          "wikidata": "Q6553125",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "changchun-5",
+          "name": "5号线",
+          "stations": 17,
+          "mode": "subway",
+          "master_ids": [
+            21456525
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            21456515,
+            21732969
+          ],
+          "wikidata": "Q15938697",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "changchun-6",
+          "name": "6号线",
+          "stations": 22,
+          "mode": "subway",
+          "master_ids": [
+            17399102
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            17399100,
+            17399101
+          ],
+          "wikidata": "Q17041527",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "changchun-7",
+          "name": "7号线",
+          "stations": 19,
+          "mode": "subway",
+          "master_ids": [
+            21285785
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            21282693,
+            21282694
+          ],
+          "wikidata": "Q17030533",
+          "status": "matched",
+          "note": "OSM M21285785 未填 name/network，通过 ref=7 + wd=Q17030533 + 空间位置精确确认"
+        },
+        {
+          "code": "changchun-8",
+          "name": "8号线",
+          "stations": 12,
+          "mode": "light_rail",
+          "master_ids": [
+            9642908
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            9642899,
+            9652170
+          ],
+          "wikidata": null,
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        }
+      ]
+    },
+    {
+      "slug": "changsha",
+      "lines": [
+        {
+          "code": "changsha-1",
+          "name": "1号线",
+          "stations": 25,
+          "mode": "subway",
+          "master_ids": [
+            7875257
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            6517086,
+            7875256
+          ],
+          "wikidata": "Q15911087",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "changsha-2",
+          "name": "2号线",
+          "stations": 34,
+          "mode": "subway",
+          "master_ids": [
+            7875250
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5454478,
+            7875249
+          ],
+          "wikidata": "Q15919822",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "changsha-3",
+          "name": "3号线",
+          "stations": 33,
+          "mode": "subway",
+          "master_ids": [
+            11257190
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            11257187,
+            11257189
+          ],
+          "wikidata": "Q17030673",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "changsha-4",
+          "name": "4号线",
+          "stations": 25,
+          "mode": "subway",
+          "master_ids": [
+            9632502
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            9632263,
+            9632500
+          ],
+          "wikidata": "Q24835582",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "changsha-5",
+          "name": "5号线",
+          "stations": 18,
+          "mode": "subway",
+          "master_ids": [
+            11257230
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            11257228,
+            11257229
+          ],
+          "wikidata": "Q18668926",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "changsha-6",
+          "name": "6号线",
+          "stations": 34,
+          "mode": "subway",
+          "master_ids": [
+            14303415
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            14303406,
+            14303407
+          ],
+          "wikidata": "Q46096730",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "changsha-s2",
+          "name": "S2线",
+          "stations": 3,
+          "mode": "monorail",
+          "master_ids": [],
+          "route_ids": [
+            10084251,
+            16054767
+          ],
+          "expected_route_ids": [
+            10084251,
+            16054767
+          ],
+          "wikidata": "Q16929000",
+          "status": "matched",
+          "note": "长沙磁浮快线（S2）OSM 无 route_master，直接绑定正反两方向 monorail route（3 站）"
+        }
+      ]
+    },
+    {
+      "slug": "changzhou",
+      "lines": [
+        {
+          "code": "changzhou-1",
+          "name": "1号线",
+          "stations": 29,
+          "mode": "subway",
+          "master_ids": [
+            10163085
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            10149400,
+            10164420
+          ],
+          "wikidata": "Q66660306",
+          "status": "matched",
+          "note": "1 号线；OSM 29/29 站序与第 14 批人工核验一致（仅第 27 站多“站”字）"
+        },
+        {
+          "code": "changzhou-2",
+          "name": "2号线",
+          "stations": 15,
+          "mode": "subway",
+          "master_ids": [
+            12914035
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            12770688,
+            12914034
+          ],
+          "wikidata": "Q106783516",
+          "status": "matched",
+          "note": "2 号线；OSM 15/15 站序与正式名（含丁堰）100% 一致"
+        }
+      ]
+    },
+    {
+      "slug": "chengdu",
+      "lines": [
+        {
+          "code": "chengdu-1",
+          "name": "1号线",
+          "stations": 35,
+          "mode": "subway",
+          "master_ids": [
+            2381769
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            2381768,
+            7913598,
+            8297247,
+            8303538
+          ],
+          "wikidata": "Q6118988",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "chengdu-10",
+          "name": "10号线",
+          "stations": 19,
+          "mode": "subway",
+          "master_ids": [
+            8298254
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            7913594,
+            8298253,
+            11807052,
+            11807053
+          ],
+          "wikidata": "Q11074644",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "chengdu-13",
+          "name": "13号线",
+          "stations": 21,
+          "mode": "subway",
+          "master_ids": [
+            19975040
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            11528274,
+            19975015
+          ],
+          "wikidata": "Q52829181",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "chengdu-17",
+          "name": "17号线",
+          "stations": 21,
+          "mode": "subway",
+          "master_ids": [
+            12095438
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            9851799,
+            12095437
+          ],
+          "wikidata": "Q28973151",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "chengdu-18",
+          "name": "18号线",
+          "stations": 12,
+          "mode": "subway",
+          "master_ids": [
+            11697795
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            9869750,
+            11697794,
+            13367599,
+            13367600
+          ],
+          "wikidata": "Q22100462",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "chengdu-19",
+          "name": "19号线",
+          "stations": 18,
+          "mode": "subway",
+          "master_ids": [],
+          "route_ids": [
+            16494768,
+            16494854,
+            16764493
+          ],
+          "expected_route_ids": [
+            16494768,
+            16494854,
+            16764493
+          ],
+          "wikidata": "Q46461818",
+          "status": "matched",
+          "note": "成都 19 号线 OSM 无 route_master，直接绑定天府站/天府机场北↔金星孤立 route"
+        },
+        {
+          "code": "chengdu-2",
+          "name": "2号线",
+          "stations": 32,
+          "mode": "subway",
+          "master_ids": [
+            8298113
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            2474349,
+            8298109
+          ],
+          "wikidata": "Q4391357",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "chengdu-27",
+          "name": "27号线",
+          "stations": 22,
+          "mode": "subway",
+          "master_ids": [
+            18436265
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            12123402,
+            18436260
+          ],
+          "wikidata": "Q86730401",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "chengdu-3",
+          "name": "3号线",
+          "stations": 37,
+          "mode": "subway",
+          "master_ids": [
+            8297273
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            6517083,
+            8297265
+          ],
+          "wikidata": "Q8985154",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "chengdu-30",
+          "name": "30号线",
+          "stations": 22,
+          "mode": "subway",
+          "master_ids": [
+            13367011
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            19970753,
+            19970754
+          ],
+          "wikidata": "Q86730404",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "chengdu-4",
+          "name": "4号线",
+          "stations": 30,
+          "mode": "subway",
+          "master_ids": [
+            8298132
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            6385133,
+            8298131
+          ],
+          "wikidata": "Q11074645",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "chengdu-5",
+          "name": "5号线",
+          "stations": 41,
+          "mode": "subway",
+          "master_ids": [
+            10526316
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            9627905,
+            10526315
+          ],
+          "wikidata": "Q22100474",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "chengdu-6",
+          "name": "6号线",
+          "stations": 56,
+          "mode": "subway",
+          "master_ids": [
+            12039115
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            9627850,
+            12038668
+          ],
+          "wikidata": "Q22100481",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "chengdu-7",
+          "name": "7号线",
+          "stations": 31,
+          "mode": "subway",
+          "master_ids": [
+            8297146
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            7913593,
+            8297136
+          ],
+          "wikidata": "Q11074646",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "chengdu-8",
+          "name": "8号线",
+          "stations": 32,
+          "mode": "subway",
+          "master_ids": [
+            12086373
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            9761272,
+            12086371
+          ],
+          "wikidata": "Q26262006",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "chengdu-9",
+          "name": "9号线",
+          "stations": 13,
+          "mode": "subway",
+          "master_ids": [
+            13088859
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            9627519,
+            12094622
+          ],
+          "wikidata": "Q28972638",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "chengdu-s3",
+          "name": "S3线",
+          "stations": 6,
+          "mode": "subway",
+          "master_ids": [
+            18168636
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            18168582
+          ],
+          "wikidata": "Q97200617",
+          "status": "matched",
+          "note": "成都市域铁路 S3 资阳线（6 站）"
+        }
+      ]
+    },
+    {
+      "slug": "chongqing",
+      "lines": [
+        {
+          "code": "chongqing-1",
+          "name": "1号线",
+          "stations": 25,
+          "mode": "subway",
+          "master_ids": [
+            2336458
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            2336456,
+            2336457
+          ],
+          "wikidata": "Q263572",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "chongqing-10",
+          "name": "10号线",
+          "stations": 26,
+          "mode": "subway",
+          "master_ids": [
+            8300873
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            7913721,
+            8300862,
+            11665976,
+            11665977
+          ],
+          "wikidata": "Q15914281",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "chongqing-15",
+          "name": "15号线",
+          "stations": 18,
+          "mode": "subway",
+          "master_ids": [
+            17259489
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            17259487,
+            17259488
+          ],
+          "wikidata": "Q15941684",
+          "status": "matched",
+          "note": "2026-11-12 新开通首通段（18 站）"
+        },
+        {
+          "code": "chongqing-18",
+          "name": "18号线",
+          "stations": 19,
+          "mode": "subway",
+          "master_ids": [
+            15749314
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            15749312,
+            15749313
+          ],
+          "wikidata": "Q17038985",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "chongqing-2",
+          "name": "2号线",
+          "stations": 25,
+          "mode": "monorail",
+          "master_ids": [
+            2353579
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            444083,
+            2353578,
+            11665922,
+            11665923
+          ],
+          "wikidata": "Q836612",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "chongqing-3",
+          "name": "3号线",
+          "stations": 45,
+          "mode": "monorail",
+          "master_ids": [
+            2341151
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            2341149,
+            2341150,
+            9597502,
+            9597503
+          ],
+          "wikidata": "Q6119227",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "chongqing-4",
+          "name": "4号线",
+          "stations": 32,
+          "mode": "subway",
+          "master_ids": [
+            9609521
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            7677819,
+            9171927
+          ],
+          "wikidata": "Q15900365",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "chongqing-5",
+          "name": "5号线",
+          "stations": 32,
+          "mode": "subway",
+          "master_ids": [
+            8300867
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            7676337,
+            7913722
+          ],
+          "wikidata": "Q15912187",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "chongqing-6",
+          "name": "6号线",
+          "stations": 43,
+          "mode": "subway",
+          "master_ids": [
+            2768662
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            2768660,
+            2768661,
+            3474487,
+            3474488,
+            19293565,
+            19293566
+          ],
+          "wikidata": "Q5931449",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "chongqing-9",
+          "name": "9号线",
+          "stations": 29,
+          "mode": "subway",
+          "master_ids": [
+            14004564
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            14004562,
+            14004563
+          ],
+          "wikidata": "Q15917000",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "chongqing-bitong",
+          "name": "璧铜线",
+          "stations": 8,
+          "mode": "subway",
+          "master_ids": [
+            17136842
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            17135614,
+            17135615
+          ],
+          "wikidata": "Q85884864",
+          "status": "matched",
+          "note": "璧铜线（8 站）"
+        },
+        {
+          "code": "chongqing-jiangtiao",
+          "name": "江跳线",
+          "stations": 7,
+          "mode": "subway",
+          "master_ids": [
+            14434654
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            10176833,
+            14434653
+          ],
+          "wikidata": "Q112169762",
+          "status": "matched",
+          "note": "江跳线（7 站）"
+        },
+        {
+          "code": "chongqing-loop",
+          "name": "环线",
+          "stations": 33,
+          "mode": "subway",
+          "master_ids": [
+            8300611
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            7662492,
+            7676338
+          ],
+          "wikidata": "Q15915083",
+          "status": "matched",
+          "note": "重庆环线（33 站，roundtrip=yes）"
+        }
+      ]
+    },
+    {
+      "slug": "dalian",
+      "lines": [
+        {
+          "code": "dalian-1",
+          "name": "1号线",
+          "stations": 22,
+          "mode": "subway",
+          "master_ids": [
+            7951024
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            6185548,
+            7951023
+          ],
+          "wikidata": "Q6379309",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "dalian-12",
+          "name": "12号线",
+          "stations": 8,
+          "mode": "subway",
+          "master_ids": [
+            7957874
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5492211,
+            7957872
+          ],
+          "wikidata": "Q10938157",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "dalian-13",
+          "name": "13号线",
+          "stations": 11,
+          "mode": "subway",
+          "master_ids": [
+            13633615
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            13633352,
+            13633614
+          ],
+          "wikidata": "Q10938159",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "dalian-2",
+          "name": "2号线",
+          "stations": 29,
+          "mode": "subway",
+          "master_ids": [
+            7890240
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5491623,
+            7890239
+          ],
+          "wikidata": "Q6379343",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "dalian-3-branch",
+          "name": "3号线九里支线",
+          "stations": 7,
+          "mode": "subway",
+          "master_ids": [],
+          "route_ids": [
+            3123050,
+            3124525
+          ],
+          "expected_route_ids": [
+            3123050,
+            3124525
+          ],
+          "wikidata": "Q5976456",
+          "status": "matched",
+          "note": "从 M7908058 仅绑定 3 号线九里支线（九里↔开发区 7 站）"
+        },
+        {
+          "code": "dalian-3-main",
+          "name": "3号线主线",
+          "stations": 12,
+          "mode": "subway",
+          "master_ids": [],
+          "route_ids": [
+            7908038,
+            7908043
+          ],
+          "expected_route_ids": [
+            7908038,
+            7908043
+          ],
+          "wikidata": "Q5976456",
+          "status": "matched",
+          "note": "从 M7908058 仅绑定 3 号线主线（金石滩↔大连站 12 站）"
+        },
+        {
+          "code": "dalian-5",
+          "name": "5号线",
+          "stations": 18,
+          "mode": "subway",
+          "master_ids": [
+            15611913
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            15611185,
+            15611910
+          ],
+          "wikidata": "Q28411250",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        }
+      ]
+    },
+    {
+      "slug": "dongguan",
+      "lines": [
+        {
+          "code": "dongguan-1",
+          "name": "1号线",
+          "stations": 25,
+          "mode": "subway",
+          "master_ids": [
+            19893576
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            19902978,
+            19902979
+          ],
+          "wikidata": "Q18127251",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "dongguan-2",
+          "name": "2号线",
+          "stations": 15,
+          "mode": "subway",
+          "master_ids": [
+            7986215
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            6502861,
+            7986214
+          ],
+          "wikidata": "Q11103955",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        }
+      ]
+    },
+    {
+      "slug": "foshan",
+      "lines": [
+        {
+          "code": "foshan-2",
+          "name": "2号线",
+          "stations": 17,
+          "mode": "subway",
+          "master_ids": [
+            13604445
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            13604443,
+            13604444
+          ],
+          "wikidata": "Q10886732",
+          "status": "matched",
+          "note": "佛山 2 号线（ref=F2，17 站）"
+        },
+        {
+          "code": "foshan-3",
+          "name": "3号线",
+          "stations": 37,
+          "mode": "subway",
+          "master_ids": [
+            15054273
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            15054264,
+            15054271,
+            20996095,
+            20996096
+          ],
+          "wikidata": "Q10886733",
+          "status": "matched",
+          "note": "佛山 3 号线（ref=F3，37 站）"
+        },
+        {
+          "code": "foshan-guangfo",
+          "name": "广佛线",
+          "stations": 25,
+          "mode": "subway",
+          "master_ids": [
+            9612493
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            2646091,
+            7944797
+          ],
+          "wikidata": "Q3272527",
+          "status": "shared_cross_city_line",
+          "note": "广佛线跨城双记录之一，与 guangzhou-guangfo 共享 OSM M9612493（25 站）"
+        }
+      ]
+    },
+    {
+      "slug": "fuzhou",
+      "lines": [
+        {
+          "code": "fuzhou-1",
+          "name": "1号线",
+          "stations": 25,
+          "mode": "subway",
+          "master_ids": [
+            7895188
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            6028932,
+            7895187
+          ],
+          "wikidata": "Q15941872",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "fuzhou-2",
+          "name": "2号线",
+          "stations": 22,
+          "mode": "subway",
+          "master_ids": [
+            10458608
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            6441135,
+            10458586
+          ],
+          "wikidata": "Q20063925",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "fuzhou-4",
+          "name": "4号线",
+          "stations": 23,
+          "mode": "subway",
+          "master_ids": [
+            16253271
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            16253268,
+            16253269
+          ],
+          "wikidata": "Q25346431",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "fuzhou-5",
+          "name": "5号线",
+          "stations": 20,
+          "mode": "subway",
+          "master_ids": [
+            14085418
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            14085416,
+            14085417
+          ],
+          "wikidata": "Q25305553",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "fuzhou-6",
+          "name": "6号线",
+          "stations": 19,
+          "mode": "subway",
+          "master_ids": [
+            14509136
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            14509134,
+            14509135,
+            22434864,
+            22434865
+          ],
+          "wikidata": "Q24886992",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "fuzhou-binhai",
+          "name": "滨海快线",
+          "stations": 12,
+          "mode": "subway",
+          "master_ids": [
+            18957313
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            15700253,
+            18957312,
+            19658164,
+            19658165,
+            19658166,
+            19658167
+          ],
+          "wikidata": "Q59135401",
+          "status": "matched",
+          "note": "福州滨海快线（ref=F1，12 站）"
+        }
+      ]
+    },
+    {
+      "slug": "guangzhou",
+      "lines": [
+        {
+          "code": "guangzhou-1",
+          "name": "1号线",
+          "stations": 16,
+          "mode": "subway",
+          "master_ids": [
+            3936877
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            7480669,
+            7480670
+          ],
+          "wikidata": "Q1047385",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "guangzhou-10",
+          "name": "10号线",
+          "stations": 12,
+          "mode": "subway",
+          "master_ids": [
+            19283543
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            19283541,
+            19283542
+          ],
+          "wikidata": "Q11062038",
+          "status": "matched",
+          "note": "广州 10 号线（OSM 未填 network，通过 wd=Q11062038 精确确认，12 站）"
+        },
+        {
+          "code": "guangzhou-11",
+          "name": "11号线",
+          "stations": 30,
+          "mode": "subway",
+          "master_ids": [
+            8110609
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            18132492,
+            18132493
+          ],
+          "wikidata": "Q6553058",
+          "status": "matched",
+          "note": "广州 11 号线环线（30 站）"
+        },
+        {
+          "code": "guangzhou-12",
+          "name": "12号线一区段",
+          "stations": 9,
+          "mode": "subway",
+          "master_ids": [
+            19283550
+          ],
+          "route_ids": [
+            19283544,
+            19283545
+          ],
+          "expected_route_ids": [
+            19283544,
+            19283545
+          ],
+          "wikidata": "Q11062040",
+          "status": "merged_in_osm_pending_catalog_merge",
+          "note": "2026-12-30 中段已贯通，OSM M19283550 已合并为全线 25 站（子 route 含 route=subway 与残留 construction:route=subway）；待目录裁决 guangzhou-12/guangzhou-12-2 合并"
+        },
+        {
+          "code": "guangzhou-12-2",
+          "name": "12号线另一区段",
+          "stations": 9,
+          "mode": "subway",
+          "master_ids": [
+            19283550
+          ],
+          "route_ids": [
+            19283544,
+            19283545
+          ],
+          "expected_route_ids": [
+            19283544,
+            19283545
+          ],
+          "wikidata": "Q11062040",
+          "status": "merged_in_osm_pending_catalog_merge",
+          "note": "同 guangzhou-12，OSM M19283550 已合并为贯通全线 25 站（子 route 含残留 construction:route=subway）；待目录合并"
+        },
+        {
+          "code": "guangzhou-13",
+          "name": "13号线",
+          "stations": 34,
+          "mode": "subway",
+          "master_ids": [
+            7895357
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            6728313,
+            7895352,
+            23178726,
+            23178727
+          ],
+          "wikidata": "Q6553065",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "guangzhou-14-branch",
+          "name": "14号线支线",
+          "stations": 9,
+          "mode": "subway",
+          "master_ids": [],
+          "route_ids": [
+            6728311,
+            8378350
+          ],
+          "expected_route_ids": [
+            6728311,
+            8378350
+          ],
+          "wikidata": "Q6553073",
+          "status": "matched",
+          "note": "从 M6728233 仅绑定 14 号线知识城支线（镇龙↔新和）"
+        },
+        {
+          "code": "guangzhou-14-main",
+          "name": "14号线主线",
+          "stations": 20,
+          "mode": "subway",
+          "master_ids": [],
+          "route_ids": [
+            8338723,
+            8338724
+          ],
+          "expected_route_ids": [
+            8338723,
+            8338724
+          ],
+          "wikidata": "Q6553073",
+          "status": "matched",
+          "note": "从 M6728233 仅绑定 14 号线主线普通车（乐嘉路↔东风 20 站）"
+        },
+        {
+          "code": "guangzhou-18",
+          "name": "18号线",
+          "stations": 8,
+          "mode": "subway",
+          "master_ids": [
+            13246294
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            13239400,
+            13239401,
+            13239410,
+            13239411
+          ],
+          "wikidata": "Q11062044",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "guangzhou-2",
+          "name": "2号线",
+          "stations": 24,
+          "mode": "subway",
+          "master_ids": [
+            3244073
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            7390450,
+            7390451
+          ],
+          "wikidata": "Q1047377",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "guangzhou-21",
+          "name": "21号线",
+          "stations": 20,
+          "mode": "subway",
+          "master_ids": [
+            9611531
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            9171918,
+            9347613,
+            9347614,
+            9349489
+          ],
+          "wikidata": "Q6553110",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "guangzhou-22",
+          "name": "22号线",
+          "stations": 8,
+          "mode": "subway",
+          "master_ids": [
+            13988001
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            13987999,
+            13988000
+          ],
+          "wikidata": "Q32177258",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "guangzhou-3",
+          "name": "3号线",
+          "stations": 33,
+          "mode": "subway",
+          "master_ids": [
+            9841063
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            444000,
+            9841060,
+            9841061,
+            9841062,
+            21301934,
+            21301935,
+            21301936,
+            21301937,
+            21301938,
+            21301939,
+            21301940,
+            21301941,
+            21301942,
+            21301943,
+            21301944,
+            21301945,
+            21301946,
+            21301947,
+            21301948,
+            21301949,
+            21301950,
+            21301951,
+            21301952,
+            21301993,
+            21301994
+          ],
+          "wikidata": "Q862941",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "guangzhou-4",
+          "name": "4号线",
+          "stations": 23,
+          "mode": "subway",
+          "master_ids": [
+            9607978
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5454434,
+            9607953,
+            21301401,
+            21301402
+          ],
+          "wikidata": "Q863422",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "guangzhou-5",
+          "name": "5号线",
+          "stations": 30,
+          "mode": "subway",
+          "master_ids": [
+            3967180
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            7483883,
+            7483884
+          ],
+          "wikidata": "Q862888",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "guangzhou-6",
+          "name": "6号线",
+          "stations": 32,
+          "mode": "subway",
+          "master_ids": [
+            7322006
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            7285815,
+            7285816
+          ],
+          "wikidata": "Q6553140",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "guangzhou-7",
+          "name": "7号线",
+          "stations": 27,
+          "mode": "subway",
+          "master_ids": [
+            5971692
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            7520751,
+            7520752
+          ],
+          "wikidata": "Q6553152",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "guangzhou-8",
+          "name": "8号线",
+          "stations": 28,
+          "mode": "subway",
+          "master_ids": [
+            443998
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            7422204,
+            7422205,
+            21433548,
+            21433549
+          ],
+          "wikidata": "Q862965",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "guangzhou-9",
+          "name": "9号线",
+          "stations": 11,
+          "mode": "subway",
+          "master_ids": [
+            9924027
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            7935591,
+            9924026
+          ],
+          "wikidata": "Q6553161",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "guangzhou-apm",
+          "name": "APM线",
+          "stations": 9,
+          "mode": "light_rail",
+          "master_ids": [
+            9611409
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            1526269,
+            9611404
+          ],
+          "wikidata": "Q862929",
+          "status": "matched",
+          "note": "广州 APM 线（light_rail，9 站）"
+        },
+        {
+          "code": "guangzhou-guangfo",
+          "name": "广佛线",
+          "stations": 25,
+          "mode": "subway",
+          "master_ids": [
+            9612493
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            2646091,
+            7944797
+          ],
+          "wikidata": "Q3272527",
+          "status": "shared_cross_city_line",
+          "note": "广佛线跨城双记录之一，与 foshan-guangfo 共享 OSM M9612493（25 站）"
+        }
+      ]
+    },
+    {
+      "slug": "guiyang",
+      "lines": [
+        {
+          "code": "guiyang-1",
+          "name": "1号线",
+          "stations": 25,
+          "mode": "subway",
+          "master_ids": [
+            7740660
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            8114611,
+            10149268
+          ],
+          "wikidata": "Q19856263",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "guiyang-2",
+          "name": "2号线",
+          "stations": 32,
+          "mode": "subway",
+          "master_ids": [
+            12791164
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            12791162,
+            12791163
+          ],
+          "wikidata": "Q19856264",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "guiyang-3",
+          "name": "3号线",
+          "stations": 29,
+          "mode": "subway",
+          "master_ids": [
+            16843978
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            16843975,
+            16843976
+          ],
+          "wikidata": "Q123825602",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "guiyang-s1",
+          "name": "S1线",
+          "stations": 13,
+          "mode": "subway",
+          "master_ids": [
+            18482307
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            18482300,
+            18482303
+          ],
+          "wikidata": "Q131339622",
+          "status": "matched",
+          "note": "贵阳 S1 线（13 站）"
+        }
+      ]
+    },
+    {
+      "slug": "hangzhou",
+      "lines": [
+        {
+          "code": "hangzhou-1",
+          "name": "1号线",
+          "stations": 33,
+          "mode": "subway",
+          "master_ids": [
+            7992938
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            4627560,
+            4627561
+          ],
+          "wikidata": "Q133748",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "hangzhou-10",
+          "name": "10号线",
+          "stations": 22,
+          "mode": "subway",
+          "master_ids": [
+            13535688
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            13535686,
+            13535687
+          ],
+          "wikidata": "Q18653896",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "hangzhou-16",
+          "name": "16号线",
+          "stations": 12,
+          "mode": "subway",
+          "master_ids": [
+            11076299
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            11076297,
+            11076298
+          ],
+          "wikidata": "Q22099544",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "hangzhou-19",
+          "name": "19号线",
+          "stations": 17,
+          "mode": "subway",
+          "master_ids": [
+            14613133
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            14613120,
+            14613131
+          ],
+          "wikidata": "Q48903466",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "hangzhou-2",
+          "name": "2号线",
+          "stations": 33,
+          "mode": "subway",
+          "master_ids": [
+            8323745
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5454457,
+            8323744
+          ],
+          "wikidata": "Q2657097",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "hangzhou-3",
+          "name": "3号线",
+          "stations": 37,
+          "mode": "subway",
+          "master_ids": [
+            13538221
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            13538219,
+            13538220,
+            14280624,
+            14280625
+          ],
+          "wikidata": "Q11102442",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "hangzhou-4",
+          "name": "4号线",
+          "stations": 33,
+          "mode": "subway",
+          "master_ids": [
+            13077360
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            9641050,
+            13077392
+          ],
+          "wikidata": "Q11102444",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "hangzhou-5",
+          "name": "5号线",
+          "stations": 40,
+          "mode": "subway",
+          "master_ids": [
+            10386968
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            10386952,
+            10386965
+          ],
+          "wikidata": "Q11102446",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "hangzhou-6",
+          "name": "6号线",
+          "stations": 36,
+          "mode": "subway",
+          "master_ids": [
+            13077350
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            13077286,
+            13077287,
+            13077348,
+            13077349
+          ],
+          "wikidata": "Q11102449",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "hangzhou-7",
+          "name": "7号线",
+          "stations": 24,
+          "mode": "subway",
+          "master_ids": [
+            13528567
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            12561898,
+            13061278
+          ],
+          "wikidata": "Q11102450",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "hangzhou-8",
+          "name": "8号线",
+          "stations": 9,
+          "mode": "subway",
+          "master_ids": [
+            13042427
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            13042425,
+            13042426
+          ],
+          "wikidata": "Q11102451",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "hangzhou-9",
+          "name": "9号线",
+          "stations": 21,
+          "mode": "subway",
+          "master_ids": [
+            13060970
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            13060895,
+            13060896
+          ],
+          "wikidata": "Q18653898",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        }
+      ]
+    },
+    {
+      "slug": "harbin",
+      "lines": [
+        {
+          "code": "harbin-1",
+          "name": "1号线",
+          "stations": 23,
+          "mode": "subway",
+          "master_ids": [
+            7948593
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5490209,
+            7948592
+          ],
+          "wikidata": "Q10921992",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "harbin-2",
+          "name": "2号线",
+          "stations": 19,
+          "mode": "subway",
+          "master_ids": [
+            13250192
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            13250188,
+            13250189
+          ],
+          "wikidata": "Q10921993",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "harbin-3",
+          "name": "3号线",
+          "stations": 36,
+          "mode": "subway",
+          "master_ids": [
+            7949019
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            7949017,
+            7949018
+          ],
+          "wikidata": "Q10921994",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        }
+      ]
+    },
+    {
+      "slug": "hefei",
+      "lines": [
+        {
+          "code": "hefei-1",
+          "name": "1号线",
+          "stations": 26,
+          "mode": "subway",
+          "master_ids": [
+            7949047
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5964920,
+            7949046
+          ],
+          "wikidata": "Q10916959",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "hefei-2",
+          "name": "2号线",
+          "stations": 35,
+          "mode": "subway",
+          "master_ids": [
+            7949335
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5964585,
+            7949331
+          ],
+          "wikidata": "Q10916960",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "hefei-3",
+          "name": "3号线",
+          "stations": 40,
+          "mode": "subway",
+          "master_ids": [
+            10488951
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5964922,
+            10488950
+          ],
+          "wikidata": "Q17023374",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "hefei-4",
+          "name": "4号线",
+          "stations": 34,
+          "mode": "subway",
+          "master_ids": [
+            13536846
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            13536844,
+            13536845,
+            17537792,
+            17537793
+          ],
+          "wikidata": "Q43283453",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "hefei-5",
+          "name": "5号线",
+          "stations": 33,
+          "mode": "subway",
+          "master_ids": [
+            12385671
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            12385669,
+            12385670
+          ],
+          "wikidata": "Q43445187",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "hefei-6",
+          "name": "6号线",
+          "stations": 21,
+          "mode": "subway",
+          "master_ids": [
+            11803249
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            11747972,
+            11755285
+          ],
+          "wikidata": "Q47519725",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "hefei-7",
+          "name": "7号线",
+          "stations": 14,
+          "mode": "subway",
+          "master_ids": [
+            11803246
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            11755131,
+            11755284
+          ],
+          "wikidata": "Q108340194",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "hefei-8",
+          "name": "8号线",
+          "stations": 12,
+          "mode": "subway",
+          "master_ids": [
+            11803245
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            11755282,
+            11755283
+          ],
+          "wikidata": "Q111240211",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "hefei-s1",
+          "name": "S1线",
+          "stations": 11,
+          "mode": "subway",
+          "master_ids": [
+            11803244
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            11758730,
+            11758731
+          ],
+          "wikidata": "Q43641353",
+          "status": "matched",
+          "note": "2026 年底新开通合肥 S1 线（11 站）"
+        }
+      ]
+    },
+    {
+      "slug": "hohhot",
+      "lines": [
+        {
+          "code": "hohhot-1",
+          "name": "1号线",
+          "stations": 20,
+          "mode": "subway",
+          "master_ids": [
+            10507454
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            10454992,
+            10513261
+          ],
+          "wikidata": "Q76339003",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "hohhot-2",
+          "name": "2号线",
+          "stations": 24,
+          "mode": "subway",
+          "master_ids": [
+            11697809
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            11697807,
+            11697808
+          ],
+          "wikidata": "Q82669483",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        }
+      ]
+    },
+    {
+      "slug": "hong-kong",
+      "lines": [
+        {
+          "code": "hong-kong-airport-express",
+          "name": "机场快线",
+          "stations": 5,
+          "mode": "subway",
+          "master_ids": [
+            272078
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5317238,
+            5317239
+          ],
+          "wikidata": "Q409036",
+          "status": "matched",
+          "note": "机场快线（5 站）"
+        },
+        {
+          "code": "hong-kong-disneyland",
+          "name": "迪士尼线",
+          "stations": 2,
+          "mode": "subway",
+          "master_ids": [
+            1139477
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            4709540,
+            4709541
+          ],
+          "wikidata": "Q989330",
+          "status": "matched",
+          "note": "迪士尼线（2 站）"
+        },
+        {
+          "code": "hong-kong-east-rail",
+          "name": "东铁线",
+          "stations": 16,
+          "mode": "subway",
+          "master_ids": [
+            272132
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            4248589,
+            4248590,
+            4248591,
+            4248592,
+            4250432,
+            4250433,
+            4250434,
+            4250435,
+            4264526,
+            4264527,
+            6587827,
+            6587828,
+            6587829,
+            6587831,
+            6587832,
+            6587833,
+            6587845,
+            6587847,
+            6587848,
+            6587849,
+            6587852,
+            6587853,
+            20401317
+          ],
+          "wikidata": "Q989339",
+          "status": "matched",
+          "note": "东铁线（16 站，23 条交路含罗湖/落马洲/马场，按 way_id 去重合并）"
+        },
+        {
+          "code": "hong-kong-island",
+          "name": "港岛线",
+          "stations": 17,
+          "mode": "subway",
+          "master_ids": [
+            269670
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            4432665,
+            4432666
+          ],
+          "wikidata": "Q989316",
+          "status": "matched",
+          "note": "港岛线（17 站）"
+        },
+        {
+          "code": "hong-kong-kwun-tong",
+          "name": "观塘线",
+          "stations": 17,
+          "mode": "subway",
+          "master_ids": [
+            6452936
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            272125,
+            6452935,
+            6658068,
+            6658069,
+            6658070,
+            6663509,
+            6663510
+          ],
+          "wikidata": "Q736412",
+          "status": "matched",
+          "note": "观塘线（17 站，7 条交路去重合并）"
+        },
+        {
+          "code": "hong-kong-south-island",
+          "name": "南港岛线",
+          "stations": 5,
+          "mode": "subway",
+          "master_ids": [
+            6827213
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            6827211,
+            6827212
+          ],
+          "wikidata": "Q2041013",
+          "status": "matched",
+          "note": "南港岛线（5 站）"
+        },
+        {
+          "code": "hong-kong-tseung-kwan-o",
+          "name": "将军澳线",
+          "stations": 8,
+          "mode": "subway",
+          "master_ids": [
+            9736612
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            269672,
+            9736602,
+            9736610,
+            9736611,
+            13352937,
+            13352938
+          ],
+          "wikidata": "Q989347",
+          "status": "matched",
+          "note": "将军澳线（8 站，含康城支线 6 条交路去重合并）"
+        },
+        {
+          "code": "hong-kong-tsuen-wan",
+          "name": "荃湾线",
+          "stations": 16,
+          "mode": "subway",
+          "master_ids": [
+            9736531
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            269669,
+            9736530
+          ],
+          "wikidata": "Q1194568",
+          "status": "matched",
+          "note": "荃湾线（16 站）"
+        },
+        {
+          "code": "hong-kong-tuen-ma",
+          "name": "屯马线",
+          "stations": 27,
+          "mode": "subway",
+          "master_ids": [
+            272133
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            6102298,
+            6102299,
+            6582965,
+            6582966
+          ],
+          "wikidata": "Q5329661",
+          "status": "matched",
+          "note": "屯马线（27 站）"
+        },
+        {
+          "code": "hong-kong-tung-chung",
+          "name": "东涌线",
+          "stations": 8,
+          "mode": "subway",
+          "master_ids": [
+            269671
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5317704,
+            5317706,
+            6723725,
+            6723726
+          ],
+          "wikidata": "Q989358",
+          "status": "matched",
+          "note": "东涌线（8 站）"
+        }
+      ]
+    },
+    {
+      "slug": "jiaxing",
+      "lines": [
+        {
+          "code": "jiaxing-hanghai",
+          "name": "杭海城际",
+          "stations": 12,
+          "mode": "subway",
+          "master_ids": [
+            13078550
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            13078548,
+            13078549,
+            13279890,
+            13279891
+          ],
+          "wikidata": "Q48929153",
+          "status": "matched",
+          "note": "杭海城际（OSM network 标杭州地铁，wd=Q48929153，12 站）"
+        }
+      ]
+    },
+    {
+      "slug": "jinan",
+      "lines": [
+        {
+          "code": "jinan",
+          "name": "济阳线",
+          "stations": 11,
+          "mode": "light_rail",
+          "master_ids": [
+            20020688
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            20020670,
+            20020671
+          ],
+          "wikidata": "Q137617391",
+          "status": "matched",
+          "note": "济南济阳线（light_rail，11 站）"
+        },
+        {
+          "code": "jinan-1",
+          "name": "1号线",
+          "stations": 11,
+          "mode": "subway",
+          "master_ids": [
+            10149342
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            9461609,
+            9461610
+          ],
+          "wikidata": "Q18654264",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "jinan-1-2",
+          "name": "云巴1号线",
+          "stations": 32,
+          "mode": "light_rail",
+          "master_ids": [
+            20010970
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            20010728,
+            20010729
+          ],
+          "wikidata": "Q137259312",
+          "status": "matched",
+          "note": "济南云巴 1 号线（light_rail，32 站）"
+        },
+        {
+          "code": "jinan-2",
+          "name": "2号线",
+          "stations": 19,
+          "mode": "subway",
+          "master_ids": [
+            8306848
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            12686483,
+            12686484
+          ],
+          "wikidata": "Q28412021",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "jinan-3",
+          "name": "3号线",
+          "stations": 19,
+          "mode": "subway",
+          "master_ids": [
+            10513363
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            8466367,
+            10513362
+          ],
+          "wikidata": "Q24837836",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "jinan-4",
+          "name": "4号线",
+          "stations": 33,
+          "mode": "subway",
+          "master_ids": [
+            20010735
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            20008327,
+            20008328
+          ],
+          "wikidata": "Q86727924",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "jinan-6",
+          "name": "6号线",
+          "stations": 17,
+          "mode": "subway",
+          "master_ids": [],
+          "route_ids": [
+            20009444,
+            20009445
+          ],
+          "expected_route_ids": [
+            20009444,
+            20009445
+          ],
+          "wikidata": "Q115054272",
+          "status": "split_segment_in_osm",
+          "note": "暂仅绑定 6 号线东段（山东大学↔梁王 17 站）；2026-12-27 新开西段（R23169186/R23169185）待目录决定合并或拆条"
+        },
+        {
+          "code": "jinan-8",
+          "name": "8号线",
+          "stations": 14,
+          "mode": "subway",
+          "master_ids": [
+            20010733
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            20009459,
+            20009461
+          ],
+          "wikidata": "Q85776746",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        }
+      ]
+    },
+    {
+      "slug": "jinhua",
+      "lines": [
+        {
+          "code": "jinhua-jinyi",
+          "name": "金义线",
+          "stations": 16,
+          "mode": "subway",
+          "master_ids": [
+            14489040
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            13675604,
+            14489038
+          ],
+          "wikidata": "Q117774718",
+          "status": "matched",
+          "note": "金义东线金义段（16 站）；同步补齐金华无静态图缺口"
+        },
+        {
+          "code": "jinhua-yidong",
+          "name": "义东线",
+          "stations": 15,
+          "mode": "subway",
+          "master_ids": [
+            15062141
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            11289867,
+            15062140
+          ],
+          "wikidata": "Q117782475",
+          "status": "matched",
+          "note": "金义东线义东段（14/15 站）；同步补齐金华无静态图缺口"
+        }
+      ]
+    },
+    {
+      "slug": "kunming",
+      "lines": [
+        {
+          "code": "kunming-1",
+          "name": "1号线",
+          "stations": 22,
+          "mode": "subway",
+          "master_ids": [
+            7909748
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5456208,
+            7909741,
+            7909742,
+            7909745
+          ],
+          "wikidata": "Q11087462",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "kunming-2",
+          "name": "2号线",
+          "stations": 13,
+          "mode": "subway",
+          "master_ids": [
+            7909740
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            4508011,
+            5456209
+          ],
+          "wikidata": "Q11087464",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "kunming-3",
+          "name": "3号线",
+          "stations": 20,
+          "mode": "subway",
+          "master_ids": [
+            8040148
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5456210,
+            8040149
+          ],
+          "wikidata": "Q11087465",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "kunming-4",
+          "name": "4号线",
+          "stations": 29,
+          "mode": "subway",
+          "master_ids": [
+            11643429
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            7957933,
+            11645555
+          ],
+          "wikidata": "Q24837537",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "kunming-5",
+          "name": "5号线",
+          "stations": 22,
+          "mode": "subway",
+          "master_ids": [
+            14317129
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            14317127,
+            14317128
+          ],
+          "wikidata": "Q24837356",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "kunming-6",
+          "name": "6号线",
+          "stations": 8,
+          "mode": "subway",
+          "master_ids": [
+            2653338
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5456211,
+            8040142
+          ],
+          "wikidata": "Q6553143",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        }
+      ]
+    },
+    {
+      "slug": "lanzhou",
+      "lines": [
+        {
+          "code": "lanzhou-1",
+          "name": "1号线",
+          "stations": 20,
+          "mode": "subway",
+          "master_ids": [
+            10380194
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            6078060,
+            10380192
+          ],
+          "wikidata": "Q10893610",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "lanzhou-2",
+          "name": "2号线",
+          "stations": 9,
+          "mode": "subway",
+          "master_ids": [
+            15924888
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            15917615,
+            15917616
+          ],
+          "wikidata": "Q65050458",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        }
+      ]
+    },
+    {
+      "slug": "luoyang",
+      "lines": [
+        {
+          "code": "luoyang-1",
+          "name": "1号线",
+          "stations": 19,
+          "mode": "subway",
+          "master_ids": [
+            12942003
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            12542585,
+            12942002
+          ],
+          "wikidata": "Q15936968",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "luoyang-2",
+          "name": "2号线",
+          "stations": 15,
+          "mode": "subway",
+          "master_ids": [
+            13592842
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            13592840,
+            13592841
+          ],
+          "wikidata": "Q48899497",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        }
+      ]
+    },
+    {
+      "slug": "macau",
+      "lines": [
+        {
+          "code": "macau-hengqin",
+          "name": "横琴线",
+          "stations": 2,
+          "mode": "light_rail",
+          "master_ids": [
+            18361948
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            18361945,
+            18361946
+          ],
+          "wikidata": "Q19854824",
+          "status": "matched",
+          "note": "横琴线（light_rail）；OSM 覆盖完整（2 站）"
+        },
+        {
+          "code": "macau-seac-pai-van",
+          "name": "石排湾线",
+          "stations": 2,
+          "mode": "light_rail",
+          "master_ids": [
+            18238280
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            18238277,
+            18238278
+          ],
+          "wikidata": "Q17500826",
+          "status": "matched",
+          "note": "石排湾线（light_rail）；OSM 覆盖完整（2 站）"
+        },
+        {
+          "code": "macau-taipa",
+          "name": "氹仔线",
+          "stations": 13,
+          "mode": "light_rail",
+          "master_ids": [
+            10402175
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            10402162,
+            10402173
+          ],
+          "wikidata": "Q15935354",
+          "status": "matched",
+          "note": "氹仔线（light_rail）；OSM 覆盖完整（13 站）"
+        }
+      ]
+    },
+    {
+      "slug": "nanchang",
+      "lines": [
+        {
+          "code": "nanchang-1",
+          "name": "1号线",
+          "stations": 34,
+          "mode": "subway",
+          "master_ids": [
+            2843401
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            13076768,
+            13076769
+          ],
+          "wikidata": "Q6850056",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "nanchang-2",
+          "name": "2号线",
+          "stations": 37,
+          "mode": "subway",
+          "master_ids": [
+            13502832
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            3067723,
+            13502831
+          ],
+          "wikidata": "Q6850047",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "nanchang-3",
+          "name": "3号线",
+          "stations": 22,
+          "mode": "subway",
+          "master_ids": [
+            13507037
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            4129878,
+            13507033
+          ],
+          "wikidata": "Q10908095",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "nanchang-4",
+          "name": "4号线",
+          "stations": 29,
+          "mode": "subway",
+          "master_ids": [
+            13681035
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            4129938,
+            13681034
+          ],
+          "wikidata": "Q15907959",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        }
+      ]
+    },
+    {
+      "slug": "nanjing",
+      "lines": [
+        {
+          "code": "nanjing-1",
+          "name": "1号线",
+          "stations": 32,
+          "mode": "subway",
+          "master_ids": [
+            3400217
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            1533791,
+            11746005
+          ],
+          "wikidata": "Q6127241",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "nanjing-10",
+          "name": "10号线",
+          "stations": 24,
+          "mode": "subway",
+          "master_ids": [
+            3400216
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            1529760,
+            3400215
+          ],
+          "wikidata": "Q6553053",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "nanjing-2",
+          "name": "2号线",
+          "stations": 30,
+          "mode": "subway",
+          "master_ids": [
+            3413089
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            1529762,
+            3413088
+          ],
+          "wikidata": "Q5960302",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "nanjing-3",
+          "name": "3号线",
+          "stations": 31,
+          "mode": "subway",
+          "master_ids": [
+            7885547
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5454532,
+            7885542
+          ],
+          "wikidata": "Q10906683",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "nanjing-4",
+          "name": "4号线",
+          "stations": 18,
+          "mode": "subway",
+          "master_ids": [
+            9588283
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            9588280,
+            9588281
+          ],
+          "wikidata": "Q10906684",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "nanjing-5",
+          "name": "5号线",
+          "stations": 30,
+          "mode": "subway",
+          "master_ids": [
+            17417178
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            17417176,
+            17417177
+          ],
+          "wikidata": "Q10906685",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "nanjing-6",
+          "name": "6号线",
+          "stations": 19,
+          "mode": "subway",
+          "master_ids": [
+            21457473
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            21457468,
+            21457471
+          ],
+          "wikidata": "Q17163927",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "nanjing-7",
+          "name": "7号线",
+          "stations": 27,
+          "mode": "subway",
+          "master_ids": [
+            15336346
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            15336345,
+            15336347
+          ],
+          "wikidata": "Q10906687",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "nanjing-s1",
+          "name": "S1号线",
+          "stations": 9,
+          "mode": "subway",
+          "master_ids": [
+            7913272
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5454533,
+            7913265
+          ],
+          "wikidata": "Q10946118",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "nanjing-s2",
+          "name": "S2号线",
+          "stations": 16,
+          "mode": "subway",
+          "master_ids": [
+            19979192
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            19979191,
+            20629971
+          ],
+          "wikidata": "Q15927810",
+          "status": "matched",
+          "note": "宁马线（跨江苏/安徽合并后完整）"
+        },
+        {
+          "code": "nanjing-s3",
+          "name": "S3号线",
+          "stations": 19,
+          "mode": "subway",
+          "master_ids": [
+            7913273
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            7913253,
+            7913264
+          ],
+          "wikidata": "Q10945835",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "nanjing-s4",
+          "name": "S4号线",
+          "stations": 10,
+          "mode": "subway",
+          "master_ids": [
+            15804062
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            15804056,
+            15804057
+          ],
+          "wikidata": "Q15939013",
+          "status": "matched",
+          "note": "宁滁线（OSM network=滁州轨道交通，跨省合并后 10 站完整）"
+        },
+        {
+          "code": "nanjing-s6",
+          "name": "S6号线",
+          "stations": 13,
+          "mode": "subway",
+          "master_ids": [
+            13200482
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            13200479,
+            13200480
+          ],
+          "wikidata": "Q10945834",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "nanjing-s7",
+          "name": "S7号线",
+          "stations": 9,
+          "mode": "subway",
+          "master_ids": [
+            9584586
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            8365114,
+            9584584
+          ],
+          "wikidata": "Q10946062",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "nanjing-s8",
+          "name": "S8号线",
+          "stations": 19,
+          "mode": "subway",
+          "master_ids": [
+            9588181
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5454534,
+            9588173
+          ],
+          "wikidata": "Q10945880",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "nanjing-s9",
+          "name": "S9号线",
+          "stations": 6,
+          "mode": "subway",
+          "master_ids": [
+            9584587
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            9584574,
+            9584575
+          ],
+          "wikidata": "Q47471478",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        }
+      ]
+    },
+    {
+      "slug": "nanning",
+      "lines": [
+        {
+          "code": "nanning-1",
+          "name": "1号线",
+          "stations": 25,
+          "mode": "subway",
+          "master_ids": [
+            7841881
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            6517880,
+            7841880
+          ],
+          "wikidata": "Q17498765",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "nanning-2",
+          "name": "2号线",
+          "stations": 23,
+          "mode": "subway",
+          "master_ids": [
+            8040132
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            7829926,
+            8040131
+          ],
+          "wikidata": "Q21245979",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "nanning-3",
+          "name": "3号线",
+          "stations": 23,
+          "mode": "subway",
+          "master_ids": [
+            9656354
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            9656349,
+            9660626
+          ],
+          "wikidata": "Q25824052",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "nanning-4",
+          "name": "4号线",
+          "stations": 18,
+          "mode": "subway",
+          "master_ids": [
+            11923211
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            11923191,
+            11923192
+          ],
+          "wikidata": "Q26262003",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "nanning-5",
+          "name": "5号线",
+          "stations": 17,
+          "mode": "subway",
+          "master_ids": [
+            13557463
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            13557461,
+            13557462
+          ],
+          "wikidata": "Q26262004",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        }
+      ]
+    },
+    {
+      "slug": "nantong",
+      "lines": [
+        {
+          "code": "nantong-1",
+          "name": "1号线",
+          "stations": 28,
+          "mode": "subway",
+          "master_ids": [
+            14870574
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            14863572,
+            14870559
+          ],
+          "wikidata": "Q47015943",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "nantong-2",
+          "name": "2号线",
+          "stations": 17,
+          "mode": "subway",
+          "master_ids": [
+            16918818
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            16918816,
+            16918817
+          ],
+          "wikidata": "Q48899680",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        }
+      ]
+    },
+    {
+      "slug": "ningbo",
+      "lines": [
+        {
+          "code": "ningbo-1",
+          "name": "1号线",
+          "stations": 29,
+          "mode": "subway",
+          "master_ids": [
+            8324096
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            4622007,
+            7883975,
+            23181795,
+            23181796
+          ],
+          "wikidata": "Q10946020",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "ningbo-10",
+          "name": "10号线（宁慈线）",
+          "stations": 12,
+          "mode": "subway",
+          "master_ids": [
+            23159055
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            23141491,
+            23141492,
+            23159053,
+            23159054
+          ],
+          "wikidata": "Q110761931",
+          "status": "matched",
+          "note": "2026-12-28 新开通宁波 10 号线（宁慈线，12 站）"
+        },
+        {
+          "code": "ningbo-12",
+          "name": "12号线（宁波—象山市域线）",
+          "stations": 10,
+          "mode": "subway",
+          "master_ids": [
+            21385758
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            21385756,
+            21385757,
+            21423619,
+            21423620
+          ],
+          "wikidata": "Q108291789",
+          "status": "matched",
+          "note": "宁波 12 号线（象山市域线，10 站）"
+        },
+        {
+          "code": "ningbo-2",
+          "name": "2号线",
+          "stations": 27,
+          "mode": "subway",
+          "master_ids": [
+            7883944
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5558604,
+            7883943
+          ],
+          "wikidata": "Q10946021",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "ningbo-3",
+          "name": "3号线",
+          "stations": 24,
+          "mode": "subway",
+          "master_ids": [
+            10383244
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            10383240,
+            10383242,
+            23181793,
+            23181794
+          ],
+          "wikidata": "Q10946022",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "ningbo-4",
+          "name": "4号线",
+          "stations": 27,
+          "mode": "subway",
+          "master_ids": [
+            12144421
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            12106703,
+            12144418
+          ],
+          "wikidata": "Q10946023",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "ningbo-5",
+          "name": "5号线",
+          "stations": 27,
+          "mode": "subway",
+          "master_ids": [
+            13626146
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            13615483,
+            13626145
+          ],
+          "wikidata": "Q10946024",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "ningbo-6",
+          "name": "6号线一期",
+          "stations": 23,
+          "mode": "subway",
+          "master_ids": [],
+          "route_ids": [
+            20085684,
+            20085685
+          ],
+          "expected_route_ids": [
+            20085684,
+            20085685
+          ],
+          "wikidata": "Q10946025",
+          "status": "matched",
+          "note": "宁波 6 号线一期 OSM 无 route_master，直接绑定红联↔古林正反 route（23 站）"
+        },
+        {
+          "code": "ningbo-7",
+          "name": "7号线",
+          "stations": 25,
+          "mode": "subway",
+          "master_ids": [
+            19533621
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            19533619,
+            19533620
+          ],
+          "wikidata": "Q17023836",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "ningbo-8",
+          "name": "8号线",
+          "stations": 18,
+          "mode": "subway",
+          "master_ids": [
+            19321000
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            19314267,
+            19314268
+          ],
+          "wikidata": "Q84078735",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        }
+      ]
+    },
+    {
+      "slug": "qingdao",
+      "lines": [
+        {
+          "code": "qingdao-1",
+          "name": "1号线",
+          "stations": 41,
+          "mode": "subway",
+          "master_ids": [
+            13067815
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            13067813,
+            13067814,
+            21324393,
+            21324394
+          ],
+          "wikidata": "Q15935678",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "qingdao-2",
+          "name": "2号线",
+          "stations": 33,
+          "mode": "subway",
+          "master_ids": [
+            7844345
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            7839800,
+            7844334
+          ],
+          "wikidata": "Q15936318",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "qingdao-3",
+          "name": "3号线",
+          "stations": 22,
+          "mode": "subway",
+          "master_ids": [
+            7883242
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            6517631,
+            7883241
+          ],
+          "wikidata": "Q15907883",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "qingdao-4",
+          "name": "4号线",
+          "stations": 25,
+          "mode": "subway",
+          "master_ids": [
+            15051229
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            15051204,
+            15051219
+          ],
+          "wikidata": "Q15947246",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "qingdao-6",
+          "name": "6号线一期",
+          "stations": 21,
+          "mode": "subway",
+          "master_ids": [
+            17518162
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            17518144,
+            17518159
+          ],
+          "wikidata": "Q15951864",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "qingdao-8-north",
+          "name": "8号线",
+          "stations": 18,
+          "mode": "subway",
+          "master_ids": [
+            13068450
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            13068448,
+            13068449,
+            21368520,
+            21368521
+          ],
+          "wikidata": "Q22100048",
+          "status": "matched",
+          "note": "青岛 8 号线"
+        },
+        {
+          "code": "qingdao-express",
+          "name": "蓝谷快线（11号线）",
+          "stations": 21,
+          "mode": "subway",
+          "master_ids": [
+            10467354
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            10467351,
+            10467352
+          ],
+          "wikidata": "Q15944362",
+          "status": "matched",
+          "note": "蓝谷快线（11 号线，21 站）"
+        },
+        {
+          "code": "qingdao-express-2",
+          "name": "西海岸快线（13号线）",
+          "stations": 23,
+          "mode": "subway",
+          "master_ids": [
+            10467728
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            9287539,
+            10467727
+          ],
+          "wikidata": "Q15937512",
+          "status": "matched",
+          "note": "西海岸快线（13 号线，23 站）"
+        }
+      ]
+    },
+    {
+      "slug": "shanghai",
+      "lines": [
+        {
+          "code": "sh-1",
+          "name": "1号线",
+          "stations": 28,
+          "mode": "subway",
+          "master_ids": [],
+          "route_ids": [
+            199200,
+            6800210
+          ],
+          "expected_route_ids": [
+            199200,
+            6800210
+          ],
+          "wikidata": "Q1326478",
+          "status": "matched",
+          "note": "OSM 缺少 route_master（R6800211 为空壳）；直接绑定正反全程 route（28 站），跳过小交路 R14974356/R14974357"
+        },
+        {
+          "code": "sh-10",
+          "name": "10号线",
+          "stations": 37,
+          "mode": "subway",
+          "master_ids": [
+            7452119
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            199189,
+            7452116,
+            7452117,
+            7452118
+          ],
+          "wikidata": "Q528209",
+          "status": "matched",
+          "note": "10 号线主线+航中路支线（4 条交路合并去重）"
+        },
+        {
+          "code": "sh-11",
+          "name": "11号线",
+          "stations": 40,
+          "mode": "subway",
+          "master_ids": [
+            396879
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5611108,
+            5611109,
+            5611110,
+            5611111
+          ],
+          "wikidata": "Q2636308",
+          "status": "matched",
+          "note": "11 号线含嘉定北+花桥双支线；29 省合并后已完整恢复江苏昆山花桥 3 站（兆丰路/光明路/花桥），无截断"
+        },
+        {
+          "code": "sh-12",
+          "name": "12号线",
+          "stations": 32,
+          "mode": "subway",
+          "master_ids": [
+            7451887
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5498699,
+            7451886
+          ],
+          "wikidata": "Q877180",
+          "status": "matched",
+          "note": "12 号线 32 站"
+        },
+        {
+          "code": "sh-13",
+          "name": "13号线",
+          "stations": 31,
+          "mode": "subway",
+          "master_ids": [
+            7451890
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            214631,
+            7451888
+          ],
+          "wikidata": "Q607539",
+          "status": "matched",
+          "note": "13 号线 31 站"
+        },
+        {
+          "code": "sh-14",
+          "name": "14号线",
+          "stations": 30,
+          "mode": "subway",
+          "master_ids": [
+            10557252
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            10557250,
+            10557251
+          ],
+          "wikidata": "Q6553074",
+          "status": "matched",
+          "note": "14 号线（OSM 31 站含未开通龙居路，目录为 30 站）"
+        },
+        {
+          "code": "sh-15",
+          "name": "15号线",
+          "stations": 30,
+          "mode": "subway",
+          "master_ids": [
+            12231218
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            12231216,
+            12231217
+          ],
+          "wikidata": "Q6553078",
+          "status": "matched",
+          "note": "15 号线 30 站"
+        },
+        {
+          "code": "sh-16",
+          "name": "16号线",
+          "stations": 13,
+          "mode": "subway",
+          "master_ids": [],
+          "route_ids": [
+            5178631,
+            6803856
+          ],
+          "expected_route_ids": [
+            5178631,
+            6803856
+          ],
+          "wikidata": "Q5954911",
+          "status": "matched",
+          "note": "仅绑普通车正反全程（13 站），避免大站车/直达车子关系重复叠加或漏站"
+        },
+        {
+          "code": "sh-17",
+          "name": "17号线",
+          "stations": 14,
+          "mode": "subway",
+          "master_ids": [
+            7845847
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            6325787,
+            7845846
+          ],
+          "wikidata": "Q6553108",
+          "status": "matched",
+          "note": "17 号线 14 站"
+        },
+        {
+          "code": "sh-18",
+          "name": "18号线",
+          "stations": 31,
+          "mode": "subway",
+          "master_ids": [
+            10095918
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            10095916,
+            10095917
+          ],
+          "wikidata": "Q6553089",
+          "status": "matched",
+          "note": "18 号线 31 站"
+        },
+        {
+          "code": "sh-2",
+          "name": "2号线",
+          "stations": 31,
+          "mode": "subway",
+          "master_ids": [
+            207417
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5611325,
+            5611326
+          ],
+          "wikidata": "Q1325437",
+          "status": "matched",
+          "note": "2 号线全程 31 站"
+        },
+        {
+          "code": "sh-3",
+          "name": "3号线",
+          "stations": 29,
+          "mode": "subway",
+          "master_ids": [
+            6817204
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            196738,
+            6817178
+          ],
+          "wikidata": "Q1326495",
+          "status": "matched",
+          "note": "3 号线全程 29 站（与 4 号线共线 9 站）"
+        },
+        {
+          "code": "sh-4",
+          "name": "4号线",
+          "stations": 17,
+          "mode": "subway",
+          "master_ids": [
+            7448424
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            196854,
+            7448423
+          ],
+          "wikidata": "Q1326504",
+          "status": "station_count_diff_review",
+          "note": "4 号线全环 26 站（roundtrip=yes）；目录独立段口径为 17 站，含与 3 号线共线 9 站（站数差异需复核：目录 17 vs OSM 26）"
+        },
+        {
+          "code": "sh-5",
+          "name": "5号线",
+          "stations": 19,
+          "mode": "subway",
+          "master_ids": [
+            6806165
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            214779,
+            6806163,
+            9170631,
+            9170632
+          ],
+          "wikidata": "Q1331322",
+          "status": "matched",
+          "note": "5 号线主线+闵行开发区支线（4 条交路合并去重，覆盖全部 19 站）"
+        },
+        {
+          "code": "sh-6",
+          "name": "6号线",
+          "stations": 28,
+          "mode": "subway",
+          "master_ids": [
+            6840940
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            214736,
+            6840915
+          ],
+          "wikidata": "Q631135",
+          "status": "matched",
+          "note": "6 号线 28 站"
+        },
+        {
+          "code": "sh-7",
+          "name": "7号线",
+          "stations": 33,
+          "mode": "subway",
+          "master_ids": [
+            228608
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            6819599,
+            6819600
+          ],
+          "wikidata": "Q2707909",
+          "status": "matched",
+          "note": "7 号线 33 站"
+        },
+        {
+          "code": "sh-8",
+          "name": "8号线",
+          "stations": 30,
+          "mode": "subway",
+          "master_ids": [
+            7451833
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            196737,
+            7451832
+          ],
+          "wikidata": "Q1152341",
+          "status": "matched",
+          "note": "8 号线 30 站"
+        },
+        {
+          "code": "sh-9",
+          "name": "9号线",
+          "stations": 35,
+          "mode": "subway",
+          "master_ids": [
+            7451835
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            214629,
+            7451834
+          ],
+          "wikidata": "Q1152370",
+          "status": "matched",
+          "note": "9 号线 34/35 站（需在 C3/全国核验差异 1 站）"
+        }
+      ]
+    },
+    {
+      "slug": "shaoxing",
+      "lines": [
+        {
+          "code": "shaoxing-1",
+          "name": "1号线",
+          "stations": 27,
+          "mode": "subway",
+          "master_ids": [],
+          "route_ids": [
+            12894636,
+            12920989
+          ],
+          "expected_route_ids": [
+            12894636,
+            12920989
+          ],
+          "wikidata": "Q24835360",
+          "status": "matched",
+          "note": "从 M12920991 仅绑定 1 号线主线（芳泉↔姑娘桥）"
+        },
+        {
+          "code": "shaoxing-1-branch",
+          "name": "1号线支线",
+          "stations": 6,
+          "mode": "subway",
+          "master_ids": [],
+          "route_ids": [
+            17438392,
+            17438393
+          ],
+          "expected_route_ids": [
+            17438392,
+            17438393
+          ],
+          "wikidata": "Q24835360",
+          "status": "matched",
+          "note": "从 M12920991 仅绑定 1 号线支线（会展中心↔黄酒小镇 6 站）"
+        },
+        {
+          "code": "shaoxing-2",
+          "name": "2号线",
+          "stations": 9,
+          "mode": "subway",
+          "master_ids": [
+            16136208
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            16136201,
+            16136202
+          ],
+          "wikidata": "Q85883422",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "shaoxing-s1",
+          "name": "绍兴城际线S1",
+          "stations": 4,
+          "mode": "train",
+          "master_ids": [],
+          "route_ids": [
+            23160810,
+            23160818
+          ],
+          "expected_route_ids": [
+            23160810,
+            23160818
+          ],
+          "wikidata": "Q55278854",
+          "status": "commuter_rail_subset",
+          "note": "绍兴城际线 S1 从 M11958247 选取杭州南—绍兴—上虞核心区间班次，避免拉入全线 30 条跨宁波国铁班次"
+        }
+      ]
+    },
+    {
+      "slug": "shenyang",
+      "lines": [
+        {
+          "code": "shenyang-1",
+          "name": "1号线",
+          "stations": 32,
+          "mode": "subway",
+          "master_ids": [
+            7894481
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5490396,
+            7894480
+          ],
+          "wikidata": "Q5934658",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "shenyang-10",
+          "name": "10号线",
+          "stations": 21,
+          "mode": "subway",
+          "master_ids": [
+            11123255
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            11123210,
+            11123254
+          ],
+          "wikidata": "Q20688706",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "shenyang-2",
+          "name": "2号线",
+          "stations": 33,
+          "mode": "subway",
+          "master_ids": [
+            7894597
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5490397,
+            7894588
+          ],
+          "wikidata": "Q5933526",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "shenyang-3",
+          "name": "3号线",
+          "stations": 27,
+          "mode": "subway",
+          "master_ids": [
+            18482206
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            18482203,
+            18482204
+          ],
+          "wikidata": "Q42308708",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "shenyang-4",
+          "name": "4号线",
+          "stations": 23,
+          "mode": "subway",
+          "master_ids": [
+            16393681
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            16393679,
+            16393680
+          ],
+          "wikidata": "Q21245990",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "shenyang-9",
+          "name": "9号线",
+          "stations": 23,
+          "mode": "subway",
+          "master_ids": [
+            9893306
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            9893303,
+            9893304
+          ],
+          "wikidata": "Q11138917",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        }
+      ]
+    },
+    {
+      "slug": "shenzhen",
+      "lines": [
+        {
+          "code": "shenzhen-1",
+          "name": "1号线",
+          "stations": 30,
+          "mode": "subway",
+          "master_ids": [
+            7913936
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            2287554,
+            7913935
+          ],
+          "wikidata": "Q842103",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "shenzhen-10",
+          "name": "10号线",
+          "stations": 24,
+          "mode": "subway",
+          "master_ids": [
+            11583622
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            11583538,
+            11583621
+          ],
+          "wikidata": "Q15925362",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "shenzhen-11",
+          "name": "11号线",
+          "stations": 22,
+          "mode": "subway",
+          "master_ids": [
+            9318442
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            6450277,
+            9318441,
+            21395022
+          ],
+          "wikidata": "Q4698920",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "shenzhen-12",
+          "name": "12号线",
+          "stations": 39,
+          "mode": "subway",
+          "master_ids": [
+            14944729
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            14944727,
+            14944728
+          ],
+          "wikidata": "Q11559867",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "shenzhen-13",
+          "name": "13号线",
+          "stations": 26,
+          "mode": "subway",
+          "master_ids": [
+            18470806
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            18470804,
+            18470805,
+            21045037,
+            21045038
+          ],
+          "wikidata": "Q28415004",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "shenzhen-14",
+          "name": "14号线",
+          "stations": 18,
+          "mode": "subway",
+          "master_ids": [
+            14764338
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            14752075,
+            14764337
+          ],
+          "wikidata": "Q21245993",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "shenzhen-16",
+          "name": "16号线",
+          "stations": 32,
+          "mode": "subway",
+          "master_ids": [
+            15059918
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            15059916,
+            15059917
+          ],
+          "wikidata": "Q11215578",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "shenzhen-2",
+          "name": "2号线",
+          "stations": 32,
+          "mode": "subway",
+          "master_ids": [
+            13176924
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            2752374,
+            9622750
+          ],
+          "wikidata": "Q5947229",
+          "status": "through_running_overlap",
+          "note": "绑 2 号线独立 master（湾厦↔莲塘 27 站）；OSM 另有 2&8 贯通全线 M21771804（赤湾↔溪涌 43 站），赤湾—湾厦西段需在抽取层核对补齐"
+        },
+        {
+          "code": "shenzhen-20",
+          "name": "20号线",
+          "stations": 5,
+          "mode": "subway",
+          "master_ids": [
+            13620411
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            13620409,
+            13620410
+          ],
+          "wikidata": "Q27940747",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "shenzhen-3",
+          "name": "3号线",
+          "stations": 38,
+          "mode": "subway",
+          "master_ids": [
+            9629887
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            2287559,
+            9629886
+          ],
+          "wikidata": "Q1065551",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "shenzhen-4",
+          "name": "4号线",
+          "stations": 23,
+          "mode": "subway",
+          "master_ids": [
+            7713538
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            2287563,
+            7713527
+          ],
+          "wikidata": "Q1004293",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "shenzhen-5",
+          "name": "5号线",
+          "stations": 37,
+          "mode": "subway",
+          "master_ids": [
+            9645952
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            2752389,
+            9645951
+          ],
+          "wikidata": "Q5926109",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "shenzhen-6",
+          "name": "6号线",
+          "stations": 27,
+          "mode": "subway",
+          "master_ids": [
+            11583149
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            11583141,
+            11583148
+          ],
+          "wikidata": "Q6119435",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "shenzhen-6-branch",
+          "name": "6号线支线",
+          "stations": 7,
+          "mode": "subway",
+          "master_ids": [
+            14953717
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            14953715,
+            14953716
+          ],
+          "wikidata": "Q114025973",
+          "status": "matched",
+          "note": "深圳 6 号线支线（ref=6B，7 站）"
+        },
+        {
+          "code": "shenzhen-7",
+          "name": "7号线",
+          "stations": 29,
+          "mode": "subway",
+          "master_ids": [
+            9629866
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            6781618,
+            9629865
+          ],
+          "wikidata": "Q5938409",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "shenzhen-8",
+          "name": "8号线",
+          "stations": 12,
+          "mode": "subway",
+          "master_ids": [
+            21381276
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            21381274,
+            21381275
+          ],
+          "wikidata": "Q11174946",
+          "status": "through_running_overlap",
+          "note": "绑 8 号线独立 master（深外高中↔溪涌 7 站）；莲塘—深外高中段位于贯通 master M21771804"
+        },
+        {
+          "code": "shenzhen-9",
+          "name": "9号线",
+          "stations": 32,
+          "mode": "subway",
+          "master_ids": [
+            9699772
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            9699771,
+            13163478
+          ],
+          "wikidata": "Q5939429",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        }
+      ]
+    },
+    {
+      "slug": "shijiazhuang",
+      "lines": [
+        {
+          "code": "shijiazhuang-1",
+          "name": "1号线",
+          "stations": 30,
+          "mode": "subway",
+          "master_ids": [
+            7841839
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            6898664,
+            7841838
+          ],
+          "wikidata": "Q30326155",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "shijiazhuang-2",
+          "name": "2号线",
+          "stations": 15,
+          "mode": "subway",
+          "master_ids": [
+            11582700
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            6898663,
+            11582699
+          ],
+          "wikidata": "Q85776743",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "shijiazhuang-3",
+          "name": "3号线",
+          "stations": 22,
+          "mode": "subway",
+          "master_ids": [
+            7841854
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            6898662,
+            7841853
+          ],
+          "wikidata": "Q30326157",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        }
+      ]
+    },
+    {
+      "slug": "suzhou",
+      "lines": [
+        {
+          "code": "suzhou-1",
+          "name": "1号线",
+          "stations": 24,
+          "mode": "subway",
+          "master_ids": [
+            7889178
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            7889176,
+            7889177
+          ],
+          "wikidata": "Q45668",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "suzhou-11",
+          "name": "11号线",
+          "stations": 28,
+          "mode": "subway",
+          "master_ids": [
+            16097173
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            16025193,
+            16097172,
+            16879714,
+            16879715
+          ],
+          "wikidata": "Q17029788",
+          "status": "through_running_overlap",
+          "note": "OSM M16097173 仅存 3-11 号线贯通（64 站）与大站快车，与 suzhou-3 存在贯通段重叠"
+        },
+        {
+          "code": "suzhou-2",
+          "name": "2号线",
+          "stations": 35,
+          "mode": "subway",
+          "master_ids": [
+            8439253
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5454538,
+            8439252
+          ],
+          "wikidata": "Q1054280",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "suzhou-3",
+          "name": "3号线",
+          "stations": 37,
+          "mode": "subway",
+          "master_ids": [
+            10488912
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            10488901,
+            10488910
+          ],
+          "wikidata": "Q6112757",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "suzhou-4",
+          "name": "4号线",
+          "stations": 31,
+          "mode": "subway",
+          "master_ids": [
+            8439223
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            7889201,
+            8439220,
+            8439221,
+            8439222
+          ],
+          "wikidata": "Q6112249",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "suzhou-5",
+          "name": "5号线",
+          "stations": 34,
+          "mode": "subway",
+          "master_ids": [
+            13091428
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            12910757,
+            13091427
+          ],
+          "wikidata": "Q6553133",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "suzhou-6",
+          "name": "6号线",
+          "stations": 30,
+          "mode": "subway",
+          "master_ids": [
+            17876064
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            17876036,
+            17876039,
+            18320304,
+            18320305
+          ],
+          "wikidata": "Q60748166",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "suzhou-7",
+          "name": "7号线",
+          "stations": 28,
+          "mode": "subway",
+          "master_ids": [
+            18356559
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            18356557,
+            18356558
+          ],
+          "wikidata": "Q17029889",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "suzhou-8",
+          "name": "8号线",
+          "stations": 28,
+          "mode": "subway",
+          "master_ids": [
+            18026577
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            18026575,
+            18026576
+          ],
+          "wikidata": "Q6553157",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        }
+      ]
+    },
+    {
+      "slug": "taiyuan",
+      "lines": [
+        {
+          "code": "taiyuan-1",
+          "name": "1号线",
+          "stations": 24,
+          "mode": "subway",
+          "master_ids": [
+            12884475
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            18051696,
+            18051697
+          ],
+          "wikidata": "Q104632069",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "taiyuan-2",
+          "name": "2号线",
+          "stations": 23,
+          "mode": "subway",
+          "master_ids": [
+            14215022
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            11993968,
+            14215021
+          ],
+          "wikidata": "Q97325177",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        }
+      ]
+    },
+    {
+      "slug": "taizhou",
+      "lines": [
+        {
+          "code": "taizhou-s1",
+          "name": "S1线",
+          "stations": 15,
+          "mode": "subway",
+          "master_ids": [
+            15058106
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            11930603,
+            11930605
+          ],
+          "wikidata": "Q48899113",
+          "status": "matched",
+          "note": "台州市域铁路 S1 线（15 站）"
+        }
+      ]
+    },
+    {
+      "slug": "tianjin",
+      "lines": [
+        {
+          "code": "tianjin-1",
+          "name": "1号线",
+          "stations": 29,
+          "mode": "subway",
+          "master_ids": [
+            8489971
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5456344,
+            8489964
+          ],
+          "wikidata": "Q6126171",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "tianjin-10",
+          "name": "10号线",
+          "stations": 21,
+          "mode": "subway",
+          "master_ids": [
+            14903908
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            14903886,
+            14903907
+          ],
+          "wikidata": "Q10940015",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "tianjin-11",
+          "name": "11号线",
+          "stations": 21,
+          "mode": "subway",
+          "master_ids": [
+            18497640
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            16914085,
+            16914088
+          ],
+          "wikidata": "Q10940013",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "tianjin-2",
+          "name": "2号线",
+          "stations": 20,
+          "mode": "subway",
+          "master_ids": [
+            8489970
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5456345,
+            8489961
+          ],
+          "wikidata": "Q6553104",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "tianjin-3",
+          "name": "3号线",
+          "stations": 26,
+          "mode": "subway",
+          "master_ids": [
+            8489969
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5456346,
+            8489968
+          ],
+          "wikidata": "Q6553117",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "tianjin-4",
+          "name": "Z4线",
+          "stations": 10,
+          "mode": "subway",
+          "master_ids": [
+            19966316
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            19966314,
+            19966315
+          ],
+          "wikidata": "Q10940010",
+          "status": "matched",
+          "note": "天津 Z4 线（code=tianjin-4，10 站）"
+        },
+        {
+          "code": "tianjin-4-north",
+          "name": "4号线北段",
+          "stations": 16,
+          "mode": "subway",
+          "master_ids": [],
+          "route_ids": [
+            19361076,
+            19361078
+          ],
+          "expected_route_ids": [
+            19361076,
+            19361078
+          ],
+          "wikidata": "Q10940016",
+          "status": "matched",
+          "note": "从 M13652091 仅绑定 4 号线北段（小街↔西站 16 站）"
+        },
+        {
+          "code": "tianjin-4-south",
+          "name": "4号线南段",
+          "stations": 14,
+          "mode": "subway",
+          "master_ids": [],
+          "route_ids": [
+            13652089,
+            13652090
+          ],
+          "expected_route_ids": [
+            13652089,
+            13652090
+          ],
+          "wikidata": "Q10940016",
+          "status": "matched",
+          "note": "从 M13652091 仅绑定 4 号线南段（东南角↔新兴村 14 站）"
+        },
+        {
+          "code": "tianjin-5",
+          "name": "5号线",
+          "stations": 29,
+          "mode": "subway",
+          "master_ids": [
+            9604983
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            7001836,
+            9604979
+          ],
+          "wikidata": "Q10940000",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "tianjin-6",
+          "name": "6号线",
+          "stations": 40,
+          "mode": "subway",
+          "master_ids": [
+            8490135
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            7001837,
+            8490134
+          ],
+          "wikidata": "Q10940001",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "tianjin-7",
+          "name": "7号线",
+          "stations": 15,
+          "mode": "subway",
+          "master_ids": [
+            19442546
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            19442544,
+            19442545
+          ],
+          "wikidata": "Q10940011",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "tianjin-8",
+          "name": "8号线",
+          "stations": 30,
+          "mode": "subway",
+          "master_ids": [
+            13711701
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            13711699,
+            13711700
+          ],
+          "wikidata": "Q10940012",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "tianjin-9",
+          "name": "9号线",
+          "stations": 21,
+          "mode": "subway",
+          "master_ids": [
+            8478970
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            444014,
+            444015
+          ],
+          "wikidata": "Q3125123",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "tianjin-jinjing",
+          "name": "津静线",
+          "stations": 4,
+          "mode": "subway",
+          "master_ids": [
+            18099359
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            17868751,
+            18099354
+          ],
+          "wikidata": "Q109344086",
+          "status": "matched",
+          "note": "天津津静线（4 站）"
+        }
+      ]
+    },
+    {
+      "slug": "urumqi",
+      "lines": [
+        {
+          "code": "urumqi-1",
+          "name": "1号线",
+          "stations": 21,
+          "mode": "subway",
+          "master_ids": [
+            8742572
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            6228180,
+            8742571
+          ],
+          "wikidata": "Q17498490",
+          "status": "matched",
+          "note": "乌鲁木齐 1 号线（OSM name 为维吾尔文，ref=1，21 站）"
+        },
+        {
+          "code": "urumqi-2",
+          "name": "2号线",
+          "stations": 10,
+          "mode": "subway",
+          "master_ids": [
+            22087313
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            22087289,
+            22087299
+          ],
+          "wikidata": "Q85874636",
+          "status": "matched",
+          "note": "2026-11-15 新开通乌鲁木齐 2 号线（OSM name 为维吾尔文，ref=2，10 站）"
+        },
+        {
+          "code": "urumqi-airport",
+          "name": "机场捷运",
+          "stations": 2,
+          "mode": "subway",
+          "master_ids": [
+            19009398
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            19007614,
+            19007615
+          ],
+          "wikidata": "Q134099943",
+          "status": "station_count_diff_review",
+          "note": "乌鲁木齐机场捷运（ref=Shuttle，wd=Q134099943）（站数差异需复核：目录 2 vs OSM 3）"
+        }
+      ]
+    },
+    {
+      "slug": "wenzhou",
+      "lines": [
+        {
+          "code": "wenzhou-s1",
+          "name": "S1线",
+          "stations": 18,
+          "mode": "subway",
+          "master_ids": [
+            13084233
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            13084224,
+            13084225
+          ],
+          "wikidata": "Q15910427",
+          "status": "matched",
+          "note": "温州 S1 线（18 站）"
+        },
+        {
+          "code": "wenzhou-s2",
+          "name": "S2线",
+          "stations": 20,
+          "mode": "subway",
+          "master_ids": [
+            16244469
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            13282128,
+            16244466,
+            16244467,
+            16244468
+          ],
+          "wikidata": "Q17030015",
+          "status": "matched",
+          "note": "温州 S2 线（20 站）"
+        }
+      ]
+    },
+    {
+      "slug": "wuhan",
+      "lines": [
+        {
+          "code": "wuhan-1",
+          "name": "1号线",
+          "stations": 32,
+          "mode": "subway",
+          "master_ids": [
+            8309087
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            444615,
+            8309086
+          ],
+          "wikidata": "Q5963161",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "wuhan-11",
+          "name": "11号线",
+          "stations": 23,
+          "mode": "subway",
+          "master_ids": [
+            9633134
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            7683819,
+            9633133
+          ],
+          "wikidata": "Q11124500",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "wuhan-12",
+          "name": "12号线",
+          "stations": 23,
+          "mode": "subway",
+          "master_ids": [
+            20622654
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            20622642,
+            20629061
+          ],
+          "wikidata": "Q11124501",
+          "status": "osm_includes_full_loop",
+          "note": "目录为当前部分运营段 23 站（非环线），OSM M20622654 含全环 37 站，渲染需注明"
+        },
+        {
+          "code": "wuhan-16",
+          "name": "16号线",
+          "stations": 14,
+          "mode": "subway",
+          "master_ids": [
+            13648363
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            13648361,
+            13648362
+          ],
+          "wikidata": "Q11124505",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "wuhan-19",
+          "name": "19号线",
+          "stations": 7,
+          "mode": "subway",
+          "master_ids": [
+            16890961
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            16890959,
+            16890960
+          ],
+          "wikidata": "Q61883430",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "wuhan-2",
+          "name": "2号线",
+          "stations": 38,
+          "mode": "subway",
+          "master_ids": [
+            9592190
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5454751,
+            9592189
+          ],
+          "wikidata": "Q5952205",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "wuhan-3",
+          "name": "3号线",
+          "stations": 24,
+          "mode": "subway",
+          "master_ids": [
+            9588292
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            6768161,
+            9588291
+          ],
+          "wikidata": "Q11124519",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "wuhan-4",
+          "name": "4号线",
+          "stations": 37,
+          "mode": "subway",
+          "master_ids": [
+            9633082
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5454752,
+            9633081
+          ],
+          "wikidata": "Q6553126",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "wuhan-5",
+          "name": "5号线",
+          "stations": 27,
+          "mode": "subway",
+          "master_ids": [
+            13647962
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            13647960,
+            13647961
+          ],
+          "wikidata": "Q11124520",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "wuhan-6",
+          "name": "6号线",
+          "stations": 32,
+          "mode": "subway",
+          "master_ids": [
+            9617440
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            6768163,
+            9617429
+          ],
+          "wikidata": "Q15899990",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "wuhan-7",
+          "name": "7号线",
+          "stations": 36,
+          "mode": "subway",
+          "master_ids": [
+            9617441
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            6768164,
+            9617426
+          ],
+          "wikidata": "Q11124507",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "wuhan-8",
+          "name": "8号线",
+          "stations": 26,
+          "mode": "subway",
+          "master_ids": [
+            7964884
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            6768162,
+            7964883
+          ],
+          "wikidata": "Q11124525",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "wuhan-yangluo",
+          "name": "阳逻线",
+          "stations": 16,
+          "mode": "subway",
+          "master_ids": [
+            9765661
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            9765655,
+            9765659
+          ],
+          "wikidata": "Q11124502",
+          "status": "matched",
+          "note": "武汉阳逻线（OSM ref=21）"
+        }
+      ]
+    },
+    {
+      "slug": "wuhu",
+      "lines": [
+        {
+          "code": "wuhu-1",
+          "name": "1号线",
+          "stations": 25,
+          "mode": "monorail",
+          "master_ids": [
+            13401848
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            13401846,
+            13401847
+          ],
+          "wikidata": "Q44063339",
+          "status": "matched",
+          "note": "芜湖 1 号线（monorail，25 站）"
+        },
+        {
+          "code": "wuhu-2",
+          "name": "2号线",
+          "stations": 11,
+          "mode": "monorail",
+          "master_ids": [
+            13601038
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            13601036,
+            13601037
+          ],
+          "wikidata": "Q44817367",
+          "status": "matched",
+          "note": "芜湖 2 号线（monorail，11 站）"
+        }
+      ]
+    },
+    {
+      "slug": "wuxi",
+      "lines": [
+        {
+          "code": "wuxi-1",
+          "name": "1号线",
+          "stations": 27,
+          "mode": "subway",
+          "master_ids": [
+            7841834
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5454535,
+            7841833
+          ],
+          "wikidata": "Q11085985",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "wuxi-2",
+          "name": "2号线",
+          "stations": 21,
+          "mode": "subway",
+          "master_ids": [
+            7841837
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5454536,
+            7841836
+          ],
+          "wikidata": "Q11085986",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "wuxi-3",
+          "name": "3号线",
+          "stations": 21,
+          "mode": "subway",
+          "master_ids": [
+            11798336
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            11798334,
+            11798335
+          ],
+          "wikidata": "Q19852709",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "wuxi-4",
+          "name": "4号线",
+          "stations": 24,
+          "mode": "subway",
+          "master_ids": [
+            13540934
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            13540932,
+            13540933
+          ],
+          "wikidata": "Q19852710",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "wuxi-s1",
+          "name": "S1线",
+          "stations": 10,
+          "mode": "subway",
+          "master_ids": [
+            17126909
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            17126907,
+            17126908
+          ],
+          "wikidata": "Q85884965",
+          "status": "matched",
+          "note": "无锡 S1 线（10 站）"
+        }
+      ]
+    },
+    {
+      "slug": "xiamen",
+      "lines": [
+        {
+          "code": "xiamen-1",
+          "name": "1号线",
+          "stations": 24,
+          "mode": "subway",
+          "master_ids": [
+            8337169
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            8110557,
+            8337168
+          ],
+          "wikidata": "Q15953685",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "xiamen-2",
+          "name": "2号线",
+          "stations": 34,
+          "mode": "subway",
+          "master_ids": [
+            10488738
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            10488714,
+            10488726
+          ],
+          "wikidata": "Q24838989",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "xiamen-3",
+          "name": "3号线",
+          "stations": 21,
+          "mode": "subway",
+          "master_ids": [
+            12893656
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            12893647,
+            12893654
+          ],
+          "wikidata": "Q47500936",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        }
+      ]
+    },
+    {
+      "slug": "xian",
+      "lines": [
+        {
+          "code": "xian-1",
+          "name": "1号线",
+          "stations": 30,
+          "mode": "subway",
+          "master_ids": [
+            7869253
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5454552,
+            7869252
+          ],
+          "wikidata": "Q14917524",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "xian-10",
+          "name": "10号线",
+          "stations": 17,
+          "mode": "subway",
+          "master_ids": [
+            18089015
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            18089013,
+            18089014
+          ],
+          "wikidata": "Q130361184",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "xian-14",
+          "name": "14号线",
+          "stations": 18,
+          "mode": "subway",
+          "master_ids": [
+            10381397
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            10381386,
+            10381396
+          ],
+          "wikidata": "Q85884202",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "xian-15",
+          "name": "15号线",
+          "stations": 13,
+          "mode": "subway",
+          "master_ids": [
+            20015197
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            20015195,
+            20015196
+          ],
+          "wikidata": "Q104880282",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "xian-16",
+          "name": "16号线",
+          "stations": 9,
+          "mode": "subway",
+          "master_ids": [
+            16104056
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            16104050,
+            16104054
+          ],
+          "wikidata": "Q116783831",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "xian-2",
+          "name": "2号线",
+          "stations": 25,
+          "mode": "subway",
+          "master_ids": [
+            7869228
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5454553,
+            7869227
+          ],
+          "wikidata": "Q5934457",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "xian-3",
+          "name": "3号线",
+          "stations": 26,
+          "mode": "subway",
+          "master_ids": [
+            7869255
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            7719093,
+            16400140
+          ],
+          "wikidata": "Q15927288",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "xian-4",
+          "name": "4号线",
+          "stations": 29,
+          "mode": "subway",
+          "master_ids": [
+            9807766
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            9807756,
+            16464387
+          ],
+          "wikidata": "Q15939632",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "xian-5",
+          "name": "5号线",
+          "stations": 34,
+          "mode": "subway",
+          "master_ids": [
+            12925442
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            12925431,
+            12925432
+          ],
+          "wikidata": "Q15939245",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "xian-6",
+          "name": "6号线",
+          "stations": 32,
+          "mode": "subway",
+          "master_ids": [
+            13040751
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            13040749,
+            13040750
+          ],
+          "wikidata": "Q52596166",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "xian-8",
+          "name": "8号线",
+          "stations": 37,
+          "mode": "subway",
+          "master_ids": [
+            18463045
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            18462995,
+            18462996
+          ],
+          "wikidata": "Q85884204",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "xian-9",
+          "name": "9号线",
+          "stations": 15,
+          "mode": "subway",
+          "master_ids": [
+            13042254
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            10608559,
+            13042239
+          ],
+          "wikidata": "Q97350661",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "xian-xihu",
+          "name": "西户线",
+          "stations": 2,
+          "mode": "train",
+          "master_ids": [
+            16494760
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            16494759,
+            16763633
+          ],
+          "wikidata": "Q124802971",
+          "status": "matched",
+          "note": "西安西户线（OSM mode=train，ref=西户，2 站）"
+        }
+      ]
+    },
+    {
+      "slug": "xuzhou",
+      "lines": [
+        {
+          "code": "xuzhou-1",
+          "name": "1号线",
+          "stations": 18,
+          "mode": "subway",
+          "master_ids": [
+            10379854
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            6683150,
+            10379851
+          ],
+          "wikidata": "Q47004909",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "xuzhou-2",
+          "name": "2号线",
+          "stations": 20,
+          "mode": "subway",
+          "master_ids": [
+            12935365
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            6705866,
+            12935362
+          ],
+          "wikidata": "Q47004987",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "xuzhou-3",
+          "name": "3号线",
+          "stations": 22,
+          "mode": "subway",
+          "master_ids": [
+            12935364
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            6705867,
+            12935363
+          ],
+          "wikidata": "Q47291030",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "xuzhou-6",
+          "name": "6号线",
+          "stations": 16,
+          "mode": "subway",
+          "master_ids": [
+            19656187
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            12108850,
+            19656186
+          ],
+          "wikidata": "Q104541241",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        }
+      ]
+    },
+    {
+      "slug": "zhengzhou",
+      "lines": [
+        {
+          "code": "zhengzhou-1",
+          "name": "1号线",
+          "stations": 30,
+          "mode": "subway",
+          "master_ids": [
+            7871046
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            5454570,
+            7871045
+          ],
+          "wikidata": "Q15303225",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "zhengzhou-10",
+          "name": "10号线",
+          "stations": 12,
+          "mode": "subway",
+          "master_ids": [
+            16441473
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            16441472,
+            16646191
+          ],
+          "wikidata": "Q97276018",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "zhengzhou-12",
+          "name": "12号线",
+          "stations": 11,
+          "mode": "subway",
+          "master_ids": [
+            16848925
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            16848909,
+            16848910
+          ],
+          "wikidata": "Q97276033",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "zhengzhou-14",
+          "name": "14号线",
+          "stations": 5,
+          "mode": "subway",
+          "master_ids": [
+            10131355
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            10126426,
+            10131354
+          ],
+          "wikidata": "Q63781395",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "zhengzhou-2",
+          "name": "2号线",
+          "stations": 22,
+          "mode": "subway",
+          "master_ids": [
+            7846276
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            6517211,
+            7846275
+          ],
+          "wikidata": "Q15908164",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "zhengzhou-3",
+          "name": "3号线",
+          "stations": 25,
+          "mode": "subway",
+          "master_ids": [
+            13317992
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            12924886,
+            13317970
+          ],
+          "wikidata": "Q15950459",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "zhengzhou-4",
+          "name": "4号线",
+          "stations": 27,
+          "mode": "subway",
+          "master_ids": [
+            13317505
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            7587773,
+            13317504
+          ],
+          "wikidata": "Q15938386",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "zhengzhou-5",
+          "name": "5号线",
+          "stations": 32,
+          "mode": "subway",
+          "master_ids": [
+            10387105
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            7587728,
+            10387098
+          ],
+          "wikidata": "Q15928521",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "zhengzhou-6",
+          "name": "6号线",
+          "stations": 28,
+          "mode": "subway",
+          "master_ids": [
+            14642983
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            14642971,
+            14642972
+          ],
+          "wikidata": "Q15935783",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "zhengzhou-7",
+          "name": "7号线",
+          "stations": 27,
+          "mode": "subway",
+          "master_ids": [
+            18492618
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            18492604,
+            18492617
+          ],
+          "wikidata": "Q97168593",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "zhengzhou-8",
+          "name": "8号线",
+          "stations": 28,
+          "mode": "subway",
+          "master_ids": [
+            18492773
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            18492765,
+            18492771
+          ],
+          "wikidata": "Q97167204",
+          "status": "matched",
+          "note": "自动匹配（城市网名 + 精确 ref + 空间校验通过）"
+        },
+        {
+          "code": "zhengzhou-chengjiao",
+          "name": "城郊线",
+          "stations": 18,
+          "mode": "subway",
+          "master_ids": [
+            7871541
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            7871539,
+            13319538
+          ],
+          "wikidata": "Q28441548",
+          "status": "matched",
+          "note": "郑州城郊线（OSM ref=9）"
+        },
+        {
+          "code": "zhengzhou-zhengxu",
+          "name": "郑许线",
+          "stations": 27,
+          "mode": "subway",
+          "master_ids": [
+            12925063
+          ],
+          "route_ids": [],
+          "expected_route_ids": [
+            17374989,
+            17374990
+          ],
+          "wikidata": "Q67934269",
+          "status": "matched",
+          "note": "郑州郑许线（OSM ref=Zhengxu）"
+        }
+      ]
+    }
+  ]
+}
