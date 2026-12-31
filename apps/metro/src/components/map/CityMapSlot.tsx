@@ -1,9 +1,7 @@
-import { Component, lazy, Suspense, useState, type ReactNode } from "react";
-import { webgl2Available } from "@kongken/map-core/webgl";
-import type { CityPosition } from "@/lib/city-map";
+import { mapAriaLabel, type CityPosition } from "@/lib/city-map";
 import type { LineFilter } from "@kongken/map-core/geo-package";
 import type { Line } from "@kongken/api-client/bff/metro/v1/catalog_pb";
-import { MapFrame, MapNotice } from "./MapParts";
+import { LazyMap } from "./LazyMap";
 
 export interface CityMapSlotProps {
   cityName: string;
@@ -30,52 +28,7 @@ export interface CityMapSlotProps {
  */
 export function CityMapSlot(props: CityMapSlotProps) {
   if (__METRO_MAP_STYLE_URL__ === "") return null;
-  return <EnabledSlot {...props} />;
+  return <LazyMap load={loadCityMap} props={props} frame={{ label: mapAriaLabel(props.cityName) }} unaffected="线路列表" />;
 }
 
-function EnabledSlot(props: CityMapSlotProps) {
-  // Without WebGL 2 nothing is imported and nothing is asked of the style, tile or package host.
-  const [webgl] = useState(() => webgl2Available());
-  if (webgl) return <LoadedMap {...props} />;
-  return (
-    <MapFrame cityName={props.cityName} state="unsupported">
-      <MapNotice title="这个浏览器无法显示地图">
-        无法使用 WebGL 2，所以没有加载地图，也没有向地图服务发出请求。线路列表不受影响。可以换用较新的浏览器，或开启硬件加速后刷新页面。
-      </MapNotice>
-    </MapFrame>
-  );
-}
-
-const makeMap = () => lazy(() => import("./CityMap"));
-
-function LoadedMap(props: CityMapSlotProps) {
-  // A new lazy component per attempt: React keeps a failed dynamic import as failed, so a retry needs a fresh one.
-  const [{ attempt, View }, setView] = useState(() => ({ attempt: 0, View: makeMap() }));
-  return (
-    <ChunkBoundary
-      key={attempt}
-      fallback={
-        <MapFrame cityName={props.cityName} state="error">
-          <MapNotice title="地图组件没有加载成功" alert onRetry={() => setView((v) => ({ attempt: v.attempt + 1, View: makeMap() }))}>
-            地图脚本加载失败，可以重试。线路列表不受影响，也没有切换到任何其他地图。
-          </MapNotice>
-        </MapFrame>
-      }
-    >
-      <Suspense fallback={<MapFrame cityName={props.cityName} state="loading"><MapNotice title="地图加载中…" /></MapFrame>}>
-        <View {...props} />
-      </Suspense>
-    </ChunkBoundary>
-  );
-}
-
-/** Catches the map chunk failing to load, so the rest of the city page stays on screen. */
-class ChunkBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  render() {
-    return this.state.failed ? this.props.fallback : this.props.children;
-  }
-}
+const loadCityMap = () => import("./CityMap");

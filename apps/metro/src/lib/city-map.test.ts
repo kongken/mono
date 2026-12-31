@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cityPosition, mapLocale } from "./city-map.ts";
+import { cityPosition, mapAriaLabel, mapLocale } from "./city-map.ts";
 
 test("a city has a map position only when both coordinates are set and in range", () => {
   assert.deepEqual(cityPosition({ latitudeDeg: 31.2304, longitudeDeg: 121.4737 }), { latitude: 31.2304, longitude: 121.4737 });
@@ -15,6 +15,6 @@ test("a city has a map position only when both coordinates are set and in range"
 });
 
 test("the map's own text names the city and is in Chinese", () => {
-  assert.equal(mapLocale("上海")["Map.Title"], "上海地理底图");
-  assert.match(mapLocale("上海")["CooperativeGesturesHandler.MobileHelpText"]!, /两根手指/);
+  assert.equal(mapLocale(mapAriaLabel("上海"))["Map.Title"], "上海地理底图");
+  assert.match(mapLocale(mapAriaLabel("上海"))["CooperativeGesturesHandler.MobileHelpText"]!, /两根手指/);
 });

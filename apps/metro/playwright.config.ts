@@ -29,7 +29,7 @@ const freeGeoPort = `fuser -k ${geoPort}/tcp 2>/dev/null || true`;
 const geoBase = "https://geo.example.test/metro";
 // WebGL 2 in headless Chromium without a GPU.
 const webgl = { args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] };
-const mapSpec = /\/map\.spec\.ts$/;
+const mapSpec = /\/(map|footprint)\.spec\.ts$/;
 const geoSpec = /\/geo\.spec\.ts$/;
 const others = [mapSpec, geoSpec, "real-stack/**"];
 

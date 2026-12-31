@@ -11,7 +11,7 @@ import { Link } from "@/lib/router";
 import { Alert, Eyebrow, Field, PageTitle, Panel, Spinner, Stat, Textarea, TextField } from "@/components/extras";
 import { container } from "@/components/Layout";
 import { Buildings, MapTrifold, Path, Ruler } from "@phosphor-icons/react";
-import { RiddenCities } from "@/components/RiddenCities";
+import { Footprints } from "@/components/Footprints";
 import { RideEditor } from "@/components/RideEditor";
 
 const shell = (children: React.ReactNode) => <div className={`${container} py-8 md:py-12`}>{children}</div>;
@@ -73,7 +73,7 @@ function SignedInMe() {
                 </p>
               </Panel>
             ) : (
-              <RiddenCities
+              <Footprints
                 cities={rides.value.cities}
                 action={(l) => <RideControls line={l} onChanged={reload} />}
               />

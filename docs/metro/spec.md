@@ -429,6 +429,7 @@ MCP 协议层使用官方 Go SDK `github.com/modelcontextprotocol/go-sdk`。`int
 | A 线（MONO-13、MONO-14） | 已实现 | 城市页可选的矢量底图：`@kongken/map-core` + 懒加载 `maplibre-gl`，样式地址由构建变量 `VITE_METRO_MAP_STYLE_URL` 给出 |
 | B 线 M2（MONO-15） | 已实现 | 离线 PBF 抽取器 `cmd/metro-osm-build`、仓库内 48 城 / 358 线映射表、分城 GeoJSON + `manifest.json` + `NOTICE` 的静态地理包，见 [地理包说明](osm-geo.md) |
 | B 线 M3（MONO-16） | 已实现 | 城市地图叠加地理线网：按目录色值着色、已坐过置顶高亮、站点按缩放显示、与页面筛选/选中/编辑抽屉联动 |
+| M4（MONO-17） | 已实现 | 线网覆盖全部 48 城由 M2 的映射表与 M3 的渲染完成；本阶段增加 `/me` 与公开主页的城市足迹地图 |
 
 - **底图是 Produced Work**：只需固定署名“OpenFreeMap · © OpenMapTiles · Data from OpenStreetMap”，在加载、失败和不支持等所有状态都显示。
 - **OSM 数据不进 metro 数据库**：PostgreSQL `metro` 库、`metro-catalog/1`、管理接口和 MCP 都不保存 OSM 抽取的几何、站点坐标或站名。`cities` 的经纬度只是管理员录入的一个视角中心点。地理包作为独立文件分发，只凭 `city_slug` / `line_code` 在展示层关联；抽取工具、映射表与来源摘要公开在仓库内，以满足 ODbL 4.6，见 [地理包说明](osm-geo.md)。
@@ -439,6 +440,7 @@ MCP 协议层使用官方 Go SDK `github.com/modelcontextprotocol/go-sdk`。`int
 - **视口与站点**：地理包读入后按文档 `bbox`（其次 `manifest` 的 `bbox`，最后目录中心点）`fitBounds` 并留 padding，覆盖澳门、金华等主城与线网略有偏移的城市；站点圆点自 12 级、站名自 13 级显示，低缩放下不堆文字。
 - **页面联动**：点击/悬停线路显示信息条（目录线路名、编号、状态、站数、里程、开通年份、已坐过状态与年份），信息条可打开同一个 `RideEditor`；保存或移除后地图立即回刷。城市页的“全部/已坐过/未坐过”筛选同步到地图（被筛掉的线路变淡但仍可见）；地图上选中的线路会给对应 `LineCard` 加选中描边并滚入视野。
 - **失败即降级**：地理包 404/5xx/超时/非 JSON/格式不符/当前城市不在 manifest 中，都在底图上方显示一条可理解的状态条并提供重试（城市不在包中不提供重试），底图浏览与下方线路列表/记录操作完全不受影响；此时不显示地理包署名。
+- **城市足迹地图**：`/me` 与 `/u/<handle>` 用同一底图按城市画乘坐记录，城市位置只取目录的 `latitude_deg` / `longitude_deg`，在打开地图时经 `ListCities` 读取；不读地理包，不改动 `RiderService` 契约，也不新增公开数据（公开主页本来就列出这些城市与线路）。没有坐标的城市按名称列在图下。规则见[功能描述](features.md#城市足迹地图可选)。
 - **不使用**：运行期直连公共 Overpass API 或 OpenRailwayMap 瓦片；失败时静默切换到其他第三方地图。
 - **匿名请求**：底图的每个请求都以 `credentials: "omit"` 发出，地理包的每次 `fetch` 也显式写 `credentials: "omit"`（并带 `referrerPolicy: "no-referrer"`），OzID / BFF 会话 Cookie 不会到达瓦片主机或静态托管主机。
 - 仓库、测试和 CI 只用保留名 `tiles.example.test` 与 `geo.example.test`；真实瓦片主机与地理包地址在部署构建时注入。
