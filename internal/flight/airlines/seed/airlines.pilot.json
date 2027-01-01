@@ -30,10 +30,23 @@
         }
       },
       "operating_model": {
-        "value": "Unknown",
-        "evidence": null
+        "value": "LCC",
+        "evidence": {
+          "kind": "airline_official",
+          "source_url": "https://help.cebupacificair.com/article/starlink-internet-services-on-cebu-pacific-flights-256053",
+          "as_of": null,
+          "reviewed_at": "2027-01-01"
+        }
       },
-      "group": null,
+      "group": {
+        "value": "JG Summit Holdings",
+        "evidence": {
+          "kind": "group_disclosure",
+          "source_url": "https://www.jgsummit.com.ph/our-company/business-units/cebu-pacific-air",
+          "as_of": null,
+          "reviewed_at": "2027-01-01"
+        }
+      },
       "hubs": []
     },
     {
@@ -52,10 +65,23 @@
         }
       },
       "operating_model": {
-        "value": "Unknown",
-        "evidence": null
+        "value": "LCC",
+        "evidence": {
+          "kind": "airline_official",
+          "source_url": "https://newsroom.airasia.com/news/airasia-named-worlds-best-low-cost-airline-for-17th-consecutive-year-by-travellers-worldwide",
+          "as_of": null,
+          "reviewed_at": "2027-01-01"
+        }
       },
-      "group": null,
+      "group": {
+        "value": "AirAsia Group",
+        "evidence": {
+          "kind": "group_disclosure",
+          "source_url": "https://newsroom.airasia.com/news/2026/1/19/airasia-x-completes-acquisition-of-airasia-berhad-and-airasia-aviation-group-limited-from-capital-a",
+          "as_of": null,
+          "reviewed_at": "2027-01-01"
+        }
+      },
       "hubs": []
     },
     {
@@ -77,7 +103,15 @@
         "value": "Unknown",
         "evidence": null
       },
-      "group": null,
+      "group": {
+        "value": "Evergreen Group",
+        "evidence": {
+          "kind": "group_disclosure",
+          "source_url": "https://www.evergreen-group.com/",
+          "as_of": null,
+          "reviewed_at": "2027-01-01"
+        }
+      },
       "hubs": []
     },
     {
@@ -99,7 +133,15 @@
         "value": "Unknown",
         "evidence": null
       },
-      "group": null,
+      "group": {
+        "value": "China National Aviation Holding",
+        "evidence": {
+          "kind": "group_disclosure",
+          "source_url": "https://www.airchinagroup.com/cnah/htm/zygsjg.html",
+          "as_of": null,
+          "reviewed_at": "2027-01-01"
+        }
+      },
       "hubs": []
     },
     {
@@ -121,7 +163,15 @@
         "value": "Unknown",
         "evidence": null
       },
-      "group": null,
+      "group": {
+        "value": "China Airlines Group",
+        "evidence": {
+          "kind": "airline_official",
+          "source_url": "https://calec.china-airlines.com/csr/en/partners_group.html",
+          "as_of": null,
+          "reviewed_at": "2027-01-01"
+        }
+      },
       "hubs": []
     },
     {
@@ -140,10 +190,23 @@
         }
       },
       "operating_model": {
-        "value": "Unknown",
-        "evidence": null
+        "value": "FSC",
+        "evidence": {
+          "kind": "airline_official",
+          "source_url": "https://news.cathaypacific.com/the-cathay-group-announces-2024-annual-results-8vdbbb",
+          "as_of": null,
+          "reviewed_at": "2027-01-01"
+        }
       },
-      "group": null,
+      "group": {
+        "value": "Cathay Group",
+        "evidence": {
+          "kind": "group_disclosure",
+          "source_url": "https://www.cathaypacific.com/cx/en_HK/about-us.html",
+          "as_of": null,
+          "reviewed_at": "2027-01-01"
+        }
+      },
       "hubs": []
     },
     {
@@ -165,7 +228,15 @@
         "value": "Unknown",
         "evidence": null
       },
-      "group": null,
+      "group": {
+        "value": "China Southern Air Holding",
+        "evidence": {
+          "kind": "airline_official",
+          "source_url": "https://www.csair.com/mcms/mcmsNewSite/fr/eu/build/index.html?page=gongsijianjie&title=Company+Profile",
+          "as_of": null,
+          "reviewed_at": "2027-01-01"
+        }
+      },
       "hubs": []
     },
     {
@@ -184,8 +255,13 @@
         }
       },
       "operating_model": {
-        "value": "Unknown",
-        "evidence": null
+        "value": "FSC",
+        "evidence": {
+          "kind": "airline_official",
+          "source_url": "https://www.hongkongairlines.com/en_HK/footer/about-hk-airlines/overview",
+          "as_of": null,
+          "reviewed_at": "2027-01-01"
+        }
       },
       "group": null,
       "hubs": []
@@ -206,10 +282,23 @@
         }
       },
       "operating_model": {
-        "value": "Unknown",
-        "evidence": null
+        "value": "FSC",
+        "evidence": {
+          "kind": "airline_official",
+          "source_url": "https://www.jal.com/en-jp/about/fsc/",
+          "as_of": null,
+          "reviewed_at": "2027-01-01"
+        }
       },
-      "group": null,
+      "group": {
+        "value": "JAL Group",
+        "evidence": {
+          "kind": "airline_official",
+          "source_url": "https://www.jal.com/en-jp/investor/jal_knowledge/",
+          "as_of": null,
+          "reviewed_at": "2027-01-01"
+        }
+      },
       "hubs": []
     },
     {
@@ -228,10 +317,23 @@
         }
       },
       "operating_model": {
-        "value": "Unknown",
-        "evidence": null
+        "value": "FSC",
+        "evidence": {
+          "kind": "airline_official",
+          "source_url": "https://www.koreanair.com/contents/footer/about-us/investor-relations/faq?hl=en",
+          "as_of": null,
+          "reviewed_at": "2027-01-01"
+        }
       },
-      "group": null,
+      "group": {
+        "value": "Hanjin Group",
+        "evidence": {
+          "kind": "regulator",
+          "source_url": "https://www.ftc.go.kr/www/selectBbsNttView.do?key=12&bordCd=3&nttSn=46053",
+          "as_of": "2025-05-01",
+          "reviewed_at": "2027-01-01"
+        }
+      },
       "hubs": []
     },
     {
@@ -250,10 +352,23 @@
         }
       },
       "operating_model": {
-        "value": "Unknown",
-        "evidence": null
+        "value": "FSC",
+        "evidence": {
+          "kind": "group_disclosure",
+          "source_url": "https://malaysiaaviationgroup.com.my/en/home.html",
+          "as_of": null,
+          "reviewed_at": "2027-01-01"
+        }
       },
-      "group": null,
+      "group": {
+        "value": "Malaysia Aviation Group",
+        "evidence": {
+          "kind": "group_disclosure",
+          "source_url": "https://malaysiaaviationgroup.com.my/en/about-us/our-story.html",
+          "as_of": null,
+          "reviewed_at": "2027-01-01"
+        }
+      },
       "hubs": []
     },
     {
@@ -272,10 +387,23 @@
         }
       },
       "operating_model": {
-        "value": "Unknown",
-        "evidence": null
+        "value": "LCC",
+        "evidence": {
+          "kind": "group_disclosure",
+          "source_url": "https://www.ana.co.jp/group/en/investors/irdata/annual/pdf/26/26_E_02.pdf",
+          "as_of": null,
+          "reviewed_at": "2027-01-01"
+        }
       },
-      "group": null,
+      "group": {
+        "value": "ANA Group",
+        "evidence": {
+          "kind": "group_disclosure",
+          "source_url": "https://www.ana.co.jp/group/en/companies/",
+          "as_of": null,
+          "reviewed_at": "2027-01-01"
+        }
+      },
       "hubs": []
     },
     {
@@ -297,7 +425,15 @@
         "value": "Unknown",
         "evidence": null
       },
-      "group": null,
+      "group": {
+        "value": "China Eastern Air Holding",
+        "evidence": {
+          "kind": "group_disclosure",
+          "source_url": "https://job.ceair.com/mobile/about/companyProfile.html",
+          "as_of": null,
+          "reviewed_at": "2027-01-01"
+        }
+      },
       "hubs": []
     },
     {
@@ -316,10 +452,23 @@
         }
       },
       "operating_model": {
-        "value": "Unknown",
-        "evidence": null
+        "value": "FSC",
+        "evidence": {
+          "kind": "group_disclosure",
+          "source_url": "https://www.ana.co.jp/group/en/investors/irdata/annual/pdf/26/26_E_02.pdf",
+          "as_of": null,
+          "reviewed_at": "2027-01-01"
+        }
       },
-      "group": null,
+      "group": {
+        "value": "ANA Group",
+        "evidence": {
+          "kind": "group_disclosure",
+          "source_url": "https://www.ana.co.jp/group/en/companies/",
+          "as_of": null,
+          "reviewed_at": "2027-01-01"
+        }
+      },
       "hubs": []
     },
     {
@@ -341,7 +490,15 @@
         "value": "Unknown",
         "evidence": null
       },
-      "group": null,
+      "group": {
+        "value": "Hanjin Group",
+        "evidence": {
+          "kind": "regulator",
+          "source_url": "https://www.ftc.go.kr/www/selectBbsNttView.do?key=12&bordCd=3&nttSn=46053",
+          "as_of": "2025-05-01",
+          "reviewed_at": "2027-01-01"
+        }
+      },
       "hubs": []
     },
     {
@@ -360,8 +517,13 @@
         }
       },
       "operating_model": {
-        "value": "Unknown",
-        "evidence": null
+        "value": "FSC",
+        "evidence": {
+          "kind": "airline_official",
+          "source_url": "https://investor.bangkokair.com/en/document/viewer/187673/form-56-1-one-report-2025",
+          "as_of": null,
+          "reviewed_at": "2027-01-01"
+        }
       },
       "group": null,
       "hubs": []
@@ -382,8 +544,13 @@
         }
       },
       "operating_model": {
-        "value": "Unknown",
-        "evidence": null
+        "value": "FSC",
+        "evidence": {
+          "kind": "airline_official",
+          "source_url": "https://www.philippineairlines.com/us/en/pals-story/the-airline-in-a-nutshell.html",
+          "as_of": null,
+          "reviewed_at": "2027-01-01"
+        }
       },
       "group": null,
       "hubs": []
@@ -404,10 +571,23 @@
         }
       },
       "operating_model": {
-        "value": "Unknown",
-        "evidence": null
+        "value": "FSC",
+        "evidence": {
+          "kind": "airline_official",
+          "source_url": "https://www.singaporeair.com/content/dam/sia/web-assets/pdfs/about-us/information-for-investors/financial-results/fr-q4fy2526.pdf",
+          "as_of": null,
+          "reviewed_at": "2027-01-01"
+        }
       },
-      "group": null,
+      "group": {
+        "value": "Singapore Airlines Group",
+        "evidence": {
+          "kind": "airline_official",
+          "source_url": "https://www.singaporeair.com/content/dam/sia/web-assets/pdfs/about-us/information-for-investors/financial-results/nr-q4fy2526.pdf",
+          "as_of": null,
+          "reviewed_at": "2027-01-01"
+        }
+      },
       "hubs": []
     },
     {
@@ -426,8 +606,13 @@
         }
       },
       "operating_model": {
-        "value": "Unknown",
-        "evidence": null
+        "value": "FSC",
+        "evidence": {
+          "kind": "airline_official",
+          "source_url": "https://www.thaiairways.com/en-th/content/company-profile/visionandmission/",
+          "as_of": null,
+          "reviewed_at": "2027-01-01"
+        }
       },
       "group": null,
       "hubs": []
@@ -448,10 +633,23 @@
         }
       },
       "operating_model": {
-        "value": "Unknown",
-        "evidence": null
+        "value": "LCC",
+        "evidence": {
+          "kind": "group_disclosure",
+          "source_url": "https://www.cathaypacific.com/cx/en_HK/about-us.html",
+          "as_of": null,
+          "reviewed_at": "2027-01-01"
+        }
       },
-      "group": null,
+      "group": {
+        "value": "Cathay Group",
+        "evidence": {
+          "kind": "group_disclosure",
+          "source_url": "https://www.cathaypacific.com/cx/en_HK/about-us.html",
+          "as_of": null,
+          "reviewed_at": "2027-01-01"
+        }
+      },
       "hubs": []
     },
     {
@@ -470,10 +668,23 @@
         }
       },
       "operating_model": {
-        "value": "Unknown",
-        "evidence": null
+        "value": "Hybrid",
+        "evidence": {
+          "kind": "airline_official",
+          "source_url": "https://www.vietjetair.com/en/destinations/experience/vietjet-wins-capa-asia-low-costhybrid-airline-of-the-year",
+          "as_of": null,
+          "reviewed_at": "2027-01-01"
+        }
       },
-      "group": null,
+      "group": {
+        "value": "Vietjet Group",
+        "evidence": {
+          "kind": "airline_official",
+          "source_url": "https://www.vietjetair.com/en/destinations/experience/vietjet-wins-capa-asia-low-costhybrid-airline-of-the-year",
+          "as_of": null,
+          "reviewed_at": "2027-01-01"
+        }
+      },
       "hubs": []
     },
     {
@@ -492,10 +703,23 @@
         }
       },
       "operating_model": {
-        "value": "Unknown",
-        "evidence": null
+        "value": "FSC",
+        "evidence": {
+          "kind": "airline_official",
+          "source_url": "https://www.vietnamairlines.com/vn/en/vietnam-airlines/about-us/history",
+          "as_of": null,
+          "reviewed_at": "2027-01-01"
+        }
       },
-      "group": null,
+      "group": {
+        "value": "Vietnam Airlines Group",
+        "evidence": {
+          "kind": "airline_official",
+          "source_url": "https://www.vietnamairlines.com/vn/en/travel-information/check-in/online-check-in",
+          "as_of": null,
+          "reviewed_at": "2027-01-01"
+        }
+      },
       "hubs": []
     },
     {
@@ -517,7 +741,15 @@
         "value": "Unknown",
         "evidence": null
       },
-      "group": null,
+      "group": {
+        "value": "China National Aviation Holding",
+        "evidence": {
+          "kind": "group_disclosure",
+          "source_url": "https://zhaopin.airchina.com.cn/campus/jobs/2026/10/185717.shtml",
+          "as_of": null,
+          "reviewed_at": "2027-01-01"
+        }
+      },
       "hubs": []
     }
   ]

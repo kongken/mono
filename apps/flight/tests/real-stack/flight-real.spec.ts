@@ -209,9 +209,11 @@ test.describe("real BFF airlines", () => {
       await expect(page.getByTestId("airline-name")).toHaveText("Cathay Pacific");
       await expect(detail.getByLabel("IATA 代码")).toHaveText("CX");
       await expect(detail.getByLabel("ICAO 代码")).toHaveText("CPA");
-      // Nothing the sample does not know is invented.
-      await expect(page.getByTestId("fact-model")).toContainText("未知");
-      await expect(page.getByTestId("fact-group")).toContainText("未提供");
+      // The reviewed claims show with their source; the hubs nobody reviewed are not invented.
+      await expect(page.getByTestId("fact-model")).toContainText("FSC");
+      await expect(page.getByTestId("fact-model").getByTestId("evidence")).toContainText("来源没有给出适用日期");
+      await expect(page.getByTestId("fact-group")).toContainText("Cathay Group");
+      await expect(page.getByTestId("fact-group").getByTestId("evidence")).toContainText("集团披露");
       await expect(page.getByTestId("fact-hubs")).toContainText("未提供");
       await expect(page.getByTestId("fact-basis").getByTestId("evidence")).toContainText("机场官方资料");
       await expect(page.getByTestId("fact-basis").getByTestId("evidence")).toContainText("来源没有给出适用日期");
@@ -221,6 +223,17 @@ test.describe("real BFF airlines", () => {
       expect(seen.other).toEqual([]);
     });
   }
+
+  test("an airline without an official classification or group statement says so", async ({ page }) => {
+    await start(page, "/?airline=CA");
+    await expect(page.getByTestId("airline-detail")).toHaveAttribute("data-wikidata", "Q51747");
+    await expect(page.getByTestId("fact-model")).toContainText("未知");
+    await expect(page.getByTestId("fact-group")).toContainText("China National Aviation Holding");
+    await page.goto(`${stack.flight}/?airline=HX`);
+    await expect(page.getByTestId("airline-detail")).toHaveAttribute("data-wikidata", "Q1035195");
+    await expect(page.getByTestId("fact-model")).toContainText("FSC");
+    await expect(page.getByTestId("fact-group")).toContainText("未提供");
+  });
 
   test("an address with the ICAO designator is rewritten to the IATA one", async ({ page }) => {
     await start(page, "/?airline=cpa");

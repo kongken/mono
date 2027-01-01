@@ -62,9 +62,33 @@ func TestFlightAirlineAnonymousChain(t *testing.T) {
 				t.Fatalf("CX and CPA: %v %v", a.Msg, b.Msg)
 			}
 			air := a.Msg.Airline
-			// Unknown stays unknown across both hops: no classification, group, hubs or applicable date.
-			if air.OperatingModel.Value != "Unknown" || air.OperatingModel.Evidence != nil || air.Group != nil || len(air.Hubs) != 0 {
-				t.Fatalf("unknown values were filled: %v", air)
+			// Reviewed claims cross both hops with their evidence; the source gave no applicable date and no hub was reviewed.
+			if air.OperatingModel.Value != "FSC" || air.OperatingModel.Evidence == nil || air.OperatingModel.Evidence.AsOf != nil ||
+				air.Group == nil || air.Group.Value != "Cathay Group" || air.Group.Evidence == nil || len(air.Hubs) != 0 {
+				t.Fatalf("reviewed claims = %v", air)
+			}
+			// Unknown stays unknown across both hops, each field on its own.
+			ca, err := getAirline(s, airlineIATAReq("CA"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if m := ca.Msg.Airline.OperatingModel; m.Value != "Unknown" || m.Evidence != nil {
+				t.Fatalf("CA operating model was filled: %v", m)
+			}
+			hx, err := getAirline(s, airlineIATAReq("HX"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if hx.Msg.Airline.Group != nil {
+				t.Fatalf("HX group was filled: %v", hx.Msg.Airline.Group)
+			}
+			// An applicable date the source does state survives, apart from the review date.
+			oz, err := getAirline(s, airlineIATAReq("OZ"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if g := oz.Msg.Airline.Group; g == nil || g.Value != "Hanjin Group" || g.Evidence.AsOf == nil || *g.Evidence.AsOf != "2025-05-01" || g.Evidence.ReviewedAt != "2027-01-01" {
+				t.Fatalf("OZ group = %v", oz.Msg.Airline.Group)
 			}
 			ev := air.PilotBasis.Evidence
 			if ev == nil || ev.Kind != "airport_official" || ev.AsOf != nil || ev.ReviewedAt != "2026-12-10" || !strings.HasPrefix(ev.SourceUrl, "https://") {

@@ -314,10 +314,60 @@ func TestUnknownValuesAreAccepted(t *testing.T) {
 	}
 }
 
+// pilotClaim is a reviewed value of the committed seed with its citation; asOf is
+// "" when the source gives no applicable date. The zero value means unknown.
+type pilotClaim struct{ value, kind, url, asOf string }
+
+// pilotFacts pins what was read on the cited official pages on 2027-01-01, by IATA
+// code. An empty field records that no explicit official statement was found (see
+// docs/flight/airline-catalog.md); changing a row means reading the page again.
+// Airlines of one group must spell it the same way, or a route counts it twice.
+var pilotFacts = map[string]struct{ model, group pilotClaim }{
+	"5J": {model: pilotClaim{"LCC", "airline_official", "https://help.cebupacificair.com/article/starlink-internet-services-on-cebu-pacific-flights-256053", ""}, group: pilotClaim{"JG Summit Holdings", "group_disclosure", "https://www.jgsummit.com.ph/our-company/business-units/cebu-pacific-air", ""}},
+	"AK": {model: pilotClaim{"LCC", "airline_official", "https://newsroom.airasia.com/news/airasia-named-worlds-best-low-cost-airline-for-17th-consecutive-year-by-travellers-worldwide", ""}, group: pilotClaim{"AirAsia Group", "group_disclosure", "https://newsroom.airasia.com/news/2026/1/19/airasia-x-completes-acquisition-of-airasia-berhad-and-airasia-aviation-group-limited-from-capital-a", ""}},
+	"BR": {group: pilotClaim{"Evergreen Group", "group_disclosure", "https://www.evergreen-group.com/", ""}},
+	"CA": {group: pilotClaim{"China National Aviation Holding", "group_disclosure", "https://www.airchinagroup.com/cnah/htm/zygsjg.html", ""}},
+	"CI": {group: pilotClaim{"China Airlines Group", "airline_official", "https://calec.china-airlines.com/csr/en/partners_group.html", ""}},
+	"CX": {model: pilotClaim{"FSC", "airline_official", "https://news.cathaypacific.com/the-cathay-group-announces-2024-annual-results-8vdbbb", ""}, group: pilotClaim{"Cathay Group", "group_disclosure", "https://www.cathaypacific.com/cx/en_HK/about-us.html", ""}},
+	"CZ": {group: pilotClaim{"China Southern Air Holding", "airline_official", "https://www.csair.com/mcms/mcmsNewSite/fr/eu/build/index.html?page=gongsijianjie&title=Company+Profile", ""}},
+	"HX": {model: pilotClaim{"FSC", "airline_official", "https://www.hongkongairlines.com/en_HK/footer/about-hk-airlines/overview", ""}},
+	"JL": {model: pilotClaim{"FSC", "airline_official", "https://www.jal.com/en-jp/about/fsc/", ""}, group: pilotClaim{"JAL Group", "airline_official", "https://www.jal.com/en-jp/investor/jal_knowledge/", ""}},
+	"KE": {model: pilotClaim{"FSC", "airline_official", "https://www.koreanair.com/contents/footer/about-us/investor-relations/faq?hl=en", ""}, group: pilotClaim{"Hanjin Group", "regulator", "https://www.ftc.go.kr/www/selectBbsNttView.do?key=12&bordCd=3&nttSn=46053", "2025-05-01"}},
+	"MH": {model: pilotClaim{"FSC", "group_disclosure", "https://malaysiaaviationgroup.com.my/en/home.html", ""}, group: pilotClaim{"Malaysia Aviation Group", "group_disclosure", "https://malaysiaaviationgroup.com.my/en/about-us/our-story.html", ""}},
+	"MM": {model: pilotClaim{"LCC", "group_disclosure", "https://www.ana.co.jp/group/en/investors/irdata/annual/pdf/26/26_E_02.pdf", ""}, group: pilotClaim{"ANA Group", "group_disclosure", "https://www.ana.co.jp/group/en/companies/", ""}},
+	"MU": {group: pilotClaim{"China Eastern Air Holding", "group_disclosure", "https://job.ceair.com/mobile/about/companyProfile.html", ""}},
+	"NH": {model: pilotClaim{"FSC", "group_disclosure", "https://www.ana.co.jp/group/en/investors/irdata/annual/pdf/26/26_E_02.pdf", ""}, group: pilotClaim{"ANA Group", "group_disclosure", "https://www.ana.co.jp/group/en/companies/", ""}},
+	"OZ": {group: pilotClaim{"Hanjin Group", "regulator", "https://www.ftc.go.kr/www/selectBbsNttView.do?key=12&bordCd=3&nttSn=46053", "2025-05-01"}},
+	"PG": {model: pilotClaim{"FSC", "airline_official", "https://investor.bangkokair.com/en/document/viewer/187673/form-56-1-one-report-2025", ""}},
+	"PR": {model: pilotClaim{"FSC", "airline_official", "https://www.philippineairlines.com/us/en/pals-story/the-airline-in-a-nutshell.html", ""}},
+	"SQ": {model: pilotClaim{"FSC", "airline_official", "https://www.singaporeair.com/content/dam/sia/web-assets/pdfs/about-us/information-for-investors/financial-results/fr-q4fy2526.pdf", ""}, group: pilotClaim{"Singapore Airlines Group", "airline_official", "https://www.singaporeair.com/content/dam/sia/web-assets/pdfs/about-us/information-for-investors/financial-results/nr-q4fy2526.pdf", ""}},
+	"TG": {model: pilotClaim{"FSC", "airline_official", "https://www.thaiairways.com/en-th/content/company-profile/visionandmission/", ""}},
+	"UO": {model: pilotClaim{"LCC", "group_disclosure", "https://www.cathaypacific.com/cx/en_HK/about-us.html", ""}, group: pilotClaim{"Cathay Group", "group_disclosure", "https://www.cathaypacific.com/cx/en_HK/about-us.html", ""}},
+	"VJ": {model: pilotClaim{"Hybrid", "airline_official", "https://www.vietjetair.com/en/destinations/experience/vietjet-wins-capa-asia-low-costhybrid-airline-of-the-year", ""}, group: pilotClaim{"Vietjet Group", "airline_official", "https://www.vietjetair.com/en/destinations/experience/vietjet-wins-capa-asia-low-costhybrid-airline-of-the-year", ""}},
+	"VN": {model: pilotClaim{"FSC", "airline_official", "https://www.vietnamairlines.com/vn/en/vietnam-airlines/about-us/history", ""}, group: pilotClaim{"Vietnam Airlines Group", "airline_official", "https://www.vietnamairlines.com/vn/en/travel-information/check-in/online-check-in", ""}},
+	"ZH": {group: pilotClaim{"China National Aviation Holding", "group_disclosure", "https://zhaopin.airchina.com.cn/campus/jobs/2026/10/185717.shtml", ""}},
+}
+
+// toPilotClaim flattens a claim of the seed and checks its review date.
+func toPilotClaim(t *testing.T, c *Claim) pilotClaim {
+	t.Helper()
+	if c == nil || c.Evidence == nil {
+		return pilotClaim{}
+	}
+	if c.Evidence.ReviewedAt != "2027-01-01" {
+		t.Errorf("%s: reviewed_at = %s, want the day the page was read", c.Value, c.Evidence.ReviewedAt)
+	}
+	out := pilotClaim{value: c.Value, kind: c.Evidence.Kind, url: c.Evidence.SourceURL}
+	if c.Evidence.AsOf != nil {
+		out.asOf = *c.Evidence.AsOf
+	}
+	return out
+}
+
 // TestPilotSeed checks the committed seed: it must be valid and canonical, hold
 // exactly the airlines whose names and codes were checked against the Wikidata
-// entities and the HKG official directory, claim nothing beyond what that
-// evidence shows, and contain no synthetic data.
+// entities and the HKG official directory, carry only the classification and
+// group claims read on official pages, and contain no synthetic data.
 func TestPilotSeed(t *testing.T) {
 	data := readFile(t, "seed/airlines.pilot.json")
 	c, warnings, err := Parse(data)
@@ -354,9 +404,29 @@ func TestPilotSeed(t *testing.T) {
 		if want := ", " + *a.ICAOCode + ", " + *a.IATACode + "; a lookup sample entry only"; !strings.Contains(a.PilotBasis.Value, want) {
 			t.Fatalf("%s: pilot_basis %q does not state the codes %s", a.WikidataID, a.PilotBasis.Value, want)
 		}
-		// Nothing is inferred from the airport directory.
-		if a.OperatingModel.Value != OperatingUnknown || a.OperatingModel.Evidence != nil || a.Group != nil || len(a.Hubs) != 0 {
-			t.Fatalf("%s: classification, group or hubs filled without independent official evidence", a.WikidataID)
+		// Classification and group are exactly the reviewed claims; what has no explicit
+		// official statement stays Unknown/null. Hubs have not been reviewed.
+		facts, ok := pilotFacts[*a.IATACode]
+		if !ok {
+			t.Fatalf("%s: no reviewed facts recorded for %s", a.WikidataID, *a.IATACode)
+		}
+		model := a.OperatingModel
+		if facts.model == (pilotClaim{}) {
+			if model.Value != OperatingUnknown || model.Evidence != nil {
+				t.Errorf("%s: operating_model = %+v, want Unknown: no official statement was found", *a.IATACode, model)
+			}
+		} else if got := toPilotClaim(t, &model); got != facts.model {
+			t.Errorf("%s: operating_model = %+v, want %+v", *a.IATACode, got, facts.model)
+		}
+		if facts.group == (pilotClaim{}) {
+			if a.Group != nil {
+				t.Errorf("%s: group = %+v, want null: no official statement was found", *a.IATACode, a.Group)
+			}
+		} else if got := toPilotClaim(t, a.Group); got != facts.group {
+			t.Errorf("%s: group = %+v, want %+v", *a.IATACode, got, facts.group)
+		}
+		if len(a.Hubs) != 0 {
+			t.Errorf("%s: hubs filled without reviewed evidence: %+v", *a.IATACode, a.Hubs)
 		}
 	}
 	// Each row was compared with the entity's single P229/P230 value and with the HKG directory line.
