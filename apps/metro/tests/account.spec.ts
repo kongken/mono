@@ -506,8 +506,11 @@ test.describe("what the product believes about the shared session", () => {
   test("an older answer that arrives late cannot bring a signed-out session back", async ({ page }) => {
     await page.clock.install();
     const { accounts } = await setup(page, { signedIn: true });
+    // The start page's own read of the records is answered first: refused later, it would ask who this is once more.
+    const records = page.waitForResponse((r) => r.url().endsWith("RiderService/ListMyLines"));
     await page.goto("/");
     await expect(header(page).getByText("骑行者小山")).toBeVisible();
+    await (await records).finished();
     // Check #1 is decided now (signed in) but its answer is held.
     const held = accounts.holdNext("Me");
     await refocus(page);
