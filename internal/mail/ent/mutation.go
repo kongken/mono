@@ -22,6 +22,7 @@ import (
 	"github.com/kongken/mono/internal/mail/ent/purchase"
 	"github.com/kongken/mono/internal/mail/ent/receipt"
 	"github.com/kongken/mono/internal/mail/ent/reminder"
+	"github.com/kongken/mono/internal/mail/ent/schema"
 )
 
 const (
@@ -56,6 +57,8 @@ type AuditLogMutation struct {
 	action        *string
 	target        *string
 	result        *string
+	changes       *[]schema.AuditChange
+	appendchanges []schema.AuditChange
 	created_at    *time.Time
 	clearedFields map[string]struct{}
 	done          bool
@@ -347,6 +350,71 @@ func (m *AuditLogMutation) ResetResult() {
 	m.result = nil
 }
 
+// SetChanges sets the "changes" field.
+func (m *AuditLogMutation) SetChanges(sc []schema.AuditChange) {
+	m.changes = &sc
+	m.appendchanges = nil
+}
+
+// Changes returns the value of the "changes" field in the mutation.
+func (m *AuditLogMutation) Changes() (r []schema.AuditChange, exists bool) {
+	v := m.changes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldChanges returns the old "changes" field's value of the AuditLog entity.
+// If the AuditLog object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AuditLogMutation) OldChanges(ctx context.Context) (v []schema.AuditChange, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldChanges is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldChanges requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldChanges: %w", err)
+	}
+	return oldValue.Changes, nil
+}
+
+// AppendChanges adds sc to the "changes" field.
+func (m *AuditLogMutation) AppendChanges(sc []schema.AuditChange) {
+	m.appendchanges = append(m.appendchanges, sc...)
+}
+
+// AppendedChanges returns the list of values that were appended to the "changes" field in this mutation.
+func (m *AuditLogMutation) AppendedChanges() ([]schema.AuditChange, bool) {
+	if len(m.appendchanges) == 0 {
+		return nil, false
+	}
+	return m.appendchanges, true
+}
+
+// ClearChanges clears the value of the "changes" field.
+func (m *AuditLogMutation) ClearChanges() {
+	m.changes = nil
+	m.appendchanges = nil
+	m.clearedFields[auditlog.FieldChanges] = struct{}{}
+}
+
+// ChangesCleared returns if the "changes" field was cleared in this mutation.
+func (m *AuditLogMutation) ChangesCleared() bool {
+	_, ok := m.clearedFields[auditlog.FieldChanges]
+	return ok
+}
+
+// ResetChanges resets all changes to the "changes" field.
+func (m *AuditLogMutation) ResetChanges() {
+	m.changes = nil
+	m.appendchanges = nil
+	delete(m.clearedFields, auditlog.FieldChanges)
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (m *AuditLogMutation) SetCreatedAt(t time.Time) {
 	m.created_at = &t
@@ -417,7 +485,7 @@ func (m *AuditLogMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *AuditLogMutation) Fields() []string {
-	fields := make([]string, 0, 6)
+	fields := make([]string, 0, 7)
 	if m.actor_id != nil {
 		fields = append(fields, auditlog.FieldActorID)
 	}
@@ -432,6 +500,9 @@ func (m *AuditLogMutation) Fields() []string {
 	}
 	if m.result != nil {
 		fields = append(fields, auditlog.FieldResult)
+	}
+	if m.changes != nil {
+		fields = append(fields, auditlog.FieldChanges)
 	}
 	if m.created_at != nil {
 		fields = append(fields, auditlog.FieldCreatedAt)
@@ -454,6 +525,8 @@ func (m *AuditLogMutation) Field(name string) (ent.Value, bool) {
 		return m.Target()
 	case auditlog.FieldResult:
 		return m.Result()
+	case auditlog.FieldChanges:
+		return m.Changes()
 	case auditlog.FieldCreatedAt:
 		return m.CreatedAt()
 	}
@@ -475,6 +548,8 @@ func (m *AuditLogMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldTarget(ctx)
 	case auditlog.FieldResult:
 		return m.OldResult(ctx)
+	case auditlog.FieldChanges:
+		return m.OldChanges(ctx)
 	case auditlog.FieldCreatedAt:
 		return m.OldCreatedAt(ctx)
 	}
@@ -521,6 +596,13 @@ func (m *AuditLogMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetResult(v)
 		return nil
+	case auditlog.FieldChanges:
+		v, ok := value.([]schema.AuditChange)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetChanges(v)
+		return nil
 	case auditlog.FieldCreatedAt:
 		v, ok := value.(time.Time)
 		if !ok {
@@ -557,7 +639,11 @@ func (m *AuditLogMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *AuditLogMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(auditlog.FieldChanges) {
+		fields = append(fields, auditlog.FieldChanges)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -570,6 +656,11 @@ func (m *AuditLogMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *AuditLogMutation) ClearField(name string) error {
+	switch name {
+	case auditlog.FieldChanges:
+		m.ClearChanges()
+		return nil
+	}
 	return fmt.Errorf("unknown AuditLog nullable field %s", name)
 }
 
@@ -591,6 +682,9 @@ func (m *AuditLogMutation) ResetField(name string) error {
 		return nil
 	case auditlog.FieldResult:
 		m.ResetResult()
+		return nil
+	case auditlog.FieldChanges:
+		m.ResetChanges()
 		return nil
 	case auditlog.FieldCreatedAt:
 		m.ResetCreatedAt()
@@ -2084,14 +2178,21 @@ func (m *DomainMutation) ResetEdge(name string) error {
 // HostedDomainMutation represents an operation that mutates the HostedDomain nodes in the graph.
 type HostedDomainMutation struct {
 	config
-	op            Op
-	typ           string
-	id            *string
-	created_at    *time.Time
-	clearedFields map[string]struct{}
-	done          bool
-	oldValue      func(context.Context) (*HostedDomain, error)
-	predicates    []predicate.HostedDomain
+	op              Op
+	typ             string
+	id              *string
+	admin_subject   *string
+	max_accounts    *int
+	addmax_accounts *int
+	status          *hosteddomain.Status
+	revision        *int64
+	addrevision     *int64
+	created_at      *time.Time
+	updated_at      *time.Time
+	clearedFields   map[string]struct{}
+	done            bool
+	oldValue        func(context.Context) (*HostedDomain, error)
+	predicates      []predicate.HostedDomain
 }
 
 var _ ent.Mutation = (*HostedDomainMutation)(nil)
@@ -2198,6 +2299,190 @@ func (m *HostedDomainMutation) IDs(ctx context.Context) ([]string, error) {
 	}
 }
 
+// SetAdminSubject sets the "admin_subject" field.
+func (m *HostedDomainMutation) SetAdminSubject(s string) {
+	m.admin_subject = &s
+}
+
+// AdminSubject returns the value of the "admin_subject" field in the mutation.
+func (m *HostedDomainMutation) AdminSubject() (r string, exists bool) {
+	v := m.admin_subject
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAdminSubject returns the old "admin_subject" field's value of the HostedDomain entity.
+// If the HostedDomain object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HostedDomainMutation) OldAdminSubject(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAdminSubject is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAdminSubject requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAdminSubject: %w", err)
+	}
+	return oldValue.AdminSubject, nil
+}
+
+// ResetAdminSubject resets all changes to the "admin_subject" field.
+func (m *HostedDomainMutation) ResetAdminSubject() {
+	m.admin_subject = nil
+}
+
+// SetMaxAccounts sets the "max_accounts" field.
+func (m *HostedDomainMutation) SetMaxAccounts(i int) {
+	m.max_accounts = &i
+	m.addmax_accounts = nil
+}
+
+// MaxAccounts returns the value of the "max_accounts" field in the mutation.
+func (m *HostedDomainMutation) MaxAccounts() (r int, exists bool) {
+	v := m.max_accounts
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMaxAccounts returns the old "max_accounts" field's value of the HostedDomain entity.
+// If the HostedDomain object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HostedDomainMutation) OldMaxAccounts(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMaxAccounts is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMaxAccounts requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMaxAccounts: %w", err)
+	}
+	return oldValue.MaxAccounts, nil
+}
+
+// AddMaxAccounts adds i to the "max_accounts" field.
+func (m *HostedDomainMutation) AddMaxAccounts(i int) {
+	if m.addmax_accounts != nil {
+		*m.addmax_accounts += i
+	} else {
+		m.addmax_accounts = &i
+	}
+}
+
+// AddedMaxAccounts returns the value that was added to the "max_accounts" field in this mutation.
+func (m *HostedDomainMutation) AddedMaxAccounts() (r int, exists bool) {
+	v := m.addmax_accounts
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetMaxAccounts resets all changes to the "max_accounts" field.
+func (m *HostedDomainMutation) ResetMaxAccounts() {
+	m.max_accounts = nil
+	m.addmax_accounts = nil
+}
+
+// SetStatus sets the "status" field.
+func (m *HostedDomainMutation) SetStatus(h hosteddomain.Status) {
+	m.status = &h
+}
+
+// Status returns the value of the "status" field in the mutation.
+func (m *HostedDomainMutation) Status() (r hosteddomain.Status, exists bool) {
+	v := m.status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatus returns the old "status" field's value of the HostedDomain entity.
+// If the HostedDomain object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HostedDomainMutation) OldStatus(ctx context.Context) (v hosteddomain.Status, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatus: %w", err)
+	}
+	return oldValue.Status, nil
+}
+
+// ResetStatus resets all changes to the "status" field.
+func (m *HostedDomainMutation) ResetStatus() {
+	m.status = nil
+}
+
+// SetRevision sets the "revision" field.
+func (m *HostedDomainMutation) SetRevision(i int64) {
+	m.revision = &i
+	m.addrevision = nil
+}
+
+// Revision returns the value of the "revision" field in the mutation.
+func (m *HostedDomainMutation) Revision() (r int64, exists bool) {
+	v := m.revision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRevision returns the old "revision" field's value of the HostedDomain entity.
+// If the HostedDomain object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HostedDomainMutation) OldRevision(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRevision is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRevision requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRevision: %w", err)
+	}
+	return oldValue.Revision, nil
+}
+
+// AddRevision adds i to the "revision" field.
+func (m *HostedDomainMutation) AddRevision(i int64) {
+	if m.addrevision != nil {
+		*m.addrevision += i
+	} else {
+		m.addrevision = &i
+	}
+}
+
+// AddedRevision returns the value that was added to the "revision" field in this mutation.
+func (m *HostedDomainMutation) AddedRevision() (r int64, exists bool) {
+	v := m.addrevision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRevision resets all changes to the "revision" field.
+func (m *HostedDomainMutation) ResetRevision() {
+	m.revision = nil
+	m.addrevision = nil
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (m *HostedDomainMutation) SetCreatedAt(t time.Time) {
 	m.created_at = &t
@@ -2234,6 +2519,55 @@ func (m *HostedDomainMutation) ResetCreatedAt() {
 	m.created_at = nil
 }
 
+// SetUpdatedAt sets the "updated_at" field.
+func (m *HostedDomainMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *HostedDomainMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the HostedDomain entity.
+// If the HostedDomain object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *HostedDomainMutation) OldUpdatedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ClearUpdatedAt clears the value of the "updated_at" field.
+func (m *HostedDomainMutation) ClearUpdatedAt() {
+	m.updated_at = nil
+	m.clearedFields[hosteddomain.FieldUpdatedAt] = struct{}{}
+}
+
+// UpdatedAtCleared returns if the "updated_at" field was cleared in this mutation.
+func (m *HostedDomainMutation) UpdatedAtCleared() bool {
+	_, ok := m.clearedFields[hosteddomain.FieldUpdatedAt]
+	return ok
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *HostedDomainMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+	delete(m.clearedFields, hosteddomain.FieldUpdatedAt)
+}
+
 // Where appends a list predicates to the HostedDomainMutation builder.
 func (m *HostedDomainMutation) Where(ps ...predicate.HostedDomain) {
 	m.predicates = append(m.predicates, ps...)
@@ -2268,9 +2602,24 @@ func (m *HostedDomainMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *HostedDomainMutation) Fields() []string {
-	fields := make([]string, 0, 1)
+	fields := make([]string, 0, 6)
+	if m.admin_subject != nil {
+		fields = append(fields, hosteddomain.FieldAdminSubject)
+	}
+	if m.max_accounts != nil {
+		fields = append(fields, hosteddomain.FieldMaxAccounts)
+	}
+	if m.status != nil {
+		fields = append(fields, hosteddomain.FieldStatus)
+	}
+	if m.revision != nil {
+		fields = append(fields, hosteddomain.FieldRevision)
+	}
 	if m.created_at != nil {
 		fields = append(fields, hosteddomain.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, hosteddomain.FieldUpdatedAt)
 	}
 	return fields
 }
@@ -2280,8 +2629,18 @@ func (m *HostedDomainMutation) Fields() []string {
 // schema.
 func (m *HostedDomainMutation) Field(name string) (ent.Value, bool) {
 	switch name {
+	case hosteddomain.FieldAdminSubject:
+		return m.AdminSubject()
+	case hosteddomain.FieldMaxAccounts:
+		return m.MaxAccounts()
+	case hosteddomain.FieldStatus:
+		return m.Status()
+	case hosteddomain.FieldRevision:
+		return m.Revision()
 	case hosteddomain.FieldCreatedAt:
 		return m.CreatedAt()
+	case hosteddomain.FieldUpdatedAt:
+		return m.UpdatedAt()
 	}
 	return nil, false
 }
@@ -2291,8 +2650,18 @@ func (m *HostedDomainMutation) Field(name string) (ent.Value, bool) {
 // database failed.
 func (m *HostedDomainMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
+	case hosteddomain.FieldAdminSubject:
+		return m.OldAdminSubject(ctx)
+	case hosteddomain.FieldMaxAccounts:
+		return m.OldMaxAccounts(ctx)
+	case hosteddomain.FieldStatus:
+		return m.OldStatus(ctx)
+	case hosteddomain.FieldRevision:
+		return m.OldRevision(ctx)
 	case hosteddomain.FieldCreatedAt:
 		return m.OldCreatedAt(ctx)
+	case hosteddomain.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
 	}
 	return nil, fmt.Errorf("unknown HostedDomain field %s", name)
 }
@@ -2302,12 +2671,47 @@ func (m *HostedDomainMutation) OldField(ctx context.Context, name string) (ent.V
 // type.
 func (m *HostedDomainMutation) SetField(name string, value ent.Value) error {
 	switch name {
+	case hosteddomain.FieldAdminSubject:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAdminSubject(v)
+		return nil
+	case hosteddomain.FieldMaxAccounts:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMaxAccounts(v)
+		return nil
+	case hosteddomain.FieldStatus:
+		v, ok := value.(hosteddomain.Status)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatus(v)
+		return nil
+	case hosteddomain.FieldRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRevision(v)
+		return nil
 	case hosteddomain.FieldCreatedAt:
 		v, ok := value.(time.Time)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetCreatedAt(v)
+		return nil
+	case hosteddomain.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
 		return nil
 	}
 	return fmt.Errorf("unknown HostedDomain field %s", name)
@@ -2316,13 +2720,26 @@ func (m *HostedDomainMutation) SetField(name string, value ent.Value) error {
 // AddedFields returns all numeric fields that were incremented/decremented during
 // this mutation.
 func (m *HostedDomainMutation) AddedFields() []string {
-	return nil
+	var fields []string
+	if m.addmax_accounts != nil {
+		fields = append(fields, hosteddomain.FieldMaxAccounts)
+	}
+	if m.addrevision != nil {
+		fields = append(fields, hosteddomain.FieldRevision)
+	}
+	return fields
 }
 
 // AddedField returns the numeric value that was incremented/decremented on a field
 // with the given name. The second boolean return value indicates that this field
 // was not set, or was not defined in the schema.
 func (m *HostedDomainMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case hosteddomain.FieldMaxAccounts:
+		return m.AddedMaxAccounts()
+	case hosteddomain.FieldRevision:
+		return m.AddedRevision()
+	}
 	return nil, false
 }
 
@@ -2331,6 +2748,20 @@ func (m *HostedDomainMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *HostedDomainMutation) AddField(name string, value ent.Value) error {
 	switch name {
+	case hosteddomain.FieldMaxAccounts:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMaxAccounts(v)
+		return nil
+	case hosteddomain.FieldRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRevision(v)
+		return nil
 	}
 	return fmt.Errorf("unknown HostedDomain numeric field %s", name)
 }
@@ -2338,7 +2769,11 @@ func (m *HostedDomainMutation) AddField(name string, value ent.Value) error {
 // ClearedFields returns all nullable fields that were cleared during this
 // mutation.
 func (m *HostedDomainMutation) ClearedFields() []string {
-	return nil
+	var fields []string
+	if m.FieldCleared(hosteddomain.FieldUpdatedAt) {
+		fields = append(fields, hosteddomain.FieldUpdatedAt)
+	}
+	return fields
 }
 
 // FieldCleared returns a boolean indicating if a field with the given name was
@@ -2351,6 +2786,11 @@ func (m *HostedDomainMutation) FieldCleared(name string) bool {
 // ClearField clears the value of the field with the given name. It returns an
 // error if the field is not defined in the schema.
 func (m *HostedDomainMutation) ClearField(name string) error {
+	switch name {
+	case hosteddomain.FieldUpdatedAt:
+		m.ClearUpdatedAt()
+		return nil
+	}
 	return fmt.Errorf("unknown HostedDomain nullable field %s", name)
 }
 
@@ -2358,8 +2798,23 @@ func (m *HostedDomainMutation) ClearField(name string) error {
 // It returns an error if the field is not defined in the schema.
 func (m *HostedDomainMutation) ResetField(name string) error {
 	switch name {
+	case hosteddomain.FieldAdminSubject:
+		m.ResetAdminSubject()
+		return nil
+	case hosteddomain.FieldMaxAccounts:
+		m.ResetMaxAccounts()
+		return nil
+	case hosteddomain.FieldStatus:
+		m.ResetStatus()
+		return nil
+	case hosteddomain.FieldRevision:
+		m.ResetRevision()
+		return nil
 	case hosteddomain.FieldCreatedAt:
 		m.ResetCreatedAt()
+		return nil
+	case hosteddomain.FieldUpdatedAt:
+		m.ResetUpdatedAt()
 		return nil
 	}
 	return fmt.Errorf("unknown HostedDomain field %s", name)

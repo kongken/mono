@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ActionFilter, AuditRows } from "@/components/audit";
-import { auditActions, auditActionText, codeText, reasonText } from "@/lib/mail-text.ts";
+import { auditActions, auditActionText, codeText, reasonText, settingChangeText } from "@/lib/mail-text.ts";
 import { usePaged } from "@/lib/paged";
 import { Link } from "@/lib/router";
 import { mailAdmin } from "@/lib/rpc";
@@ -25,12 +25,21 @@ export function AuditTable({ target, action }: { target: string; action: string 
     },
     [target, action],
   );
-  return <AuditRows logs={logs} action={auditActionText} result={(code) => reasonText(code) || codeText(code)} target={target ? undefined : (value) => <Target value={value} />} />;
+  return (
+    <AuditRows
+      logs={logs}
+      action={auditActionText}
+      result={(code) => reasonText(code) || codeText(code)}
+      change={settingChangeText}
+      target={target ? undefined : (value) => <Target value={value} />}
+    />
+  );
 }
 
 function Target({ value }: { value: string }) {
   const [kind, id = ""] = value.split(":");
   if (kind === "mailbox") return <Link to={mailboxPathOf(id)} className="font-mono text-xs text-primary underline-offset-4 hover:underline">{`邮箱 ${id.slice(0, 8)}`}</Link>;
   if (kind === "domain") return <Link to={mailDomainPathOf(id)} className="font-mono text-xs text-primary underline-offset-4 hover:underline">{`域名 ${id.slice(0, 8)}`}</Link>;
+  if (kind === "hosted_domain") return <span className="break-all text-xs">{id}</span>;
   return <span className="font-mono text-xs">{value ? `${{ plan: "套餐", order: "订单", purchase: "购买" }[kind!] ?? kind} ${id.slice(0, 8)}` : "—"}</span>;
 }

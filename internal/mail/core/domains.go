@@ -10,6 +10,7 @@ import (
 	"github.com/kongken/mono/internal/mail/config"
 	"github.com/kongken/mono/internal/mail/ent"
 	"github.com/kongken/mono/internal/mail/ent/domain"
+	"github.com/kongken/mono/internal/mail/ent/hosteddomain"
 	"github.com/kongken/mono/internal/mail/ent/mailbox"
 	"github.com/kongken/mono/internal/mail/ent/order"
 	"github.com/kongken/mono/internal/mail/ent/plan"
@@ -46,18 +47,32 @@ type GrantDomainInput struct {
 	ExpiresAt time.Time
 }
 
-// checkOwnDomain refuses names that are, contain or lie under a configured mail domain.
-func (s *Service) checkOwnDomain(raw string) (string, error) {
+func normalizeDomain(raw string) (string, error) {
 	name := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(raw)), ".")
 	if !config.ValidDomain(name) {
 		return "", invalid("invalid_domain", "the domain must be a name such as example.org")
 	}
-	for _, d := range s.domains.All() {
-		if name == d.Domain || strings.HasSuffix(name, "."+d.Domain) || strings.HasSuffix(d.Domain, "."+name) {
-			return "", invalid("domain_reserved", "the domain belongs to a mail domain of this service")
+	return name, nil
+}
+
+// related says whether one of two domains is, contains or lies under the other.
+func related(a, b string) bool {
+	return a == b || strings.HasSuffix(a, "."+b) || strings.HasSuffix(b, "."+a)
+}
+
+// checkOwnDomain refuses names that are, contain or lie under a hosted mail domain. The caller holds
+// the lock of one: adding a hosted domain takes them all.
+func checkOwnDomain(ctx context.Context, tx *ent.Tx, name string) error {
+	hosts, err := tx.HostedDomain.Query().Where(hosteddomain.StatusNEQ(hosteddomain.StatusUnmanaged)).IDs(ctx)
+	if err != nil {
+		return err
+	}
+	for _, h := range hosts {
+		if related(name, h) {
+			return invalid("domain_reserved", "the domain belongs to a mail domain of this service")
 		}
 	}
-	return name, nil
+	return nil
 }
 
 // GrantDomain registers an order and the user's own domain and queues adding it to Workspace.
@@ -73,7 +88,7 @@ func (s *Service) grantDomain(ctx context.Context, a Actor, mutationID string, i
 	if !validID(in.PlanID) {
 		return "", refuse(codes.NotFound, "plan_not_found", "the plan does not exist")
 	}
-	name, err := s.checkOwnDomain(in.Name)
+	name, err := normalizeDomain(in.Name)
 	if err != nil {
 		return "", err
 	}
@@ -86,8 +101,11 @@ func (s *Service) grantDomain(ctx context.Context, a Actor, mutationID string, i
 		if err != nil {
 			return err
 		}
-		if _, ok := s.domains.Configured(p.Domain); !ok {
-			return errNotConfigured
+		if _, err = lockOpenHost(ctx, tx, p.Domain); err != nil {
+			return err
+		}
+		if err = checkOwnDomain(ctx, tx, name); err != nil {
+			return err
 		}
 		taken, err := tx.Domain.Query().Where(domain.Name(name), domain.ReleasedAtIsNil()).Exist(ctx)
 		if err != nil {

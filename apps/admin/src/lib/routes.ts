@@ -18,10 +18,10 @@ export const METRO_TITLES: Record<MetroSection, string> = {
 export const metroPathOf = (section: MetroSection) => `/metro/${section}`;
 
 /** The sections of the OzMail administration, in the order they are offered. */
-export const MAIL_SECTIONS = ["mailboxes", "domains", "plans", "usage", "audit"] as const;
+export const MAIL_SECTIONS = ["mailboxes", "domains", "hosts", "plans", "audit"] as const;
 export type MailSection = (typeof MAIL_SECTIONS)[number];
 
-export const MAIL_TITLES: Record<MailSection, string> = { mailboxes: "邮箱", domains: "自有域名", plans: "套餐", usage: "域名用量", audit: "审计日志" };
+export const MAIL_TITLES: Record<MailSection, string> = { mailboxes: "邮箱", domains: "自有域名", hosts: "托管域名", plans: "套餐", audit: "审计日志" };
 
 export const mailPathOf = (section: MailSection) => `/mail/${section}`;
 export const mailboxPathOf = (id: string) => `/mail/mailboxes/${id}`;

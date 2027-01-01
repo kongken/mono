@@ -59,6 +59,7 @@ type Server struct {
 	users        map[string]*User // by ID
 	tokens       map[string]grant
 	denied       map[string]bool // scopes without delegation
+	admins       map[string]bool // administrators of the customer
 	requests     []Request
 	tokenCalls   int
 	fail         func(r Request) int // status to answer with instead, 0 for none
@@ -77,7 +78,10 @@ type Server struct {
 	now         func() time.Time
 }
 
-type grant struct{ subject, scope string }
+type grant struct {
+	subject, scope string
+	admin          bool
+}
 
 const clientEmail = "mail-service@project.example.test"
 
@@ -100,7 +104,7 @@ func New(t testing.TB) *Server {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &Server{key: key, acct: acct, users: map[string]*User{}, tokens: map[string]grant{}, denied: map[string]bool{}, mux: http.NewServeMux(),
+	s := &Server{key: key, acct: acct, users: map[string]*User{}, tokens: map[string]grant{}, denied: map[string]bool{}, admins: map[string]bool{AdminSubject: true}, mux: http.NewServeMux(),
 		mail: map[string][]Mail{}, labels: map[string][]Label{}, attachments: map[string][]byte{}, settings: map[string]*Settings{},
 		domains: map[string]*WorkspaceDomain{"mail.example.test": {Verified: true, Primary: true}, "other.example.test": {Verified: true}},
 		foreign: map[string]bool{}, dns: map[string]string{}, groups: map[string]*Group{}, now: time.Now}
@@ -186,6 +190,9 @@ func (s *Server) SignIn(email, password string) bool {
 // DenyScope removes a scope from the domain-wide delegation; AllowScope puts it back.
 func (s *Server) DenyScope(scope string)  { s.mu.Lock(); s.denied[scope] = true; s.mu.Unlock() }
 func (s *Server) AllowScope(scope string) { s.mu.Lock(); delete(s.denied, scope); s.mu.Unlock() }
+
+// AddAdmin appoints another administrator.
+func (s *Server) AddAdmin(subject string) { s.mu.Lock(); s.admins[subject] = true; s.mu.Unlock() }
 
 // FailWith answers matching calls with a status instead of handling them (0 handles them); nil
 // clears it.
@@ -277,7 +284,7 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 		refuse("unauthorized_client")
 		return
 	}
-	if subject != AdminSubject {
+	if !s.admins[subject] {
 		if u := s.find(subject); u == nil || u.Email != subject || u.Suspended {
 			refuse("invalid_grant")
 			return
@@ -286,7 +293,7 @@ func (s *Server) token(w http.ResponseWriter, r *http.Request) {
 	buf := make([]byte, 16)
 	_, _ = rand.Read(buf)
 	tok := hex.EncodeToString(buf)
-	s.tokens[tok] = grant{subject, scope}
+	s.tokens[tok] = grant{subject, scope, s.admins[subject]}
 	writeJSON(w, map[string]any{"access_token": tok, "expires_in": int((time.Hour).Seconds()), "token_type": "Bearer"})
 }
 

@@ -30,7 +30,19 @@ const REASONS: Record<string, string> = {
   domain_reserved: "这个域名属于本服务自己的邮箱域名，不能作为自有域名。",
   domain_in_use: "这个域名已经登记，删除完成之前不能再次发放。",
   plan_kind_mismatch: "套餐类型不对：自有域名套餐不能用来开单个邮箱，反过来也不行。",
-  domain_not_configured: "套餐的域名不在服务配置里。",
+  domain_not_configured: "套餐的域名没有托管，请先在“托管域名”里添加。",
+  hosted_domain_disabled: "这个托管域名已停用，不能新增。",
+  hosted_domain_exists: "这个域名已经在托管了。",
+  hosted_domain_removed: "这次提交已经添加过这个域名，之后它又被移除了。请重新打开表单再添加。",
+  hosted_domain_overlap: "这个域名和某个用户的自有域名重叠（相同、上级或子域名），不能托管。",
+  hosted_domain_in_use: "这个域名刚刚又有了关联的内容，没有移除。返回后再点“移除”可以看到是什么。",
+  invalid_admin_subject: "委派管理员应当是一个完整的邮箱地址。",
+  invalid_max_accounts: "账号上限需要是 1 到 1000000 之间的整数。",
+  domain_not_in_workspace: "这个管理员所在的 Workspace 里没有这个域名。请先在 Google 管理控制台添加域名（别名域名不行），或核对管理员地址。",
+  domain_not_verified: "这个域名在 Workspace 里还没有通过验证，请先在 Google 管理控制台完成验证。",
+  admin_subject_not_found: "Google 里没有这个管理员账号，或者它已被停用。确认地址无误时，请检查服务账号密钥是否有效、服务器时间是否准确。",
+  workspace_unauthorized: "Google 拒绝了核对：这个 Workspace 没有给服务账号委派所需的权限，或者填写的账号不是管理员。",
+  workspace_unavailable: "Google 暂时没有响应，没有做任何修改，请稍后再试。",
   invalid_expiry: "到期时间必须晚于现在和原来的到期时间，并且在十年以内。",
   invalid_plan_name: "套餐名称需要 1 到 40 个字符。",
   invalid_price: "价格不能是负数。",
@@ -56,7 +68,7 @@ const CODES: Record<string, string> = {
   domain_taken: "Workspace 里已经有这个域名，而且不是本服务添加的。原域名没有任何改动。",
   waiting_for_mailboxes: "正在等域名下的邮箱全部删除。",
   ownership_mismatch: "Workspace 里的账号或域名和这条记录对不上，没有改动它。请先在 Google 管理控制台核对；要删除的，核对后重新确认删除。",
-  unmanaged_domain: "这个域名已不在服务配置里，不再对它做任何操作。",
+  unmanaged_domain: "承载它的域名已不在“托管域名”里，不再对它做任何操作。重新添加后可以继续处理。",
   provider_unauthorized: "服务账号缺少这项操作的授权。",
   provider_unavailable: "Google 暂时不可用，会自动重试。",
   provider_not_ready: "Workspace 账号还没有就绪，会自动重试。",
@@ -106,7 +118,42 @@ export const ACTION_TEXT: Record<Exclude<BoxAction, "extend">, ActionText> = {
   retry: { label: "重试开通", title: "重新开通？", body: "会再次核对地址并创建 Workspace 账号。", danger: false },
 };
 
+/** The largest account limit the server takes. */
+export const MAX_ACCOUNTS = 1_000_000;
+
+/** An account limit someone typed, or undefined when it is not a whole number the server takes. */
+export function parseLimit(text: string): number | undefined {
+  const t = text.trim();
+  const n = Number(t);
+  return /^\d{1,7}$/.test(t) && n >= 1 && n <= MAX_ACCOUNTS ? n : undefined;
+}
+
+/** What keeps a hosted domain from being removed, and what to do about each. The server decides again. */
+export function hostBlockers(d: { used: number; reserved: number; activePlans: number; activeOrders: number; customDomains: number }): string[] {
+  const out: string[] = [];
+  if (d.activePlans > 0) out.push(`${d.activePlans} 个可发放的套餐：先在“套餐”里停用。`);
+  if (d.used > d.reserved) out.push(`${d.used - d.reserved} 个邮箱：取消并确认删除，等删除完成。`);
+  if (d.reserved > 0) out.push(`${d.reserved} 个等待付款的购买：付款页关闭后自动结束。`);
+  if (d.customDomains > 0) out.push(`${d.customDomains} 个用户的自有域名加在它的 Workspace 里：取消并确认删除，等删除完成。`);
+  if (d.activeOrders > 0) out.push(`${d.activeOrders} 个有效订单：随邮箱或自有域名取消而结束。`);
+  return out;
+}
+
+export const REMOVE_HOST_TEXT: ActionText = {
+  label: "移除", title: "移除这个托管域名？", body: "本服务不再管理这个域名，也不能再在它下面新增邮箱。不会删除 Google Workspace 里的域名和任何账号，以后可以重新添加。", danger: true,
+};
+
+const SETTING: Record<string, string> = { status: "状态", admin_subject: "委派管理员", max_accounts: "账号上限" };
+const HOST_STATE: Record<string, string> = { enabled: "已启用", disabled: "已停用", unmanaged: "未托管" };
+
+/** One audited change of a setting, such as "账号上限：3 → 5". An address in it arrives shortened. */
+export function settingChangeText(c: { field: string; before: string; after: string }): string {
+  const value = (v: string) => (c.field === "status" ? (HOST_STATE[v] ?? v) : v) || "无";
+  return `${SETTING[c.field] ?? c.field}：${value(c.before)} → ${value(c.after)}`;
+}
+
 const AUDIT_ACTIONS: Record<string, string> = {
+  "hosted_domain.create": "添加托管域名", "hosted_domain.update": "修改托管域名", "hosted_domain.remove": "移除托管域名", "hosted_domain.import": "从旧配置导入托管域名",
   "plan.create": "新建套餐", "plan.update": "修改套餐", "mailbox.grant": "发放邮箱", "mailbox.provision": "开通邮箱", "mailbox.suspend": "停用邮箱",
   "mailbox.resume": "恢复邮箱", "mailbox.cancel": "取消邮箱", "mailbox.confirm_delete": "确认删除", "mailbox.delete": "删除 Workspace 账号",
   "mailbox.retry": "重试开通", "mailbox.expire": "到期停用", "mailbox.restore": "延期恢复", "mailbox.account_closed": "账号注销", "mailbox.set_password": "设置密码",

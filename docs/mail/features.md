@@ -104,6 +104,13 @@ OzID 概览页有 OzMail 的入口。注销 OzID 账号前，注销页会说明�
 | 13 | 没有 `mail-admin` 或不在来源白名单内不能调用管理接口 | `TestChainMailAdminNeedsRoleAndPerimeter`、`TestChainMailAdminOutsideTheAllowlist` |
 | 14 | 数据库、日志和响应里找不到邮箱密码 | `TestChainMailPasswordLeavesNoTrace`、`TestPasswordIsStoredNowhere` |
 | 15 | mail 未部署或不可用时其他产品不受影响 | `TestChainMailOutageStaysWithMail`、`TestChainWithoutMail` |
+| 16 | 管理员在控制台添加托管域名后，不重启就能在它下面新建套餐和发放邮箱；没有验证密码、角色或 CSRF 时拒绝 | `TestChainMailHostedDomains`、`apps/admin/tests/mail.spec.ts` |
+| 17 | 域名不在管理员的 Workspace、没有验证、管理员不存在、账号不是管理员或缺少授权时都不能添加，且没有修改 Google | `TestHostingIsCheckedWithGoogle`、`TestCheckHostingOnlyReads` |
+| 18 | 停用或调低上限只阻止新增：续费、已占名额的付款、恢复和自有域名下的邮箱不受影响；预留过期后才到账的付款退款 | `TestDisabledDomainOnlyStopsWhatIsNew`、`TestReservedPlaceIsHonoured` |
+| 19 | 多个实例同时发放和购买不超过上限，改动立即对所有实例生效 | `TestLimitHoldsAcrossInstances` |
+| 20 | 仍有套餐、邮箱、预留、订单或自有域名时不能移除；移除不调用 Google，可以重新添加 | `TestRemovalWaitsForEverythingThatDepends`、`TestRemovalAndNewWorkExcludeEachOther` |
+| 21 | 空库可以启动并从控制台添加第一个域名；旧配置只导入一次，多个实例同时启动也一样，用量和关联不变 | `TestTheFirstDomainCanBeAddedInTheConsole`、`TestConfiguredDomainsAreImportedOnce`、`TestImportKeepsUseAndRunsOnceForAllInstances`、`TestUpgradeOfHostedDomains` |
+| 22 | 审计记录操作者、时间、修改前后和结果，不含完整的管理员地址 | `TestHostedDomainChangesAreAudited` |
 
 购买与续费的场景编号按 [billing 验收场景](../billing/spec.md#验收场景)，页面测试在 `apps/mail/tests/shop.spec.ts`。
 

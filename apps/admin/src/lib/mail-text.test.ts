@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { boxActions, codeText, domainActions, endOfDay, parsePrice, price, reasonText } from "./mail-text.ts";
+import { boxActions, codeText, domainActions, endOfDay, hostBlockers, parseLimit, parsePrice, price, reasonText, settingChangeText } from "./mail-text.ts";
 import { MAIL_SECTIONS, matchRoute, returnPathOf, roleOf, RETURN_PATHS_DOC } from "./routes.ts";
 import { MAIL_SECTION, sectionsFor } from "./sections.ts";
 
@@ -66,6 +66,28 @@ test("reasons and codes have words; unknown ones are not invented", () => {
   assert.equal(reasonText("something_new"), "");
   assert.equal(codeText(""), "");
   assert.match(codeText("something_new"), /something_new/);
+});
+
+test("an account limit is a whole number the server takes", () => {
+  assert.equal(parseLimit(" 50 "), 50);
+  assert.equal(parseLimit("1000000"), 1_000_000);
+  for (const bad of ["", "0", "-1", "1.5", "1e3", "1000001", "99999999", "五"]) assert.equal(parseLimit(bad), undefined, bad);
+});
+
+test("a hosted domain is removable only when nothing depends on it, and everything that does is named", () => {
+  const free = { used: 0, reserved: 0, activePlans: 0, activeOrders: 0, customDomains: 0 };
+  assert.deepEqual(hostBlockers(free), []);
+  assert.equal(hostBlockers({ used: 3, reserved: 1, activePlans: 2, activeOrders: 4, customDomains: 5 }).length, 5);
+  // A reservation counts as used, but it is not a mailbox.
+  const held = hostBlockers({ ...free, used: 1, reserved: 1 });
+  assert.equal(held.length, 1);
+  assert.match(held[0]!, /^1 个等待付款的购买/);
+});
+
+test("an audited setting says what it was and what it is", () => {
+  assert.equal(settingChangeText({ field: "max_accounts", before: "3", after: "5" }), "账号上限：3 → 5");
+  assert.equal(settingChangeText({ field: "status", before: "enabled", after: "disabled" }), "状态：已启用 → 已停用");
+  assert.equal(settingChangeText({ field: "admin_subject", before: "", after: "w***@mail.example.test" }), "委派管理员：无 → w***@mail.example.test");
 });
 
 test("an order ends at the end of the chosen day", () => {

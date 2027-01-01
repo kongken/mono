@@ -52,19 +52,19 @@ type Handlers struct {
 
 func New(cfg *config.AppConfig) *Handlers { return &Handlers{cfg: cfg} }
 
-// NewResources builds the service on open stores. opts reach the Workspace adapter; production
-// passes none.
-func NewResources(cfg *config.AppConfig, db *ent.Client, rdb redis.Cmdable, account google.ServiceAccount, probes []health.Probe, opts []google.Option, coreOpts ...core.Option) (*Resources, error) {
-	if err := cfg.ValidateDomains(); err != nil {
-		return nil, err
-	}
-	domains := managed.New(cfg.Domains, managed.DB{Client: db})
-	client, err := google.New(account, domains, opts...)
+// NewResources builds the service on open stores and takes over the mail domains of an old
+// configuration. opts reach the Workspace adapter; production passes none.
+func NewResources(ctx context.Context, cfg *config.AppConfig, db *ent.Client, rdb redis.Cmdable, account google.ServiceAccount, probes []health.Probe, opts []google.Option, coreOpts ...core.Option) (*Resources, error) {
+	client, err := google.New(account, managed.New(managed.DB{Client: db}), opts...)
 	if err != nil {
 		return nil, err
 	}
 	limiter := limits.New(rdb, cfg.KeyPrefix)
-	return &Resources{DB: db, Core: core.New(db, client, domains, limiter, coreOpts...), Limits: limiter, Health: health.New(probes...)}, nil
+	service := core.New(db, client, limiter, coreOpts...)
+	if err = service.ImportDomains(ctx, cfg.Domains); err != nil {
+		return nil, err
+	}
+	return &Resources{DB: db, Core: service, Limits: limiter, Health: health.New(probes...)}, nil
 }
 
 func (h *Handlers) SetResources(r *Resources) { h.resources.Store(r) }
@@ -108,7 +108,7 @@ func (h *Handlers) Bootstrap(ctx context.Context) error {
 		}
 	}
 	// Google is not a readiness probe: while it is down the service still answers and queues.
-	res, err := NewResources(h.cfg, client, cache, account, []health.Probe{
+	res, err := NewResources(ctx, h.cfg, client, cache, account, []health.Probe{
 		{Name: "postgres", Check: db.PingContext},
 		{Name: "redis", Check: func(ctx context.Context) error { return cache.Ping(ctx).Err() }},
 	}, nil)

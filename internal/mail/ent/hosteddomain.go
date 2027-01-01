@@ -17,8 +17,18 @@ type HostedDomain struct {
 	config `json:"-"`
 	// ID of the ent.
 	ID string `json:"id,omitempty"`
+	// AdminSubject holds the value of the "admin_subject" field.
+	AdminSubject string `json:"admin_subject,omitempty"`
+	// MaxAccounts holds the value of the "max_accounts" field.
+	MaxAccounts int `json:"max_accounts,omitempty"`
+	// Status holds the value of the "status" field.
+	Status hosteddomain.Status `json:"status,omitempty"`
+	// Revision holds the value of the "revision" field.
+	Revision int64 `json:"revision,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
-	CreatedAt    time.Time `json:"created_at,omitempty"`
+	CreatedAt time.Time `json:"created_at,omitempty"`
+	// UpdatedAt holds the value of the "updated_at" field.
+	UpdatedAt    *time.Time `json:"updated_at,omitempty"`
 	selectValues sql.SelectValues
 }
 
@@ -27,9 +37,11 @@ func (*HostedDomain) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case hosteddomain.FieldID:
+		case hosteddomain.FieldMaxAccounts, hosteddomain.FieldRevision:
+			values[i] = new(sql.NullInt64)
+		case hosteddomain.FieldID, hosteddomain.FieldAdminSubject, hosteddomain.FieldStatus:
 			values[i] = new(sql.NullString)
-		case hosteddomain.FieldCreatedAt:
+		case hosteddomain.FieldCreatedAt, hosteddomain.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -52,11 +64,42 @@ func (_m *HostedDomain) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.ID = value.String
 			}
+		case hosteddomain.FieldAdminSubject:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field admin_subject", values[i])
+			} else if value.Valid {
+				_m.AdminSubject = value.String
+			}
+		case hosteddomain.FieldMaxAccounts:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field max_accounts", values[i])
+			} else if value.Valid {
+				_m.MaxAccounts = int(value.Int64)
+			}
+		case hosteddomain.FieldStatus:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field status", values[i])
+			} else if value.Valid {
+				_m.Status = hosteddomain.Status(value.String)
+			}
+		case hosteddomain.FieldRevision:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field revision", values[i])
+			} else if value.Valid {
+				_m.Revision = value.Int64
+			}
 		case hosteddomain.FieldCreatedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field created_at", values[i])
 			} else if value.Valid {
 				_m.CreatedAt = value.Time
+			}
+		case hosteddomain.FieldUpdatedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field updated_at", values[i])
+			} else if value.Valid {
+				_m.UpdatedAt = new(time.Time)
+				*_m.UpdatedAt = value.Time
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -94,8 +137,25 @@ func (_m *HostedDomain) String() string {
 	var builder strings.Builder
 	builder.WriteString("HostedDomain(")
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
+	builder.WriteString("admin_subject=")
+	builder.WriteString(_m.AdminSubject)
+	builder.WriteString(", ")
+	builder.WriteString("max_accounts=")
+	builder.WriteString(fmt.Sprintf("%v", _m.MaxAccounts))
+	builder.WriteString(", ")
+	builder.WriteString("status=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Status))
+	builder.WriteString(", ")
+	builder.WriteString("revision=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Revision))
+	builder.WriteString(", ")
 	builder.WriteString("created_at=")
 	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
+	builder.WriteString(", ")
+	if v := _m.UpdatedAt; v != nil {
+		builder.WriteString("updated_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
 	builder.WriteByte(')')
 	return builder.String()
 }

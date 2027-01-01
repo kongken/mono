@@ -118,6 +118,8 @@ func TestVersionedMigrationsMatchEntAndEnforceInvariants(t *testing.T) {
 		"a deleted mailbox that is not released":     box("late", "c@mail.example.test", "deleted", "NULL"),
 		"a negative price":                           exec(`UPDATE plans SET price_minor = -1`),
 		"an order that ends before it starts":        exec(`UPDATE orders SET expires_at = starts_at`),
+		"a hosted domain without an administrator":   exec(`INSERT INTO hosted_domains (name, status, max_accounts, created_at) VALUES ('a.example.test','enabled',1,now())`),
+		"a hosted domain without a limit":            exec(`INSERT INTO hosted_domains (name, status, admin_subject, created_at) VALUES ('a.example.test','disabled','a@example.test',now())`),
 	} {
 		if err == nil {
 			t.Errorf("the database accepted %s", what)
@@ -154,6 +156,48 @@ func TestUpgradeSellsNothing(t *testing.T) {
 	var plans, sold int
 	if err = scoped.QueryRowContext(t.Context(), `SELECT count(*), count(*) FILTER (WHERE purchasable OR renewable) FROM plans`).Scan(&plans, &sold); err != nil || !upgraded || plans != 2 || sold != 0 {
 		t.Fatalf("%d of %d plans are for sale after the upgrade (%v)", sold, plans, err)
+	}
+}
+
+// The version before only keeps names in hosted_domains, to lock them. After the upgrade they are not
+// hosted until the configuration is imported, and that version can still add a name while it runs.
+func TestUpgradeOfHostedDomains(t *testing.T) {
+	scoped := testutil.Schema(t)
+	files, err := filepath.Glob(filepath.Join(migrationsDir, "*.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sort.Strings(files)
+	exec := func(q string) {
+		t.Helper()
+		if _, err := scoped.ExecContext(t.Context(), q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lock := func(name string) {
+		t.Helper()
+		exec(`INSERT INTO hosted_domains (name, created_at) VALUES ('` + name + `', now()) ON CONFLICT (name) DO UPDATE SET name = hosted_domains.name`)
+	}
+	for _, f := range files {
+		if strings.HasSuffix(f, "_hosted_domains.sql") {
+			lock("before.example.test")
+			exec(`INSERT INTO audit_logs (id, actor_kind, action, result, created_at) VALUES ('old', 'system', 'mailbox.expire', 'ok', now())`)
+		}
+		body, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		exec(string(body))
+	}
+	lock("before.example.test")
+	lock("after.example.test")
+	var names, hosted int
+	if err = scoped.QueryRowContext(t.Context(), `SELECT count(*), count(*) FILTER (WHERE status <> 'unmanaged' OR admin_subject <> '' OR max_accounts <> 0) FROM hosted_domains`).Scan(&names, &hosted); err != nil || names != 2 || hosted != 0 {
+		t.Fatalf("%d of %d names are hosted after the upgrade (%v)", hosted, names, err)
+	}
+	db := ent.NewClient(ent.Driver(entsql.OpenDB(dialect.Postgres, scoped)))
+	if old, err := db.AuditLog.Get(t.Context(), "old"); err != nil || old.Changes != nil {
+		t.Fatalf("an audit record of the version before: %+v, %v", old, err)
 	}
 }
 

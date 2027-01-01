@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
@@ -27,6 +28,88 @@ func (_u *HostedDomainUpdate) Where(ps ...predicate.HostedDomain) *HostedDomainU
 	return _u
 }
 
+// SetAdminSubject sets the "admin_subject" field.
+func (_u *HostedDomainUpdate) SetAdminSubject(v string) *HostedDomainUpdate {
+	_u.mutation.SetAdminSubject(v)
+	return _u
+}
+
+// SetNillableAdminSubject sets the "admin_subject" field if the given value is not nil.
+func (_u *HostedDomainUpdate) SetNillableAdminSubject(v *string) *HostedDomainUpdate {
+	if v != nil {
+		_u.SetAdminSubject(*v)
+	}
+	return _u
+}
+
+// SetMaxAccounts sets the "max_accounts" field.
+func (_u *HostedDomainUpdate) SetMaxAccounts(v int) *HostedDomainUpdate {
+	_u.mutation.ResetMaxAccounts()
+	_u.mutation.SetMaxAccounts(v)
+	return _u
+}
+
+// SetNillableMaxAccounts sets the "max_accounts" field if the given value is not nil.
+func (_u *HostedDomainUpdate) SetNillableMaxAccounts(v *int) *HostedDomainUpdate {
+	if v != nil {
+		_u.SetMaxAccounts(*v)
+	}
+	return _u
+}
+
+// AddMaxAccounts adds value to the "max_accounts" field.
+func (_u *HostedDomainUpdate) AddMaxAccounts(v int) *HostedDomainUpdate {
+	_u.mutation.AddMaxAccounts(v)
+	return _u
+}
+
+// SetStatus sets the "status" field.
+func (_u *HostedDomainUpdate) SetStatus(v hosteddomain.Status) *HostedDomainUpdate {
+	_u.mutation.SetStatus(v)
+	return _u
+}
+
+// SetNillableStatus sets the "status" field if the given value is not nil.
+func (_u *HostedDomainUpdate) SetNillableStatus(v *hosteddomain.Status) *HostedDomainUpdate {
+	if v != nil {
+		_u.SetStatus(*v)
+	}
+	return _u
+}
+
+// SetRevision sets the "revision" field.
+func (_u *HostedDomainUpdate) SetRevision(v int64) *HostedDomainUpdate {
+	_u.mutation.ResetRevision()
+	_u.mutation.SetRevision(v)
+	return _u
+}
+
+// SetNillableRevision sets the "revision" field if the given value is not nil.
+func (_u *HostedDomainUpdate) SetNillableRevision(v *int64) *HostedDomainUpdate {
+	if v != nil {
+		_u.SetRevision(*v)
+	}
+	return _u
+}
+
+// AddRevision adds value to the "revision" field.
+func (_u *HostedDomainUpdate) AddRevision(v int64) *HostedDomainUpdate {
+	_u.mutation.AddRevision(v)
+	return _u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (_u *HostedDomainUpdate) SetUpdatedAt(v time.Time) *HostedDomainUpdate {
+	_u.mutation.SetUpdatedAt(v)
+	return _u
+}
+
+// ClearUpdatedAt clears the value of the "updated_at" field.
+func (_u *HostedDomainUpdate) ClearUpdatedAt() *HostedDomainUpdate {
+	_u.mutation.ClearUpdatedAt()
+	return _u
+}
+
 // Mutation returns the HostedDomainMutation object of the builder.
 func (_u *HostedDomainUpdate) Mutation() *HostedDomainMutation {
 	return _u.mutation
@@ -34,6 +117,7 @@ func (_u *HostedDomainUpdate) Mutation() *HostedDomainMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *HostedDomainUpdate) Save(ctx context.Context) (int, error) {
+	_u.defaults()
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -59,7 +143,33 @@ func (_u *HostedDomainUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// defaults sets the default values of the builder before save.
+func (_u *HostedDomainUpdate) defaults() {
+	if _, ok := _u.mutation.UpdatedAt(); !ok && !_u.mutation.UpdatedAtCleared() {
+		v := hosteddomain.UpdateDefaultUpdatedAt()
+		_u.mutation.SetUpdatedAt(v)
+	}
+}
+
+// check runs all checks and user-defined validators on the builder.
+func (_u *HostedDomainUpdate) check() error {
+	if v, ok := _u.mutation.AdminSubject(); ok {
+		if err := hosteddomain.AdminSubjectValidator(v); err != nil {
+			return &ValidationError{Name: "admin_subject", err: fmt.Errorf(`ent: validator failed for field "HostedDomain.admin_subject": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.Status(); ok {
+		if err := hosteddomain.StatusValidator(v); err != nil {
+			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "HostedDomain.status": %w`, err)}
+		}
+	}
+	return nil
+}
+
 func (_u *HostedDomainUpdate) sqlSave(ctx context.Context) (_node int, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(hosteddomain.Table, hosteddomain.Columns, sqlgraph.NewFieldSpec(hosteddomain.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
@@ -67,6 +177,30 @@ func (_u *HostedDomainUpdate) sqlSave(ctx context.Context) (_node int, err error
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.AdminSubject(); ok {
+		_spec.SetField(hosteddomain.FieldAdminSubject, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.MaxAccounts(); ok {
+		_spec.SetField(hosteddomain.FieldMaxAccounts, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedMaxAccounts(); ok {
+		_spec.AddField(hosteddomain.FieldMaxAccounts, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.Status(); ok {
+		_spec.SetField(hosteddomain.FieldStatus, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.Revision(); ok {
+		_spec.SetField(hosteddomain.FieldRevision, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedRevision(); ok {
+		_spec.AddField(hosteddomain.FieldRevision, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.UpdatedAt(); ok {
+		_spec.SetField(hosteddomain.FieldUpdatedAt, field.TypeTime, value)
+	}
+	if _u.mutation.UpdatedAtCleared() {
+		_spec.ClearField(hosteddomain.FieldUpdatedAt, field.TypeTime)
 	}
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
@@ -86,6 +220,88 @@ type HostedDomainUpdateOne struct {
 	fields   []string
 	hooks    []Hook
 	mutation *HostedDomainMutation
+}
+
+// SetAdminSubject sets the "admin_subject" field.
+func (_u *HostedDomainUpdateOne) SetAdminSubject(v string) *HostedDomainUpdateOne {
+	_u.mutation.SetAdminSubject(v)
+	return _u
+}
+
+// SetNillableAdminSubject sets the "admin_subject" field if the given value is not nil.
+func (_u *HostedDomainUpdateOne) SetNillableAdminSubject(v *string) *HostedDomainUpdateOne {
+	if v != nil {
+		_u.SetAdminSubject(*v)
+	}
+	return _u
+}
+
+// SetMaxAccounts sets the "max_accounts" field.
+func (_u *HostedDomainUpdateOne) SetMaxAccounts(v int) *HostedDomainUpdateOne {
+	_u.mutation.ResetMaxAccounts()
+	_u.mutation.SetMaxAccounts(v)
+	return _u
+}
+
+// SetNillableMaxAccounts sets the "max_accounts" field if the given value is not nil.
+func (_u *HostedDomainUpdateOne) SetNillableMaxAccounts(v *int) *HostedDomainUpdateOne {
+	if v != nil {
+		_u.SetMaxAccounts(*v)
+	}
+	return _u
+}
+
+// AddMaxAccounts adds value to the "max_accounts" field.
+func (_u *HostedDomainUpdateOne) AddMaxAccounts(v int) *HostedDomainUpdateOne {
+	_u.mutation.AddMaxAccounts(v)
+	return _u
+}
+
+// SetStatus sets the "status" field.
+func (_u *HostedDomainUpdateOne) SetStatus(v hosteddomain.Status) *HostedDomainUpdateOne {
+	_u.mutation.SetStatus(v)
+	return _u
+}
+
+// SetNillableStatus sets the "status" field if the given value is not nil.
+func (_u *HostedDomainUpdateOne) SetNillableStatus(v *hosteddomain.Status) *HostedDomainUpdateOne {
+	if v != nil {
+		_u.SetStatus(*v)
+	}
+	return _u
+}
+
+// SetRevision sets the "revision" field.
+func (_u *HostedDomainUpdateOne) SetRevision(v int64) *HostedDomainUpdateOne {
+	_u.mutation.ResetRevision()
+	_u.mutation.SetRevision(v)
+	return _u
+}
+
+// SetNillableRevision sets the "revision" field if the given value is not nil.
+func (_u *HostedDomainUpdateOne) SetNillableRevision(v *int64) *HostedDomainUpdateOne {
+	if v != nil {
+		_u.SetRevision(*v)
+	}
+	return _u
+}
+
+// AddRevision adds value to the "revision" field.
+func (_u *HostedDomainUpdateOne) AddRevision(v int64) *HostedDomainUpdateOne {
+	_u.mutation.AddRevision(v)
+	return _u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (_u *HostedDomainUpdateOne) SetUpdatedAt(v time.Time) *HostedDomainUpdateOne {
+	_u.mutation.SetUpdatedAt(v)
+	return _u
+}
+
+// ClearUpdatedAt clears the value of the "updated_at" field.
+func (_u *HostedDomainUpdateOne) ClearUpdatedAt() *HostedDomainUpdateOne {
+	_u.mutation.ClearUpdatedAt()
+	return _u
 }
 
 // Mutation returns the HostedDomainMutation object of the builder.
@@ -108,6 +324,7 @@ func (_u *HostedDomainUpdateOne) Select(field string, fields ...string) *HostedD
 
 // Save executes the query and returns the updated HostedDomain entity.
 func (_u *HostedDomainUpdateOne) Save(ctx context.Context) (*HostedDomain, error) {
+	_u.defaults()
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -133,7 +350,33 @@ func (_u *HostedDomainUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// defaults sets the default values of the builder before save.
+func (_u *HostedDomainUpdateOne) defaults() {
+	if _, ok := _u.mutation.UpdatedAt(); !ok && !_u.mutation.UpdatedAtCleared() {
+		v := hosteddomain.UpdateDefaultUpdatedAt()
+		_u.mutation.SetUpdatedAt(v)
+	}
+}
+
+// check runs all checks and user-defined validators on the builder.
+func (_u *HostedDomainUpdateOne) check() error {
+	if v, ok := _u.mutation.AdminSubject(); ok {
+		if err := hosteddomain.AdminSubjectValidator(v); err != nil {
+			return &ValidationError{Name: "admin_subject", err: fmt.Errorf(`ent: validator failed for field "HostedDomain.admin_subject": %w`, err)}
+		}
+	}
+	if v, ok := _u.mutation.Status(); ok {
+		if err := hosteddomain.StatusValidator(v); err != nil {
+			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "HostedDomain.status": %w`, err)}
+		}
+	}
+	return nil
+}
+
 func (_u *HostedDomainUpdateOne) sqlSave(ctx context.Context) (_node *HostedDomain, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(hosteddomain.Table, hosteddomain.Columns, sqlgraph.NewFieldSpec(hosteddomain.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
 	if !ok {
@@ -158,6 +401,30 @@ func (_u *HostedDomainUpdateOne) sqlSave(ctx context.Context) (_node *HostedDoma
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.AdminSubject(); ok {
+		_spec.SetField(hosteddomain.FieldAdminSubject, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.MaxAccounts(); ok {
+		_spec.SetField(hosteddomain.FieldMaxAccounts, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedMaxAccounts(); ok {
+		_spec.AddField(hosteddomain.FieldMaxAccounts, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.Status(); ok {
+		_spec.SetField(hosteddomain.FieldStatus, field.TypeEnum, value)
+	}
+	if value, ok := _u.mutation.Revision(); ok {
+		_spec.SetField(hosteddomain.FieldRevision, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedRevision(); ok {
+		_spec.AddField(hosteddomain.FieldRevision, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.UpdatedAt(); ok {
+		_spec.SetField(hosteddomain.FieldUpdatedAt, field.TypeTime, value)
+	}
+	if _u.mutation.UpdatedAtCleared() {
+		_spec.ClearField(hosteddomain.FieldUpdatedAt, field.TypeTime)
 	}
 	_node = &HostedDomain{config: _u.config}
 	_spec.Assign = _node.assignValues

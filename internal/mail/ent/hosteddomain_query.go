@@ -264,12 +264,12 @@ func (_q *HostedDomainQuery) Clone() *HostedDomainQuery {
 // Example:
 //
 //	var v []struct {
-//		CreatedAt time.Time `json:"created_at,omitempty"`
+//		AdminSubject string `json:"admin_subject,omitempty"`
 //		Count int `json:"count,omitempty"`
 //	}
 //
 //	client.HostedDomain.Query().
-//		GroupBy(hosteddomain.FieldCreatedAt).
+//		GroupBy(hosteddomain.FieldAdminSubject).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *HostedDomainQuery) GroupBy(field string, fields ...string) *HostedDomainGroupBy {
@@ -287,11 +287,11 @@ func (_q *HostedDomainQuery) GroupBy(field string, fields ...string) *HostedDoma
 // Example:
 //
 //	var v []struct {
-//		CreatedAt time.Time `json:"created_at,omitempty"`
+//		AdminSubject string `json:"admin_subject,omitempty"`
 //	}
 //
 //	client.HostedDomain.Query().
-//		Select(hosteddomain.FieldCreatedAt).
+//		Select(hosteddomain.FieldAdminSubject).
 //		Scan(ctx, &v)
 func (_q *HostedDomainQuery) Select(fields ...string) *HostedDomainSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)

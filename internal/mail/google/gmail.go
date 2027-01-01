@@ -43,6 +43,11 @@ func (c *Client) read(ctx context.Context, a provider.Account, op, path string, 
 	if err != nil {
 		return err
 	}
+	return c.readUnder(ctx, g, a, op, path, query, out)
+}
+
+// readUnder is read for an operation of several calls, which needs one grant for all of them.
+func (c *Client) readUnder(ctx context.Context, g grant, a provider.Account, op, path string, query url.Values, out any) error {
 	return c.send(ctx, g, call{op: op, method: http.MethodGet, scope: scopeGmailRead, subject: a.Email, url: c.gmailURL(path, query), out: out})
 }
 
@@ -174,6 +179,10 @@ func sender(v string) string {
 }
 
 func (c *Client) ListThreads(ctx context.Context, a provider.Account, q provider.ThreadQuery) ([]provider.ThreadSummary, string, error) {
+	g, err := c.authorize(ctx, a.Email)
+	if err != nil {
+		return nil, "", err
+	}
 	query := url.Values{"maxResults": {strconv.Itoa(q.PageSize)}, "fields": {"threads(id),nextPageToken"}}
 	if q.LabelID != "" {
 		query.Set("labelIds", q.LabelID)
@@ -193,7 +202,7 @@ func (c *Client) ListThreads(ctx context.Context, a provider.Account, q provider
 		} `json:"threads"`
 		Next string `json:"nextPageToken"`
 	}
-	if err := c.read(ctx, a, "threads.list", "threads", query, &page); err != nil {
+	if err = c.readUnder(ctx, g, a, "threads.list", "threads", query, &page); err != nil {
 		return nil, "", err
 	}
 	// The list holds IDs only; what a line shows is looked up per conversation.
@@ -205,7 +214,7 @@ func (c *Client) ListThreads(ctx context.Context, a provider.Account, q provider
 		wg.Go(func() {
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			found[i], errs[i] = c.summary(ctx, a, t.ID)
+			found[i], errs[i] = c.summary(ctx, g, a, t.ID)
 		})
 	}
 	wg.Wait()
@@ -222,11 +231,11 @@ func (c *Client) ListThreads(ctx context.Context, a provider.Account, q provider
 	return out, page.Next, nil
 }
 
-func (c *Client) summary(ctx context.Context, a provider.Account, id string) (*provider.ThreadSummary, error) {
+func (c *Client) summary(ctx context.Context, g grant, a provider.Account, id string) (*provider.ThreadSummary, error) {
 	var t struct {
 		Messages []gmailMessage `json:"messages"`
 	}
-	err := c.read(ctx, a, "threads.get", "threads/"+seg(id), url.Values{
+	err := c.readUnder(ctx, g, a, "threads.get", "threads/"+seg(id), url.Values{
 		"format": {"metadata"}, "metadataHeaders": {"Subject", "From"}, "fields": {"messages(labelIds,snippet,internalDate,payload(headers))"},
 	}, &t)
 	if err != nil || len(t.Messages) == 0 {

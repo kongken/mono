@@ -89,7 +89,11 @@ func (s *AdminService) ListPlans(ctx context.Context, _ *mailv1.ListPlansRequest
 	if err != nil {
 		return nil, toStatus(ctx, "ListPlans", err)
 	}
-	res := &mailv1.ListPlansResponse{Domains: s.core.ConfiguredDomains()}
+	domains, err := s.core.PlanDomains(ctx)
+	if err != nil {
+		return nil, toStatus(ctx, "ListPlans", err)
+	}
+	res := &mailv1.ListPlansResponse{Domains: domains}
 	for _, p := range list {
 		res.Plans = append(res.Plans, planOut(p))
 	}
@@ -264,8 +268,12 @@ func (s *AdminService) ListAuditLogs(ctx context.Context, req *mailv1.ListAuditL
 	}
 	res := &mailv1.ListAuditLogsResponse{NextPageToken: next}
 	for _, a := range list {
-		res.Logs = append(res.Logs, &mailv1.AuditLog{Id: a.ID, ActorId: a.ActorID, ActorKind: string(a.ActorKind), Action: a.Action, Target: a.Target,
-			Result: a.Result, CreatedAt: timestamppb.New(a.CreatedAt)})
+		log := &mailv1.AuditLog{Id: a.ID, ActorId: a.ActorID, ActorKind: string(a.ActorKind), Action: a.Action, Target: a.Target,
+			Result: a.Result, CreatedAt: timestamppb.New(a.CreatedAt)}
+		for _, c := range a.Changes {
+			log.Changes = append(log.Changes, &mailv1.AuditChange{Field: c.Field, Before: c.Before, After: c.After})
+		}
+		res.Logs = append(res.Logs, log)
 	}
 	return res, nil
 }

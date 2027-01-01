@@ -1,7 +1,7 @@
 # Local-only sample for mail (OzMail), the only service that holds a Google credential.
 # Copy to ignored config.mail.yaml. Butterfly reads literal YAML; ${VAR} is not expanded.
-# Real mail domains, administrator subjects and the key belong into a private copy or a mounted
-# Secret, never into the repository. See docs/mail/operations.md.
+# Real mail domains, administrator subjects and the key belong into the database, a private copy or a
+# mounted Secret, never into the repository. See docs/mail/operations.md.
 log:
   level: info
   format: text
@@ -14,14 +14,14 @@ key_prefix: "mail:"
 # Local convenience; production uses false and applies migrations/mail/ first.
 auto_migrate: true
 
-# The mail domains this service manages. Together with the custom domains it registered itself they
-# are the only targets it ever touches; the Workspace customer may hold others, which it never looks at.
+# Optional. The mail domains are in the database, and administrators manage them in the console
+# (邮箱 → 托管域名). This list is only read while the database has none yet: it is taken over once, and
+# ignored afterwards whatever it says. Leave it out to add the first domain in the console.
 domains:
   - domain: mail.example.test
     # The Workspace administrator the directory calls act as.
     admin_subject: workspace-admin@mail.example.test
-    # Required, greater than 0: how many Workspace accounts the domain may hold. Mailboxes that are
-    # suspended, expired or cancelled count until they are deleted. Lowering it only stops new grants.
+    # Required, greater than 0: how many Workspace accounts the domain may hold.
     max_accounts: 50
 
 google:

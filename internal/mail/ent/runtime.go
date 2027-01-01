@@ -73,7 +73,7 @@ func init() {
 		}
 	}()
 	// auditlogDescCreatedAt is the schema descriptor for created_at field.
-	auditlogDescCreatedAt := auditlogFields[6].Descriptor()
+	auditlogDescCreatedAt := auditlogFields[7].Descriptor()
 	// auditlog.DefaultCreatedAt holds the default value on creation for the created_at field.
 	auditlog.DefaultCreatedAt = auditlogDescCreatedAt.Default.(func() time.Time)
 	// auditlogDescID is the schema descriptor for id field.
@@ -208,10 +208,28 @@ func init() {
 	}()
 	hosteddomainFields := schema.HostedDomain{}.Fields()
 	_ = hosteddomainFields
+	// hosteddomainDescAdminSubject is the schema descriptor for admin_subject field.
+	hosteddomainDescAdminSubject := hosteddomainFields[1].Descriptor()
+	// hosteddomain.DefaultAdminSubject holds the default value on creation for the admin_subject field.
+	hosteddomain.DefaultAdminSubject = hosteddomainDescAdminSubject.Default.(string)
+	// hosteddomain.AdminSubjectValidator is a validator for the "admin_subject" field. It is called by the builders before save.
+	hosteddomain.AdminSubjectValidator = hosteddomainDescAdminSubject.Validators[0].(func(string) error)
+	// hosteddomainDescMaxAccounts is the schema descriptor for max_accounts field.
+	hosteddomainDescMaxAccounts := hosteddomainFields[2].Descriptor()
+	// hosteddomain.DefaultMaxAccounts holds the default value on creation for the max_accounts field.
+	hosteddomain.DefaultMaxAccounts = hosteddomainDescMaxAccounts.Default.(int)
+	// hosteddomainDescRevision is the schema descriptor for revision field.
+	hosteddomainDescRevision := hosteddomainFields[4].Descriptor()
+	// hosteddomain.DefaultRevision holds the default value on creation for the revision field.
+	hosteddomain.DefaultRevision = hosteddomainDescRevision.Default.(int64)
 	// hosteddomainDescCreatedAt is the schema descriptor for created_at field.
-	hosteddomainDescCreatedAt := hosteddomainFields[1].Descriptor()
+	hosteddomainDescCreatedAt := hosteddomainFields[5].Descriptor()
 	// hosteddomain.DefaultCreatedAt holds the default value on creation for the created_at field.
 	hosteddomain.DefaultCreatedAt = hosteddomainDescCreatedAt.Default.(func() time.Time)
+	// hosteddomainDescUpdatedAt is the schema descriptor for updated_at field.
+	hosteddomainDescUpdatedAt := hosteddomainFields[6].Descriptor()
+	// hosteddomain.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	hosteddomain.UpdateDefaultUpdatedAt = hosteddomainDescUpdatedAt.UpdateDefault.(func() time.Time)
 	// hosteddomainDescID is the schema descriptor for id field.
 	hosteddomainDescID := hosteddomainFields[0].Descriptor()
 	// hosteddomain.IDValidator is a validator for the "id" field. It is called by the builders before save.

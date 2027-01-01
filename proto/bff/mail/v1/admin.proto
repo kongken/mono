@@ -94,6 +94,27 @@ service MailAdminService {
   rpc ListDomainUsage(ListDomainUsageRequest) returns (ListDomainUsageResponse) {
     option (platform.v1.required_role) = "mail-admin";
   }
+  // ListHostedDomains lists the mail domains the operator offers, with their settings and use. Users'
+  // own domains are in ListAdminDomains.
+  rpc ListHostedDomains(ListHostedDomainsRequest) returns (ListHostedDomainsResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
+  // CreateHostedDomain starts hosting mail on a domain, once Google has confirmed that the Workspace of
+  // admin_subject has it and that the service account may manage accounts there. This and the two
+  // methods below need a recently confirmed password.
+  rpc CreateHostedDomain(CreateHostedDomainRequest) returns (CreateHostedDomainResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
+  // UpdateHostedDomain replaces the settings. Disabling a domain or lowering its limit only stops what
+  // is new. Another admin_subject, and enabling the domain again, are checked with Google first.
+  rpc UpdateHostedDomain(UpdateHostedDomainRequest) returns (UpdateHostedDomainResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
+  // RemoveHostedDomain forgets the settings of a domain nothing depends on any more, and is refused
+  // with "hosted_domain_in_use" before that. It changes nothing at Google.
+  rpc RemoveHostedDomain(RemoveHostedDomainRequest) returns (RemoveHostedDomainResponse) {
+    option (platform.v1.required_role) = "mail-admin";
+  }
   rpc ListAuditLogs(ListAuditLogsRequest) returns (ListAuditLogsResponse) {
     option (platform.v1.required_role) = "mail-admin";
   }
@@ -101,7 +122,7 @@ service MailAdminService {
 
 enum PlanKind {
   PLAN_KIND_UNSPECIFIED = 0;
-  // One mailbox on a configured domain.
+  // One mailbox on a hosted domain.
   PLAN_KIND_MAILBOX = 1;
   // A domain of the user's own.
   PLAN_KIND_CUSTOM_DOMAIN = 2;
@@ -111,7 +132,7 @@ message Plan {
   string id = 1;
   PlanKind kind = 2;
   string name = 3;
-  // domain is the configured mail domain: the one mailboxes are created on, or for a
+  // domain is the hosted mail domain: the one mailboxes are created on, or for a
   // custom_domain plan the one whose Workspace tenant hosts the user's domain.
   string domain = 4;
   // price_minor is the price of one year in the smallest unit of currency.
@@ -131,7 +152,7 @@ message ListPlansRequest {}
 
 message ListPlansResponse {
   repeated Plan plans = 1;
-  // domains are the configured mail domains a plan can name.
+  // domains are the hosted mail domains a new plan can name.
   repeated string domains = 2;
 }
 
@@ -321,6 +342,73 @@ message ListDomainUsageResponse {
   repeated DomainUsage domains = 1;
 }
 
+enum HostedDomainStatus {
+  HOSTED_DOMAIN_STATUS_UNSPECIFIED = 0;
+  HOSTED_DOMAIN_STATUS_ENABLED = 1;
+  // Takes no new mailboxes, purchases, plans or custom domains. What exists goes on.
+  HOSTED_DOMAIN_STATUS_DISABLED = 2;
+}
+
+message HostedDomain {
+  string domain = 1;
+  HostedDomainStatus status = 2;
+  // admin_subject is the Workspace administrator the directory calls act as.
+  string admin_subject = 3;
+  int32 max_accounts = 4;
+  // used and reserved are counted like in DomainUsage.
+  int32 used = 5;
+  int32 reserved = 6;
+  // The domain can be removed when used and the following three are 0.
+  int32 active_plans = 7;
+  int32 active_orders = 8;
+  int32 custom_domains = 9;
+  int64 revision = 10;
+}
+
+message ListHostedDomainsRequest {}
+
+message ListHostedDomainsResponse {
+  repeated HostedDomain domains = 1;
+}
+
+message CreateHostedDomainRequest {
+  string mutation_id = 1;
+  string domain = 2;
+  string admin_subject = 3;
+  int32 max_accounts = 4;
+}
+
+message CreateHostedDomainResponse {
+  HostedDomain domain = 1;
+}
+
+message UpdateHostedDomainRequest {
+  string domain = 1;
+  int64 expected_revision = 2;
+  string admin_subject = 3;
+  int32 max_accounts = 4;
+  bool enabled = 5;
+}
+
+message UpdateHostedDomainResponse {
+  HostedDomain domain = 1;
+}
+
+message RemoveHostedDomainRequest {
+  string domain = 1;
+  int64 expected_revision = 2;
+}
+
+message RemoveHostedDomainResponse {}
+
+// AuditChange is one setting of a hosted domain before and after a change. An administrator's address
+// in it is shortened.
+message AuditChange {
+  string field = 1;
+  string before = 2;
+  string after = 3;
+}
+
 message AuditLog {
   string id = 1;
   // actor_id is a user ID, or empty for the service itself and for closed accounts.
@@ -328,11 +416,13 @@ message AuditLog {
   // actor_kind is "admin", "user" or "system".
   string actor_kind = 3;
   string action = 4;
-  // target is "<kind>:<id>"; it never holds an address.
+  // target is "<kind>:<id>"; it never holds an address. The ID of a hosted domain is its name.
   string target = 5;
   // result is "ok" or the reason of the failure.
   string result = 6;
   google.protobuf.Timestamp created_at = 7;
+  // changes is set for successful changes of hosted domains.
+  repeated AuditChange changes = 8;
 }
 
 message ListAuditLogsRequest {
@@ -353,7 +443,7 @@ message AdminDomain {
   DomainStatus status = 3;
   string user_id = 4;
   Order order = 5;
-  // host_domain is the configured mail domain whose Workspace holds this one.
+  // host_domain is the hosted mail domain whose Workspace holds this one.
   string host_domain = 6;
   int32 mailboxes_used = 7;
   int32 mailboxes_max = 8;

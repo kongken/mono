@@ -23,6 +23,62 @@ type HostedDomainCreate struct {
 	conflict []sql.ConflictOption
 }
 
+// SetAdminSubject sets the "admin_subject" field.
+func (_c *HostedDomainCreate) SetAdminSubject(v string) *HostedDomainCreate {
+	_c.mutation.SetAdminSubject(v)
+	return _c
+}
+
+// SetNillableAdminSubject sets the "admin_subject" field if the given value is not nil.
+func (_c *HostedDomainCreate) SetNillableAdminSubject(v *string) *HostedDomainCreate {
+	if v != nil {
+		_c.SetAdminSubject(*v)
+	}
+	return _c
+}
+
+// SetMaxAccounts sets the "max_accounts" field.
+func (_c *HostedDomainCreate) SetMaxAccounts(v int) *HostedDomainCreate {
+	_c.mutation.SetMaxAccounts(v)
+	return _c
+}
+
+// SetNillableMaxAccounts sets the "max_accounts" field if the given value is not nil.
+func (_c *HostedDomainCreate) SetNillableMaxAccounts(v *int) *HostedDomainCreate {
+	if v != nil {
+		_c.SetMaxAccounts(*v)
+	}
+	return _c
+}
+
+// SetStatus sets the "status" field.
+func (_c *HostedDomainCreate) SetStatus(v hosteddomain.Status) *HostedDomainCreate {
+	_c.mutation.SetStatus(v)
+	return _c
+}
+
+// SetNillableStatus sets the "status" field if the given value is not nil.
+func (_c *HostedDomainCreate) SetNillableStatus(v *hosteddomain.Status) *HostedDomainCreate {
+	if v != nil {
+		_c.SetStatus(*v)
+	}
+	return _c
+}
+
+// SetRevision sets the "revision" field.
+func (_c *HostedDomainCreate) SetRevision(v int64) *HostedDomainCreate {
+	_c.mutation.SetRevision(v)
+	return _c
+}
+
+// SetNillableRevision sets the "revision" field if the given value is not nil.
+func (_c *HostedDomainCreate) SetNillableRevision(v *int64) *HostedDomainCreate {
+	if v != nil {
+		_c.SetRevision(*v)
+	}
+	return _c
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (_c *HostedDomainCreate) SetCreatedAt(v time.Time) *HostedDomainCreate {
 	_c.mutation.SetCreatedAt(v)
@@ -33,6 +89,20 @@ func (_c *HostedDomainCreate) SetCreatedAt(v time.Time) *HostedDomainCreate {
 func (_c *HostedDomainCreate) SetNillableCreatedAt(v *time.Time) *HostedDomainCreate {
 	if v != nil {
 		_c.SetCreatedAt(*v)
+	}
+	return _c
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (_c *HostedDomainCreate) SetUpdatedAt(v time.Time) *HostedDomainCreate {
+	_c.mutation.SetUpdatedAt(v)
+	return _c
+}
+
+// SetNillableUpdatedAt sets the "updated_at" field if the given value is not nil.
+func (_c *HostedDomainCreate) SetNillableUpdatedAt(v *time.Time) *HostedDomainCreate {
+	if v != nil {
+		_c.SetUpdatedAt(*v)
 	}
 	return _c
 }
@@ -78,6 +148,22 @@ func (_c *HostedDomainCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *HostedDomainCreate) defaults() {
+	if _, ok := _c.mutation.AdminSubject(); !ok {
+		v := hosteddomain.DefaultAdminSubject
+		_c.mutation.SetAdminSubject(v)
+	}
+	if _, ok := _c.mutation.MaxAccounts(); !ok {
+		v := hosteddomain.DefaultMaxAccounts
+		_c.mutation.SetMaxAccounts(v)
+	}
+	if _, ok := _c.mutation.Status(); !ok {
+		v := hosteddomain.DefaultStatus
+		_c.mutation.SetStatus(v)
+	}
+	if _, ok := _c.mutation.Revision(); !ok {
+		v := hosteddomain.DefaultRevision
+		_c.mutation.SetRevision(v)
+	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		v := hosteddomain.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
@@ -86,6 +172,28 @@ func (_c *HostedDomainCreate) defaults() {
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *HostedDomainCreate) check() error {
+	if _, ok := _c.mutation.AdminSubject(); !ok {
+		return &ValidationError{Name: "admin_subject", err: errors.New(`ent: missing required field "HostedDomain.admin_subject"`)}
+	}
+	if v, ok := _c.mutation.AdminSubject(); ok {
+		if err := hosteddomain.AdminSubjectValidator(v); err != nil {
+			return &ValidationError{Name: "admin_subject", err: fmt.Errorf(`ent: validator failed for field "HostedDomain.admin_subject": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.MaxAccounts(); !ok {
+		return &ValidationError{Name: "max_accounts", err: errors.New(`ent: missing required field "HostedDomain.max_accounts"`)}
+	}
+	if _, ok := _c.mutation.Status(); !ok {
+		return &ValidationError{Name: "status", err: errors.New(`ent: missing required field "HostedDomain.status"`)}
+	}
+	if v, ok := _c.mutation.Status(); ok {
+		if err := hosteddomain.StatusValidator(v); err != nil {
+			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "HostedDomain.status": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.Revision(); !ok {
+		return &ValidationError{Name: "revision", err: errors.New(`ent: missing required field "HostedDomain.revision"`)}
+	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "HostedDomain.created_at"`)}
 	}
@@ -130,9 +238,29 @@ func (_c *HostedDomainCreate) createSpec() (*HostedDomain, *sqlgraph.CreateSpec)
 		_node.ID = id
 		_spec.ID.Value = id
 	}
+	if value, ok := _c.mutation.AdminSubject(); ok {
+		_spec.SetField(hosteddomain.FieldAdminSubject, field.TypeString, value)
+		_node.AdminSubject = value
+	}
+	if value, ok := _c.mutation.MaxAccounts(); ok {
+		_spec.SetField(hosteddomain.FieldMaxAccounts, field.TypeInt, value)
+		_node.MaxAccounts = value
+	}
+	if value, ok := _c.mutation.Status(); ok {
+		_spec.SetField(hosteddomain.FieldStatus, field.TypeEnum, value)
+		_node.Status = value
+	}
+	if value, ok := _c.mutation.Revision(); ok {
+		_spec.SetField(hosteddomain.FieldRevision, field.TypeInt64, value)
+		_node.Revision = value
+	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(hosteddomain.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
+	}
+	if value, ok := _c.mutation.UpdatedAt(); ok {
+		_spec.SetField(hosteddomain.FieldUpdatedAt, field.TypeTime, value)
+		_node.UpdatedAt = &value
 	}
 	return _node, _spec
 }
@@ -141,7 +269,7 @@ func (_c *HostedDomainCreate) createSpec() (*HostedDomain, *sqlgraph.CreateSpec)
 // of the `INSERT` statement. For example:
 //
 //	client.HostedDomain.Create().
-//		SetCreatedAt(v).
+//		SetAdminSubject(v).
 //		OnConflict(
 //			// Update the row with the new values
 //			// the was proposed for insertion.
@@ -150,7 +278,7 @@ func (_c *HostedDomainCreate) createSpec() (*HostedDomain, *sqlgraph.CreateSpec)
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.HostedDomainUpsert) {
-//			SetCreatedAt(v+v).
+//			SetAdminSubject(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *HostedDomainCreate) OnConflict(opts ...sql.ConflictOption) *HostedDomainUpsertOne {
@@ -185,6 +313,84 @@ type (
 		*sql.UpdateSet
 	}
 )
+
+// SetAdminSubject sets the "admin_subject" field.
+func (u *HostedDomainUpsert) SetAdminSubject(v string) *HostedDomainUpsert {
+	u.Set(hosteddomain.FieldAdminSubject, v)
+	return u
+}
+
+// UpdateAdminSubject sets the "admin_subject" field to the value that was provided on create.
+func (u *HostedDomainUpsert) UpdateAdminSubject() *HostedDomainUpsert {
+	u.SetExcluded(hosteddomain.FieldAdminSubject)
+	return u
+}
+
+// SetMaxAccounts sets the "max_accounts" field.
+func (u *HostedDomainUpsert) SetMaxAccounts(v int) *HostedDomainUpsert {
+	u.Set(hosteddomain.FieldMaxAccounts, v)
+	return u
+}
+
+// UpdateMaxAccounts sets the "max_accounts" field to the value that was provided on create.
+func (u *HostedDomainUpsert) UpdateMaxAccounts() *HostedDomainUpsert {
+	u.SetExcluded(hosteddomain.FieldMaxAccounts)
+	return u
+}
+
+// AddMaxAccounts adds v to the "max_accounts" field.
+func (u *HostedDomainUpsert) AddMaxAccounts(v int) *HostedDomainUpsert {
+	u.Add(hosteddomain.FieldMaxAccounts, v)
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *HostedDomainUpsert) SetStatus(v hosteddomain.Status) *HostedDomainUpsert {
+	u.Set(hosteddomain.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *HostedDomainUpsert) UpdateStatus() *HostedDomainUpsert {
+	u.SetExcluded(hosteddomain.FieldStatus)
+	return u
+}
+
+// SetRevision sets the "revision" field.
+func (u *HostedDomainUpsert) SetRevision(v int64) *HostedDomainUpsert {
+	u.Set(hosteddomain.FieldRevision, v)
+	return u
+}
+
+// UpdateRevision sets the "revision" field to the value that was provided on create.
+func (u *HostedDomainUpsert) UpdateRevision() *HostedDomainUpsert {
+	u.SetExcluded(hosteddomain.FieldRevision)
+	return u
+}
+
+// AddRevision adds v to the "revision" field.
+func (u *HostedDomainUpsert) AddRevision(v int64) *HostedDomainUpsert {
+	u.Add(hosteddomain.FieldRevision, v)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *HostedDomainUpsert) SetUpdatedAt(v time.Time) *HostedDomainUpsert {
+	u.Set(hosteddomain.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *HostedDomainUpsert) UpdateUpdatedAt() *HostedDomainUpsert {
+	u.SetExcluded(hosteddomain.FieldUpdatedAt)
+	return u
+}
+
+// ClearUpdatedAt clears the value of the "updated_at" field.
+func (u *HostedDomainUpsert) ClearUpdatedAt() *HostedDomainUpsert {
+	u.SetNull(hosteddomain.FieldUpdatedAt)
+	return u
+}
 
 // UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
 // Using this option is equivalent to using:
@@ -235,6 +441,97 @@ func (u *HostedDomainUpsertOne) Update(set func(*HostedDomainUpsert)) *HostedDom
 		set(&HostedDomainUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetAdminSubject sets the "admin_subject" field.
+func (u *HostedDomainUpsertOne) SetAdminSubject(v string) *HostedDomainUpsertOne {
+	return u.Update(func(s *HostedDomainUpsert) {
+		s.SetAdminSubject(v)
+	})
+}
+
+// UpdateAdminSubject sets the "admin_subject" field to the value that was provided on create.
+func (u *HostedDomainUpsertOne) UpdateAdminSubject() *HostedDomainUpsertOne {
+	return u.Update(func(s *HostedDomainUpsert) {
+		s.UpdateAdminSubject()
+	})
+}
+
+// SetMaxAccounts sets the "max_accounts" field.
+func (u *HostedDomainUpsertOne) SetMaxAccounts(v int) *HostedDomainUpsertOne {
+	return u.Update(func(s *HostedDomainUpsert) {
+		s.SetMaxAccounts(v)
+	})
+}
+
+// AddMaxAccounts adds v to the "max_accounts" field.
+func (u *HostedDomainUpsertOne) AddMaxAccounts(v int) *HostedDomainUpsertOne {
+	return u.Update(func(s *HostedDomainUpsert) {
+		s.AddMaxAccounts(v)
+	})
+}
+
+// UpdateMaxAccounts sets the "max_accounts" field to the value that was provided on create.
+func (u *HostedDomainUpsertOne) UpdateMaxAccounts() *HostedDomainUpsertOne {
+	return u.Update(func(s *HostedDomainUpsert) {
+		s.UpdateMaxAccounts()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *HostedDomainUpsertOne) SetStatus(v hosteddomain.Status) *HostedDomainUpsertOne {
+	return u.Update(func(s *HostedDomainUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *HostedDomainUpsertOne) UpdateStatus() *HostedDomainUpsertOne {
+	return u.Update(func(s *HostedDomainUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetRevision sets the "revision" field.
+func (u *HostedDomainUpsertOne) SetRevision(v int64) *HostedDomainUpsertOne {
+	return u.Update(func(s *HostedDomainUpsert) {
+		s.SetRevision(v)
+	})
+}
+
+// AddRevision adds v to the "revision" field.
+func (u *HostedDomainUpsertOne) AddRevision(v int64) *HostedDomainUpsertOne {
+	return u.Update(func(s *HostedDomainUpsert) {
+		s.AddRevision(v)
+	})
+}
+
+// UpdateRevision sets the "revision" field to the value that was provided on create.
+func (u *HostedDomainUpsertOne) UpdateRevision() *HostedDomainUpsertOne {
+	return u.Update(func(s *HostedDomainUpsert) {
+		s.UpdateRevision()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *HostedDomainUpsertOne) SetUpdatedAt(v time.Time) *HostedDomainUpsertOne {
+	return u.Update(func(s *HostedDomainUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *HostedDomainUpsertOne) UpdateUpdatedAt() *HostedDomainUpsertOne {
+	return u.Update(func(s *HostedDomainUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// ClearUpdatedAt clears the value of the "updated_at" field.
+func (u *HostedDomainUpsertOne) ClearUpdatedAt() *HostedDomainUpsertOne {
+	return u.Update(func(s *HostedDomainUpsert) {
+		s.ClearUpdatedAt()
+	})
 }
 
 // Exec executes the query.
@@ -373,7 +670,7 @@ func (_c *HostedDomainCreateBulk) ExecX(ctx context.Context) {
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.HostedDomainUpsert) {
-//			SetCreatedAt(v+v).
+//			SetAdminSubject(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *HostedDomainCreateBulk) OnConflict(opts ...sql.ConflictOption) *HostedDomainUpsertBulk {
@@ -453,6 +750,97 @@ func (u *HostedDomainUpsertBulk) Update(set func(*HostedDomainUpsert)) *HostedDo
 		set(&HostedDomainUpsert{UpdateSet: update})
 	}))
 	return u
+}
+
+// SetAdminSubject sets the "admin_subject" field.
+func (u *HostedDomainUpsertBulk) SetAdminSubject(v string) *HostedDomainUpsertBulk {
+	return u.Update(func(s *HostedDomainUpsert) {
+		s.SetAdminSubject(v)
+	})
+}
+
+// UpdateAdminSubject sets the "admin_subject" field to the value that was provided on create.
+func (u *HostedDomainUpsertBulk) UpdateAdminSubject() *HostedDomainUpsertBulk {
+	return u.Update(func(s *HostedDomainUpsert) {
+		s.UpdateAdminSubject()
+	})
+}
+
+// SetMaxAccounts sets the "max_accounts" field.
+func (u *HostedDomainUpsertBulk) SetMaxAccounts(v int) *HostedDomainUpsertBulk {
+	return u.Update(func(s *HostedDomainUpsert) {
+		s.SetMaxAccounts(v)
+	})
+}
+
+// AddMaxAccounts adds v to the "max_accounts" field.
+func (u *HostedDomainUpsertBulk) AddMaxAccounts(v int) *HostedDomainUpsertBulk {
+	return u.Update(func(s *HostedDomainUpsert) {
+		s.AddMaxAccounts(v)
+	})
+}
+
+// UpdateMaxAccounts sets the "max_accounts" field to the value that was provided on create.
+func (u *HostedDomainUpsertBulk) UpdateMaxAccounts() *HostedDomainUpsertBulk {
+	return u.Update(func(s *HostedDomainUpsert) {
+		s.UpdateMaxAccounts()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *HostedDomainUpsertBulk) SetStatus(v hosteddomain.Status) *HostedDomainUpsertBulk {
+	return u.Update(func(s *HostedDomainUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *HostedDomainUpsertBulk) UpdateStatus() *HostedDomainUpsertBulk {
+	return u.Update(func(s *HostedDomainUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetRevision sets the "revision" field.
+func (u *HostedDomainUpsertBulk) SetRevision(v int64) *HostedDomainUpsertBulk {
+	return u.Update(func(s *HostedDomainUpsert) {
+		s.SetRevision(v)
+	})
+}
+
+// AddRevision adds v to the "revision" field.
+func (u *HostedDomainUpsertBulk) AddRevision(v int64) *HostedDomainUpsertBulk {
+	return u.Update(func(s *HostedDomainUpsert) {
+		s.AddRevision(v)
+	})
+}
+
+// UpdateRevision sets the "revision" field to the value that was provided on create.
+func (u *HostedDomainUpsertBulk) UpdateRevision() *HostedDomainUpsertBulk {
+	return u.Update(func(s *HostedDomainUpsert) {
+		s.UpdateRevision()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *HostedDomainUpsertBulk) SetUpdatedAt(v time.Time) *HostedDomainUpsertBulk {
+	return u.Update(func(s *HostedDomainUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *HostedDomainUpsertBulk) UpdateUpdatedAt() *HostedDomainUpsertBulk {
+	return u.Update(func(s *HostedDomainUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// ClearUpdatedAt clears the value of the "updated_at" field.
+func (u *HostedDomainUpsertBulk) ClearUpdatedAt() *HostedDomainUpsertBulk {
+	return u.Update(func(s *HostedDomainUpsert) {
+		s.ClearUpdatedAt()
+	})
 }
 
 // Exec executes the query.

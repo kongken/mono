@@ -22,7 +22,7 @@ func admin(h http.HandlerFunc, scopes ...string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		g, _ := r.Context().Value(grantKey{}).(grant)
 		for _, s := range scopes {
-			if g.scope == s && g.subject == AdminSubject {
+			if g.scope == s && g.admin {
 				h(w, r)
 				return
 			}

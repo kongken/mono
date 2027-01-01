@@ -117,6 +117,7 @@ var readOnlyProcedures = map[string]bool{
 	bffmailv1connect.MailAdminServiceListAdminMailboxesProcedure: true,
 	bffmailv1connect.MailAdminServiceGetAdminMailboxProcedure:    true,
 	bffmailv1connect.MailAdminServiceListDomainUsageProcedure:    true,
+	bffmailv1connect.MailAdminServiceListHostedDomainsProcedure:  true,
 	bffmailv1connect.MailAdminServiceListAdminDomainsProcedure:   true,
 	bffmailv1connect.MailAdminServiceGetAdminDomainProcedure:     true,
 	bffmailv1connect.MailAdminServiceListAuditLogsProcedure:      true,

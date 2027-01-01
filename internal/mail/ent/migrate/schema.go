@@ -15,8 +15,9 @@ var (
 		{Name: "actor_id", Type: field.TypeString, Size: 36, Default: ""},
 		{Name: "actor_kind", Type: field.TypeEnum, Enums: []string{"user", "admin", "system"}},
 		{Name: "action", Type: field.TypeString, Size: 64},
-		{Name: "target", Type: field.TypeString, Size: 64, Default: ""},
+		{Name: "target", Type: field.TypeString, Size: 300, Default: ""},
 		{Name: "result", Type: field.TypeString, Size: 64},
+		{Name: "changes", Type: field.TypeJSON, Nullable: true},
 		{Name: "created_at", Type: field.TypeTime},
 	}
 	// AuditLogsTable holds the schema information for the "audit_logs" table.
@@ -28,12 +29,12 @@ var (
 			{
 				Name:    "auditlog_created_at_id",
 				Unique:  false,
-				Columns: []*schema.Column{AuditLogsColumns[6], AuditLogsColumns[0]},
+				Columns: []*schema.Column{AuditLogsColumns[7], AuditLogsColumns[0]},
 			},
 			{
 				Name:    "auditlog_target_created_at",
 				Unique:  false,
-				Columns: []*schema.Column{AuditLogsColumns[4], AuditLogsColumns[6]},
+				Columns: []*schema.Column{AuditLogsColumns[4], AuditLogsColumns[7]},
 			},
 			{
 				Name:    "auditlog_actor_id",
@@ -109,7 +110,12 @@ var (
 	// HostedDomainsColumns holds the columns for the "hosted_domains" table.
 	HostedDomainsColumns = []*schema.Column{
 		{Name: "name", Type: field.TypeString, Size: 253},
+		{Name: "admin_subject", Type: field.TypeString, Size: 320, Default: ""},
+		{Name: "max_accounts", Type: field.TypeInt, Default: 0},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"unmanaged", "enabled", "disabled"}, Default: "unmanaged"},
+		{Name: "revision", Type: field.TypeInt64, Default: 1},
 		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime, Nullable: true},
 	}
 	// HostedDomainsTable holds the schema information for the "hosted_domains" table.
 	HostedDomainsTable = &schema.Table{
@@ -468,6 +474,9 @@ func init() {
 	}
 	HostedDomainsTable.Annotation = &entsql.Annotation{
 		Table: "hosted_domains",
+	}
+	HostedDomainsTable.Annotation.Checks = map[string]string{
+		"hosted_domains_managed_is_complete": "status = 'unmanaged' OR (admin_subject <> '' AND max_accounts > 0)",
 	}
 	MailboxesTable.ForeignKeys[0].RefTable = DomainsTable
 	MailboxesTable.ForeignKeys[1].RefTable = OrdersTable

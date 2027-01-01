@@ -111,7 +111,8 @@ func (s *Service) SettlePurchase(ctx context.Context, in Settlement) (Outcome, s
 // then the purchase. The order is nil while there is none.
 func (s *Service) lockForSettling(ctx context.Context, tx *ent.Tx, p *ent.Purchase, kind SettlementKind) (*ent.Purchase, *ent.Order, error) {
 	if p.Kind == purchase.KindNew && kind == PaymentPaid {
-		if err := lockHostedDomain(ctx, tx, p.Domain); err != nil {
+		// A domain that was removed is refused later, with the purchase in hand.
+		if _, err := lockHost(ctx, tx, p.Domain); err != nil && !errors.Is(err, errNotConfigured) {
 			return nil, nil, err
 		}
 	}
@@ -197,20 +198,25 @@ func (s *Service) reject(ctx context.Context, tx *ent.Tx, p *ent.Purchase, reaso
 }
 
 // deliverNew makes the order and the mailbox of a new purchase. While the purchase still holds its
-// place nothing can be in the way; afterwards it needs a free one like everybody else. It changes
-// nothing when it refuses. The caller holds the lock of the domain.
+// place nothing can be in the way, not even a domain that was disabled or made smaller meanwhile;
+// afterwards it needs a free one like everybody else. It changes nothing when it refuses. The caller
+// holds the lock of the domain.
 func (s *Service) deliverNew(ctx context.Context, tx *ent.Tx, p *ent.Purchase) error {
-	host, ok := s.domains.Configured(p.Domain)
-	if !ok {
-		return errNotConfigured
-	}
 	now := s.time()
-	if p.Status != purchase.StatusAwaitingPayment || !p.ReservedUntil.After(now) {
-		if err := s.room(ctx, tx, p.Domain, host.MaxAccounts, p.ID); err != nil {
+	lock, held := lockHost, p.Status == purchase.StatusAwaitingPayment && p.ReservedUntil.After(now)
+	if !held {
+		lock = lockOpenHost
+	}
+	host, err := lock(ctx, tx, p.Domain)
+	if err != nil {
+		return err
+	}
+	if !held {
+		if err = s.room(ctx, tx, host, p.ID); err != nil {
 			return err
 		}
 	}
-	if err := s.addressFree(ctx, tx, p.LocalPart, p.Domain, p.ID); err != nil {
+	if err = s.addressFree(ctx, tx, p.LocalPart, p.Domain, p.ID); err != nil {
 		return err
 	}
 	pl, err := tx.Plan.Get(ctx, p.PlanID)

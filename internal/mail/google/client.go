@@ -4,7 +4,8 @@
 //
 // No request leaves without a grant: every operation first turns its target into one through
 // the Authorizer, which only knows the managed domains, and the request helper takes nothing
-// else. The adapter never lists the domains of the Workspace customer.
+// else. The one exception is CheckHosting, which looks at a domain an administrator wants to add
+// and only reads. The adapter never lists the domains of the Workspace customer.
 package google
 
 import (
@@ -28,7 +29,7 @@ type Authorizer interface {
 	// Authorize returns the admin subject for domain, or provider.ErrUnmanaged.
 	Authorize(ctx context.Context, domain string) (adminSubject string, err error)
 	// AuthorizeDomain is the permission to add, verify or delete the domain itself: only for a
-	// custom domain this service registered, never for a configured one.
+	// custom domain this service registered, never for a hosted one.
 	AuthorizeDomain(ctx context.Context, domain string) (adminSubject string, err error)
 }
 
@@ -92,7 +93,7 @@ func New(key ServiceAccount, auth Authorizer, opts ...Option) (*Client, error) {
 }
 
 // grant is the permission to send requests about one managed domain. Only authorize and
-// authorizeDomain make one.
+// authorizeDomain make one, and CheckHosting its own.
 type grant struct {
 	domain string
 	admin  string

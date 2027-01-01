@@ -43,6 +43,10 @@ const (
 	MailAdminService_ConfirmDeleteDomain_FullMethodName  = "/bff.mail.v1.MailAdminService/ConfirmDeleteDomain"
 	MailAdminService_RetryDomain_FullMethodName          = "/bff.mail.v1.MailAdminService/RetryDomain"
 	MailAdminService_ListDomainUsage_FullMethodName      = "/bff.mail.v1.MailAdminService/ListDomainUsage"
+	MailAdminService_ListHostedDomains_FullMethodName    = "/bff.mail.v1.MailAdminService/ListHostedDomains"
+	MailAdminService_CreateHostedDomain_FullMethodName   = "/bff.mail.v1.MailAdminService/CreateHostedDomain"
+	MailAdminService_UpdateHostedDomain_FullMethodName   = "/bff.mail.v1.MailAdminService/UpdateHostedDomain"
+	MailAdminService_RemoveHostedDomain_FullMethodName   = "/bff.mail.v1.MailAdminService/RemoveHostedDomain"
 	MailAdminService_ListAuditLogs_FullMethodName        = "/bff.mail.v1.MailAdminService/ListAuditLogs"
 )
 
@@ -91,6 +95,19 @@ type MailAdminServiceClient interface {
 	ConfirmDeleteDomain(ctx context.Context, in *ConfirmDeleteDomainRequest, opts ...grpc.CallOption) (*ConfirmDeleteDomainResponse, error)
 	RetryDomain(ctx context.Context, in *RetryDomainRequest, opts ...grpc.CallOption) (*RetryDomainResponse, error)
 	ListDomainUsage(ctx context.Context, in *ListDomainUsageRequest, opts ...grpc.CallOption) (*ListDomainUsageResponse, error)
+	// ListHostedDomains lists the mail domains the operator offers, with their settings and use. Users'
+	// own domains are in ListAdminDomains.
+	ListHostedDomains(ctx context.Context, in *ListHostedDomainsRequest, opts ...grpc.CallOption) (*ListHostedDomainsResponse, error)
+	// CreateHostedDomain starts hosting mail on a domain, once Google has confirmed that the Workspace of
+	// admin_subject has it and that the service account may manage accounts there. This and the two
+	// methods below need a recently confirmed password.
+	CreateHostedDomain(ctx context.Context, in *CreateHostedDomainRequest, opts ...grpc.CallOption) (*CreateHostedDomainResponse, error)
+	// UpdateHostedDomain replaces the settings. Disabling a domain or lowering its limit only stops what
+	// is new. Another admin_subject, and enabling the domain again, are checked with Google first.
+	UpdateHostedDomain(ctx context.Context, in *UpdateHostedDomainRequest, opts ...grpc.CallOption) (*UpdateHostedDomainResponse, error)
+	// RemoveHostedDomain forgets the settings of a domain nothing depends on any more, and is refused
+	// with "hosted_domain_in_use" before that. It changes nothing at Google.
+	RemoveHostedDomain(ctx context.Context, in *RemoveHostedDomainRequest, opts ...grpc.CallOption) (*RemoveHostedDomainResponse, error)
 	ListAuditLogs(ctx context.Context, in *ListAuditLogsRequest, opts ...grpc.CallOption) (*ListAuditLogsResponse, error)
 }
 
@@ -312,6 +329,46 @@ func (c *mailAdminServiceClient) ListDomainUsage(ctx context.Context, in *ListDo
 	return out, nil
 }
 
+func (c *mailAdminServiceClient) ListHostedDomains(ctx context.Context, in *ListHostedDomainsRequest, opts ...grpc.CallOption) (*ListHostedDomainsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListHostedDomainsResponse)
+	err := c.cc.Invoke(ctx, MailAdminService_ListHostedDomains_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *mailAdminServiceClient) CreateHostedDomain(ctx context.Context, in *CreateHostedDomainRequest, opts ...grpc.CallOption) (*CreateHostedDomainResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateHostedDomainResponse)
+	err := c.cc.Invoke(ctx, MailAdminService_CreateHostedDomain_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *mailAdminServiceClient) UpdateHostedDomain(ctx context.Context, in *UpdateHostedDomainRequest, opts ...grpc.CallOption) (*UpdateHostedDomainResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateHostedDomainResponse)
+	err := c.cc.Invoke(ctx, MailAdminService_UpdateHostedDomain_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *mailAdminServiceClient) RemoveHostedDomain(ctx context.Context, in *RemoveHostedDomainRequest, opts ...grpc.CallOption) (*RemoveHostedDomainResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RemoveHostedDomainResponse)
+	err := c.cc.Invoke(ctx, MailAdminService_RemoveHostedDomain_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *mailAdminServiceClient) ListAuditLogs(ctx context.Context, in *ListAuditLogsRequest, opts ...grpc.CallOption) (*ListAuditLogsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListAuditLogsResponse)
@@ -367,6 +424,19 @@ type MailAdminServiceServer interface {
 	ConfirmDeleteDomain(context.Context, *ConfirmDeleteDomainRequest) (*ConfirmDeleteDomainResponse, error)
 	RetryDomain(context.Context, *RetryDomainRequest) (*RetryDomainResponse, error)
 	ListDomainUsage(context.Context, *ListDomainUsageRequest) (*ListDomainUsageResponse, error)
+	// ListHostedDomains lists the mail domains the operator offers, with their settings and use. Users'
+	// own domains are in ListAdminDomains.
+	ListHostedDomains(context.Context, *ListHostedDomainsRequest) (*ListHostedDomainsResponse, error)
+	// CreateHostedDomain starts hosting mail on a domain, once Google has confirmed that the Workspace of
+	// admin_subject has it and that the service account may manage accounts there. This and the two
+	// methods below need a recently confirmed password.
+	CreateHostedDomain(context.Context, *CreateHostedDomainRequest) (*CreateHostedDomainResponse, error)
+	// UpdateHostedDomain replaces the settings. Disabling a domain or lowering its limit only stops what
+	// is new. Another admin_subject, and enabling the domain again, are checked with Google first.
+	UpdateHostedDomain(context.Context, *UpdateHostedDomainRequest) (*UpdateHostedDomainResponse, error)
+	// RemoveHostedDomain forgets the settings of a domain nothing depends on any more, and is refused
+	// with "hosted_domain_in_use" before that. It changes nothing at Google.
+	RemoveHostedDomain(context.Context, *RemoveHostedDomainRequest) (*RemoveHostedDomainResponse, error)
 	ListAuditLogs(context.Context, *ListAuditLogsRequest) (*ListAuditLogsResponse, error)
 	mustEmbedUnimplementedMailAdminServiceServer()
 }
@@ -440,6 +510,18 @@ func (UnimplementedMailAdminServiceServer) RetryDomain(context.Context, *RetryDo
 }
 func (UnimplementedMailAdminServiceServer) ListDomainUsage(context.Context, *ListDomainUsageRequest) (*ListDomainUsageResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListDomainUsage not implemented")
+}
+func (UnimplementedMailAdminServiceServer) ListHostedDomains(context.Context, *ListHostedDomainsRequest) (*ListHostedDomainsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListHostedDomains not implemented")
+}
+func (UnimplementedMailAdminServiceServer) CreateHostedDomain(context.Context, *CreateHostedDomainRequest) (*CreateHostedDomainResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method CreateHostedDomain not implemented")
+}
+func (UnimplementedMailAdminServiceServer) UpdateHostedDomain(context.Context, *UpdateHostedDomainRequest) (*UpdateHostedDomainResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method UpdateHostedDomain not implemented")
+}
+func (UnimplementedMailAdminServiceServer) RemoveHostedDomain(context.Context, *RemoveHostedDomainRequest) (*RemoveHostedDomainResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method RemoveHostedDomain not implemented")
 }
 func (UnimplementedMailAdminServiceServer) ListAuditLogs(context.Context, *ListAuditLogsRequest) (*ListAuditLogsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListAuditLogs not implemented")
@@ -843,6 +925,78 @@ func _MailAdminService_ListDomainUsage_Handler(srv interface{}, ctx context.Cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _MailAdminService_ListHostedDomains_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListHostedDomainsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MailAdminServiceServer).ListHostedDomains(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MailAdminService_ListHostedDomains_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MailAdminServiceServer).ListHostedDomains(ctx, req.(*ListHostedDomainsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MailAdminService_CreateHostedDomain_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateHostedDomainRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MailAdminServiceServer).CreateHostedDomain(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MailAdminService_CreateHostedDomain_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MailAdminServiceServer).CreateHostedDomain(ctx, req.(*CreateHostedDomainRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MailAdminService_UpdateHostedDomain_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateHostedDomainRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MailAdminServiceServer).UpdateHostedDomain(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MailAdminService_UpdateHostedDomain_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MailAdminServiceServer).UpdateHostedDomain(ctx, req.(*UpdateHostedDomainRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MailAdminService_RemoveHostedDomain_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RemoveHostedDomainRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MailAdminServiceServer).RemoveHostedDomain(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MailAdminService_RemoveHostedDomain_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MailAdminServiceServer).RemoveHostedDomain(ctx, req.(*RemoveHostedDomainRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _MailAdminService_ListAuditLogs_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListAuditLogsRequest)
 	if err := dec(in); err != nil {
@@ -951,6 +1105,22 @@ var MailAdminService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListDomainUsage",
 			Handler:    _MailAdminService_ListDomainUsage_Handler,
+		},
+		{
+			MethodName: "ListHostedDomains",
+			Handler:    _MailAdminService_ListHostedDomains_Handler,
+		},
+		{
+			MethodName: "CreateHostedDomain",
+			Handler:    _MailAdminService_CreateHostedDomain_Handler,
+		},
+		{
+			MethodName: "UpdateHostedDomain",
+			Handler:    _MailAdminService_UpdateHostedDomain_Handler,
+		},
+		{
+			MethodName: "RemoveHostedDomain",
+			Handler:    _MailAdminService_RemoveHostedDomain_Handler,
 		},
 		{
 			MethodName: "ListAuditLogs",

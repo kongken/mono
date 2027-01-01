@@ -39,6 +39,9 @@ func HeavyProcedures() map[string]bool {
 		bffmailv1connect.DomainServiceVerifyDomainProcedure: true,
 		bffmailv1connect.DomainServiceCreateGroupProcedure:  true,
 
+		bffmailv1connect.MailAdminServiceCreateHostedDomainProcedure: true,
+		bffmailv1connect.MailAdminServiceUpdateHostedDomainProcedure: true,
+
 		bffmailv1connect.PurchaseServiceCreatePurchaseProcedure: true,
 		bffmailv1connect.PurchaseServiceResumeCheckoutProcedure: true,
 		bffmailv1connect.PurchaseServiceCancelPurchaseProcedure: true,
@@ -58,7 +61,7 @@ func MountRPC(mux *http.ServeMux, conn grpc.ClientConnInterface, accounts Accoun
 	mount(bffmailv1connect.NewMessageServiceHandler(&messageHandler{client: mailv1.NewMessageServiceClient(conn)}, opts...))
 	mount(bffmailv1connect.NewDomainServiceHandler(&domainHandler{client: mailv1.NewDomainServiceClient(conn)}, opts...))
 	mount(bffmailv1connect.NewPurchaseServiceHandler(newPurchaseHandler(conn, payments), opts...))
-	mount(bffmailv1connect.NewMailAdminServiceHandler(&adminHandler{client: mailv1.NewMailAdminServiceClient(conn), accounts: accounts}, opts...))
+	mount(bffmailv1connect.NewMailAdminServiceHandler(&adminHandler{client: mailv1.NewMailAdminServiceClient(conn), accounts: accounts, now: time.Now}, opts...))
 }
 
 type message[T any] interface {
@@ -140,14 +143,16 @@ type mailboxHandler struct {
 	now    func() time.Time
 }
 
+func (h *mailboxHandler) recent(ctx context.Context) error { return recent(ctx, h.now()) }
+
 // recent refuses a sensitive change unless the password was checked on this session a short
 // while ago. The page then sends the browser to OzID to confirm it.
-func (h *mailboxHandler) recent(ctx context.Context) error {
+func recent(ctx context.Context, now time.Time) error {
 	bs, ok := session.FromBrowser(ctx)
 	if !ok {
 		return connect.NewError(connect.CodeUnauthenticated, errors.New("sign in required"))
 	}
-	if h.now().Sub(bs.AuthenticatedAt) > session.SensitiveAuthMaxAge {
+	if now.Sub(bs.AuthenticatedAt) > session.SensitiveAuthMaxAge {
 		return failure(connect.CodeFailedPrecondition, "reauth_required", "enter your password again to continue")
 	}
 	return nil
@@ -311,6 +316,7 @@ type adminHandler struct {
 	bffmailv1connect.UnimplementedMailAdminServiceHandler
 	client   mailv1.MailAdminServiceClient
 	accounts Accounts
+	now      func() time.Time
 }
 
 // activeAccount refuses to grant to an account that does not exist or is closing: closing an
@@ -384,6 +390,31 @@ func (h *adminHandler) RetryProvision(ctx context.Context, req *connect.Request[
 
 func (h *adminHandler) ListDomainUsage(ctx context.Context, req *connect.Request[bffmailv1.ListDomainUsageRequest]) (*connect.Response[bffmailv1.ListDomainUsageResponse], error) {
 	return relay[bffmailv1.ListDomainUsageResponse](ctx, req, h.client.ListDomainUsage)
+}
+
+func (h *adminHandler) ListHostedDomains(ctx context.Context, req *connect.Request[bffmailv1.ListHostedDomainsRequest]) (*connect.Response[bffmailv1.ListHostedDomainsResponse], error) {
+	return relay[bffmailv1.ListHostedDomainsResponse](ctx, req, h.client.ListHostedDomains)
+}
+
+func (h *adminHandler) CreateHostedDomain(ctx context.Context, req *connect.Request[bffmailv1.CreateHostedDomainRequest]) (*connect.Response[bffmailv1.CreateHostedDomainResponse], error) {
+	if err := recent(ctx, h.now()); err != nil {
+		return nil, err
+	}
+	return relay[bffmailv1.CreateHostedDomainResponse](ctx, req, h.client.CreateHostedDomain)
+}
+
+func (h *adminHandler) UpdateHostedDomain(ctx context.Context, req *connect.Request[bffmailv1.UpdateHostedDomainRequest]) (*connect.Response[bffmailv1.UpdateHostedDomainResponse], error) {
+	if err := recent(ctx, h.now()); err != nil {
+		return nil, err
+	}
+	return relay[bffmailv1.UpdateHostedDomainResponse](ctx, req, h.client.UpdateHostedDomain)
+}
+
+func (h *adminHandler) RemoveHostedDomain(ctx context.Context, req *connect.Request[bffmailv1.RemoveHostedDomainRequest]) (*connect.Response[bffmailv1.RemoveHostedDomainResponse], error) {
+	if err := recent(ctx, h.now()); err != nil {
+		return nil, err
+	}
+	return relay[bffmailv1.RemoveHostedDomainResponse](ctx, req, h.client.RemoveHostedDomain)
 }
 
 func (h *adminHandler) ListAuditLogs(ctx context.Context, req *connect.Request[bffmailv1.ListAuditLogsRequest]) (*connect.Response[bffmailv1.ListAuditLogsResponse], error) {
