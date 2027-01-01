@@ -6,14 +6,19 @@ import { Link } from "@/lib/router";
 import { loadCities, loadLines, loadTopics } from "@/lib/catalog";
 import { citySorts, sortCities, type CitySort } from "@/lib/citySort";
 import { matchesLine } from "@/lib/discovery";
-import { describeError } from "@/lib/errors";
+import { describeError, isUnauthenticated } from "@/lib/errors";
 import { formatKm, httpsOnly } from "@/lib/format";
+import { riddenByCity } from "@/lib/progress";
+import { rider } from "@/lib/rpc";
+import { useSession } from "@/lib/session";
 import { useAsync } from "@/lib/useAsync";
+import { Button } from "@kongken/ui/button";
 import { Alert, Eyebrow, Spinner } from "@/components/extras";
 import { container } from "@/components/Layout";
 import { FilterChips } from "@/components/FilterChips";
 
-export function CityCard({ city }: { city: City }) {
+/** One city; `ridden` is how many of its operating lines the reader has ridden, when that is known and not none. */
+export function CityCard({ city, ridden }: { city: City; ridden?: number }) {
   const image = city.headerImages.map(httpsOnly).find(Boolean);
   return (
     <li>
@@ -33,7 +38,7 @@ export function CityCard({ city }: { city: City }) {
           <h3 className="absolute bottom-3 left-4 font-headline text-2xl font-bold text-white">{city.name}</h3>
           {city.region ? <span className="absolute top-3 left-4 rounded-full bg-deep/80 px-2 py-1 text-xs text-white">{regionLabel(city.region)}</span> : null}
         </div>
-        <div className="flex flex-1 items-end justify-between gap-3 p-4">
+        <div className="flex items-end justify-between gap-3 p-4">
           <dl className="flex gap-6">
             <div>
               <dt><Eyebrow className="block">线路</Eyebrow></dt>
@@ -48,6 +53,15 @@ export function CityCard({ city }: { city: City }) {
             <ArrowRight className="size-4" weight="bold" />
           </span>
         </div>
+        {ridden ? (
+          <div className="px-4 pb-4" data-testid="city-progress">
+            <p className="num text-sm font-semibold text-brand">坐过 {ridden} / {city.lineCount} 条</p>
+            {/* The sentence says it; the bar only shows it. */}
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-high" aria-hidden>
+              <div className="h-full rounded-full bg-brand" style={{ width: `${city.lineCount ? Math.min(100, (ridden / city.lineCount) * 100) : 0}%` }} />
+            </div>
+          </div>
+        ) : null}
       </Link>
     </li>
   );
@@ -57,6 +71,19 @@ export default function Home() {
   const [cities] = useAsync(loadCities, []);
   const [topics] = useAsync(loadTopics, []);
   const [lines] = useAsync(loadLines, []);
+  const { session, refresh } = useSession();
+  const signedIn = session.status === "signed-in";
+  // Nobody's records are asked for without an account, and the page starts over for another one.
+  const [rides, reloadRides] = useAsync(async () => {
+    if (!signedIn) return undefined;
+    try {
+      return riddenByCity((await rider.listMyLines({})).cities);
+    } catch (e) {
+      if (isUnauthenticated(e)) void refresh();
+      throw e;
+    }
+  }, [signedIn]);
+  const ridden = rides.status === "ready" ? rides.value : undefined;
   const [query, setQuery] = useState("");
   const [region, setRegion] = useState("all");
   const [sort, setSort] = useState<CitySort>(citySorts[0].value);
@@ -121,6 +148,10 @@ export default function Home() {
             <p role="status" className="text-sm text-on-variant">{cities.status === "ready" ? `找到 ${shown.length} 座城市 · ${citySorts.find((s) => s.value === sort)?.label}` : "正在加载城市"}</p>
             {query.trim() && lines.status === "loading" ? <Spinner label="正在加载线路搜索…" /> : null}
             {lines.status === "error" ? <Alert kind="info">线路搜索暂时不可用，可以按城市名称搜索，或刷新后重试。</Alert> : null}
+            {signedIn && rides.status === "error" ? (
+              // Said, because a card without progress would otherwise read as a city never ridden in.
+              <Alert kind="info">你的乘坐记录没有加载成功，卡片上暂时不显示进度。 <Button variant="outline" size="sm" onClick={reloadRides}>重新加载</Button></Alert>
+            ) : null}
           </div>
           {cities.status === "loading" && <Spinner />}
           {cities.status === "error" && <Alert>{describeError(cities.error)}</Alert>}
@@ -135,7 +166,7 @@ export default function Home() {
             ) : (
               <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {shown.map((c) => (
-                  <CityCard key={c.slug} city={c} />
+                  <CityCard key={c.slug} city={c} ridden={ridden?.get(c.slug)} />
                 ))}
               </ul>
             ))}
