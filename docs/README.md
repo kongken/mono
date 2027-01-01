@@ -15,6 +15,7 @@
 | [OzMail 运维说明](mail/operations.md) | mail 服务与 BFF 配置、Google 授权范围、部署与回滚、告警处理、上线前的手动验证 | mail 的配置、scope、部署或告警变化时 |
 | [billing 规格](billing/spec.md) | 支付服务的范围、数据、支付单与退款状态、回调与主动对账、把结果交给产品、账号注销、安全规则、错误原因与需要管理员处理的情况 | 支付的规则、状态、数据或安全约束变化时 |
 | [billing 运维说明](billing/operations.md) | billing 与 BFF 配置、Stripe 权限与回调事件、部署与回滚、告警处理、上线前的手动验证 | billing 的配置、Stripe 接入、部署或告警变化时 |
+| [FIRE 计划规格（fire）](fire/spec.md) | 待实现（P0 规格，MONO-32）：免登录测算与每月更新的范围和分期、养老金与资产推算规则、城市参数版本与核对状态、未登录数字的保留、数据与并发、变化原因的拆分算法和虚构例子、100 岁上限的显示、提醒邮件、导出/删除/注销、隐私、验收场景与待确认事项 | 规格的范围、算法、数据或决策变化时 |
 | [试点机场目录导入（flight）](flight/airport-catalog.md) | `cmd/flight-import-airports` 离线读取本地 OurAirports `airports.csv`：获取输入与运行、JSON 字段、来源/许可/输入 SHA-256、诊断与警告、已核对的 IANA 时区映射、测试和限制（仅导入；机场入选不代表有航线） | 机场导入的字段、诊断、时区映射或来源变化时 |
 | [OurAirports 全量离线导入（flight）](flight/ourairports-offline.md) | 三份本地 CSV 的独立离线版本、19 个机场字段、来源及摘要、缺失/冲突/关联报告、失败与并发发布规则、官方规模冒烟 | 全量离线格式、质量规则或运行方式变化时 |
 | [全球机场目录索引与分页查询（flight）](flight/airport-directory.md) | `internal/flight/airportdir` 与 `flight.v1.AirportDirectoryService`：只读载入全量离线版本（manifest/摘要/格式校验、未配置或损坏不影响老服务）、默认旅客范围与显式全量范围、代码候选与 GPS/本地码规则、有界稳定分页与快照/查询绑定令牌、按源 ID 详情、官方规模冒烟（加载、内存、查询、响应大小）与限制 | 全量目录查询契约、加载规则或规模数据变化时 |
