@@ -180,9 +180,23 @@ func TestGetAirlineByIATAAndICAOReturnsTheSameRecord(t *testing.T) {
 	if ev.GetKind() != "airport_official" || ev.GetSourceUrl() == "" || ev.AsOf != nil || ev.GetReviewedAt() != "2026-12-10" {
 		t.Fatalf("pilot_basis evidence = %v", ev)
 	}
+	// Classification and group arrive with their own evidence; hubs are not reviewed and stay empty.
+	if m := a.GetOperatingModel(); m.GetValue() != "FSC" || m.GetEvidence().GetKind() != "airline_official" || m.GetEvidence().AsOf != nil || m.GetEvidence().GetReviewedAt() != "2027-01-01" {
+		t.Fatalf("operating_model = %v", m)
+	}
+	if g := a.GetGroup(); g.GetValue() != "Cathay Group" || g.GetEvidence().GetKind() != "group_disclosure" || g.GetEvidence().GetSourceUrl() == "" || len(a.GetHubs()) != 0 {
+		t.Fatalf("group = %v, hubs = %v", g, a.GetHubs())
+	}
 	// Unknown stays unknown: no evidence, no group, no hubs.
-	if a.GetOperatingModel().GetValue() != "Unknown" || a.GetOperatingModel().Evidence != nil || a.Group != nil || len(a.GetHubs()) != 0 {
-		t.Fatalf("unknown values were altered: %v", a)
+	for code, unknown := range map[string]struct{ model, group bool }{"CA": {model: true}, "HX": {group: true}} {
+		got, err := s.airline.GetAirline(ctx, airlineIATA(code))
+		if err != nil {
+			t.Fatal(err)
+		}
+		u := got.GetAirline()
+		if isUnknown := u.GetOperatingModel().GetValue() == "Unknown" && u.GetOperatingModel().Evidence == nil; isUnknown != unknown.model || (u.Group == nil) != unknown.group || len(u.GetHubs()) != 0 {
+			t.Fatalf("%s: unknown values were altered: %v", code, u)
+		}
 	}
 	// An airline with a digit in its IATA code.
 	if got, err := s.airline.GetAirline(ctx, airlineIATA("5J")); err != nil || got.GetAirline().GetName() != "Cebu Pacific" {
