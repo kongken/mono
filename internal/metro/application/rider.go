@@ -3,11 +3,13 @@ package application
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"github.com/google/uuid"
 	"github.com/kongken/mono/internal/metro/ent"
 	"github.com/kongken/mono/internal/metro/ent/line"
 	"github.com/kongken/mono/internal/metro/ent/riderline"
@@ -214,18 +216,26 @@ func (s *RiderService) lineByCode(ctx context.Context, code string) (*ent.Line, 
 	return l, nil
 }
 
+// riddenYear checks the year of a record; nil means it is not known.
+func (s *RiderService) riddenYear(given *int32) (*int, error) {
+	if given == nil {
+		return nil, nil
+	}
+	y := int(*given)
+	if y < 1900 || y > s.now().Year() {
+		return nil, invalidField("ridden_year", "must be between 1900 and the current year")
+	}
+	return &y, nil
+}
+
 func (s *RiderService) MarkLine(ctx context.Context, req *metrov1.MarkLineRequest) (*metrov1.MarkLineResponse, error) {
 	user, err := caller(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var year *int
-	if req.RiddenYear != nil {
-		y := int(req.GetRiddenYear())
-		if y < 1900 || y > s.now().Year() {
-			return nil, invalidField("ridden_year", "must be between 1900 and the current year")
-		}
-		year = &y
+	year, err := s.riddenYear(req.RiddenYear)
+	if err != nil {
+		return nil, err
 	}
 	l, err := s.lineByCode(ctx, req.GetLineCode())
 	if err != nil {
@@ -258,6 +268,122 @@ func (s *RiderService) MarkLine(ctx context.Context, req *metrov1.MarkLineReques
 		y = *year
 	}
 	return &metrov1.MarkLineResponse{Line: riddenLine(l, y)}, nil
+}
+
+// maxMarkLines bounds one MarkLines call. No city has as many lines.
+const maxMarkLines = 100
+
+func (s *RiderService) MarkLines(ctx context.Context, req *metrov1.MarkLinesRequest) (*metrov1.MarkLinesResponse, error) {
+	user, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	year, err := s.riddenYear(req.RiddenYear)
+	if err != nil {
+		return nil, err
+	}
+	asked := req.GetLineCodes()
+	if len(asked) == 0 || len(asked) > maxMarkLines {
+		return nil, invalidField("line_codes", fmt.Sprintf("must hold 1 to %d codes", maxMarkLines))
+	}
+
+	tx, err := s.db.Tx(ctx)
+	if err != nil {
+		return nil, internalError("rider mark lines begin", err)
+	}
+	defer func() { _ = tx.Rollback() }() // a no-op once committed
+	found, err := tx.Line.Query().Where(line.CodeIn(asked...)).All(ctx)
+	if err != nil {
+		return nil, internalError("rider mark lines lookup", err)
+	}
+	byCode := make(map[string]*ent.Line, len(found))
+	ids := make([]string, 0, len(found))
+	for _, l := range found {
+		byCode[l.Code] = l
+		ids = append(ids, l.ID)
+	}
+	recorded := func() (map[string]*ent.RiderLine, error) {
+		rows, err := tx.RiderLine.Query().Where(riderline.UserID(user), riderline.LineIDIn(ids...)).All(ctx)
+		if err != nil {
+			return nil, internalError("rider mark lines records", err)
+		}
+		byLine := make(map[string]*ent.RiderLine, len(rows))
+		for _, r := range rows {
+			byLine[r.LineID] = r
+		}
+		return byLine, nil
+	}
+	before, err := recorded()
+	if err != nil {
+		return nil, err
+	}
+
+	var wanted, missing []*ent.Line
+	var problems []*metrov1.FieldError
+	seen := make(map[string]bool, len(asked))
+	for i, code := range asked {
+		if seen[code] {
+			continue
+		}
+		seen[code] = true
+		l := byCode[code]
+		switch {
+		case l == nil:
+			problems = append(problems, &metrov1.FieldError{Field: fmt.Sprintf("line_codes[%d]", i), Reason: "line not found"})
+			continue
+		case before[l.ID] != nil:
+		case l.Status != line.StatusOperating && l.Status != line.StatusSuspended:
+			problems = append(problems, &metrov1.FieldError{Field: fmt.Sprintf("line_codes[%d]", i),
+				Reason: fmt.Sprintf("a %s line cannot be marked as ridden", strings.ReplaceAll(string(l.Status), "_", " "))})
+			continue
+		default:
+			missing = append(missing, l)
+		}
+		wanted = append(wanted, l)
+	}
+	if len(problems) > 0 {
+		return nil, invalid(problems)
+	}
+
+	added := make(map[string]bool, len(missing))
+	after := before
+	if len(missing) > 0 {
+		// One order for everybody, so two overlapping batches of one rider wait for each other instead of deadlocking.
+		slices.SortFunc(missing, func(a, b *ent.Line) int { return cmp.Compare(a.ID, b.ID) })
+		rows := make([]*ent.RiderLineCreate, 0, len(missing))
+		for _, l := range missing {
+			id := uuid.NewString()
+			added[id] = true
+			rows = append(rows, tx.RiderLine.Create().SetID(id).SetUserID(user).SetLineID(l.ID).SetNillableRiddenYear(year))
+		}
+		// A record another tab added since the lookup wins, with its own year.
+		if err = tx.RiderLine.CreateBulk(rows...).OnConflictColumns(riderline.FieldUserID, riderline.FieldLineID).Ignore().Exec(ctx); err != nil {
+			return nil, internalError("rider mark lines", err)
+		}
+		if after, err = recorded(); err != nil {
+			return nil, err
+		}
+	}
+	if err = tx.Commit(); err != nil {
+		return nil, internalError("rider mark lines commit", err)
+	}
+
+	res := &metrov1.MarkLinesResponse{Lines: make([]*metrov1.RiddenLine, 0, len(wanted))}
+	for _, l := range wanted {
+		r := after[l.ID]
+		if r == nil { // removed by another tab in between; it is not recorded now
+			continue
+		}
+		y := 0
+		if r.RiddenYear != nil {
+			y = *r.RiddenYear
+		}
+		res.Lines = append(res.Lines, riddenLine(l, y))
+		if added[r.ID] {
+			res.AddedCount++
+		}
+	}
+	return res, nil
 }
 
 func (s *RiderService) UnmarkLine(ctx context.Context, req *metrov1.UnmarkLineRequest) (*metrov1.UnmarkLineResponse, error) {

@@ -114,6 +114,22 @@ export function fakeBackend(page: Page, opts: { signedIn?: Role | false } = {}) 
       state.rides.set(l.code, b.riddenYear ?? 0);
       return { body: { line: { lineCode: l.code, lineName: l.name, color: l.color, status: l.status, lengthKm: l.lengthKm, riddenYear: b.riddenYear ?? 0 } } };
     },
+    // The service's rules: all or none, a record that is there is kept, and every line in the way is named by its place.
+    "bff.metro.v1.RiderService/MarkLines": (b) => {
+      const denied = needUser();
+      if (denied) return denied;
+      const asked = [...new Set<string>(b.lineCodes)];
+      const at = (code: string) => state.lines.find((x) => x.code === code);
+      const problems = asked.flatMap((code) => {
+        const l = at(code);
+        if (!l) return [{ field: `line_codes[${b.lineCodes.indexOf(code)}]`, reason: "line not found" }];
+        return state.rides.has(code) || ["LINE_STATUS_OPERATING", "LINE_STATUS_SUSPENDED"].includes(l.status) ? [] : [{ field: `line_codes[${b.lineCodes.indexOf(code)}]`, reason: "cannot be marked as ridden" }];
+      });
+      if (problems.length > 0) return invalid(problems);
+      const added = asked.filter((code) => !state.rides.has(code));
+      for (const code of added) state.rides.set(code, b.riddenYear ?? 0);
+      return { body: { addedCount: added.length, lines: asked.map((code) => { const l = at(code)!; return { lineCode: l.code, lineName: l.name, color: l.color, status: l.status, lengthKm: l.lengthKm, riddenYear: state.rides.get(code) }; }) } };
+    },
     "bff.metro.v1.RiderService/UnmarkLine": (b) => needUser() ?? (state.rides.delete(b.lineCode), { body: {} }),
     "bff.metro.v1.RiderService/GetMyProfile": () => needUser() ?? { body: { profile: state.profile, exists: Boolean(state.profile.handle) } },
     "bff.metro.v1.RiderService/UpdateMyProfile": (b) => {

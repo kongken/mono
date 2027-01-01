@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file metro/v1/rider.proto.
  */
 export const file_metro_v1_rider: GenFile = /*@__PURE__*/
-  fileDesc("ChRtZXRyby92MS9yaWRlci5wcm90bxIIbWV0cm8udjEi5AEKDFByb2ZpbGVJbnB1dBIOCgZoYW5kbGUYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJEhAKCHN1YnRpdGxlGAMgASgJEgsKA2JpbxgEIAEoCRIQCghsb2NhdGlvbhgFIAEoCRIVCg1oZWFkZXJfaW1hZ2VzGAYgAygJEg8KB3R3aXR0ZXIYByABKAkSEQoJaW5zdGFncmFtGAggASgJEg0KBXdlaWJvGAkgASgJEhAKCGZhY2Vib29rGAogASgJEg4KBmdpdGh1YhgLIAEoCRIRCglpc19wdWJsaWMYDCABKAgiFQoTR2V0TXlQcm9maWxlUmVxdWVzdCJPChRHZXRNeVByb2ZpbGVSZXNwb25zZRInCgdwcm9maWxlGAEgASgLMhYubWV0cm8udjEuUHJvZmlsZUlucHV0Eg4KBmV4aXN0cxgCIAEoCCJBChZVcGRhdGVNeVByb2ZpbGVSZXF1ZXN0EicKB3Byb2ZpbGUYASABKAsyFi5tZXRyby52MS5Qcm9maWxlSW5wdXQiQgoXVXBkYXRlTXlQcm9maWxlUmVzcG9uc2USJwoHcHJvZmlsZRgBIAEoCzIWLm1ldHJvLnYxLlByb2ZpbGVJbnB1dCLSAQoNUHVibGljUHJvZmlsZRIOCgZoYW5kbGUYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJEhAKCHN1YnRpdGxlGAMgASgJEgsKA2JpbxgEIAEoCRIQCghsb2NhdGlvbhgFIAEoCRIVCg1oZWFkZXJfaW1hZ2VzGAYgAygJEg8KB3R3aXR0ZXIYByABKAkSEQoJaW5zdGFncmFtGAggASgJEg0KBXdlaWJvGAkgASgJEhAKCGZhY2Vib29rGAogASgJEg4KBmdpdGh1YhgLIAEoCSKPAQoKUmlkZGVuTGluZRIRCglsaW5lX2NvZGUYASABKAkSEQoJbGluZV9uYW1lGAIgASgJEg0KBWNvbG9yGAMgASgJEiQKBnN0YXR1cxgEIAEoDjIULm1ldHJvLnYxLkxpbmVTdGF0dXMSEQoJbGVuZ3RoX2ttGAUgASgBEhMKC3JpZGRlbl95ZWFyGAYgASgFIlcKClJpZGRlbkNpdHkSEQoJY2l0eV9zbHVnGAEgASgJEhEKCWNpdHlfbmFtZRgCIAEoCRIjCgVsaW5lcxgDIAMoCzIULm1ldHJvLnYxLlJpZGRlbkxpbmUiTQoKUmlkZXJTdGF0cxISCgpjaXR5X2NvdW50GAEgASgFEhIKCmxpbmVfY291bnQYAiABKAUSFwoPdG90YWxfbGVuZ3RoX2ttGAMgASgBIikKF0dldFB1YmxpY1Byb2ZpbGVSZXF1ZXN0Eg4KBmhhbmRsZRgBIAEoCSKPAQoYR2V0UHVibGljUHJvZmlsZVJlc3BvbnNlEigKB3Byb2ZpbGUYASABKAsyFy5tZXRyby52MS5QdWJsaWNQcm9maWxlEiQKBmNpdGllcxgCIAMoCzIULm1ldHJvLnYxLlJpZGRlbkNpdHkSIwoFc3RhdHMYAyABKAsyFC5tZXRyby52MS5SaWRlclN0YXRzIhQKEkxpc3RNeUxpbmVzUmVxdWVzdCJgChNMaXN0TXlMaW5lc1Jlc3BvbnNlEiQKBmNpdGllcxgBIAMoCzIULm1ldHJvLnYxLlJpZGRlbkNpdHkSIwoFc3RhdHMYAiABKAsyFC5tZXRyby52MS5SaWRlclN0YXRzIk4KD01hcmtMaW5lUmVxdWVzdBIRCglsaW5lX2NvZGUYASABKAkSGAoLcmlkZGVuX3llYXIYAiABKAVIAIgBAUIOCgxfcmlkZGVuX3llYXIiNgoQTWFya0xpbmVSZXNwb25zZRIiCgRsaW5lGAEgASgLMhQubWV0cm8udjEuUmlkZGVuTGluZSImChFVbm1hcmtMaW5lUmVxdWVzdBIRCglsaW5lX2NvZGUYASABKAkiFAoSVW5tYXJrTGluZVJlc3BvbnNlMu4DCgxSaWRlclNlcnZpY2USXwoQR2V0UHVibGljUHJvZmlsZRIhLm1ldHJvLnYxLkdldFB1YmxpY1Byb2ZpbGVSZXF1ZXN0GiIubWV0cm8udjEuR2V0UHVibGljUHJvZmlsZVJlc3BvbnNlIgSguxgBEk0KDEdldE15UHJvZmlsZRIdLm1ldHJvLnYxLkdldE15UHJvZmlsZVJlcXVlc3QaHi5tZXRyby52MS5HZXRNeVByb2ZpbGVSZXNwb25zZRJWCg9VcGRhdGVNeVByb2ZpbGUSIC5tZXRyby52MS5VcGRhdGVNeVByb2ZpbGVSZXF1ZXN0GiEubWV0cm8udjEuVXBkYXRlTXlQcm9maWxlUmVzcG9uc2USSgoLTGlzdE15TGluZXMSHC5tZXRyby52MS5MaXN0TXlMaW5lc1JlcXVlc3QaHS5tZXRyby52MS5MaXN0TXlMaW5lc1Jlc3BvbnNlEkEKCE1hcmtMaW5lEhkubWV0cm8udjEuTWFya0xpbmVSZXF1ZXN0GhoubWV0cm8udjEuTWFya0xpbmVSZXNwb25zZRJHCgpVbm1hcmtMaW5lEhsubWV0cm8udjEuVW5tYXJrTGluZVJlcXVlc3QaHC5tZXRyby52MS5Vbm1hcmtMaW5lUmVzcG9uc2VCNFoyZ2l0aHViLmNvbS9rb25na2VuL21vbm8vcGtnL3Byb3RvL21ldHJvL3YxO21ldHJvdjFiBnByb3RvMw", [file_metro_v1_catalog, file_platform_v1_options]);
+  fileDesc("ChRtZXRyby92MS9yaWRlci5wcm90bxIIbWV0cm8udjEi5AEKDFByb2ZpbGVJbnB1dBIOCgZoYW5kbGUYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJEhAKCHN1YnRpdGxlGAMgASgJEgsKA2JpbxgEIAEoCRIQCghsb2NhdGlvbhgFIAEoCRIVCg1oZWFkZXJfaW1hZ2VzGAYgAygJEg8KB3R3aXR0ZXIYByABKAkSEQoJaW5zdGFncmFtGAggASgJEg0KBXdlaWJvGAkgASgJEhAKCGZhY2Vib29rGAogASgJEg4KBmdpdGh1YhgLIAEoCRIRCglpc19wdWJsaWMYDCABKAgiFQoTR2V0TXlQcm9maWxlUmVxdWVzdCJPChRHZXRNeVByb2ZpbGVSZXNwb25zZRInCgdwcm9maWxlGAEgASgLMhYubWV0cm8udjEuUHJvZmlsZUlucHV0Eg4KBmV4aXN0cxgCIAEoCCJBChZVcGRhdGVNeVByb2ZpbGVSZXF1ZXN0EicKB3Byb2ZpbGUYASABKAsyFi5tZXRyby52MS5Qcm9maWxlSW5wdXQiQgoXVXBkYXRlTXlQcm9maWxlUmVzcG9uc2USJwoHcHJvZmlsZRgBIAEoCzIWLm1ldHJvLnYxLlByb2ZpbGVJbnB1dCLSAQoNUHVibGljUHJvZmlsZRIOCgZoYW5kbGUYASABKAkSFAoMZGlzcGxheV9uYW1lGAIgASgJEhAKCHN1YnRpdGxlGAMgASgJEgsKA2JpbxgEIAEoCRIQCghsb2NhdGlvbhgFIAEoCRIVCg1oZWFkZXJfaW1hZ2VzGAYgAygJEg8KB3R3aXR0ZXIYByABKAkSEQoJaW5zdGFncmFtGAggASgJEg0KBXdlaWJvGAkgASgJEhAKCGZhY2Vib29rGAogASgJEg4KBmdpdGh1YhgLIAEoCSKPAQoKUmlkZGVuTGluZRIRCglsaW5lX2NvZGUYASABKAkSEQoJbGluZV9uYW1lGAIgASgJEg0KBWNvbG9yGAMgASgJEiQKBnN0YXR1cxgEIAEoDjIULm1ldHJvLnYxLkxpbmVTdGF0dXMSEQoJbGVuZ3RoX2ttGAUgASgBEhMKC3JpZGRlbl95ZWFyGAYgASgFIlcKClJpZGRlbkNpdHkSEQoJY2l0eV9zbHVnGAEgASgJEhEKCWNpdHlfbmFtZRgCIAEoCRIjCgVsaW5lcxgDIAMoCzIULm1ldHJvLnYxLlJpZGRlbkxpbmUiTQoKUmlkZXJTdGF0cxISCgpjaXR5X2NvdW50GAEgASgFEhIKCmxpbmVfY291bnQYAiABKAUSFwoPdG90YWxfbGVuZ3RoX2ttGAMgASgBIikKF0dldFB1YmxpY1Byb2ZpbGVSZXF1ZXN0Eg4KBmhhbmRsZRgBIAEoCSKPAQoYR2V0UHVibGljUHJvZmlsZVJlc3BvbnNlEigKB3Byb2ZpbGUYASABKAsyFy5tZXRyby52MS5QdWJsaWNQcm9maWxlEiQKBmNpdGllcxgCIAMoCzIULm1ldHJvLnYxLlJpZGRlbkNpdHkSIwoFc3RhdHMYAyABKAsyFC5tZXRyby52MS5SaWRlclN0YXRzIhQKEkxpc3RNeUxpbmVzUmVxdWVzdCJgChNMaXN0TXlMaW5lc1Jlc3BvbnNlEiQKBmNpdGllcxgBIAMoCzIULm1ldHJvLnYxLlJpZGRlbkNpdHkSIwoFc3RhdHMYAiABKAsyFC5tZXRyby52MS5SaWRlclN0YXRzIk4KD01hcmtMaW5lUmVxdWVzdBIRCglsaW5lX2NvZGUYASABKAkSGAoLcmlkZGVuX3llYXIYAiABKAVIAIgBAUIOCgxfcmlkZGVuX3llYXIiNgoQTWFya0xpbmVSZXNwb25zZRIiCgRsaW5lGAEgASgLMhQubWV0cm8udjEuUmlkZGVuTGluZSJQChBNYXJrTGluZXNSZXF1ZXN0EhIKCmxpbmVfY29kZXMYASADKAkSGAoLcmlkZGVuX3llYXIYAiABKAVIAIgBAUIOCgxfcmlkZGVuX3llYXIiTQoRTWFya0xpbmVzUmVzcG9uc2USIwoFbGluZXMYASADKAsyFC5tZXRyby52MS5SaWRkZW5MaW5lEhMKC2FkZGVkX2NvdW50GAIgASgFIiYKEVVubWFya0xpbmVSZXF1ZXN0EhEKCWxpbmVfY29kZRgBIAEoCSIUChJVbm1hcmtMaW5lUmVzcG9uc2UytAQKDFJpZGVyU2VydmljZRJfChBHZXRQdWJsaWNQcm9maWxlEiEubWV0cm8udjEuR2V0UHVibGljUHJvZmlsZVJlcXVlc3QaIi5tZXRyby52MS5HZXRQdWJsaWNQcm9maWxlUmVzcG9uc2UiBKC7GAESTQoMR2V0TXlQcm9maWxlEh0ubWV0cm8udjEuR2V0TXlQcm9maWxlUmVxdWVzdBoeLm1ldHJvLnYxLkdldE15UHJvZmlsZVJlc3BvbnNlElYKD1VwZGF0ZU15UHJvZmlsZRIgLm1ldHJvLnYxLlVwZGF0ZU15UHJvZmlsZVJlcXVlc3QaIS5tZXRyby52MS5VcGRhdGVNeVByb2ZpbGVSZXNwb25zZRJKCgtMaXN0TXlMaW5lcxIcLm1ldHJvLnYxLkxpc3RNeUxpbmVzUmVxdWVzdBodLm1ldHJvLnYxLkxpc3RNeUxpbmVzUmVzcG9uc2USQQoITWFya0xpbmUSGS5tZXRyby52MS5NYXJrTGluZVJlcXVlc3QaGi5tZXRyby52MS5NYXJrTGluZVJlc3BvbnNlEkQKCU1hcmtMaW5lcxIaLm1ldHJvLnYxLk1hcmtMaW5lc1JlcXVlc3QaGy5tZXRyby52MS5NYXJrTGluZXNSZXNwb25zZRJHCgpVbm1hcmtMaW5lEhsubWV0cm8udjEuVW5tYXJrTGluZVJlcXVlc3QaHC5tZXRyby52MS5Vbm1hcmtMaW5lUmVzcG9uc2VCNFoyZ2l0aHViLmNvbS9rb25na2VuL21vbm8vcGtnL3Byb3RvL21ldHJvL3YxO21ldHJvdjFiBnByb3RvMw", [file_metro_v1_catalog, file_platform_v1_options]);
 
 /**
  * @generated from message metro.v1.ProfileInput
@@ -459,6 +459,58 @@ export const MarkLineResponseSchema: GenMessage<MarkLineResponse> = /*@__PURE__*
   messageDesc(file_metro_v1_rider, 14);
 
 /**
+ * @generated from message metro.v1.MarkLinesRequest
+ */
+export type MarkLinesRequest = Message<"metro.v1.MarkLinesRequest"> & {
+  /**
+   * 1 to 100 codes; a code given twice counts once.
+   *
+   * @generated from field: repeated string line_codes = 1;
+   */
+  lineCodes: string[];
+
+  /**
+   * The year of the records this call adds: 1900 to the current year; absent means unknown.
+   *
+   * @generated from field: optional int32 ridden_year = 2;
+   */
+  riddenYear?: number;
+};
+
+/**
+ * Describes the message metro.v1.MarkLinesRequest.
+ * Use `create(MarkLinesRequestSchema)` to create a new message.
+ */
+export const MarkLinesRequestSchema: GenMessage<MarkLinesRequest> = /*@__PURE__*/
+  messageDesc(file_metro_v1_rider, 15);
+
+/**
+ * @generated from message metro.v1.MarkLinesResponse
+ */
+export type MarkLinesResponse = Message<"metro.v1.MarkLinesResponse"> & {
+  /**
+   * Every requested line as it is recorded now, in the order requested.
+   *
+   * @generated from field: repeated metro.v1.RiddenLine lines = 1;
+   */
+  lines: RiddenLine[];
+
+  /**
+   * How many of them this call added.
+   *
+   * @generated from field: int32 added_count = 2;
+   */
+  addedCount: number;
+};
+
+/**
+ * Describes the message metro.v1.MarkLinesResponse.
+ * Use `create(MarkLinesResponseSchema)` to create a new message.
+ */
+export const MarkLinesResponseSchema: GenMessage<MarkLinesResponse> = /*@__PURE__*/
+  messageDesc(file_metro_v1_rider, 16);
+
+/**
  * @generated from message metro.v1.UnmarkLineRequest
  */
 export type UnmarkLineRequest = Message<"metro.v1.UnmarkLineRequest"> & {
@@ -473,7 +525,7 @@ export type UnmarkLineRequest = Message<"metro.v1.UnmarkLineRequest"> & {
  * Use `create(UnmarkLineRequestSchema)` to create a new message.
  */
 export const UnmarkLineRequestSchema: GenMessage<UnmarkLineRequest> = /*@__PURE__*/
-  messageDesc(file_metro_v1_rider, 15);
+  messageDesc(file_metro_v1_rider, 17);
 
 /**
  * @generated from message metro.v1.UnmarkLineResponse
@@ -486,7 +538,7 @@ export type UnmarkLineResponse = Message<"metro.v1.UnmarkLineResponse"> & {
  * Use `create(UnmarkLineResponseSchema)` to create a new message.
  */
 export const UnmarkLineResponseSchema: GenMessage<UnmarkLineResponse> = /*@__PURE__*/
-  messageDesc(file_metro_v1_rider, 16);
+  messageDesc(file_metro_v1_rider, 18);
 
 /**
  * RiderService keeps riders' profiles and the lines they have ridden. Everything
@@ -546,6 +598,20 @@ export const RiderService: GenService<{
     methodKind: "unary";
     input: typeof MarkLineRequestSchema;
     output: typeof MarkLineResponseSchema;
+  },
+  /**
+   * MarkLines records that the caller rode several lines, in one transaction: either
+   * every line is recorded or none is. A line the caller already recorded keeps its
+   * year, so unlike MarkLine it never changes a record, and repeating the call is
+   * safe. Only operating and suspended lines can be newly marked; the lines that
+   * cannot be are listed together in ValidationDetail as line_codes[i].
+   *
+   * @generated from rpc metro.v1.RiderService.MarkLines
+   */
+  markLines: {
+    methodKind: "unary";
+    input: typeof MarkLinesRequestSchema;
+    output: typeof MarkLinesResponseSchema;
   },
   /**
    * UnmarkLine removes the record; a line that was never marked succeeds too.

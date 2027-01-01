@@ -47,6 +47,8 @@ const (
 	RiderServiceListMyLinesProcedure = "/metro.v1.RiderService/ListMyLines"
 	// RiderServiceMarkLineProcedure is the fully-qualified name of the RiderService's MarkLine RPC.
 	RiderServiceMarkLineProcedure = "/metro.v1.RiderService/MarkLine"
+	// RiderServiceMarkLinesProcedure is the fully-qualified name of the RiderService's MarkLines RPC.
+	RiderServiceMarkLinesProcedure = "/metro.v1.RiderService/MarkLines"
 	// RiderServiceUnmarkLineProcedure is the fully-qualified name of the RiderService's UnmarkLine RPC.
 	RiderServiceUnmarkLineProcedure = "/metro.v1.RiderService/UnmarkLine"
 )
@@ -65,6 +67,12 @@ type RiderServiceClient interface {
 	// MarkLine records that the caller rode a line. Calling it again for the same
 	// line only changes the year. Retired and planned lines cannot be newly marked.
 	MarkLine(context.Context, *connect.Request[v1.MarkLineRequest]) (*connect.Response[v1.MarkLineResponse], error)
+	// MarkLines records that the caller rode several lines, in one transaction: either
+	// every line is recorded or none is. A line the caller already recorded keeps its
+	// year, so unlike MarkLine it never changes a record, and repeating the call is
+	// safe. Only operating and suspended lines can be newly marked; the lines that
+	// cannot be are listed together in ValidationDetail as line_codes[i].
+	MarkLines(context.Context, *connect.Request[v1.MarkLinesRequest]) (*connect.Response[v1.MarkLinesResponse], error)
 	// UnmarkLine removes the record; a line that was never marked succeeds too.
 	UnmarkLine(context.Context, *connect.Request[v1.UnmarkLineRequest]) (*connect.Response[v1.UnmarkLineResponse], error)
 }
@@ -110,6 +118,12 @@ func NewRiderServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(riderServiceMethods.ByName("MarkLine")),
 			connect.WithClientOptions(opts...),
 		),
+		markLines: connect.NewClient[v1.MarkLinesRequest, v1.MarkLinesResponse](
+			httpClient,
+			baseURL+RiderServiceMarkLinesProcedure,
+			connect.WithSchema(riderServiceMethods.ByName("MarkLines")),
+			connect.WithClientOptions(opts...),
+		),
 		unmarkLine: connect.NewClient[v1.UnmarkLineRequest, v1.UnmarkLineResponse](
 			httpClient,
 			baseURL+RiderServiceUnmarkLineProcedure,
@@ -126,6 +140,7 @@ type riderServiceClient struct {
 	updateMyProfile  *connect.Client[v1.UpdateMyProfileRequest, v1.UpdateMyProfileResponse]
 	listMyLines      *connect.Client[v1.ListMyLinesRequest, v1.ListMyLinesResponse]
 	markLine         *connect.Client[v1.MarkLineRequest, v1.MarkLineResponse]
+	markLines        *connect.Client[v1.MarkLinesRequest, v1.MarkLinesResponse]
 	unmarkLine       *connect.Client[v1.UnmarkLineRequest, v1.UnmarkLineResponse]
 }
 
@@ -154,6 +169,11 @@ func (c *riderServiceClient) MarkLine(ctx context.Context, req *connect.Request[
 	return c.markLine.CallUnary(ctx, req)
 }
 
+// MarkLines calls metro.v1.RiderService.MarkLines.
+func (c *riderServiceClient) MarkLines(ctx context.Context, req *connect.Request[v1.MarkLinesRequest]) (*connect.Response[v1.MarkLinesResponse], error) {
+	return c.markLines.CallUnary(ctx, req)
+}
+
 // UnmarkLine calls metro.v1.RiderService.UnmarkLine.
 func (c *riderServiceClient) UnmarkLine(ctx context.Context, req *connect.Request[v1.UnmarkLineRequest]) (*connect.Response[v1.UnmarkLineResponse], error) {
 	return c.unmarkLine.CallUnary(ctx, req)
@@ -173,6 +193,12 @@ type RiderServiceHandler interface {
 	// MarkLine records that the caller rode a line. Calling it again for the same
 	// line only changes the year. Retired and planned lines cannot be newly marked.
 	MarkLine(context.Context, *connect.Request[v1.MarkLineRequest]) (*connect.Response[v1.MarkLineResponse], error)
+	// MarkLines records that the caller rode several lines, in one transaction: either
+	// every line is recorded or none is. A line the caller already recorded keeps its
+	// year, so unlike MarkLine it never changes a record, and repeating the call is
+	// safe. Only operating and suspended lines can be newly marked; the lines that
+	// cannot be are listed together in ValidationDetail as line_codes[i].
+	MarkLines(context.Context, *connect.Request[v1.MarkLinesRequest]) (*connect.Response[v1.MarkLinesResponse], error)
 	// UnmarkLine removes the record; a line that was never marked succeeds too.
 	UnmarkLine(context.Context, *connect.Request[v1.UnmarkLineRequest]) (*connect.Response[v1.UnmarkLineResponse], error)
 }
@@ -214,6 +240,12 @@ func NewRiderServiceHandler(svc RiderServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(riderServiceMethods.ByName("MarkLine")),
 		connect.WithHandlerOptions(opts...),
 	)
+	riderServiceMarkLinesHandler := connect.NewUnaryHandler(
+		RiderServiceMarkLinesProcedure,
+		svc.MarkLines,
+		connect.WithSchema(riderServiceMethods.ByName("MarkLines")),
+		connect.WithHandlerOptions(opts...),
+	)
 	riderServiceUnmarkLineHandler := connect.NewUnaryHandler(
 		RiderServiceUnmarkLineProcedure,
 		svc.UnmarkLine,
@@ -232,6 +264,8 @@ func NewRiderServiceHandler(svc RiderServiceHandler, opts ...connect.HandlerOpti
 			riderServiceListMyLinesHandler.ServeHTTP(w, r)
 		case RiderServiceMarkLineProcedure:
 			riderServiceMarkLineHandler.ServeHTTP(w, r)
+		case RiderServiceMarkLinesProcedure:
+			riderServiceMarkLinesHandler.ServeHTTP(w, r)
 		case RiderServiceUnmarkLineProcedure:
 			riderServiceUnmarkLineHandler.ServeHTTP(w, r)
 		default:
@@ -261,6 +295,10 @@ func (UnimplementedRiderServiceHandler) ListMyLines(context.Context, *connect.Re
 
 func (UnimplementedRiderServiceHandler) MarkLine(context.Context, *connect.Request[v1.MarkLineRequest]) (*connect.Response[v1.MarkLineResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("metro.v1.RiderService.MarkLine is not implemented"))
+}
+
+func (UnimplementedRiderServiceHandler) MarkLines(context.Context, *connect.Request[v1.MarkLinesRequest]) (*connect.Response[v1.MarkLinesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("metro.v1.RiderService.MarkLines is not implemented"))
 }
 
 func (UnimplementedRiderServiceHandler) UnmarkLine(context.Context, *connect.Request[v1.UnmarkLineRequest]) (*connect.Response[v1.UnmarkLineResponse], error) {
