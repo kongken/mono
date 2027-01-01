@@ -443,8 +443,11 @@ test.describe("real account audit", () => {
     await page.getByLabel("结果").selectOption("ok");
     await page.getByLabel("操作类型").fill("account.create");
     await page.getByRole("button", { name: "查询" }).click();
-    await expect(auditRows(page).first()).toBeVisible();
-    for (const r of await auditRows(page).all()) await expect(r.getByTestId("audit-action")).toHaveText("创建账号");
+    // Retried as a whole: right after the click the list is still the old one, or empty while the page is asking.
+    await expect(async () => {
+      const actions = await auditRows(page).getByTestId("audit-action").allTextContents();
+      expect([...new Set(actions)]).toEqual(["创建账号"]);
+    }).toPass({ timeout: 10_000 });
     await page.getByLabel("操作类型").fill("Not A Class");
     await page.getByRole("button", { name: "查询" }).click();
     await expect(page.getByTestId("audit-filter-problem")).toContainText("操作类型");

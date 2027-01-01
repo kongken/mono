@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { FAILURES } from "@kongken/account/testing";
-import { OZID, setup } from "./fake";
+import { OZID, setup, type FakeAudit } from "./fake";
 
 // The console's screens against a fake BFF: UI behaviour only. The same rules against the real
 // chain (perimeter, roles, queries) are in internal/e2e (TestChainUserAdmin*) and the real-stack spec.
@@ -115,6 +115,7 @@ test.describe("user queries", () => {
     await expect(rows(page).first()).toContainText("user4@example.com");
     await search(page, "用户 ID", "00000000-0000-4000-8000-000000000010");
     await expect(rows(page)).toHaveCount(1);
+    await expect(rows(page).first()).toContainText("user10@example.com");
     // % and _ are ordinary characters, not wildcards.
     await search(page, "昵称（包含）", "0%_l");
     await expect(rows(page)).toHaveCount(1);
@@ -143,6 +144,7 @@ test.describe("user queries", () => {
     await setup(page, { roles: ["ozid-admin"] });
     await page.goto("/users");
     await search(page, "邮箱（精确）", "user2@example.com");
+    await expect(rows(page)).toHaveCount(1); // the answer, not the first row of the list before it
     await rows(page).first().getByRole("link").click();
     await expect(page.getByTestId("detail-email")).toHaveText("user2@example.com");
     await expect(page.getByTestId("detail-roles")).toHaveText("平台管理员");
@@ -486,6 +488,30 @@ test.describe("account changes", () => {
 
 const auditRows = (page: Page) => page.getByTestId("audit-row");
 const queryAudit = (page: Page) => page.getByRole("button", { name: "查询" }).click();
+/**
+ * The list is exactly the first page of the rows `of` picks, and each of them shows `text` in `cell`. It is retried as
+ * a whole until the query's answer is on the page: going through the rows one by one would look at whatever is there
+ * right after the click, which is the old list or, while the page is asking, no row at all.
+ */
+const expectAudit = async (page: Page, s: Awaited<ReturnType<typeof setup>>, of: (row: FakeAudit) => boolean, cell: string, text: string | RegExp) => {
+  const n = Math.min(50, s.admin.state.audit.filter(of).length);
+  expect(n).toBeGreaterThan(0);
+  await expect(auditRows(page)).toHaveCount(n);
+  await expect(auditRows(page).getByTestId(cell)).toHaveText(Array<string | RegExp>(n).fill(text));
+};
+/**
+ * Presses what makes the audit ask again and returns once the new answer is on the page. The old list is still there
+ * for a moment after the press, page number already changed, so when both answers have as many rows only its absence
+ * in between tells them apart.
+ */
+const askAgain = async (page: Page, s: Awaited<ReturnType<typeof setup>>, press: () => Promise<unknown>) => {
+  const answer = s.admin.holdNext();
+  await press();
+  await answer.arrived;
+  await expect(auditRows(page)).toHaveCount(0);
+  answer.release();
+  await expect(auditRows(page).first()).toBeVisible();
+};
 
 test.describe("account audit", () => {
   test("the audit is a section of the platform administrator only, and a metro-admin gets no data even by address", async ({ page }) => {
@@ -514,21 +540,25 @@ test.describe("account audit", () => {
   });
 
   test("lists the newest rows first, 50 to a page, and pages forward and back without repeating or skipping", async ({ page }) => {
-    await setup(page, { roles: ["ozid-admin"] });
+    const s = await setup(page, { roles: ["ozid-admin"] });
     await page.goto("/audit/users");
     await expect(auditRows(page)).toHaveCount(50);
     await expect(page.getByTestId("page-number")).toHaveText("第 1 页");
     const ids = async () => (await page.getByTestId("audit-row").evaluateAll((els) => els.map((e) => e.textContent ?? "")));
+    const turn = (name: string) => askAgain(page, s, () => page.getByRole("button", { name }).click());
     const first = await ids();
-    await page.getByRole("button", { name: "下一页" }).click();
+    await turn("下一页");
     await expect(page.getByTestId("page-number")).toHaveText("第 2 页");
     await expect(auditRows(page)).toHaveCount(50);
-    await page.getByRole("button", { name: "下一页" }).click();
+    const second = await ids();
+    await turn("下一页");
     await expect(page.getByTestId("page-number")).toHaveText("第 3 页");
     await expect(auditRows(page)).toHaveCount(32); // 132 rows: two replays and 130 seeded
     await expect(page.getByRole("button", { name: "下一页" })).toBeDisabled();
-    await page.getByRole("button", { name: "上一页" }).click();
-    await page.getByRole("button", { name: "上一页" }).click();
+    expect(new Set([...first, ...second, ...(await ids())]).size).toBe(132);
+    await turn("上一页");
+    expect(await ids()).toEqual(second);
+    await turn("上一页");
     await expect(page.getByTestId("page-number")).toHaveText("第 1 页");
     expect(await ids()).toEqual(first);
     // Newest first: the times never increase down the list.
@@ -549,20 +579,15 @@ test.describe("account audit", () => {
   });
 
   test("shows the channel and the operator: a web operator is an account, a command-line operator is only a name", async ({ page }) => {
-    await setup(page, { roles: ["ozid-admin"] });
+    const s = await setup(page, { roles: ["ozid-admin"] });
     await page.goto("/audit/users");
     await page.getByLabel("渠道").selectOption("cli");
     await queryAudit(page);
-    await expect(auditRows(page).first()).toBeVisible();
-    const n = await auditRows(page).count();
-    expect(n).toBeGreaterThan(5);
-    for (let i = 0; i < n; i++) {
-      const r = auditRows(page).nth(i);
-      await expect(r.getByTestId("audit-channel")).toHaveText("命令行（运维）");
-      await expect(r.getByTestId("audit-operator")).toContainText("ops-cli");
-      await expect(r.getByTestId("audit-operator")).toContainText("不是网页账号");
-      await expect(r.getByTestId("audit-operator").getByRole("link")).toHaveCount(0);
-    }
+    const cli = (r: FakeAudit) => r.channel === "CLI";
+    await expectAudit(page, s, cli, "audit-channel", "命令行（运维）");
+    await expectAudit(page, s, cli, "audit-operator", /ops-cli/);
+    await expectAudit(page, s, cli, "audit-operator", /不是网页账号/);
+    await expect(auditRows(page).getByTestId("audit-operator").getByRole("link")).toHaveCount(0);
     await page.getByLabel("渠道").selectOption("web");
     await queryAudit(page);
     const web = auditRows(page).first();
@@ -587,15 +612,14 @@ test.describe("account audit", () => {
 
     await page.getByLabel("结果").selectOption("refused_target_protected");
     await queryAudit(page);
-    await expect(auditRows(page).first()).toBeVisible();
-    for (const r of await auditRows(page).all()) await expect(r.getByTestId("audit-result")).toContainText("受保护的账号");
+    await expectAudit(page, s, (r) => r.result === "refused_target_protected", "audit-result", /受保护的账号/);
     expect(sent()).toMatchObject({ result: "refused_target_protected" });
 
     await page.getByLabel("操作类型").fill("admin.account.disable");
     await page.getByLabel("操作编号").fill("key-4");
     await queryAudit(page);
-    expect(sent()).toMatchObject({ result: "refused_target_protected", action: "admin.account.disable", mutationId: "key-4" });
     await expect(auditRows(page)).toHaveCount(1);
+    expect(sent()).toMatchObject({ result: "refused_target_protected", action: "admin.account.disable", mutationId: "key-4" });
     await expect(auditRows(page).first().getByTestId("audit-mutation")).toHaveText("key-4");
     await expect(auditRows(page).first().getByTestId("audit-reason")).toHaveText("误操作");
 
@@ -605,12 +629,12 @@ test.describe("account audit", () => {
 
     await page.getByLabel("被操作账号 ID").fill(uid(9));
     await queryAudit(page);
-    for (const r of await auditRows(page).all()) await expect(r.getByTestId("audit-user")).toHaveText(uid(9));
+    await expectAudit(page, s, (r) => r.userId === uid(9), "audit-user", uid(9));
     await page.getByRole("button", { name: "清除条件" }).click();
 
     await page.getByLabel("操作者账号 ID").fill(uid(9001));
     await queryAudit(page);
-    for (const r of await auditRows(page).all()) await expect(r.getByTestId("audit-channel")).toHaveText("网页控制台");
+    await expectAudit(page, s, (r) => r.operatorUserId === uid(9001), "audit-channel", "网页控制台");
 
     await page.getByRole("button", { name: "清除条件" }).click();
     await page.getByLabel("开始时间（含）").fill("2999-01-01T00:00");
@@ -675,7 +699,7 @@ test.describe("account audit", () => {
     await expect(auditRows(page).first()).toBeVisible();
     await page.getByLabel("被操作账号 ID").fill(uid(9));
     await queryAudit(page);
-    await expect(auditRows(page).first()).toBeVisible();
+    await expectAudit(page, s, (r) => r.userId === uid(9), "audit-user", uid(9));
     const text = (await page.locator("main").innerText()).toLowerCase();
     for (const secret of ["@example.com", "password", "token", "密码哈希", "bearer"]) expect(text).not.toContain(secret);
     const stored = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]));
@@ -721,14 +745,15 @@ test.describe("account audit", () => {
   });
 
   test("the audit works on a narrow screen: nothing overflows and the filters and paging can be reached", async ({ page }) => {
-    await setup(page, { roles: ["ozid-admin"] });
+    const s = await setup(page, { roles: ["ozid-admin"] });
     await page.goto("/audit/users");
     await expect(auditRows(page).first()).toBeVisible();
     expect(await noOverflow(page)).toBe(true);
     await page.getByLabel("被操作账号 ID").fill(uid(9));
     await page.getByRole("button", { name: "清除条件" }).scrollIntoViewIfNeeded();
     expect(await noOverflow(page)).toBe(true);
-    await page.getByRole("button", { name: "清除条件" }).click();
+    // Clearing asks again, and the paging is off the page until the answer is there.
+    await askAgain(page, s, () => page.getByRole("button", { name: "清除条件" }).click());
     await page.getByRole("button", { name: "下一页" }).scrollIntoViewIfNeeded();
     await page.getByRole("button", { name: "下一页" }).click();
     await expect(page.getByTestId("page-number")).toHaveText("第 2 页");
@@ -884,6 +909,6 @@ test.describe("audit times follow the browser's time zone", () => {
     await page.getByLabel("开始时间（含）").fill("2026-06-01T09:00");
     await queryAudit(page);
     // 09:00 in Tokyo (UTC+9) is 00:00 UTC.
-    expect(s.admin.auditCalls().at(-1)!.body.from).toBe("2026-06-01T00:00:00Z");
+    await expect.poll(() => s.admin.auditCalls().at(-1)!.body.from).toBe("2026-06-01T00:00:00Z");
   });
 });
