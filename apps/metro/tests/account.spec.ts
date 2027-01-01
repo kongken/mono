@@ -430,7 +430,10 @@ test.describe("what the product believes about the shared session", () => {
     await page.clock.install();
     const { accounts, ozid } = await setup(page, { signedIn: true });
     await page.goto("/me");
-    await expect(page.getByRole("heading", { name: "乘坐记录" })).toBeVisible();
+    // Both of the page's own reads have been answered. The headings are there before them, and a read still on its way
+    // when the session ends is refused, which rightly makes the page ask who it is once more than is counted here.
+    await expect(page.getByText("还没有记录")).toBeVisible();
+    await expect(page.getByTestId("rider-profile-note")).toBeVisible();
     // Everything the page does on its own is counted: asks to the BFF about the session, and moves of the page.
     const asks: string[] = [];
     const moves: string[] = [];
@@ -482,14 +485,15 @@ test.describe("what the product believes about the shared session", () => {
     const b = accounts.addAccount({ email: "other@example.com", password: PASSWORD, displayName: "另一位骑行者" });
     await page.goto("/cities/shanghai");
     await expect(header(page).getByText("骑行者小山")).toBeVisible();
-    await expect(page.getByTestId("line-sh-1").getByRole("button", { name: "标记坐过" })).toBeVisible();
+    // Enabled once A's records are read. Until then a refused read, not the write, would tell the page about B.
+    await expect(page.getByTestId("line-sh-1").getByRole("button", { name: "标记坐过" })).toBeEnabled();
     accounts.signIn(b); // the shared Cookie is now B's; this page still believes in A
     await saveRide(page, "sh-1");
-    // Refused as "not signed in" by the account guard: nothing was written for anyone.
+    // The refusal makes the page ask who it is, show B, and say so; it did not navigate.
+    await expect(header(page).getByText("另一位骑行者")).toBeVisible();
+    // Refused as "not signed in" by the account guard, and answered by now: nothing was written for anyone.
     expect(fake.state.writes).toEqual([]);
     expect([...fake.state.ridesBy.entries()].flatMap(([, m]) => [...m.keys()])).toEqual([]);
-    // The page then asks who it is, shows B, and says so; it did not navigate.
-    await expect(header(page).getByText("另一位骑行者")).toBeVisible();
     await expect(page.getByTestId("session-notice")).toContainText("另一位骑行者");
     await expect(page).toHaveURL(/\/cities\/shanghai$/);
     // Acting again now is B's own act, named as B's.
