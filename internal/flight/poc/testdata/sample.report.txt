@@ -1,12 +1,18 @@
 Route resilience PoC report (schema 1)
-records: 20 input, 18 accepted, 2 rejected; routes: 8
+records: 24 input, 22 accepted, 2 rejected; routes: 9
 
 ZZA->ZZB  status=multi_operator confidence=high
   reasons: multiple_operators_observed, coverage_complete
   coverage: 2026-03-02..2026-03-08 (7 days, complete)
-  flights=4 operators=2 merged_rows=2 outside_coverage=0 rejected=0
+  schedules=2 flights=4 operators=2 merged_rows=2 outside_coverage=0 departure_conflicts=0 rejected=0
   daily=0.5714 weekly=4 (complete_window) hhi=0.625 gap_max_h=48 gap_avg_h=32
-  operators: Z1 3 (0.75), Z2 1 (0.25)
+  operators: Z1 3 (0.75) FSC, Z2 1 (0.25) LCC
+  group_status=confirmed_exclusive confidence=high groups=1
+  group reasons: single_group_observed, coverage_complete
+  groups: Synthetic Group A [Z1,Z2] 4 (1)
+  lcc_share=0.25 lcc_flights=1 model_unknown_flights=0
+  * Z1101 at 08:00 on 2026-03-02,2026-03-03,2026-03-06
+  * Z2201 at 08:00 on 2026-03-05
   - Z1101 2026-03-02T08:00:00+08:00 marketing=Z1101,Z29101
   - Z1101 2026-03-03T08:00:00+08:00 marketing=Z1101
   - Z2201 2026-03-05T08:00:00+08:00 marketing=Z2201
@@ -15,26 +21,41 @@ ZZA->ZZB  status=multi_operator confidence=high
 ZZA->ZZC  status=single_observed confidence=low
   reasons: single_operator_observed, coverage_incomplete
   coverage: 2026-03-02..2026-03-08 (7 days, incomplete)
-  flights=2 operators=1 merged_rows=0 outside_coverage=0 rejected=0
+  schedules=1 flights=2 operators=1 merged_rows=0 outside_coverage=0 departure_conflicts=0 rejected=0
   daily=0.2857 weekly=2 (observed_lower_bound) hhi=1 gap_max_h=24 gap_avg_h=24
-  operators: Z3 2 (1)
+  operators: Z3 2 (1) LCC
+  group_status=single_observed confidence=low groups=1
+  group reasons: single_operator_observed, coverage_incomplete
+  groups: Synthetic Group B [Z3] 2 (1)
+  lcc_share=1 lcc_flights=2 model_unknown_flights=0
+  * Z3301 at 09:00 on 2026-03-03,2026-03-04
   - Z3301 2026-03-03T09:00:00+08:00 marketing=Z3301
   - Z3301 2026-03-04T09:00:00+08:00 marketing=Z3301
 
 ZZA->ZZF  status=undetermined confidence=none
   reasons: insufficient_sample, coverage_unknown
   coverage: unknown
-  flights=1 operators=1 merged_rows=0 outside_coverage=0 rejected=0
+  schedules=1 flights=1 operators=1 merged_rows=0 outside_coverage=0 departure_conflicts=0 rejected=0
   daily=- weekly=- (unavailable) hhi=1 gap_max_h=- gap_avg_h=-
-  operators: Z7 1 (1)
+  operators: Z7 1 (1) Unknown
+  group_status=undetermined confidence=none groups=1
+  group reasons: insufficient_sample, coverage_unknown
+  group unknown: Z7
+  lcc_share=- lcc_flights=0 model_unknown_flights=1
+  * Z7701 at 12:00 on 2026-03-02
   - Z7701 2026-03-02T12:00:00+08:00 marketing=Z7701
 
 ZZB->ZZA  status=confirmed_exclusive confidence=high
   reasons: single_operator_observed, coverage_complete
   coverage: 2026-03-02..2026-03-08 (7 days, complete)
-  flights=3 operators=1 merged_rows=0 outside_coverage=1 rejected=0
+  schedules=1 flights=3 operators=1 merged_rows=0 outside_coverage=1 departure_conflicts=0 rejected=0
   daily=0.4286 weekly=3 (complete_window) hhi=1 gap_max_h=83.5 gap_avg_h=83.5
-  operators: Z1 3 (1)
+  operators: Z1 3 (1) FSC
+  group_status=confirmed_exclusive confidence=high groups=1
+  group reasons: single_operator_observed, coverage_complete
+  groups: Synthetic Group A [Z1] 3 (1)
+  lcc_share=0 lcc_flights=0 model_unknown_flights=0
+  * Z1102 at 00:30,12:00,23:30 on 2026-03-02,2026-03-05,2026-03-08
   - Z1102 2026-03-02T00:30:00+01:00 marketing=Z1102
   - Z1102 2026-03-05T12:00:00+01:00 marketing=Z1102
   - Z1102 2026-03-08T23:30:00+01:00 marketing=Z1102
@@ -42,34 +63,70 @@ ZZB->ZZA  status=confirmed_exclusive confidence=high
 ZZB->ZZE  status=single_observed confidence=low
   reasons: single_operator_observed, coverage_complete, rejected_records_present
   coverage: 2026-03-02..2026-03-08 (7 days, complete)
-  flights=2 operators=1 merged_rows=0 outside_coverage=0 rejected=1
+  schedules=1 flights=2 operators=1 merged_rows=0 outside_coverage=0 departure_conflicts=0 rejected=1
   daily=0.2857 weekly=2 (complete_window) hhi=1 gap_max_h=48 gap_avg_h=48
-  operators: Z1 2 (1)
+  operators: Z1 2 (1) FSC
+  group_status=single_observed confidence=low groups=1
+  group reasons: single_operator_observed, coverage_complete, rejected_records_present
+  groups: Synthetic Group A [Z1] 2 (1)
+  lcc_share=0 lcc_flights=0 model_unknown_flights=0
+  * Z1401 at 10:00 on 2026-03-02,2026-03-04
   - Z1401 2026-03-02T10:00:00+01:00 marketing=Z1401
   - Z1401 2026-03-04T10:00:00+01:00 marketing=Z1401
 
 ZZC->ZZA  status=undetermined confidence=none
   reasons: no_flights_observed, coverage_complete
   coverage: 2026-03-02..2026-03-08 (7 days, complete)
-  flights=0 operators=0 merged_rows=0 outside_coverage=0 rejected=0
+  schedules=0 flights=0 operators=0 merged_rows=0 outside_coverage=0 departure_conflicts=0 rejected=0
   daily=0 weekly=0 (complete_window) hhi=- gap_max_h=- gap_avg_h=-
+  group_status=undetermined confidence=none groups=0
+  group reasons: no_flights_observed, coverage_complete
+  lcc_share=- lcc_flights=0 model_unknown_flights=0
 
 ZZD->ZZA  status=multi_operator confidence=medium
   reasons: multiple_operators_observed, coverage_incomplete, operator_count_is_lower_bound
   coverage: 2026-03-02..2026-03-08 (7 days, incomplete)
-  flights=2 operators=2 merged_rows=0 outside_coverage=0 rejected=0
+  schedules=2 flights=2 operators=2 merged_rows=0 outside_coverage=0 departure_conflicts=0 rejected=0
   daily=0.2857 weekly=2 (observed_lower_bound) hhi=0.5 gap_max_h=48 gap_avg_h=48
-  operators: Z5 1 (0.5), Z6 1 (0.5)
+  operators: Z5 1 (0.5) LCC, Z6 1 (0.5) Unknown
+  group_status=undetermined confidence=none groups=-
+  group reasons: group_unknown, coverage_incomplete
+  groups: Synthetic Group B [Z5] 1 (0.5)
+  group unknown: Z6
+  lcc_share=- lcc_flights=1 model_unknown_flights=1
+  * Z5501 at 07:00 on 2026-03-02
+  * Z6601 at 07:00 on 2026-03-04
   - Z5501 2026-03-02T07:00:00+09:00 marketing=Z5501
   - Z6601 2026-03-04T07:00:00+09:00 marketing=Z6601
 
 ZZE->ZZB  status=undetermined confidence=none
   reasons: insufficient_sample, coverage_complete, window_too_short
   coverage: 2026-03-02..2026-03-04 (3 days, complete)
-  flights=1 operators=1 merged_rows=0 outside_coverage=0 rejected=0
+  schedules=1 flights=1 operators=1 merged_rows=0 outside_coverage=0 departure_conflicts=0 rejected=0
   daily=0.3333 weekly=2.3333 (complete_window) hhi=1 gap_max_h=- gap_avg_h=-
-  operators: Z1 1 (1)
+  operators: Z1 1 (1) FSC
+  group_status=undetermined confidence=none groups=1
+  group reasons: insufficient_sample, coverage_complete, window_too_short
+  groups: Synthetic Group A [Z1] 1 (1)
+  lcc_share=0 lcc_flights=0 model_unknown_flights=0
+  * Z1402 at 18:00 on 2026-03-03
   - Z1402 2026-03-03T18:00:00+01:00 marketing=Z1402
+
+ZZF->ZZA  status=multi_operator confidence=high
+  reasons: multiple_operators_observed, coverage_complete
+  coverage: 2026-03-02..2026-03-08 (7 days, complete)
+  schedules=2 flights=3 operators=2 merged_rows=1 outside_coverage=0 departure_conflicts=1 rejected=0
+  daily=0.4286 weekly=3 (complete_window) hhi=0.5556 gap_max_h=48 gap_avg_h=36
+  operators: Z3 2 (0.6667) LCC, Z4 1 (0.3333) Hybrid
+  group_status=multi_group confidence=high groups=2
+  group reasons: multiple_groups_observed, coverage_complete
+  groups: Synthetic Group B [Z3] 2 (0.6667), Synthetic Group C [Z4] 1 (0.3333)
+  lcc_share=0.6667 lcc_flights=2 model_unknown_flights=0
+  * Z3302 at 09:00 on 2026-03-02,2026-03-04
+  * Z4402 at 09:00 on 2026-03-05
+  - Z3302 2026-03-02T09:00:00+08:00 marketing=Z3302 conflicting=2026-03-02T09:20:00+08:00
+  - Z3302 2026-03-04T09:00:00+08:00 marketing=Z3302
+  - Z4402 2026-03-05T09:00:00+08:00 marketing=Z4402
 
 rejected records:
   #15 unsupported_operational_suffix: operating_flight_no "401A" carries an operational suffix letter, which is not supported yet

@@ -87,7 +87,10 @@ func TestSixRowsDeduplicateToFourFlights(t *testing.T) {
 	if rt.Status != StatusMultiOperator || rt.Confidence != ConfidenceHigh {
 		t.Errorf("status = %s/%s", rt.Status, rt.Confidence)
 	}
-	wantOps := []OperatorShare{{"Z1", 3, 0.75}, {"Z2", 1, 0.25}}
+	wantOps := []OperatorShare{
+		{Carrier: "Z1", Flights: 3, Share: 0.75, OperatingModel: ModelUnknown},
+		{Carrier: "Z2", Flights: 1, Share: 0.25, OperatingModel: ModelUnknown},
+	}
 	if !reflect.DeepEqual(rt.Operators, wantOps) {
 		t.Errorf("operators = %+v, want %+v", rt.Operators, wantOps)
 	}
@@ -418,6 +421,11 @@ func TestParseInputErrors(t *testing.T) {
 		"bad end":             `{"schema_version":1,"coverage":[{"origin":"ZZA","dest":"ZZB","start_date":"2026-03-02","end_date":"2026-02-30"}]}`,
 		"end before start":    `{"schema_version":1,"coverage":[{"origin":"ZZA","dest":"ZZB","start_date":"2026-03-08","end_date":"2026-03-02"}]}`,
 		"duplicate coverage":  `{"schema_version":1,"coverage":[` + validCov + `,` + validCov + `]}`,
+		"bad carrier code":    `{"schema_version":1,"carriers":[{"carrier":"ZZZ"}]}`,
+		"bad model":           `{"schema_version":1,"carriers":[{"carrier":"Z1","operating_model":"budget"}]}`,
+		"duplicate carrier":   `{"schema_version":1,"carriers":[{"carrier":"Z1"},{"carrier":"z1"}]}`,
+		"group spelled twice": `{"schema_version":1,"carriers":[{"carrier":"Z1","group":"Group A"},{"carrier":"Z2","group":"group  a"}]}`,
+		"unknown in carrier":  `{"schema_version":1,"carriers":[{"carrier":"Z1","alliance":"x"}]}`,
 		"duplicate, case mix": `{"schema_version":1,"coverage":[` + validCov + `,{"origin":"zza","dest":"zzb","start_date":"2026-03-02","end_date":"2026-03-08"}]}`,
 	}
 	for name, doc := range cases {
@@ -523,6 +531,10 @@ func TestReportIsDeterministic(t *testing.T) {
 	for i, j := 0, len(rev.Coverage)-1; i < j; i, j = i+1, j-1 {
 		rev.Coverage[i], rev.Coverage[j] = rev.Coverage[j], rev.Coverage[i]
 	}
+	rev.Carriers = append([]CarrierRecord(nil), in.Carriers...)
+	for i, j := 0, len(rev.Carriers)-1; i < j; i, j = i+1, j-1 {
+		rev.Carriers[i], rev.Carriers[j] = rev.Carriers[j], rev.Carriers[i]
+	}
 	if got, want := routesJSON(t, Analyze(rev)), routesJSON(t, Analyze(in)); got != want {
 		t.Errorf("routes depend on input order:\n%s\n%s", got, want)
 	}
@@ -557,6 +569,18 @@ func TestSampleStatuses(t *testing.T) {
 		"ZZC->ZZA": StatusUndetermined,
 		"ZZD->ZZA": StatusMultiOperator,
 		"ZZE->ZZB": StatusUndetermined,
+		"ZZF->ZZA": StatusMultiOperator,
+	}
+	wantGroup := map[string]string{
+		"ZZA->ZZB": StatusConfirmedExclusive, // Z1 and Z2 are one group
+		"ZZA->ZZC": StatusSingleObserved,
+		"ZZA->ZZF": StatusUndetermined,
+		"ZZB->ZZA": StatusConfirmedExclusive,
+		"ZZB->ZZE": StatusSingleObserved,
+		"ZZC->ZZA": StatusUndetermined,
+		"ZZD->ZZA": StatusUndetermined, // the group of Z6 is unknown
+		"ZZE->ZZB": StatusUndetermined,
+		"ZZF->ZZA": StatusMultiGroup,
 	}
 	if len(r.Routes) != len(want) {
 		t.Fatalf("routes = %d, want %d", len(r.Routes), len(want))
@@ -564,6 +588,9 @@ func TestSampleStatuses(t *testing.T) {
 	for i, rt := range r.Routes {
 		if got := want[rt.Origin+"->"+rt.Dest]; got != rt.Status {
 			t.Errorf("%s->%s = %s, want %s", rt.Origin, rt.Dest, rt.Status, got)
+		}
+		if want := wantGroup[rt.Origin+"->"+rt.Dest]; want != rt.GroupStatus {
+			t.Errorf("%s->%s group = %s, want %s", rt.Origin, rt.Dest, rt.GroupStatus, want)
 		}
 		if i > 0 {
 			p := r.Routes[i-1]

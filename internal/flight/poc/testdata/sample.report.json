@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "summary": {
-    "input_records": 20,
-    "accepted_records": 18,
+    "input_records": 24,
+    "accepted_records": 22,
     "rejected_records": 2,
-    "routes": 8
+    "routes": 9
   },
   "routes": [
     {
@@ -22,34 +22,90 @@
         "days": 7,
         "complete": true
       },
+      "schedule_count": 2,
       "flight_count": 4,
       "merged_duplicate_rows": 2,
       "outside_coverage_flights": 0,
+      "departure_conflicts": 0,
       "rejected_records": 0,
       "operator_count": 2,
       "operators": [
         {
           "carrier": "Z1",
           "flights": 3,
-          "share": 0.75
+          "share": 0.75,
+          "group": "Synthetic Group A",
+          "operating_model": "FSC"
         },
         {
           "carrier": "Z2",
           "flights": 1,
-          "share": 0.25
+          "share": 0.25,
+          "group": "Synthetic Group A",
+          "operating_model": "LCC"
         }
       ],
+      "group_status": "confirmed_exclusive",
+      "group_confidence": "high",
+      "group_reasons": [
+        "single_group_observed",
+        "coverage_complete"
+      ],
+      "group_count": 1,
+      "groups": [
+        {
+          "group": "Synthetic Group A",
+          "carriers": [
+            "Z1",
+            "Z2"
+          ],
+          "flights": 4,
+          "share": 1
+        }
+      ],
+      "group_unknown_carriers": [],
+      "lcc_share": 0.25,
+      "lcc_flights": 1,
+      "operating_model_unknown_flights": 0,
       "frequency_basis": "complete_window",
       "daily_frequency": 0.5714,
       "weekly_frequency": 4,
       "market_hhi": 0.625,
       "max_flight_gap_hours": 48,
       "avg_flight_gap_hours": 32,
+      "schedules": [
+        {
+          "operating_carrier": "Z1",
+          "operating_flight_no": "Z1101",
+          "flights": 3,
+          "observed_dates": [
+            "2026-03-02",
+            "2026-03-03",
+            "2026-03-06"
+          ],
+          "local_times": [
+            "08:00"
+          ]
+        },
+        {
+          "operating_carrier": "Z2",
+          "operating_flight_no": "Z2201",
+          "flights": 1,
+          "observed_dates": [
+            "2026-03-05"
+          ],
+          "local_times": [
+            "08:00"
+          ]
+        }
+      ],
       "flights": [
         {
           "operating_carrier": "Z1",
           "operating_flight_no": "Z1101",
+          "local_date": "2026-03-02",
           "departure": "2026-03-02T08:00:00+08:00",
+          "conflicting_departures": [],
           "marketing_flight_no": [
             "Z1101",
             "Z29101"
@@ -58,7 +114,9 @@
         {
           "operating_carrier": "Z1",
           "operating_flight_no": "Z1101",
+          "local_date": "2026-03-03",
           "departure": "2026-03-03T08:00:00+08:00",
+          "conflicting_departures": [],
           "marketing_flight_no": [
             "Z1101"
           ]
@@ -66,7 +124,9 @@
         {
           "operating_carrier": "Z2",
           "operating_flight_no": "Z2201",
+          "local_date": "2026-03-05",
           "departure": "2026-03-05T08:00:00+08:00",
+          "conflicting_departures": [],
           "marketing_flight_no": [
             "Z2201"
           ]
@@ -74,7 +134,9 @@
         {
           "operating_carrier": "Z1",
           "operating_flight_no": "Z1101",
+          "local_date": "2026-03-06",
           "departure": "2026-03-06T08:00:00+08:00",
+          "conflicting_departures": [],
           "marketing_flight_no": [
             "Z1101"
           ]
@@ -96,29 +158,70 @@
         "days": 7,
         "complete": false
       },
+      "schedule_count": 1,
       "flight_count": 2,
       "merged_duplicate_rows": 0,
       "outside_coverage_flights": 0,
+      "departure_conflicts": 0,
       "rejected_records": 0,
       "operator_count": 1,
       "operators": [
         {
           "carrier": "Z3",
           "flights": 2,
+          "share": 1,
+          "group": "Synthetic Group B",
+          "operating_model": "LCC"
+        }
+      ],
+      "group_status": "single_observed",
+      "group_confidence": "low",
+      "group_reasons": [
+        "single_operator_observed",
+        "coverage_incomplete"
+      ],
+      "group_count": 1,
+      "groups": [
+        {
+          "group": "Synthetic Group B",
+          "carriers": [
+            "Z3"
+          ],
+          "flights": 2,
           "share": 1
         }
       ],
+      "group_unknown_carriers": [],
+      "lcc_share": 1,
+      "lcc_flights": 2,
+      "operating_model_unknown_flights": 0,
       "frequency_basis": "observed_lower_bound",
       "daily_frequency": 0.2857,
       "weekly_frequency": 2,
       "market_hhi": 1,
       "max_flight_gap_hours": 24,
       "avg_flight_gap_hours": 24,
+      "schedules": [
+        {
+          "operating_carrier": "Z3",
+          "operating_flight_no": "Z3301",
+          "flights": 2,
+          "observed_dates": [
+            "2026-03-03",
+            "2026-03-04"
+          ],
+          "local_times": [
+            "09:00"
+          ]
+        }
+      ],
       "flights": [
         {
           "operating_carrier": "Z3",
           "operating_flight_no": "Z3301",
+          "local_date": "2026-03-03",
           "departure": "2026-03-03T09:00:00+08:00",
+          "conflicting_departures": [],
           "marketing_flight_no": [
             "Z3301"
           ]
@@ -126,7 +229,9 @@
         {
           "operating_carrier": "Z3",
           "operating_flight_no": "Z3301",
+          "local_date": "2026-03-04",
           "departure": "2026-03-04T09:00:00+08:00",
+          "conflicting_departures": [],
           "marketing_flight_no": [
             "Z3301"
           ]
@@ -143,29 +248,62 @@
         "coverage_unknown"
       ],
       "coverage": null,
+      "schedule_count": 1,
       "flight_count": 1,
       "merged_duplicate_rows": 0,
       "outside_coverage_flights": 0,
+      "departure_conflicts": 0,
       "rejected_records": 0,
       "operator_count": 1,
       "operators": [
         {
           "carrier": "Z7",
           "flights": 1,
-          "share": 1
+          "share": 1,
+          "group": null,
+          "operating_model": "Unknown"
         }
       ],
+      "group_status": "undetermined",
+      "group_confidence": "none",
+      "group_reasons": [
+        "insufficient_sample",
+        "coverage_unknown"
+      ],
+      "group_count": 1,
+      "groups": [],
+      "group_unknown_carriers": [
+        "Z7"
+      ],
+      "lcc_share": null,
+      "lcc_flights": 0,
+      "operating_model_unknown_flights": 1,
       "frequency_basis": "unavailable",
       "daily_frequency": null,
       "weekly_frequency": null,
       "market_hhi": 1,
       "max_flight_gap_hours": null,
       "avg_flight_gap_hours": null,
+      "schedules": [
+        {
+          "operating_carrier": "Z7",
+          "operating_flight_no": "Z7701",
+          "flights": 1,
+          "observed_dates": [
+            "2026-03-02"
+          ],
+          "local_times": [
+            "12:00"
+          ]
+        }
+      ],
       "flights": [
         {
           "operating_carrier": "Z7",
           "operating_flight_no": "Z7701",
+          "local_date": "2026-03-02",
           "departure": "2026-03-02T12:00:00+08:00",
+          "conflicting_departures": [],
           "marketing_flight_no": [
             "Z7701"
           ]
@@ -187,29 +325,73 @@
         "days": 7,
         "complete": true
       },
+      "schedule_count": 1,
       "flight_count": 3,
       "merged_duplicate_rows": 0,
       "outside_coverage_flights": 1,
+      "departure_conflicts": 0,
       "rejected_records": 0,
       "operator_count": 1,
       "operators": [
         {
           "carrier": "Z1",
           "flights": 3,
+          "share": 1,
+          "group": "Synthetic Group A",
+          "operating_model": "FSC"
+        }
+      ],
+      "group_status": "confirmed_exclusive",
+      "group_confidence": "high",
+      "group_reasons": [
+        "single_operator_observed",
+        "coverage_complete"
+      ],
+      "group_count": 1,
+      "groups": [
+        {
+          "group": "Synthetic Group A",
+          "carriers": [
+            "Z1"
+          ],
+          "flights": 3,
           "share": 1
         }
       ],
+      "group_unknown_carriers": [],
+      "lcc_share": 0,
+      "lcc_flights": 0,
+      "operating_model_unknown_flights": 0,
       "frequency_basis": "complete_window",
       "daily_frequency": 0.4286,
       "weekly_frequency": 3,
       "market_hhi": 1,
       "max_flight_gap_hours": 83.5,
       "avg_flight_gap_hours": 83.5,
+      "schedules": [
+        {
+          "operating_carrier": "Z1",
+          "operating_flight_no": "Z1102",
+          "flights": 3,
+          "observed_dates": [
+            "2026-03-02",
+            "2026-03-05",
+            "2026-03-08"
+          ],
+          "local_times": [
+            "00:30",
+            "12:00",
+            "23:30"
+          ]
+        }
+      ],
       "flights": [
         {
           "operating_carrier": "Z1",
           "operating_flight_no": "Z1102",
+          "local_date": "2026-03-02",
           "departure": "2026-03-02T00:30:00+01:00",
+          "conflicting_departures": [],
           "marketing_flight_no": [
             "Z1102"
           ]
@@ -217,7 +399,9 @@
         {
           "operating_carrier": "Z1",
           "operating_flight_no": "Z1102",
+          "local_date": "2026-03-05",
           "departure": "2026-03-05T12:00:00+01:00",
+          "conflicting_departures": [],
           "marketing_flight_no": [
             "Z1102"
           ]
@@ -225,7 +409,9 @@
         {
           "operating_carrier": "Z1",
           "operating_flight_no": "Z1102",
+          "local_date": "2026-03-08",
           "departure": "2026-03-08T23:30:00+01:00",
+          "conflicting_departures": [],
           "marketing_flight_no": [
             "Z1102"
           ]
@@ -248,29 +434,71 @@
         "days": 7,
         "complete": true
       },
+      "schedule_count": 1,
       "flight_count": 2,
       "merged_duplicate_rows": 0,
       "outside_coverage_flights": 0,
+      "departure_conflicts": 0,
       "rejected_records": 1,
       "operator_count": 1,
       "operators": [
         {
           "carrier": "Z1",
           "flights": 2,
+          "share": 1,
+          "group": "Synthetic Group A",
+          "operating_model": "FSC"
+        }
+      ],
+      "group_status": "single_observed",
+      "group_confidence": "low",
+      "group_reasons": [
+        "single_operator_observed",
+        "coverage_complete",
+        "rejected_records_present"
+      ],
+      "group_count": 1,
+      "groups": [
+        {
+          "group": "Synthetic Group A",
+          "carriers": [
+            "Z1"
+          ],
+          "flights": 2,
           "share": 1
         }
       ],
+      "group_unknown_carriers": [],
+      "lcc_share": 0,
+      "lcc_flights": 0,
+      "operating_model_unknown_flights": 0,
       "frequency_basis": "complete_window",
       "daily_frequency": 0.2857,
       "weekly_frequency": 2,
       "market_hhi": 1,
       "max_flight_gap_hours": 48,
       "avg_flight_gap_hours": 48,
+      "schedules": [
+        {
+          "operating_carrier": "Z1",
+          "operating_flight_no": "Z1401",
+          "flights": 2,
+          "observed_dates": [
+            "2026-03-02",
+            "2026-03-04"
+          ],
+          "local_times": [
+            "10:00"
+          ]
+        }
+      ],
       "flights": [
         {
           "operating_carrier": "Z1",
           "operating_flight_no": "Z1401",
+          "local_date": "2026-03-02",
           "departure": "2026-03-02T10:00:00+01:00",
+          "conflicting_departures": [],
           "marketing_flight_no": [
             "Z1401"
           ]
@@ -278,7 +506,9 @@
         {
           "operating_carrier": "Z1",
           "operating_flight_no": "Z1401",
+          "local_date": "2026-03-04",
           "departure": "2026-03-04T10:00:00+01:00",
+          "conflicting_departures": [],
           "marketing_flight_no": [
             "Z1401"
           ]
@@ -300,18 +530,33 @@
         "days": 7,
         "complete": true
       },
+      "schedule_count": 0,
       "flight_count": 0,
       "merged_duplicate_rows": 0,
       "outside_coverage_flights": 0,
+      "departure_conflicts": 0,
       "rejected_records": 0,
       "operator_count": 0,
       "operators": [],
+      "group_status": "undetermined",
+      "group_confidence": "none",
+      "group_reasons": [
+        "no_flights_observed",
+        "coverage_complete"
+      ],
+      "group_count": 0,
+      "groups": [],
+      "group_unknown_carriers": [],
+      "lcc_share": null,
+      "lcc_flights": 0,
+      "operating_model_unknown_flights": 0,
       "frequency_basis": "complete_window",
       "daily_frequency": 0,
       "weekly_frequency": 0,
       "market_hhi": null,
       "max_flight_gap_hours": null,
       "avg_flight_gap_hours": null,
+      "schedules": [],
       "flights": []
     },
     {
@@ -330,34 +575,89 @@
         "days": 7,
         "complete": false
       },
+      "schedule_count": 2,
       "flight_count": 2,
       "merged_duplicate_rows": 0,
       "outside_coverage_flights": 0,
+      "departure_conflicts": 0,
       "rejected_records": 0,
       "operator_count": 2,
       "operators": [
         {
           "carrier": "Z5",
           "flights": 1,
-          "share": 0.5
+          "share": 0.5,
+          "group": "Synthetic Group B",
+          "operating_model": "LCC"
         },
         {
           "carrier": "Z6",
           "flights": 1,
+          "share": 0.5,
+          "group": null,
+          "operating_model": "Unknown"
+        }
+      ],
+      "group_status": "undetermined",
+      "group_confidence": "none",
+      "group_reasons": [
+        "group_unknown",
+        "coverage_incomplete"
+      ],
+      "group_count": null,
+      "groups": [
+        {
+          "group": "Synthetic Group B",
+          "carriers": [
+            "Z5"
+          ],
+          "flights": 1,
           "share": 0.5
         }
       ],
+      "group_unknown_carriers": [
+        "Z6"
+      ],
+      "lcc_share": null,
+      "lcc_flights": 1,
+      "operating_model_unknown_flights": 1,
       "frequency_basis": "observed_lower_bound",
       "daily_frequency": 0.2857,
       "weekly_frequency": 2,
       "market_hhi": 0.5,
       "max_flight_gap_hours": 48,
       "avg_flight_gap_hours": 48,
+      "schedules": [
+        {
+          "operating_carrier": "Z5",
+          "operating_flight_no": "Z5501",
+          "flights": 1,
+          "observed_dates": [
+            "2026-03-02"
+          ],
+          "local_times": [
+            "07:00"
+          ]
+        },
+        {
+          "operating_carrier": "Z6",
+          "operating_flight_no": "Z6601",
+          "flights": 1,
+          "observed_dates": [
+            "2026-03-04"
+          ],
+          "local_times": [
+            "07:00"
+          ]
+        }
+      ],
       "flights": [
         {
           "operating_carrier": "Z5",
           "operating_flight_no": "Z5501",
+          "local_date": "2026-03-02",
           "departure": "2026-03-02T07:00:00+09:00",
+          "conflicting_departures": [],
           "marketing_flight_no": [
             "Z5501"
           ]
@@ -365,7 +665,9 @@
         {
           "operating_carrier": "Z6",
           "operating_flight_no": "Z6601",
+          "local_date": "2026-03-04",
           "departure": "2026-03-04T07:00:00+09:00",
+          "conflicting_departures": [],
           "marketing_flight_no": [
             "Z6601"
           ]
@@ -388,31 +690,205 @@
         "days": 3,
         "complete": true
       },
+      "schedule_count": 1,
       "flight_count": 1,
       "merged_duplicate_rows": 0,
       "outside_coverage_flights": 0,
+      "departure_conflicts": 0,
       "rejected_records": 0,
       "operator_count": 1,
       "operators": [
         {
           "carrier": "Z1",
           "flights": 1,
+          "share": 1,
+          "group": "Synthetic Group A",
+          "operating_model": "FSC"
+        }
+      ],
+      "group_status": "undetermined",
+      "group_confidence": "none",
+      "group_reasons": [
+        "insufficient_sample",
+        "coverage_complete",
+        "window_too_short"
+      ],
+      "group_count": 1,
+      "groups": [
+        {
+          "group": "Synthetic Group A",
+          "carriers": [
+            "Z1"
+          ],
+          "flights": 1,
           "share": 1
         }
       ],
+      "group_unknown_carriers": [],
+      "lcc_share": 0,
+      "lcc_flights": 0,
+      "operating_model_unknown_flights": 0,
       "frequency_basis": "complete_window",
       "daily_frequency": 0.3333,
       "weekly_frequency": 2.3333,
       "market_hhi": 1,
       "max_flight_gap_hours": null,
       "avg_flight_gap_hours": null,
+      "schedules": [
+        {
+          "operating_carrier": "Z1",
+          "operating_flight_no": "Z1402",
+          "flights": 1,
+          "observed_dates": [
+            "2026-03-03"
+          ],
+          "local_times": [
+            "18:00"
+          ]
+        }
+      ],
       "flights": [
         {
           "operating_carrier": "Z1",
           "operating_flight_no": "Z1402",
+          "local_date": "2026-03-03",
           "departure": "2026-03-03T18:00:00+01:00",
+          "conflicting_departures": [],
           "marketing_flight_no": [
             "Z1402"
+          ]
+        }
+      ]
+    },
+    {
+      "origin": "ZZF",
+      "dest": "ZZA",
+      "status": "multi_operator",
+      "confidence": "high",
+      "reasons": [
+        "multiple_operators_observed",
+        "coverage_complete"
+      ],
+      "coverage": {
+        "start_date": "2026-03-02",
+        "end_date": "2026-03-08",
+        "days": 7,
+        "complete": true
+      },
+      "schedule_count": 2,
+      "flight_count": 3,
+      "merged_duplicate_rows": 1,
+      "outside_coverage_flights": 0,
+      "departure_conflicts": 1,
+      "rejected_records": 0,
+      "operator_count": 2,
+      "operators": [
+        {
+          "carrier": "Z3",
+          "flights": 2,
+          "share": 0.6667,
+          "group": "Synthetic Group B",
+          "operating_model": "LCC"
+        },
+        {
+          "carrier": "Z4",
+          "flights": 1,
+          "share": 0.3333,
+          "group": "Synthetic Group C",
+          "operating_model": "Hybrid"
+        }
+      ],
+      "group_status": "multi_group",
+      "group_confidence": "high",
+      "group_reasons": [
+        "multiple_groups_observed",
+        "coverage_complete"
+      ],
+      "group_count": 2,
+      "groups": [
+        {
+          "group": "Synthetic Group B",
+          "carriers": [
+            "Z3"
+          ],
+          "flights": 2,
+          "share": 0.6667
+        },
+        {
+          "group": "Synthetic Group C",
+          "carriers": [
+            "Z4"
+          ],
+          "flights": 1,
+          "share": 0.3333
+        }
+      ],
+      "group_unknown_carriers": [],
+      "lcc_share": 0.6667,
+      "lcc_flights": 2,
+      "operating_model_unknown_flights": 0,
+      "frequency_basis": "complete_window",
+      "daily_frequency": 0.4286,
+      "weekly_frequency": 3,
+      "market_hhi": 0.5556,
+      "max_flight_gap_hours": 48,
+      "avg_flight_gap_hours": 36,
+      "schedules": [
+        {
+          "operating_carrier": "Z3",
+          "operating_flight_no": "Z3302",
+          "flights": 2,
+          "observed_dates": [
+            "2026-03-02",
+            "2026-03-04"
+          ],
+          "local_times": [
+            "09:00"
+          ]
+        },
+        {
+          "operating_carrier": "Z4",
+          "operating_flight_no": "Z4402",
+          "flights": 1,
+          "observed_dates": [
+            "2026-03-05"
+          ],
+          "local_times": [
+            "09:00"
+          ]
+        }
+      ],
+      "flights": [
+        {
+          "operating_carrier": "Z3",
+          "operating_flight_no": "Z3302",
+          "local_date": "2026-03-02",
+          "departure": "2026-03-02T09:00:00+08:00",
+          "conflicting_departures": [
+            "2026-03-02T09:20:00+08:00"
+          ],
+          "marketing_flight_no": [
+            "Z3302"
+          ]
+        },
+        {
+          "operating_carrier": "Z3",
+          "operating_flight_no": "Z3302",
+          "local_date": "2026-03-04",
+          "departure": "2026-03-04T09:00:00+08:00",
+          "conflicting_departures": [],
+          "marketing_flight_no": [
+            "Z3302"
+          ]
+        },
+        {
+          "operating_carrier": "Z4",
+          "operating_flight_no": "Z4402",
+          "local_date": "2026-03-05",
+          "departure": "2026-03-05T09:00:00+08:00",
+          "conflicting_departures": [],
+          "marketing_flight_no": [
+            "Z4402"
           ]
         }
       ]
