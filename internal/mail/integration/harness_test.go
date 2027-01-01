@@ -14,6 +14,7 @@ import (
 	"github.com/kongken/mono/internal/mail/config"
 	"github.com/kongken/mono/internal/mail/core"
 	"github.com/kongken/mono/internal/mail/ent"
+	"github.com/kongken/mono/internal/mail/ent/hosteddomain"
 	"github.com/kongken/mono/internal/mail/ent/mailbox"
 	"github.com/kongken/mono/internal/mail/ent/plan"
 	"github.com/kongken/mono/internal/mail/fakegoogle"
@@ -43,11 +44,12 @@ type world struct {
 	fake  *fakegoogle.Server
 	clock *clock
 	core  *core.Service
+	// cfg are the mail domains of an old configuration; they are imported once.
 	cfg   []config.Domain
 	admin core.Actor
 }
 
-// newWorld starts the core on an empty database: two configured domains with room for `max` accounts each.
+// newWorld starts the core on an empty database: two hosted domains with room for `max` accounts each.
 func newWorld(t *testing.T, max int) *world {
 	t.Helper()
 	t.Parallel() // every world has a schema, a Redis prefix and a fake of its own
@@ -61,11 +63,41 @@ func newWorld(t *testing.T, max int) *world {
 	return w
 }
 
+// instance builds one more process of the service on the same database.
+func (w *world) instance() *core.Service {
+	rdb, prefix := testutil.Redis(w.t)
+	return core.New(w.db, w.fake.Client(w.t, managed.New(managed.DB{Client: w.db})), limits.New(rdb, prefix), core.WithClock(w.clock.now))
+}
+
 // restart builds the service again on the same database, as a new process would.
 func (w *world) restart() {
-	domains := managed.New(w.cfg, managed.DB{Client: w.db})
-	rdb, prefix := testutil.Redis(w.t)
-	w.core = core.New(w.db, w.fake.Client(w.t, domains), domains, limits.New(rdb, prefix), core.WithClock(w.clock.now))
+	w.t.Helper()
+	w.core = w.instance()
+	w.must(w.core.ImportDomains(w.ctx(), w.cfg))
+}
+
+// hosted returns a hosted domain.
+func (w *world) hosted(name string) core.HostedDomain {
+	w.t.Helper()
+	d, err := w.core.HostedDomain(w.ctx(), name)
+	w.must(err)
+	return d
+}
+
+// configure changes the settings of a hosted domain as an administrator does.
+func (w *world) configure(name string, change func(*core.HostedDomainInput)) error {
+	d := w.hosted(name)
+	in := core.HostedDomainInput{AdminSubject: d.AdminSubject, MaxAccounts: d.MaxAccounts, Enabled: d.Enabled}
+	change(&in)
+	_, err := w.core.UpdateHostedDomain(w.ctx(), w.admin, name, d.Revision, in)
+	return err
+}
+
+// forget makes a domain unmanaged although things depend on it, which no administrator can: the way
+// it is when a domain had left the configuration before the settings moved into the database.
+func (w *world) forget(name string) {
+	w.t.Helper()
+	w.must(w.db.HostedDomain.UpdateOneID(name).SetStatus(hosteddomain.StatusUnmanaged).Exec(w.ctx()))
 }
 
 func (w *world) ctx() context.Context { return w.t.Context() }

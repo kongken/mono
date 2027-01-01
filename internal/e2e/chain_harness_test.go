@@ -495,7 +495,7 @@ func NewChainHarness(t *testing.T, extras ...any) *ChainHarness {
 			InternalAuth: servicetoken.VerifyConfig{Issuer: issuer, Audience: "mail", TrustedKeys: []servicetoken.TrustedKey{{KID: "k1", PublicKeyFile: keys.PublicFile}}},
 			Domains:      []mailconfig.Domain{{Domain: "mail.example.test", AdminSubject: mailfake.AdminSubject, MaxAccounts: 5}},
 		}
-		mailRes, err := mailapp.NewResources(mailCfg, h.MailDB, mailRedis, h.Google.ServiceAccount(), []health.Probe{{Name: "postgres", Check: h.MailSQL.PingContext}},
+		mailRes, err := mailapp.NewResources(t.Context(), mailCfg, h.MailDB, mailRedis, h.Google.ServiceAccount(), []health.Probe{{Name: "postgres", Check: h.MailSQL.PingContext}},
 			[]mailgoogle.Option{mailgoogle.WithEndpoints(h.Google.Endpoints())})
 		if err != nil {
 			t.Fatal(err)
@@ -515,7 +515,7 @@ func NewChainHarness(t *testing.T, extras ...any) *ChainHarness {
 			h.Mail.SetResources(&mailapp.Resources{})
 			_ = h.Mail.Shutdown()
 			whileDown()
-			res, err := mailapp.NewResources(mailCfg, h.MailDB, mailRedis, h.Google.ServiceAccount(), []health.Probe{{Name: "postgres", Check: h.MailSQL.PingContext}},
+			res, err := mailapp.NewResources(t.Context(), mailCfg, h.MailDB, mailRedis, h.Google.ServiceAccount(), []health.Probe{{Name: "postgres", Check: h.MailSQL.PingContext}},
 				[]mailgoogle.Option{mailgoogle.WithEndpoints(h.Google.Endpoints())})
 			if err != nil {
 				t.Fatal(err)

@@ -13,6 +13,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/kongken/mono/internal/mail/ent/auditlog"
+	"github.com/kongken/mono/internal/mail/ent/schema"
 )
 
 // AuditLogCreate is the builder for creating a AuditLog entity.
@@ -66,6 +67,12 @@ func (_c *AuditLogCreate) SetNillableTarget(v *string) *AuditLogCreate {
 // SetResult sets the "result" field.
 func (_c *AuditLogCreate) SetResult(v string) *AuditLogCreate {
 	_c.mutation.SetResult(v)
+	return _c
+}
+
+// SetChanges sets the "changes" field.
+func (_c *AuditLogCreate) SetChanges(v []schema.AuditChange) *AuditLogCreate {
+	_c.mutation.SetChanges(v)
 	return _c
 }
 
@@ -256,6 +263,10 @@ func (_c *AuditLogCreate) createSpec() (*AuditLog, *sqlgraph.CreateSpec) {
 		_spec.SetField(auditlog.FieldResult, field.TypeString, value)
 		_node.Result = value
 	}
+	if value, ok := _c.mutation.Changes(); ok {
+		_spec.SetField(auditlog.FieldChanges, field.TypeJSON, value)
+		_node.Changes = value
+	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(auditlog.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
@@ -352,6 +363,9 @@ func (u *AuditLogUpsertOne) UpdateNewValues() *AuditLogUpsertOne {
 		}
 		if _, exists := u.create.mutation.Result(); exists {
 			s.SetIgnore(auditlog.FieldResult)
+		}
+		if _, exists := u.create.mutation.Changes(); exists {
+			s.SetIgnore(auditlog.FieldChanges)
 		}
 		if _, exists := u.create.mutation.CreatedAt(); exists {
 			s.SetIgnore(auditlog.FieldCreatedAt)
@@ -595,6 +609,9 @@ func (u *AuditLogUpsertBulk) UpdateNewValues() *AuditLogUpsertBulk {
 			}
 			if _, exists := b.mutation.Result(); exists {
 				s.SetIgnore(auditlog.FieldResult)
+			}
+			if _, exists := b.mutation.Changes(); exists {
+				s.SetIgnore(auditlog.FieldChanges)
 			}
 			if _, exists := b.mutation.CreatedAt(); exists {
 				s.SetIgnore(auditlog.FieldCreatedAt)

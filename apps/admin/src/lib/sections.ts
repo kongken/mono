@@ -16,7 +16,7 @@ export const MAIL_SECTION: Section = {
   to: "/mail",
   label: "邮箱",
   role: "mail-admin",
-  hint: "套餐、邮箱的发放与延期、停用、取消和删除，域名用量和审计日志。看不到用户的邮件。",
+  hint: "托管域名及其账号上限、套餐、邮箱的发放与延期、停用、取消和删除，以及审计日志。看不到用户的邮件。",
 };
 
 /** Payments and refunds; offered only while the billing service is deployed (see lib/billing.tsx). */

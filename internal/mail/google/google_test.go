@@ -8,9 +8,9 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
-	"github.com/kongken/mono/internal/mail/config"
 	"github.com/kongken/mono/internal/mail/fakegoogle"
 	"github.com/kongken/mono/internal/mail/google"
 	"github.com/kongken/mono/internal/mail/managed"
@@ -19,8 +19,24 @@ import (
 
 const domain = "mail.example.test"
 
-func domains() *managed.Domains {
-	return managed.New([]config.Domain{{Domain: domain, AdminSubject: fakegoogle.AdminSubject, MaxAccounts: 1}}, nil)
+func domains() *managed.Domains { return managed.New(registry{}) }
+
+// registry hosts domain; its entries are custom domains and whether they are verified.
+type registry map[string]bool
+
+func (r registry) HostedDomain(_ context.Context, name string) (string, error) {
+	if name != domain {
+		return "", provider.ErrUnmanaged
+	}
+	return fakegoogle.AdminSubject, nil
+}
+
+func (r registry) CustomDomain(_ context.Context, name string) (string, bool, error) {
+	verified, ok := r[name]
+	if !ok {
+		return "", false, provider.ErrUnmanaged
+	}
+	return domain, verified, nil
 }
 
 // domainPart is what the operations on a whole domain get for an address: its domain, or the bad
@@ -95,7 +111,8 @@ func TestUnmanagedTargetsAreRefusedBeforeAnyRequest(t *testing.T) {
 	c := fake.Client(t, domains())
 	listed := operations(c, "")
 	for i := range reflect.TypeOf(c).NumMethod() {
-		if name := reflect.TypeOf(c).Method(i).Name; listed[name] == nil {
+		// CheckHosting is for a domain that is not managed yet; see TestCheckHostingOnlyReads.
+		if name := reflect.TypeOf(c).Method(i).Name; listed[name] == nil && name != "CheckHosting" {
 			t.Errorf("operation %s is missing from this test", name)
 		}
 	}
@@ -117,22 +134,11 @@ func TestUnmanagedTargetsAreRefusedBeforeAnyRequest(t *testing.T) {
 	}
 }
 
-type registry map[string]bool // custom domain -> verified
-
-func (r registry) CustomDomain(_ context.Context, name string) (string, bool, error) {
-	verified, ok := r[name]
-	if !ok {
-		return "", false, provider.ErrUnmanaged
-	}
-	return domain, verified, nil
-}
-
-// A configured mail domain can never be added, verified or deleted; a custom domain can, but its
+// A hosted mail domain can never be added, verified or deleted; a custom domain can, but its
 // accounts and groups are out of reach until its owner proved control of it.
 func TestDomainOperationsAreForCustomDomainsOnly(t *testing.T) {
 	fake := fakegoogle.New(t)
-	configured := []config.Domain{{Domain: domain, AdminSubject: fakegoogle.AdminSubject, MaxAccounts: 1}}
-	c := fake.Client(t, managed.New(configured, registry{"pending.example.test": false, "own.example.test": true}))
+	c := fake.Client(t, managed.New(registry{"pending.example.test": false, "own.example.test": true}))
 	whole := []string{"GetDomain", "AddDomain", "VerificationToken", "VerifyDomain", "DeleteDomain"}
 	inside := func(name string) bool {
 		return !slices.Contains(whole, name) && name != "CreateAlias" && name != "DeleteAlias"
@@ -140,7 +146,7 @@ func TestDomainOperationsAreForCustomDomainsOnly(t *testing.T) {
 	for name, op := range operations(c, "a@"+domain) {
 		if slices.Contains(whole, name) {
 			if err := op(t.Context()); !errors.Is(err, provider.ErrUnmanaged) {
-				t.Errorf("%s on a configured mail domain = %v", name, err)
+				t.Errorf("%s on a hosted mail domain = %v", name, err)
 			}
 		}
 	}
@@ -157,7 +163,7 @@ func TestDomainOperationsAreForCustomDomainsOnly(t *testing.T) {
 			t.Fatal("the domains of the customer were listed")
 		}
 		if strings.Contains(r.Path, domain) {
-			t.Fatalf("a configured domain was touched: %s %s", r.Method, r.Path)
+			t.Fatalf("a hosted domain was touched: %s %s", r.Method, r.Path)
 		}
 	}
 	for name, op := range operations(c, "a@own.example.test") {
@@ -172,9 +178,72 @@ func TestDomainOperationsAreForCustomDomainsOnly(t *testing.T) {
 	}
 }
 
+// The one operation on a domain that is not managed yet: it reads the domain and one address on it, acts
+// as the administrator that was entered, and sends nothing for what is not a domain and an address.
+func TestCheckHostingOnlyReads(t *testing.T) {
+	fake := fakegoogle.New(t)
+	c := fake.Client(t, domains())
+	for _, in := range [][2]string{{"", fakegoogle.AdminSubject}, {"a@new.example.test", fakegoogle.AdminSubject}, {"new.example.test", ""}, {"new.example.test", "admin"}, {"new.example.test", "@x"}, {"new.example.test", "x@"}} {
+		if _, err := c.CheckHosting(t.Context(), in[0], in[1]); !errors.Is(err, provider.ErrUnmanaged) {
+			t.Errorf("CheckHosting(%q, %q) = %v", in[0], in[1], err)
+		}
+	}
+	if _, err := c.CheckHosting(t.Context(), "..", fakegoogle.AdminSubject); !errors.Is(err, provider.ErrInvalid) {
+		t.Errorf("a path instead of a domain: %v", err)
+	}
+	if n := fake.Total(); n != 0 {
+		t.Fatalf("%d requests reached Google", n)
+	}
+	fake.AddDomain("new.example.test", fakegoogle.WorkspaceDomain{Verified: true})
+	d, err := c.CheckHosting(t.Context(), "new.example.test", fakegoogle.AdminSubject)
+	if err != nil || d.Name != "new.example.test" || !d.Verified {
+		t.Fatalf("CheckHosting = %+v, %v", d, err)
+	}
+	var paths []string
+	for _, r := range fake.Requests() {
+		if r.Method != http.MethodGet || r.Subject != fakegoogle.AdminSubject {
+			t.Errorf("%s %s as %s", r.Method, r.Path, r.Subject)
+		}
+		paths = append(paths, r.Path)
+	}
+	if want := []string{"/directory/customer/my_customer/domains/new.example.test", "/directory/users/postmaster@new.example.test"}; !slices.Equal(paths, want) {
+		t.Fatalf("requests %q, want %q", paths, want)
+	}
+	// Having looked at it does not make it managed.
+	if _, err = c.GetUser(t.Context(), provider.Account{Email: "a@new.example.test"}); !errors.Is(err, provider.ErrUnmanaged) {
+		t.Errorf("GetUser on a candidate = %v", err)
+	}
+}
+
+// counting is a registry that counts how often it is asked, which is a database query each time.
+type counting struct {
+	registry
+	asked *atomic.Int32
+}
+
+func (c counting) HostedDomain(ctx context.Context, name string) (string, error) {
+	c.asked.Add(1)
+	return c.registry.HostedDomain(ctx, name)
+}
+
+// A page of conversations takes a call per line, and one look at the domain for all of them.
+func TestAPageOfConversationsLooksTheDomainUpOnce(t *testing.T) {
+	fake := fakegoogle.New(t)
+	u := fake.AddUser(fakegoogle.User{Email: "a@" + domain})
+	for _, id := range []string{"1", "2", "3"} {
+		fake.Deliver(u.Email, fakegoogle.Mail{ID: "m" + id, Thread: "t" + id, Subject: id})
+	}
+	var asked atomic.Int32
+	c := fake.Client(t, managed.New(counting{registry{}, &asked}))
+	page, _, err := c.ListThreads(t.Context(), provider.Account{Email: u.Email, ProviderID: u.ID}, provider.ThreadQuery{PageSize: 10})
+	if err != nil || len(page) != 3 || asked.Load() != 1 {
+		t.Fatalf("%d conversations, %d lookups, %v", len(page), asked.Load(), err)
+	}
+}
+
 func TestGroupsOfAnotherDomainAreOutOfReach(t *testing.T) {
 	fake := fakegoogle.New(t)
-	c := fake.Client(t, managed.New([]config.Domain{{Domain: domain, AdminSubject: fakegoogle.AdminSubject, MaxAccounts: 1}}, registry{"own.example.test": true}))
+	c := fake.Client(t, managed.New(registry{"own.example.test": true}))
 	g := fake.AddGroup(fakegoogle.Group{Email: "staff@" + domain, Members: []fakegoogle.Member{{ID: "m1", Email: "x@example.com"}}})
 	ctx, own := t.Context(), "own.example.test"
 	_, listed := c.ListMembers(ctx, own, g.ID)

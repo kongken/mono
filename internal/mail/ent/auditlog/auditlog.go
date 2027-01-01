@@ -24,6 +24,8 @@ const (
 	FieldTarget = "target"
 	// FieldResult holds the string denoting the result field in the database.
 	FieldResult = "result"
+	// FieldChanges holds the string denoting the changes field in the database.
+	FieldChanges = "changes"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
 	// Table holds the table name of the auditlog in the database.
@@ -38,6 +40,7 @@ var Columns = []string{
 	FieldAction,
 	FieldTarget,
 	FieldResult,
+	FieldChanges,
 	FieldCreatedAt,
 }
 

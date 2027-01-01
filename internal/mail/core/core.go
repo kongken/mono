@@ -21,7 +21,7 @@ import (
 	"github.com/kongken/mono/internal/mail/ent/auditlog"
 	"github.com/kongken/mono/internal/mail/ent/providerjob"
 	"github.com/kongken/mono/internal/mail/ent/receipt"
-	"github.com/kongken/mono/internal/mail/managed"
+	"github.com/kongken/mono/internal/mail/ent/schema"
 	"github.com/kongken/mono/internal/mail/provider"
 	"github.com/kongken/mono/internal/platform/refusal"
 	"google.golang.org/grpc/codes"
@@ -48,12 +48,11 @@ type Locks interface {
 
 // Service is the mail core.
 type Service struct {
-	db      *ent.Client
-	dir     Provider
-	domains *managed.Domains
-	locks   Locks
-	now     func() time.Time
-	wake    chan struct{}
+	db    *ent.Client
+	dir   Provider
+	locks Locks
+	now   func() time.Time
+	wake  chan struct{}
 	// verified holds, by mailbox ID, when its Workspace account was last seen to match.
 	verified sync.Map
 }
@@ -64,8 +63,8 @@ type Option func(*Service)
 // WithClock replaces the clock.
 func WithClock(now func() time.Time) Option { return func(s *Service) { s.now = now } }
 
-func New(db *ent.Client, dir Provider, domains *managed.Domains, locks Locks, opts ...Option) *Service {
-	s := &Service{db: db, dir: dir, domains: domains, locks: locks, now: time.Now, wake: make(chan struct{}, 1)}
+func New(db *ent.Client, dir Provider, locks Locks, opts ...Option) *Service {
+	s := &Service{db: db, dir: dir, locks: locks, now: time.Now, wake: make(chan struct{}, 1)}
 	for _, o := range opts {
 		o(s)
 	}
@@ -114,8 +113,12 @@ func (s *Service) tx(ctx context.Context, fn func(tx *ent.Tx) error) error {
 	return tx.Commit()
 }
 
-func writeAudit(ctx context.Context, c *ent.AuditLogClient, at time.Time, a Actor, action, target, result string) error {
-	return c.Create().SetActorID(a.ID).SetActorKind(a.Kind).SetAction(action).SetTarget(target).SetResult(result).SetCreatedAt(at).Exec(ctx)
+func writeAudit(ctx context.Context, c *ent.AuditLogClient, at time.Time, a Actor, action, target, result string, changes ...schema.AuditChange) error {
+	row := c.Create().SetActorID(a.ID).SetActorKind(a.Kind).SetAction(action).SetTarget(target).SetResult(result).SetCreatedAt(at)
+	if len(changes) > 0 {
+		row.SetChanges(changes)
+	}
+	return row.Exec(ctx)
 }
 
 // Audit records an action outside a transaction. A failure to record is logged, not returned: the

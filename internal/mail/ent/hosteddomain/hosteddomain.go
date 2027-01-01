@@ -3,6 +3,7 @@
 package hosteddomain
 
 import (
+	"fmt"
 	"time"
 
 	"entgo.io/ent/dialect/sql"
@@ -13,8 +14,18 @@ const (
 	Label = "hosted_domain"
 	// FieldID holds the string denoting the id field in the database.
 	FieldID = "name"
+	// FieldAdminSubject holds the string denoting the admin_subject field in the database.
+	FieldAdminSubject = "admin_subject"
+	// FieldMaxAccounts holds the string denoting the max_accounts field in the database.
+	FieldMaxAccounts = "max_accounts"
+	// FieldStatus holds the string denoting the status field in the database.
+	FieldStatus = "status"
+	// FieldRevision holds the string denoting the revision field in the database.
+	FieldRevision = "revision"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
+	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
+	FieldUpdatedAt = "updated_at"
 	// Table holds the table name of the hosteddomain in the database.
 	Table = "hosted_domains"
 )
@@ -22,7 +33,12 @@ const (
 // Columns holds all SQL columns for hosteddomain fields.
 var Columns = []string{
 	FieldID,
+	FieldAdminSubject,
+	FieldMaxAccounts,
+	FieldStatus,
+	FieldRevision,
 	FieldCreatedAt,
+	FieldUpdatedAt,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -36,11 +52,48 @@ func ValidColumn(column string) bool {
 }
 
 var (
+	// DefaultAdminSubject holds the default value on creation for the "admin_subject" field.
+	DefaultAdminSubject string
+	// AdminSubjectValidator is a validator for the "admin_subject" field. It is called by the builders before save.
+	AdminSubjectValidator func(string) error
+	// DefaultMaxAccounts holds the default value on creation for the "max_accounts" field.
+	DefaultMaxAccounts int
+	// DefaultRevision holds the default value on creation for the "revision" field.
+	DefaultRevision int64
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
+	// UpdateDefaultUpdatedAt holds the default value on update for the "updated_at" field.
+	UpdateDefaultUpdatedAt func() time.Time
 	// IDValidator is a validator for the "id" field. It is called by the builders before save.
 	IDValidator func(string) error
 )
+
+// Status defines the type for the "status" enum field.
+type Status string
+
+// StatusUnmanaged is the default value of the Status enum.
+const DefaultStatus = StatusUnmanaged
+
+// Status values.
+const (
+	StatusUnmanaged Status = "unmanaged"
+	StatusEnabled   Status = "enabled"
+	StatusDisabled  Status = "disabled"
+)
+
+func (s Status) String() string {
+	return string(s)
+}
+
+// StatusValidator is a validator for the "status" field enum values. It is called by the builders before save.
+func StatusValidator(s Status) error {
+	switch s {
+	case StatusUnmanaged, StatusEnabled, StatusDisabled:
+		return nil
+	default:
+		return fmt.Errorf("hosteddomain: invalid enum value for status field: %q", s)
+	}
+}
 
 // OrderOption defines the ordering options for the HostedDomain queries.
 type OrderOption func(*sql.Selector)
@@ -50,7 +103,32 @@ func ByID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldID, opts...).ToFunc()
 }
 
+// ByAdminSubject orders the results by the admin_subject field.
+func ByAdminSubject(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAdminSubject, opts...).ToFunc()
+}
+
+// ByMaxAccounts orders the results by the max_accounts field.
+func ByMaxAccounts(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldMaxAccounts, opts...).ToFunc()
+}
+
+// ByStatus orders the results by the status field.
+func ByStatus(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldStatus, opts...).ToFunc()
+}
+
+// ByRevision orders the results by the revision field.
+func ByRevision(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRevision, opts...).ToFunc()
+}
+
 // ByCreatedAt orders the results by the created_at field.
 func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByUpdatedAt orders the results by the updated_at field.
+func ByUpdatedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldUpdatedAt, opts...).ToFunc()
 }

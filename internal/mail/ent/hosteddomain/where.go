@@ -64,9 +64,194 @@ func IDContainsFold(id string) predicate.HostedDomain {
 	return predicate.HostedDomain(sql.FieldContainsFold(FieldID, id))
 }
 
+// AdminSubject applies equality check predicate on the "admin_subject" field. It's identical to AdminSubjectEQ.
+func AdminSubject(v string) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldEQ(FieldAdminSubject, v))
+}
+
+// MaxAccounts applies equality check predicate on the "max_accounts" field. It's identical to MaxAccountsEQ.
+func MaxAccounts(v int) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldEQ(FieldMaxAccounts, v))
+}
+
+// Revision applies equality check predicate on the "revision" field. It's identical to RevisionEQ.
+func Revision(v int64) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldEQ(FieldRevision, v))
+}
+
 // CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
 func CreatedAt(v time.Time) predicate.HostedDomain {
 	return predicate.HostedDomain(sql.FieldEQ(FieldCreatedAt, v))
+}
+
+// UpdatedAt applies equality check predicate on the "updated_at" field. It's identical to UpdatedAtEQ.
+func UpdatedAt(v time.Time) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldEQ(FieldUpdatedAt, v))
+}
+
+// AdminSubjectEQ applies the EQ predicate on the "admin_subject" field.
+func AdminSubjectEQ(v string) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldEQ(FieldAdminSubject, v))
+}
+
+// AdminSubjectNEQ applies the NEQ predicate on the "admin_subject" field.
+func AdminSubjectNEQ(v string) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldNEQ(FieldAdminSubject, v))
+}
+
+// AdminSubjectIn applies the In predicate on the "admin_subject" field.
+func AdminSubjectIn(vs ...string) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldIn(FieldAdminSubject, vs...))
+}
+
+// AdminSubjectNotIn applies the NotIn predicate on the "admin_subject" field.
+func AdminSubjectNotIn(vs ...string) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldNotIn(FieldAdminSubject, vs...))
+}
+
+// AdminSubjectGT applies the GT predicate on the "admin_subject" field.
+func AdminSubjectGT(v string) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldGT(FieldAdminSubject, v))
+}
+
+// AdminSubjectGTE applies the GTE predicate on the "admin_subject" field.
+func AdminSubjectGTE(v string) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldGTE(FieldAdminSubject, v))
+}
+
+// AdminSubjectLT applies the LT predicate on the "admin_subject" field.
+func AdminSubjectLT(v string) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldLT(FieldAdminSubject, v))
+}
+
+// AdminSubjectLTE applies the LTE predicate on the "admin_subject" field.
+func AdminSubjectLTE(v string) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldLTE(FieldAdminSubject, v))
+}
+
+// AdminSubjectContains applies the Contains predicate on the "admin_subject" field.
+func AdminSubjectContains(v string) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldContains(FieldAdminSubject, v))
+}
+
+// AdminSubjectHasPrefix applies the HasPrefix predicate on the "admin_subject" field.
+func AdminSubjectHasPrefix(v string) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldHasPrefix(FieldAdminSubject, v))
+}
+
+// AdminSubjectHasSuffix applies the HasSuffix predicate on the "admin_subject" field.
+func AdminSubjectHasSuffix(v string) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldHasSuffix(FieldAdminSubject, v))
+}
+
+// AdminSubjectEqualFold applies the EqualFold predicate on the "admin_subject" field.
+func AdminSubjectEqualFold(v string) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldEqualFold(FieldAdminSubject, v))
+}
+
+// AdminSubjectContainsFold applies the ContainsFold predicate on the "admin_subject" field.
+func AdminSubjectContainsFold(v string) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldContainsFold(FieldAdminSubject, v))
+}
+
+// MaxAccountsEQ applies the EQ predicate on the "max_accounts" field.
+func MaxAccountsEQ(v int) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldEQ(FieldMaxAccounts, v))
+}
+
+// MaxAccountsNEQ applies the NEQ predicate on the "max_accounts" field.
+func MaxAccountsNEQ(v int) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldNEQ(FieldMaxAccounts, v))
+}
+
+// MaxAccountsIn applies the In predicate on the "max_accounts" field.
+func MaxAccountsIn(vs ...int) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldIn(FieldMaxAccounts, vs...))
+}
+
+// MaxAccountsNotIn applies the NotIn predicate on the "max_accounts" field.
+func MaxAccountsNotIn(vs ...int) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldNotIn(FieldMaxAccounts, vs...))
+}
+
+// MaxAccountsGT applies the GT predicate on the "max_accounts" field.
+func MaxAccountsGT(v int) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldGT(FieldMaxAccounts, v))
+}
+
+// MaxAccountsGTE applies the GTE predicate on the "max_accounts" field.
+func MaxAccountsGTE(v int) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldGTE(FieldMaxAccounts, v))
+}
+
+// MaxAccountsLT applies the LT predicate on the "max_accounts" field.
+func MaxAccountsLT(v int) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldLT(FieldMaxAccounts, v))
+}
+
+// MaxAccountsLTE applies the LTE predicate on the "max_accounts" field.
+func MaxAccountsLTE(v int) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldLTE(FieldMaxAccounts, v))
+}
+
+// StatusEQ applies the EQ predicate on the "status" field.
+func StatusEQ(v Status) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldEQ(FieldStatus, v))
+}
+
+// StatusNEQ applies the NEQ predicate on the "status" field.
+func StatusNEQ(v Status) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldNEQ(FieldStatus, v))
+}
+
+// StatusIn applies the In predicate on the "status" field.
+func StatusIn(vs ...Status) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldIn(FieldStatus, vs...))
+}
+
+// StatusNotIn applies the NotIn predicate on the "status" field.
+func StatusNotIn(vs ...Status) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldNotIn(FieldStatus, vs...))
+}
+
+// RevisionEQ applies the EQ predicate on the "revision" field.
+func RevisionEQ(v int64) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldEQ(FieldRevision, v))
+}
+
+// RevisionNEQ applies the NEQ predicate on the "revision" field.
+func RevisionNEQ(v int64) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldNEQ(FieldRevision, v))
+}
+
+// RevisionIn applies the In predicate on the "revision" field.
+func RevisionIn(vs ...int64) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldIn(FieldRevision, vs...))
+}
+
+// RevisionNotIn applies the NotIn predicate on the "revision" field.
+func RevisionNotIn(vs ...int64) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldNotIn(FieldRevision, vs...))
+}
+
+// RevisionGT applies the GT predicate on the "revision" field.
+func RevisionGT(v int64) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldGT(FieldRevision, v))
+}
+
+// RevisionGTE applies the GTE predicate on the "revision" field.
+func RevisionGTE(v int64) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldGTE(FieldRevision, v))
+}
+
+// RevisionLT applies the LT predicate on the "revision" field.
+func RevisionLT(v int64) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldLT(FieldRevision, v))
+}
+
+// RevisionLTE applies the LTE predicate on the "revision" field.
+func RevisionLTE(v int64) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldLTE(FieldRevision, v))
 }
 
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.
@@ -107,6 +292,56 @@ func CreatedAtLT(v time.Time) predicate.HostedDomain {
 // CreatedAtLTE applies the LTE predicate on the "created_at" field.
 func CreatedAtLTE(v time.Time) predicate.HostedDomain {
 	return predicate.HostedDomain(sql.FieldLTE(FieldCreatedAt, v))
+}
+
+// UpdatedAtEQ applies the EQ predicate on the "updated_at" field.
+func UpdatedAtEQ(v time.Time) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldEQ(FieldUpdatedAt, v))
+}
+
+// UpdatedAtNEQ applies the NEQ predicate on the "updated_at" field.
+func UpdatedAtNEQ(v time.Time) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldNEQ(FieldUpdatedAt, v))
+}
+
+// UpdatedAtIn applies the In predicate on the "updated_at" field.
+func UpdatedAtIn(vs ...time.Time) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldIn(FieldUpdatedAt, vs...))
+}
+
+// UpdatedAtNotIn applies the NotIn predicate on the "updated_at" field.
+func UpdatedAtNotIn(vs ...time.Time) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldNotIn(FieldUpdatedAt, vs...))
+}
+
+// UpdatedAtGT applies the GT predicate on the "updated_at" field.
+func UpdatedAtGT(v time.Time) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldGT(FieldUpdatedAt, v))
+}
+
+// UpdatedAtGTE applies the GTE predicate on the "updated_at" field.
+func UpdatedAtGTE(v time.Time) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldGTE(FieldUpdatedAt, v))
+}
+
+// UpdatedAtLT applies the LT predicate on the "updated_at" field.
+func UpdatedAtLT(v time.Time) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldLT(FieldUpdatedAt, v))
+}
+
+// UpdatedAtLTE applies the LTE predicate on the "updated_at" field.
+func UpdatedAtLTE(v time.Time) predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldLTE(FieldUpdatedAt, v))
+}
+
+// UpdatedAtIsNil applies the IsNil predicate on the "updated_at" field.
+func UpdatedAtIsNil() predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldIsNull(FieldUpdatedAt))
+}
+
+// UpdatedAtNotNil applies the NotNil predicate on the "updated_at" field.
+func UpdatedAtNotNil() predicate.HostedDomain {
+	return predicate.HostedDomain(sql.FieldNotNull(FieldUpdatedAt))
 }
 
 // And groups predicates with the AND operator between them.

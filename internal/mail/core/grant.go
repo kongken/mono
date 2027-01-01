@@ -22,7 +22,8 @@ var (
 	errDomainFull   = refuse(codes.ResourceExhausted, "domain_full", "the mail domain has reached its account limit")
 	errAddressInUse = refuse(codes.AlreadyExists, "address_in_use", "the address is already registered")
 
-	errNotConfigured = refuse(codes.FailedPrecondition, "domain_not_configured", "the plan's domain is not a configured mail domain")
+	errNotConfigured = refuse(codes.FailedPrecondition, "domain_not_configured", "the plan's domain is not a hosted mail domain")
+	errHostDisabled  = refuse(codes.FailedPrecondition, "hosted_domain_disabled", "the mail domain is disabled and takes nothing new")
 )
 
 // GrantInput describes one mailbox to grant.
@@ -80,19 +81,20 @@ func (s *Service) reserved(ctx context.Context, c *ent.PurchaseClient, domain, e
 	return c.Query().Where(purchase.Domain(domain), holding(s.time()), purchase.IDNEQ(except)).Count(ctx)
 }
 
-// room refuses when a configured domain has no place left. Administrators' grants and purchases go
-// through it under the same row lock, so together they cannot exceed the limit. except is the
-// purchase that asks for its own place.
-func (s *Service) room(ctx context.Context, tx *ent.Tx, domain string, limit int, except string) error {
-	used, err := occupied(ctx, tx.Mailbox, domain)
+// room refuses when a hosted domain has no place left. Administrators' grants and purchases go
+// through it under the same row lock, so together they cannot exceed the limit. host was read under
+// that lock, so a limit an administrator changed meanwhile counts. except is the purchase that asks
+// for its own place.
+func (s *Service) room(ctx context.Context, tx *ent.Tx, host *ent.HostedDomain, except string) error {
+	used, err := occupied(ctx, tx.Mailbox, host.ID)
 	if err != nil {
 		return err
 	}
-	held, err := s.reserved(ctx, tx.Purchase, domain, except)
+	held, err := s.reserved(ctx, tx.Purchase, host.ID, except)
 	if err != nil {
 		return err
 	}
-	if used+held >= limit {
+	if used+held >= host.MaxAccounts {
 		return errDomainFull
 	}
 	return nil
@@ -110,13 +112,23 @@ func (s *Service) addressFree(ctx context.Context, tx *ent.Tx, local, domain, ex
 	return err
 }
 
-// lockHostedDomain takes the row lock that serializes counting and registering on a configured domain.
-func lockHostedDomain(ctx context.Context, tx *ent.Tx, domain string) error {
-	if err := tx.HostedDomain.Create().SetID(domain).OnConflictColumns(hosteddomain.FieldID).Ignore().Exec(ctx); err != nil {
-		return err
+// lockHost takes the row lock of a hosted domain, which serializes counting and registering on it
+// with each other and with every change of its settings, and returns the settings as they are now.
+func lockHost(ctx context.Context, tx *ent.Tx, domain string) (*ent.HostedDomain, error) {
+	d, err := tx.HostedDomain.Query().Where(hosteddomain.ID(domain)).ForUpdate().Only(ctx)
+	if ent.IsNotFound(err) || err == nil && d.Status == hosteddomain.StatusUnmanaged {
+		return nil, errNotConfigured
 	}
-	_, err := tx.HostedDomain.Query().Where(hosteddomain.ID(domain)).ForUpdate().Only(ctx)
-	return err
+	return d, err
+}
+
+// lockOpenHost is lockHost for something new, which a disabled domain does not take.
+func lockOpenHost(ctx context.Context, tx *ent.Tx, domain string) (*ent.HostedDomain, error) {
+	d, err := lockHost(ctx, tx, domain)
+	if err == nil && d.Status != hosteddomain.StatusEnabled {
+		return nil, errHostDisabled
+	}
+	return d, err
 }
 
 // registerMailbox adds the row and its provisioning job. The caller holds the lock of the domain
@@ -128,7 +140,7 @@ func (s *Service) registerMailbox(ctx context.Context, tx *ent.Tx, m *ent.Mailbo
 	return s.enqueue(ctx, tx, providerjob.TargetKindMailbox, id, providerjob.ActionProvision)
 }
 
-// newMailbox starts the row of a mailbox on a configured domain; the owner chooses a name later.
+// newMailbox starts the row of a mailbox on a hosted domain; the owner chooses a name later.
 func newMailbox(tx *ent.Tx, orderID, userID, local string) *ent.MailboxCreate {
 	return tx.Mailbox.Create().SetOrderID(orderID).SetUserID(userID).SetGivenName(local[:min(len(local), 60)]).SetFamilyName(defaultFamilyName)
 }
@@ -163,14 +175,11 @@ func (s *Service) grantMailbox(ctx context.Context, a Actor, mutationID string, 
 		if err != nil {
 			return err
 		}
-		host, ok := s.domains.Configured(p.Domain)
-		if !ok {
-			return errNotConfigured
-		}
-		if err = lockHostedDomain(ctx, tx, p.Domain); err != nil {
+		host, err := lockOpenHost(ctx, tx, p.Domain)
+		if err != nil {
 			return err
 		}
-		if err = s.room(ctx, tx, p.Domain, host.MaxAccounts, ""); err != nil {
+		if err = s.room(ctx, tx, host, ""); err != nil {
 			return err
 		}
 		if err = s.addressFree(ctx, tx, local, p.Domain, ""); err != nil {

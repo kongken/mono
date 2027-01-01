@@ -103,39 +103,6 @@ func (s *Service) Pending(ctx context.Context, ids ...string) (map[string]bool, 
 	return out, err
 }
 
-// Usage is how full a configured mail domain is. Reserved is the part of Used that unpaid purchases hold.
-type Usage struct {
-	Domain      string
-	Used        int
-	Reserved    int
-	MaxAccounts int
-}
-
-func (s *Service) DomainUsage(ctx context.Context) ([]Usage, error) {
-	var out []Usage
-	for _, d := range s.domains.All() {
-		n, err := occupied(ctx, s.db.Mailbox, d.Domain)
-		if err != nil {
-			return nil, err
-		}
-		held, err := s.reserved(ctx, s.db.Purchase, d.Domain, "")
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, Usage{Domain: d.Domain, Used: n + held, Reserved: held, MaxAccounts: d.MaxAccounts})
-	}
-	return out, nil
-}
-
-// ConfiguredDomains lists the names a plan can use.
-func (s *Service) ConfiguredDomains() []string {
-	var out []string
-	for _, d := range s.domains.All() {
-		out = append(out, d.Domain)
-	}
-	return out
-}
-
 // AuditFilter narrows ListAudit.
 type AuditFilter struct {
 	Target    string

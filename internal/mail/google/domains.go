@@ -2,6 +2,7 @@ package google
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -46,13 +47,42 @@ func (c *Client) domainCall(ctx context.Context, name string, r call) error {
 func (c *Client) domainsURL() string { return c.endpoints.Directory + "/customer/my_customer/domains" }
 
 func (c *Client) GetDomain(ctx context.Context, name string) (provider.Domain, error) {
+	g, err := c.authorizeDomain(ctx, name)
+	if err != nil {
+		return provider.Domain{}, err
+	}
+	return c.getDomain(ctx, g)
+}
+
+// CheckHosting is the only operation on a domain that is not managed yet, so it makes its grant from
+// what the administrator entered. It reads two things and changes nothing: the domain, which the
+// Workspace of adminSubject has to have, and an address on it, which shows that accounts may be
+// managed. Whether the address has an account does not matter.
+func (c *Client) CheckHosting(ctx context.Context, name, adminSubject string) (provider.Domain, error) {
+	if name == "" || strings.Contains(name, "@") || domainOf(adminSubject) == adminSubject || domainOf(adminSubject) == "" {
+		return provider.Domain{}, provider.ErrUnmanaged
+	}
+	g := grant{domain: name, admin: adminSubject}
+	d, err := c.getDomain(ctx, g)
+	if err != nil {
+		return provider.Domain{}, err
+	}
+	var u directoryUser
+	err = c.send(ctx, g, call{op: "users.get", method: http.MethodGet, scope: scopeDirectoryUser, url: c.userURL(provider.Account{Email: "postmaster@" + name}) + "?fields=id", out: &u})
+	if err != nil && !errors.Is(err, provider.ErrNotFound) {
+		return provider.Domain{}, err
+	}
+	return d, nil
+}
+
+func (c *Client) getDomain(ctx context.Context, g grant) (provider.Domain, error) {
 	var d struct {
 		Name     string `json:"domainName"`
 		Verified bool   `json:"verified"`
 		Primary  bool   `json:"isPrimary"`
 		Created  string `json:"creationTime"`
 	}
-	if err := c.domainCall(ctx, name, call{op: "domains.get", method: http.MethodGet, scope: scopeDirectoryDomain, url: c.domainsURL() + "/" + seg(name), out: &d}); err != nil {
+	if err := c.send(ctx, g, call{op: "domains.get", method: http.MethodGet, scope: scopeDirectoryDomain, url: c.domainsURL() + "/" + seg(g.domain), out: &d}); err != nil {
 		return provider.Domain{}, err
 	}
 	return provider.Domain{Name: strings.ToLower(d.Name), Verified: d.Verified, Primary: d.Primary, CreatedAt: millis(d.Created)}, nil

@@ -244,7 +244,7 @@ test("a plan is put on sale from the plan form, and only one that can be sold", 
   await dialog.getByRole("button", { name: "保存" }).click();
   await expect(page.getByRole("row", { name: /个人/ })).toContainText("可购买、可续费");
   expect(s.mail.state.plans[0]).toMatchObject({ purchasable: true, renewable: true, currency: "USD" });
-  await page.goto("/mail/usage");
+  await page.goto("/mail/hosts");
   await expect(page.getByRole("columnheader", { name: "其中等待付款" })).toBeVisible();
 });
 

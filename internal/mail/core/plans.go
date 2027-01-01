@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"entgo.io/ent/dialect/sql"
 	"github.com/kongken/mono/internal/mail/ent"
 	"github.com/kongken/mono/internal/mail/ent/plan"
 )
@@ -69,7 +70,7 @@ func (s *Service) ListPlans(ctx context.Context) ([]*ent.Plan, error) {
 	return s.db.Plan.Query().Order(ent.Desc(plan.FieldActive), ent.Asc(plan.FieldCreatedAt), ent.Asc(plan.FieldID)).All(ctx)
 }
 
-// CreatePlan adds a plan on a configured domain.
+// CreatePlan adds a plan on a hosted domain.
 func (s *Service) CreatePlan(ctx context.Context, a Actor, mutationID string, in PlanInput) (*ent.Plan, error) {
 	id, err := s.createPlan(ctx, a, mutationID, in)
 	if err != nil {
@@ -85,11 +86,11 @@ func (s *Service) createPlan(ctx context.Context, a Actor, mutationID string, in
 	if err := in.check(); err != nil {
 		return "", err
 	}
-	if _, ok := s.domains.Configured(in.Domain); !ok {
-		return "", invalid("domain_not_configured", "the plan's domain is not a configured mail domain")
-	}
 	hash := requestHash(in.Kind, in.Name, in.Domain, in.PriceMinor, in.Currency, in.MaxMailboxes)
 	return s.once(ctx, a, mutationID, "plan.create", hash, func(tx *ent.Tx, id string) error {
+		if _, err := lockOpenHost(ctx, tx, in.Domain); err != nil {
+			return err
+		}
 		if err := tx.Plan.Create().SetID(id).SetKind(in.Kind).SetName(in.Name).SetDomain(in.Domain).SetPriceMinor(in.PriceMinor).
 			SetCurrency(in.Currency).SetMaxMailboxes(in.MaxMailboxes).Exec(ctx); err != nil {
 			return err
@@ -105,7 +106,9 @@ func (s *Service) UpdatePlan(ctx context.Context, a Actor, id string, expected i
 		return nil, ErrNotFound
 	}
 	err := s.tx(ctx, func(tx *ent.Tx) error {
-		p, err := tx.Plan.Query().Where(plan.ID(id)).ForUpdate().Only(ctx)
+		// Not FOR UPDATE: a settlement that holds the lock of the domain checks the plan as a foreign key,
+		// while this waits for that domain below.
+		p, err := tx.Plan.Query().Where(plan.ID(id)).ForUpdate(sql.WithLockClause("FOR NO KEY UPDATE")).Only(ctx)
 		if ent.IsNotFound(err) {
 			return ErrNotFound
 		}
@@ -121,6 +124,11 @@ func (s *Service) UpdatePlan(ctx context.Context, a Actor, id string, expected i
 		}
 		if err = in.sellable(); err != nil {
 			return err
+		}
+		if in.Active && !p.Active { // an active plan keeps its domain from being removed
+			if _, err = lockHost(ctx, tx, p.Domain); err != nil {
+				return err
+			}
 		}
 		if err = tx.Plan.UpdateOneID(id).SetName(in.Name).SetPriceMinor(in.PriceMinor).SetCurrency(in.Currency).
 			SetMaxMailboxes(in.MaxMailboxes).SetActive(in.Active).SetPurchasable(in.Purchasable).SetRenewable(in.Renewable).AddRevision(1).Exec(ctx); err != nil {

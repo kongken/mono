@@ -52,7 +52,7 @@ func (Plan) Fields() []ent.Field {
 		id(),
 		field.Enum("kind").Values("mailbox", "custom_domain").Immutable(),
 		field.String("name").NotEmpty().MaxLen(80),
-		// domain is a configured mail domain: where mailboxes are created, or, for custom_domain,
+		// domain is a hosted mail domain: where mailboxes are created, or, for custom_domain,
 		// the domain whose Workspace tenant hosts the user's own.
 		field.String("domain").NotEmpty().MaxLen(253).Immutable(),
 		// price_minor is the price of one year.
@@ -190,7 +190,7 @@ func (Domain) Fields() []ent.Field {
 		field.String("order_id").NotEmpty().MaxLen(36).Immutable(),
 		field.String("user_id").Optional().Nillable().MaxLen(36),
 		field.String("name").NotEmpty().MaxLen(253).Immutable(),
-		// host_domain is the configured mail domain whose Workspace and administrator serve this one.
+		// host_domain is the hosted mail domain whose Workspace and administrator serve this one.
 		field.String("host_domain").NotEmpty().MaxLen(253).Immutable(),
 		field.Enum("status").Values("provisioning", "failed", "pending_dns", "active", "suspended", "expired", "cancelled", "deleted").Default("provisioning"),
 		// verification_token is the public TXT value that proves control of the domain.
@@ -354,7 +354,15 @@ func (ProviderJob) Indexes() []ent.Index {
 	}
 }
 
-// AuditLog records who did what to which record. target is "<kind>:<id>", never an address.
+// AuditChange is one setting before and after a change. An address in it is shortened.
+type AuditChange struct {
+	Field  string `json:"field"`
+	Before string `json:"before"`
+	After  string `json:"after"`
+}
+
+// AuditLog records who did what to which record. target is "<kind>:<id>", never an address; the ID
+// of a hosted domain is its name.
 type AuditLog struct{ ent.Schema }
 
 func (AuditLog) Annotations() []schema.Annotation { return table("audit_logs", nil) }
@@ -366,8 +374,10 @@ func (AuditLog) Fields() []ent.Field {
 		field.String("actor_id").Default("").MaxLen(36),
 		field.Enum("actor_kind").Values("user", "admin", "system").Immutable(),
 		field.String("action").NotEmpty().MaxLen(64).Immutable(),
-		field.String("target").Default("").MaxLen(64).Immutable(),
+		field.String("target").Default("").MaxLen(300).Immutable(),
 		field.String("result").NotEmpty().MaxLen(64).Immutable(),
+		// changes are the settings of a hosted domain that were changed; other records have none.
+		field.JSON("changes", []AuditChange{}).Optional().Immutable(),
 		field.Time("created_at").Default(now).Immutable(),
 	}
 }
@@ -398,16 +408,34 @@ func (Receipt) Indexes() []ent.Index {
 	return []ent.Index{index.Fields("actor_id", "mutation_id").Unique()}
 }
 
-// HostedDomain has one row per configured mail domain. It exists to be locked: counting the
-// accounts of a domain and registering one more happen under its row lock, so two grants
-// cannot both take the last place.
+// HostedDomain is a mail domain the operator offers, and the only place its settings are: who the
+// directory calls act as, and how many accounts it may hold. Counting the accounts of a domain and
+// registering one more happen under its row lock, so two grants cannot both take the last place.
+//
+// An unmanaged row is only a name: a domain that was removed, or one a version before the settings
+// moved here locked. The service does not touch such a domain. Every default is that state, so that
+// version can still add its rows while it runs next to this one.
 type HostedDomain struct{ ent.Schema }
 
-func (HostedDomain) Annotations() []schema.Annotation { return table("hosted_domains", nil) }
+func (HostedDomain) Annotations() []schema.Annotation {
+	return table("hosted_domains", map[string]string{
+		"hosted_domains_managed_is_complete": "status = 'unmanaged' OR (admin_subject <> '' AND max_accounts > 0)",
+	})
+}
 
 func (HostedDomain) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").NotEmpty().MaxLen(253).Immutable().StorageKey("name"),
+		// admin_subject is the address of the Workspace administrator the directory calls act as.
+		field.String("admin_subject").Default("").MaxLen(320),
+		// max_accounts limits the Workspace accounts on the domain.
+		field.Int("max_accounts").Default(0),
+		// disabled takes no new mailboxes, purchases, plans or custom domains; what exists goes on.
+		field.Enum("status").Values("unmanaged", "enabled", "disabled").Default("unmanaged"),
+		// revision keeps growing when a domain is removed and added again.
+		field.Int64("revision").Default(1),
 		field.Time("created_at").Default(now).Immutable(),
+		// updated_at is empty on the rows of the version before.
+		field.Time("updated_at").Optional().Nillable().UpdateDefault(now),
 	}
 }

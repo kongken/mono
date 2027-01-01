@@ -9,6 +9,8 @@ import { ChangeProblem, Empty, Table } from "@/components/mail";
 import { Badge, Select } from "@/components/metro/ui";
 import { Problem } from "@/components/Problem";
 import { parsePrice, price } from "@/lib/mail-text.ts";
+import { Link } from "@/lib/router";
+import { mailPathOf } from "@/lib/routes.ts";
 import { mailAdmin, write } from "@/lib/rpc";
 
 const KIND: Record<PlanKind, string> = { [PlanKind.UNSPECIFIED]: "", [PlanKind.MAILBOX]: "单个邮箱", [PlanKind.CUSTOM_DOMAIN]: "自有域名" };
@@ -70,6 +72,16 @@ function PlanForm({ plan, domains, onDone }: { plan?: Plan; domains: string[]; o
   const [error, setError] = useState<unknown>();
   const { pending, run } = useRunner();
   const custom = f.kind === PlanKind.CUSTOM_DOMAIN;
+  if (!plan && domains.length === 0)
+    return (
+      <>
+        <DialogHeader>
+          <DialogTitle>新建套餐</DialogTitle>
+          <DialogDescription>套餐要选一个可以新增的托管域名，现在一个也没有。</DialogDescription>
+        </DialogHeader>
+        <Link to={mailPathOf("hosts")} className="text-sm text-primary underline-offset-4 hover:underline">去“托管域名”添加</Link>
+      </>
+    );
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const currency = f.currency.trim().toUpperCase();

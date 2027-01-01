@@ -9,7 +9,8 @@ import { Problem } from "@/components/Problem";
 import { ACTOR_LABEL } from "@/lib/mail-text.ts";
 import type { usePaged } from "@/lib/paged";
 
-type Log = { id: string; actorId: string; actorKind: string; action: string; target: string; result: string; createdAt?: Timestamp };
+type Change = { field: string; before: string; after: string };
+type Log = { id: string; actorId: string; actorKind: string; action: string; target: string; result: string; createdAt?: Timestamp; changes?: Change[] };
 
 /** Narrows the audit of a service to one action. */
 export function ActionFilter({ actions, value, onChange }: { actions: [string, string][]; value: string; onChange: (action: string) => void }) {
@@ -29,11 +30,15 @@ export function ActionFilter({ actions, value, onChange }: { actions: [string, s
   );
 }
 
-/** The audit records of a service, newest first. Without `target` they are about one record, and the column is left out. */
-export function AuditRows({ logs, action, result, target }: {
+/**
+ * The audit records of a service, newest first. Without `target` they are about one record, and the column is left out.
+ * `change` words the settings a record says were changed.
+ */
+export function AuditRows({ logs, action, result, change, target }: {
   logs: ReturnType<typeof usePaged<Log>>;
   action: (code: string) => string;
   result: (code: string) => string;
+  change?: (change: Change) => string;
   target?: (value: string) => ReactNode;
 }) {
   if (logs.view.kind === "loading") return <Spinner />;
@@ -47,7 +52,16 @@ export function AuditRows({ logs, action, result, target }: {
           <tr key={l.id} className="border-b last:border-0">
             <td className="whitespace-nowrap px-3 py-2">{when(l.createdAt)}</td>
             <td className="whitespace-nowrap px-3 py-2">{action(l.action)}</td>
-            <td className="px-3 py-2">{l.result === "ok" ? "成功" : result(l.result)}</td>
+            <td className="px-3 py-2">
+              {l.result === "ok" ? "成功" : result(l.result)}
+              {change && l.changes?.length ? (
+                <ul className="mt-1 text-xs text-muted-foreground">
+                  {l.changes.map((c) => (
+                    <li key={c.field} className="break-words">{change(c)}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </td>
             <td className="max-w-40 truncate px-3 py-2" title={l.actorId}>{ACTOR_LABEL[l.actorKind] ?? l.actorKind}{l.actorId ? ` ${l.actorId.slice(0, 8)}` : ""}</td>
             {target ? <td className="px-3 py-2">{target(l.target)}</td> : null}
           </tr>

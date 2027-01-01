@@ -43,7 +43,7 @@ export const resultText = (result: string) => RESULTS[result] ?? result;
 
 /** Why the product answered as it did. */
 const DELIVERY: Record<string, string> = {
-  provisioning: "正在开通邮箱", provisioning_failed: "开通失败，等待处理", address_taken: "地址已被占用", address_in_use: "地址已被占用", not_provisioned: "没有开通成功，管理员已取消", domain_full: "域名名额已满",
+  provisioning: "正在开通邮箱", provisioning_failed: "开通失败，等待处理", address_taken: "地址已被占用", address_in_use: "地址已被占用", not_provisioned: "没有开通成功，管理员已取消", domain_full: "域名名额已满", hosted_domain_disabled: "域名已停用，不再开通", domain_not_configured: "域名已不再托管",
   account_closed: "账号已注销", not_renewable: "邮箱已经不能续费", expired: "预留已过期",
 };
 export const deliveryText = (reason: string) => (reason === "" ? "" : (DELIVERY[reason] ?? reason));

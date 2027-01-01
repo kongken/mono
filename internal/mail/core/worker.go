@@ -42,7 +42,7 @@ const (
 	codeAddressConflict = "address_conflict"
 	// codeMismatch halts a deletion: the account found is not the one this mailbox stands for.
 	codeMismatch = "ownership_mismatch"
-	// codeUnmanaged halts a deletion as well: the domain left the configuration.
+	// codeUnmanaged halts a deletion as well: the domain is not hosted here any more.
 	codeUnmanaged = "unmanaged_domain"
 	codeMissing   = "account_missing"
 	codePresent   = "still_present"

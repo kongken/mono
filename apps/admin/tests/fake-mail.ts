@@ -25,9 +25,11 @@ const fail = (status: number, code: string, reason: string, message = reason): O
 type Plan = { id: string; kind: string; name: string; domain: string; priceMinor: number; currency: string; maxMailboxes: number; active: boolean; revision: number; purchasable?: boolean; renewable?: boolean };
 type Box = { id: string; email: string; status: string; userId: string; planId: string; expiresAt: string; suspendedAt?: string; deleteAfter?: string; autoDelete: boolean; lastErrorCode: string; pending: boolean; revision: number; orderStatus: string; orderRevision: number; createdAt: string; domainId?: string };
 type Dom = Omit<Box, "email"> & { name: string };
-type Log = { id: string; actorId: string; actorKind: string; action: string; target: string; result: string; createdAt: string };
+type Change = { field: string; before: string; after: string };
+type Log = { id: string; actorId: string; actorKind: string; action: string; target: string; result: string; createdAt: string; changes?: Change[] };
+type Host = { domain: string; enabled: boolean; adminSubject: string; maxAccounts: number; revision: number };
 
-const READS = new Set(["ListAdminDomains", "GetAdminDomain", "ListPlans", "ListAdminMailboxes", "GetAdminMailbox", "ListDomainUsage", "ListAuditLogs"]);
+const READS = new Set(["ListAdminDomains", "GetAdminDomain", "ListPlans", "ListAdminMailboxes", "GetAdminMailbox", "ListDomainUsage", "ListHostedDomains", "ListAuditLogs"]);
 
 export function createFakeMail(accounts: FakeAccounts) {
   let seq = 60;
@@ -55,7 +57,12 @@ export function createFakeMail(accounts: FakeAccounts) {
       { ...box(33, "x", "CANCELLED", { planId: mid(2), orderStatus: "CANCELLED", suspendedAt: iso(-40), deleteAfter: iso(-10) }), name: "old.example.test" },
       { ...box(34, "x", "FAILED", { planId: mid(2), lastErrorCode: "domain_taken" }), name: "taken.example.test" },
     ] as Dom[],
-    maxAccounts: 6,
+    hosts: [
+      { domain: "mail.example.test", enabled: true, adminSubject: "workspace-admin@mail.example.test", maxAccounts: 6, revision: 2 },
+      { domain: "other.example.test", enabled: true, adminSubject: "workspace-admin@mail.example.test", maxAccounts: 3, revision: 2 },
+    ] as Host[],
+    /** The verified domains of the fake Workspace and its one administrator. */
+    workspace: { domains: ["mail.example.test", "other.example.test", "new.example.test"], admin: "workspace-admin@mail.example.test" },
     logs: [] as Log[],
     receipts: new Map<string, string>(),
     calls: [] as { method: string; body: Body }[],
@@ -66,8 +73,8 @@ export function createFakeMail(accounts: FakeAccounts) {
     /** The next write is applied and its answer is lost. */
     loseNextResponse: false,
   };
-  const log = (action: string, target: string, result = "ok", actorKind = "admin") =>
-    state.logs.unshift({ id: mid(++seq), actorId: actorKind === "admin" ? accounts.state.current!.id : "", actorKind, action, target, result, createdAt: new Date().toISOString() });
+  const log = (action: string, target: string, result = "ok", actorKind = "admin", changes?: Change[]) =>
+    state.logs.unshift({ id: mid(++seq), actorId: actorKind === "admin" ? accounts.state.current!.id : "", actorKind, action, target, result, createdAt: new Date().toISOString(), changes });
   const out = (b: Box) => {
     const p = state.plans.find((x) => x.id === b.planId)!;
     return {
@@ -83,13 +90,33 @@ export function createFakeMail(accounts: FakeAccounts) {
   };
   const planOut = (p: Plan) => ({ ...p, priceMinor: String(p.priceMinor), revision: String(p.revision) });
   const used = () => state.boxes.filter((b) => b.status !== "DELETED" && !b.domainId).length;
+  const main = (h: Host) => h.domain === "mail.example.test";
+  const hostOut = (h: Host) => ({
+    domain: h.domain, status: `HOSTED_DOMAIN_STATUS_${h.enabled ? "ENABLED" : "DISABLED"}`, adminSubject: h.adminSubject, maxAccounts: h.maxAccounts, revision: String(h.revision),
+    used: main(h) ? used() : 0, reserved: main(h) ? 1 : 0, customDomains: main(h) ? state.domains.filter((d) => d.status !== "DELETED").length : 0,
+    activePlans: state.plans.filter((p) => p.active && p.domain === h.domain).length, activeOrders: main(h) ? state.boxes.filter((b) => b.orderStatus === "ACTIVE").length : 0,
+  });
+  /** What Google says about a domain and an administrator. */
+  const refusedByGoogle = (domain: string, admin: string): Out | undefined => {
+    if (admin !== state.workspace.admin) return fail(400, "failed_precondition", "admin_subject_not_found");
+    return state.workspace.domains.includes(domain) ? undefined : fail(400, "failed_precondition", "domain_not_in_workspace");
+  };
+  const short = (address: string) => address && `${address[0]}***@${address.split("@")[1]}`;
+  const changed = (before: Partial<Host>, after: Partial<Host>): Change[] =>
+    [
+      { field: "status", before: before.enabled === undefined ? "unmanaged" : before.enabled ? "enabled" : "disabled", after: after.enabled === undefined ? "unmanaged" : after.enabled ? "enabled" : "disabled" },
+      { field: "admin_subject", before: short(before.adminSubject ?? ""), after: short(after.adminSubject ?? "") },
+      { field: "max_accounts", before: String(before.maxAccounts ?? 0), after: String(after.maxAccounts ?? 0) },
+    ].filter((c) => c.before !== c.after);
 
   function reads(method: string, b: Body): Out {
     switch (method) {
       case "ListPlans":
-        return { status: 200, body: { plans: state.plans.map(planOut), domains: ["mail.example.test", "other.example.test"] } };
+        return { status: 200, body: { plans: state.plans.map(planOut), domains: state.hosts.filter((h) => h.enabled).map((h) => h.domain) } };
       case "ListDomainUsage":
-        return { status: 200, body: { domains: [{ domain: "mail.example.test", used: used(), reserved: 1, maxAccounts: state.maxAccounts }] } };
+        return { status: 200, body: { domains: state.hosts.map(hostOut).map(({ domain, used, reserved, maxAccounts }) => ({ domain, used, reserved, maxAccounts })) } };
+      case "ListHostedDomains":
+        return { status: 200, body: { domains: state.hosts.map(hostOut) } };
       case "GetAdminDomain": {
         const d = state.domains.find((x) => x.id === b.domainId);
         return d ? { status: 200, body: { domain: domainOut(d) } } : fail(404, "not_found", "not_found");
@@ -121,7 +148,42 @@ export function createFakeMail(accounts: FakeAccounts) {
     }
   }
 
+  function hostWrites(method: string, b: Body): Out {
+    // As the BFF does before it asks the mail service.
+    if (Date.now() - accounts.state.authenticatedAt > 15 * 60_000) return fail(400, "failed_precondition", "reauth_required", "enter your password again to continue");
+    const target = `hosted_domain:${b.domain}`;
+    if (method === "CreateHostedDomain") {
+      const seen = state.receipts.get(b.mutationId);
+      if (seen) return { status: 200, body: { domain: hostOut(state.hosts.find((h) => h.domain === seen)!) } };
+      if (state.hosts.some((h) => h.domain === b.domain)) return fail(409, "already_exists", "hosted_domain_exists");
+      const refused = refusedByGoogle(b.domain, b.adminSubject);
+      if (refused) return refused;
+      const h: Host = { domain: b.domain, enabled: true, adminSubject: b.adminSubject, maxAccounts: b.maxAccounts, revision: 2 };
+      state.hosts.push(h);
+      state.receipts.set(b.mutationId, h.domain);
+      log("hosted_domain.create", target, "ok", "admin", changed({}, h));
+      return { status: 200, body: { domain: hostOut(h) } };
+    }
+    const h = state.hosts.find((x) => x.domain === b.domain);
+    if (!h) return fail(404, "not_found", "not_found");
+    if (String(h.revision) !== String(b.expectedRevision)) return fail(400, "failed_precondition", "revision_conflict");
+    if (method === "RemoveHostedDomain") {
+      const d = hostOut(h);
+      if (d.used + d.customDomains + d.activePlans + d.activeOrders > 0) return fail(400, "failed_precondition", "hosted_domain_in_use");
+      state.hosts = state.hosts.filter((x) => x !== h);
+      log("hosted_domain.remove", target, "ok", "admin", changed(h, {}));
+      return { status: 200, body: {} };
+    }
+    const next = { ...h, enabled: !!b.enabled, adminSubject: b.adminSubject, maxAccounts: b.maxAccounts };
+    const refused = next.adminSubject !== h.adminSubject || (next.enabled && !h.enabled) ? refusedByGoogle(h.domain, next.adminSubject) : undefined;
+    if (refused) return refused;
+    log("hosted_domain.update", target, "ok", "admin", changed(h, next));
+    Object.assign(h, next, { revision: h.revision + 1 });
+    return { status: 200, body: { domain: hostOut(h) } };
+  }
+
   function writes(method: string, b: Body): Out {
+    if (method.endsWith("HostedDomain")) return hostWrites(method, b);
     if (method === "CreatePlan") {
       const p: Plan = { id: mid(++seq), kind: b.kind, name: b.name, domain: b.domain, priceMinor: Number(b.priceMinor ?? 0), currency: b.currency, maxMailboxes: b.maxMailboxes ?? 1, active: true, revision: 1 };
       state.plans.push(p);
@@ -138,7 +200,9 @@ export function createFakeMail(accounts: FakeAccounts) {
       const seen = state.receipts.get(b.mutationId);
       if (seen) return { status: 200, body: { mailbox: out(state.boxes.find((x) => x.id === seen)!) } };
       if (b.userId === mid(79)) return fail(404, "not_found", "user_not_found");
-      if (used() >= state.maxAccounts) return fail(429, "resource_exhausted", "domain_full");
+      const host = state.hosts.find(main)!;
+      if (!host.enabled) return fail(400, "failed_precondition", "hosted_domain_disabled");
+      if (used() >= host.maxAccounts) return fail(429, "resource_exhausted", "domain_full");
       const email = `${b.localPart}@mail.example.test`;
       if (state.boxes.some((m) => m.email === email && m.status !== "DELETED")) return fail(409, "already_exists", "address_in_use");
       const m = box(++seq, b.localPart, "PROVISIONING", { userId: b.userId, planId: b.planId, expiresAt: b.expiresAt, pending: true, createdAt: new Date().toISOString() });

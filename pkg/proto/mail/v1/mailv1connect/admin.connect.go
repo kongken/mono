@@ -96,6 +96,18 @@ const (
 	// MailAdminServiceListDomainUsageProcedure is the fully-qualified name of the MailAdminService's
 	// ListDomainUsage RPC.
 	MailAdminServiceListDomainUsageProcedure = "/mail.v1.MailAdminService/ListDomainUsage"
+	// MailAdminServiceListHostedDomainsProcedure is the fully-qualified name of the MailAdminService's
+	// ListHostedDomains RPC.
+	MailAdminServiceListHostedDomainsProcedure = "/mail.v1.MailAdminService/ListHostedDomains"
+	// MailAdminServiceCreateHostedDomainProcedure is the fully-qualified name of the MailAdminService's
+	// CreateHostedDomain RPC.
+	MailAdminServiceCreateHostedDomainProcedure = "/mail.v1.MailAdminService/CreateHostedDomain"
+	// MailAdminServiceUpdateHostedDomainProcedure is the fully-qualified name of the MailAdminService's
+	// UpdateHostedDomain RPC.
+	MailAdminServiceUpdateHostedDomainProcedure = "/mail.v1.MailAdminService/UpdateHostedDomain"
+	// MailAdminServiceRemoveHostedDomainProcedure is the fully-qualified name of the MailAdminService's
+	// RemoveHostedDomain RPC.
+	MailAdminServiceRemoveHostedDomainProcedure = "/mail.v1.MailAdminService/RemoveHostedDomain"
 	// MailAdminServiceListAuditLogsProcedure is the fully-qualified name of the MailAdminService's
 	// ListAuditLogs RPC.
 	MailAdminServiceListAuditLogsProcedure = "/mail.v1.MailAdminService/ListAuditLogs"
@@ -139,6 +151,19 @@ type MailAdminServiceClient interface {
 	ConfirmDeleteDomain(context.Context, *connect.Request[v1.ConfirmDeleteDomainRequest]) (*connect.Response[v1.ConfirmDeleteDomainResponse], error)
 	RetryDomain(context.Context, *connect.Request[v1.RetryDomainRequest]) (*connect.Response[v1.RetryDomainResponse], error)
 	ListDomainUsage(context.Context, *connect.Request[v1.ListDomainUsageRequest]) (*connect.Response[v1.ListDomainUsageResponse], error)
+	// ListHostedDomains lists the mail domains the operator offers, with their settings and use. Users'
+	// own domains are in ListAdminDomains.
+	ListHostedDomains(context.Context, *connect.Request[v1.ListHostedDomainsRequest]) (*connect.Response[v1.ListHostedDomainsResponse], error)
+	// CreateHostedDomain starts hosting mail on a domain, once Google has confirmed that the Workspace of
+	// admin_subject has it and that the service account may manage accounts there. This and the two
+	// methods below need a recently confirmed password.
+	CreateHostedDomain(context.Context, *connect.Request[v1.CreateHostedDomainRequest]) (*connect.Response[v1.CreateHostedDomainResponse], error)
+	// UpdateHostedDomain replaces the settings. Disabling a domain or lowering its limit only stops what
+	// is new. Another admin_subject, and enabling the domain again, are checked with Google first.
+	UpdateHostedDomain(context.Context, *connect.Request[v1.UpdateHostedDomainRequest]) (*connect.Response[v1.UpdateHostedDomainResponse], error)
+	// RemoveHostedDomain forgets the settings of a domain nothing depends on any more, and is refused
+	// with "hosted_domain_in_use" before that. It changes nothing at Google.
+	RemoveHostedDomain(context.Context, *connect.Request[v1.RemoveHostedDomainRequest]) (*connect.Response[v1.RemoveHostedDomainResponse], error)
 	ListAuditLogs(context.Context, *connect.Request[v1.ListAuditLogsRequest]) (*connect.Response[v1.ListAuditLogsResponse], error)
 }
 
@@ -279,6 +304,30 @@ func NewMailAdminServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(mailAdminServiceMethods.ByName("ListDomainUsage")),
 			connect.WithClientOptions(opts...),
 		),
+		listHostedDomains: connect.NewClient[v1.ListHostedDomainsRequest, v1.ListHostedDomainsResponse](
+			httpClient,
+			baseURL+MailAdminServiceListHostedDomainsProcedure,
+			connect.WithSchema(mailAdminServiceMethods.ByName("ListHostedDomains")),
+			connect.WithClientOptions(opts...),
+		),
+		createHostedDomain: connect.NewClient[v1.CreateHostedDomainRequest, v1.CreateHostedDomainResponse](
+			httpClient,
+			baseURL+MailAdminServiceCreateHostedDomainProcedure,
+			connect.WithSchema(mailAdminServiceMethods.ByName("CreateHostedDomain")),
+			connect.WithClientOptions(opts...),
+		),
+		updateHostedDomain: connect.NewClient[v1.UpdateHostedDomainRequest, v1.UpdateHostedDomainResponse](
+			httpClient,
+			baseURL+MailAdminServiceUpdateHostedDomainProcedure,
+			connect.WithSchema(mailAdminServiceMethods.ByName("UpdateHostedDomain")),
+			connect.WithClientOptions(opts...),
+		),
+		removeHostedDomain: connect.NewClient[v1.RemoveHostedDomainRequest, v1.RemoveHostedDomainResponse](
+			httpClient,
+			baseURL+MailAdminServiceRemoveHostedDomainProcedure,
+			connect.WithSchema(mailAdminServiceMethods.ByName("RemoveHostedDomain")),
+			connect.WithClientOptions(opts...),
+		),
 		listAuditLogs: connect.NewClient[v1.ListAuditLogsRequest, v1.ListAuditLogsResponse](
 			httpClient,
 			baseURL+MailAdminServiceListAuditLogsProcedure,
@@ -311,6 +360,10 @@ type mailAdminServiceClient struct {
 	confirmDeleteDomain  *connect.Client[v1.ConfirmDeleteDomainRequest, v1.ConfirmDeleteDomainResponse]
 	retryDomain          *connect.Client[v1.RetryDomainRequest, v1.RetryDomainResponse]
 	listDomainUsage      *connect.Client[v1.ListDomainUsageRequest, v1.ListDomainUsageResponse]
+	listHostedDomains    *connect.Client[v1.ListHostedDomainsRequest, v1.ListHostedDomainsResponse]
+	createHostedDomain   *connect.Client[v1.CreateHostedDomainRequest, v1.CreateHostedDomainResponse]
+	updateHostedDomain   *connect.Client[v1.UpdateHostedDomainRequest, v1.UpdateHostedDomainResponse]
+	removeHostedDomain   *connect.Client[v1.RemoveHostedDomainRequest, v1.RemoveHostedDomainResponse]
 	listAuditLogs        *connect.Client[v1.ListAuditLogsRequest, v1.ListAuditLogsResponse]
 }
 
@@ -419,6 +472,26 @@ func (c *mailAdminServiceClient) ListDomainUsage(ctx context.Context, req *conne
 	return c.listDomainUsage.CallUnary(ctx, req)
 }
 
+// ListHostedDomains calls mail.v1.MailAdminService.ListHostedDomains.
+func (c *mailAdminServiceClient) ListHostedDomains(ctx context.Context, req *connect.Request[v1.ListHostedDomainsRequest]) (*connect.Response[v1.ListHostedDomainsResponse], error) {
+	return c.listHostedDomains.CallUnary(ctx, req)
+}
+
+// CreateHostedDomain calls mail.v1.MailAdminService.CreateHostedDomain.
+func (c *mailAdminServiceClient) CreateHostedDomain(ctx context.Context, req *connect.Request[v1.CreateHostedDomainRequest]) (*connect.Response[v1.CreateHostedDomainResponse], error) {
+	return c.createHostedDomain.CallUnary(ctx, req)
+}
+
+// UpdateHostedDomain calls mail.v1.MailAdminService.UpdateHostedDomain.
+func (c *mailAdminServiceClient) UpdateHostedDomain(ctx context.Context, req *connect.Request[v1.UpdateHostedDomainRequest]) (*connect.Response[v1.UpdateHostedDomainResponse], error) {
+	return c.updateHostedDomain.CallUnary(ctx, req)
+}
+
+// RemoveHostedDomain calls mail.v1.MailAdminService.RemoveHostedDomain.
+func (c *mailAdminServiceClient) RemoveHostedDomain(ctx context.Context, req *connect.Request[v1.RemoveHostedDomainRequest]) (*connect.Response[v1.RemoveHostedDomainResponse], error) {
+	return c.removeHostedDomain.CallUnary(ctx, req)
+}
+
 // ListAuditLogs calls mail.v1.MailAdminService.ListAuditLogs.
 func (c *mailAdminServiceClient) ListAuditLogs(ctx context.Context, req *connect.Request[v1.ListAuditLogsRequest]) (*connect.Response[v1.ListAuditLogsResponse], error) {
 	return c.listAuditLogs.CallUnary(ctx, req)
@@ -462,6 +535,19 @@ type MailAdminServiceHandler interface {
 	ConfirmDeleteDomain(context.Context, *connect.Request[v1.ConfirmDeleteDomainRequest]) (*connect.Response[v1.ConfirmDeleteDomainResponse], error)
 	RetryDomain(context.Context, *connect.Request[v1.RetryDomainRequest]) (*connect.Response[v1.RetryDomainResponse], error)
 	ListDomainUsage(context.Context, *connect.Request[v1.ListDomainUsageRequest]) (*connect.Response[v1.ListDomainUsageResponse], error)
+	// ListHostedDomains lists the mail domains the operator offers, with their settings and use. Users'
+	// own domains are in ListAdminDomains.
+	ListHostedDomains(context.Context, *connect.Request[v1.ListHostedDomainsRequest]) (*connect.Response[v1.ListHostedDomainsResponse], error)
+	// CreateHostedDomain starts hosting mail on a domain, once Google has confirmed that the Workspace of
+	// admin_subject has it and that the service account may manage accounts there. This and the two
+	// methods below need a recently confirmed password.
+	CreateHostedDomain(context.Context, *connect.Request[v1.CreateHostedDomainRequest]) (*connect.Response[v1.CreateHostedDomainResponse], error)
+	// UpdateHostedDomain replaces the settings. Disabling a domain or lowering its limit only stops what
+	// is new. Another admin_subject, and enabling the domain again, are checked with Google first.
+	UpdateHostedDomain(context.Context, *connect.Request[v1.UpdateHostedDomainRequest]) (*connect.Response[v1.UpdateHostedDomainResponse], error)
+	// RemoveHostedDomain forgets the settings of a domain nothing depends on any more, and is refused
+	// with "hosted_domain_in_use" before that. It changes nothing at Google.
+	RemoveHostedDomain(context.Context, *connect.Request[v1.RemoveHostedDomainRequest]) (*connect.Response[v1.RemoveHostedDomainResponse], error)
 	ListAuditLogs(context.Context, *connect.Request[v1.ListAuditLogsRequest]) (*connect.Response[v1.ListAuditLogsResponse], error)
 }
 
@@ -598,6 +684,30 @@ func NewMailAdminServiceHandler(svc MailAdminServiceHandler, opts ...connect.Han
 		connect.WithSchema(mailAdminServiceMethods.ByName("ListDomainUsage")),
 		connect.WithHandlerOptions(opts...),
 	)
+	mailAdminServiceListHostedDomainsHandler := connect.NewUnaryHandler(
+		MailAdminServiceListHostedDomainsProcedure,
+		svc.ListHostedDomains,
+		connect.WithSchema(mailAdminServiceMethods.ByName("ListHostedDomains")),
+		connect.WithHandlerOptions(opts...),
+	)
+	mailAdminServiceCreateHostedDomainHandler := connect.NewUnaryHandler(
+		MailAdminServiceCreateHostedDomainProcedure,
+		svc.CreateHostedDomain,
+		connect.WithSchema(mailAdminServiceMethods.ByName("CreateHostedDomain")),
+		connect.WithHandlerOptions(opts...),
+	)
+	mailAdminServiceUpdateHostedDomainHandler := connect.NewUnaryHandler(
+		MailAdminServiceUpdateHostedDomainProcedure,
+		svc.UpdateHostedDomain,
+		connect.WithSchema(mailAdminServiceMethods.ByName("UpdateHostedDomain")),
+		connect.WithHandlerOptions(opts...),
+	)
+	mailAdminServiceRemoveHostedDomainHandler := connect.NewUnaryHandler(
+		MailAdminServiceRemoveHostedDomainProcedure,
+		svc.RemoveHostedDomain,
+		connect.WithSchema(mailAdminServiceMethods.ByName("RemoveHostedDomain")),
+		connect.WithHandlerOptions(opts...),
+	)
 	mailAdminServiceListAuditLogsHandler := connect.NewUnaryHandler(
 		MailAdminServiceListAuditLogsProcedure,
 		svc.ListAuditLogs,
@@ -648,6 +758,14 @@ func NewMailAdminServiceHandler(svc MailAdminServiceHandler, opts ...connect.Han
 			mailAdminServiceRetryDomainHandler.ServeHTTP(w, r)
 		case MailAdminServiceListDomainUsageProcedure:
 			mailAdminServiceListDomainUsageHandler.ServeHTTP(w, r)
+		case MailAdminServiceListHostedDomainsProcedure:
+			mailAdminServiceListHostedDomainsHandler.ServeHTTP(w, r)
+		case MailAdminServiceCreateHostedDomainProcedure:
+			mailAdminServiceCreateHostedDomainHandler.ServeHTTP(w, r)
+		case MailAdminServiceUpdateHostedDomainProcedure:
+			mailAdminServiceUpdateHostedDomainHandler.ServeHTTP(w, r)
+		case MailAdminServiceRemoveHostedDomainProcedure:
+			mailAdminServiceRemoveHostedDomainHandler.ServeHTTP(w, r)
 		case MailAdminServiceListAuditLogsProcedure:
 			mailAdminServiceListAuditLogsHandler.ServeHTTP(w, r)
 		default:
@@ -741,6 +859,22 @@ func (UnimplementedMailAdminServiceHandler) RetryDomain(context.Context, *connec
 
 func (UnimplementedMailAdminServiceHandler) ListDomainUsage(context.Context, *connect.Request[v1.ListDomainUsageRequest]) (*connect.Response[v1.ListDomainUsageResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("mail.v1.MailAdminService.ListDomainUsage is not implemented"))
+}
+
+func (UnimplementedMailAdminServiceHandler) ListHostedDomains(context.Context, *connect.Request[v1.ListHostedDomainsRequest]) (*connect.Response[v1.ListHostedDomainsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("mail.v1.MailAdminService.ListHostedDomains is not implemented"))
+}
+
+func (UnimplementedMailAdminServiceHandler) CreateHostedDomain(context.Context, *connect.Request[v1.CreateHostedDomainRequest]) (*connect.Response[v1.CreateHostedDomainResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("mail.v1.MailAdminService.CreateHostedDomain is not implemented"))
+}
+
+func (UnimplementedMailAdminServiceHandler) UpdateHostedDomain(context.Context, *connect.Request[v1.UpdateHostedDomainRequest]) (*connect.Response[v1.UpdateHostedDomainResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("mail.v1.MailAdminService.UpdateHostedDomain is not implemented"))
+}
+
+func (UnimplementedMailAdminServiceHandler) RemoveHostedDomain(context.Context, *connect.Request[v1.RemoveHostedDomainRequest]) (*connect.Response[v1.RemoveHostedDomainResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("mail.v1.MailAdminService.RemoveHostedDomain is not implemented"))
 }
 
 func (UnimplementedMailAdminServiceHandler) ListAuditLogs(context.Context, *connect.Request[v1.ListAuditLogsRequest]) (*connect.Response[v1.ListAuditLogsResponse], error) {

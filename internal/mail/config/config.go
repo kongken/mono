@@ -21,8 +21,8 @@ type AppConfig struct {
 	AutoMigrate  bool                      `yaml:"auto_migrate"`
 	GRPC         grpcx.ServerConfig        `yaml:"grpc"`
 	InternalAuth servicetoken.VerifyConfig `yaml:"internal_auth"`
-	// Domains are the mail domains this service manages in Workspace. Together with the custom
-	// domains it registered itself they are the only targets it ever touches.
+	// Domains are the mail domains of a version that still had them here. They are taken over into the
+	// database once (core.ImportDomains) and ignored afterwards: administrators manage them there.
 	Domains []Domain `yaml:"domains"`
 	Google  Google   `yaml:"google"`
 }
@@ -33,10 +33,12 @@ type Domain struct {
 	Domain string `yaml:"domain"`
 	// AdminSubject is the Workspace administrator the directory calls act as.
 	AdminSubject string `yaml:"admin_subject"`
-	// MaxAccounts limits the Workspace accounts on the domain. It has no default: the service
-	// does not start without it.
+	// MaxAccounts limits the Workspace accounts on the domain. It has no default.
 	MaxAccounts int `yaml:"max_accounts"`
 }
+
+// MaxAccountsLimit bounds max_accounts, so a slip of the keyboard is noticed.
+const MaxAccountsLimit = 1_000_000
 
 // Google holds the service account key: exactly one of the two.
 type Google struct {
@@ -71,6 +73,14 @@ var domainPattern = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+
 // ValidDomain reports whether d is a lower-case DNS name with at least two labels.
 func ValidDomain(d string) bool { return len(d) <= 253 && domainPattern.MatchString(d) }
 
+// AdminSubject normalizes the address of a Workspace administrator; ok is false when it is none.
+func AdminSubject(raw string) (subject string, ok bool) {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	local, domain, found := strings.Cut(s, "@")
+	return s, found && local != "" && domain != "" && len(s) <= 320 && !strings.Contains(domain, "@") &&
+		!strings.ContainsFunc(s, func(r rune) bool { return r <= ' ' || r > '~' })
+}
+
 func (c *AppConfig) Validate() error {
 	if c.DBStore == "" || c.RedisStore == "" {
 		return errors.New("db_store and redis_store are required")
@@ -81,24 +91,22 @@ func (c *AppConfig) Validate() error {
 	if c.InternalAuth.Issuer == "" || c.InternalAuth.Audience == "" || len(c.InternalAuth.TrustedKeys) == 0 {
 		return errors.New("internal_auth requires issuer, audience and at least one trusted_keys entry")
 	}
-	return c.ValidateDomains()
+	return nil
 }
 
-// ValidateDomains checks the domain list on its own.
-func (c *AppConfig) ValidateDomains() error {
-	if len(c.Domains) == 0 {
-		return errors.New("domains needs at least one mail domain")
-	}
+// ValidateDomains checks a list of domains before it is taken over.
+func ValidateDomains(list []Domain) error {
 	seen := map[string]bool{}
-	for i, d := range c.Domains {
+	for i, d := range list {
+		_, subject := AdminSubject(d.AdminSubject)
 		switch {
 		case !ValidDomain(d.Domain):
 			return fmt.Errorf("domains[%d].domain must be a lower-case domain name", i)
 		case seen[d.Domain]:
 			return fmt.Errorf("domains[%d].domain is listed twice", i)
-		case strings.Count(d.AdminSubject, "@") != 1 || strings.HasPrefix(d.AdminSubject, "@") || strings.HasSuffix(d.AdminSubject, "@"):
+		case !subject:
 			return fmt.Errorf("domains[%d].admin_subject must be the address of a Workspace administrator", i)
-		case d.MaxAccounts <= 0:
+		case d.MaxAccounts < 1:
 			return fmt.Errorf("domains[%d].max_accounts is required and must be greater than 0", i)
 		}
 		seen[d.Domain] = true

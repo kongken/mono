@@ -361,8 +361,7 @@ func TestReservedPlaceIsHonoured(t *testing.T) {
 	w := newWorld(t, 2)
 	pl := w.forSale(mainDomain)
 	a, b := w.buy(uuid.NewString(), newBox(pl, "pia", 1)), w.buy(uuid.NewString(), newBox(pl, "quin", 1))
-	w.cfg[0].MaxAccounts = 1
-	w.restart()
+	w.must(w.configure(mainDomain, func(in *core.HostedDomainInput) { in.MaxAccounts = 1 }))
 	w.settle(a, core.PaymentPaid, core.Deferred, "")
 	w.settle(b, core.PaymentPaid, core.Deferred, "")
 }

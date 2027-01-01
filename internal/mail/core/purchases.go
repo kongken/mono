@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/kongken/mono/internal/mail/ent"
+	"github.com/kongken/mono/internal/mail/ent/hosteddomain"
 	"github.com/kongken/mono/internal/mail/ent/mailbox"
 	"github.com/kongken/mono/internal/mail/ent/order"
 	"github.com/kongken/mono/internal/mail/ent/plan"
@@ -85,7 +86,8 @@ func (s *Service) terms(p *ent.Plan, from time.Time) []Term {
 	return out
 }
 
-// Offers lists the mailboxes that can be bought. A full domain stays on the list with the reason.
+// Offers lists the mailboxes that can be bought. A full domain stays on the list with the reason, a
+// disabled one does not.
 func (s *Service) Offers(ctx context.Context) ([]Offer, error) {
 	plans, err := s.db.Plan.Query().Where(plan.Active(true), plan.Purchasable(true), plan.KindEQ(plan.KindMailbox)).
 		Order(ent.Asc(plan.FieldPriceMinor), ent.Asc(plan.FieldCreatedAt), ent.Asc(plan.FieldID)).All(ctx)
@@ -99,7 +101,7 @@ func (s *Service) Offers(ctx context.Context) ([]Offer, error) {
 	var out []Offer
 	for _, p := range plans {
 		for _, u := range usage {
-			if u.Domain != p.Domain { // a plan whose domain left the configuration is not offered
+			if u.Domain != p.Domain || !u.Enabled {
 				continue
 			}
 			o := Offer{Plan: p, Terms: s.terms(p, s.time())}
@@ -226,6 +228,15 @@ func (s *Service) addressUnknown(ctx context.Context, planID, local string) erro
 	if !p.Active || !p.Purchasable {
 		return errNotForSale
 	}
+	// The answer below tells whether somebody has the address, so it is only for what is on sale.
+	switch host, err := s.host(ctx, p.Domain); {
+	case errors.Is(err, ErrNotFound):
+		return errNotConfigured
+	case err != nil:
+		return err
+	case host.Status != hosteddomain.StatusEnabled:
+		return errNotForSale
+	}
 	_, err = s.dir.GetUser(ctx, provider.Account{Email: local + "@" + p.Domain})
 	switch {
 	case err == nil:
@@ -247,15 +258,15 @@ func (s *Service) registerPurchase(ctx context.Context, tx *ent.Tx, a Actor, id 
 	if p.Kind != plan.KindMailbox || !p.Active || !p.Purchasable {
 		return errNotForSale
 	}
-	host, ok := s.domains.Configured(p.Domain)
-	if !ok {
-		return errNotConfigured
-	}
 	amount := p.PriceMinor * int64(in.Years)
 	if amount != in.ExpectedAmount {
 		return errPriceChanged
 	}
-	if err = lockHostedDomain(ctx, tx, p.Domain); err != nil {
+	host, err := lockOpenHost(ctx, tx, p.Domain)
+	if errors.Is(err, errHostDisabled) {
+		return errNotForSale
+	}
+	if err != nil {
 		return err
 	}
 	// Reservations that have ended make way now, not only when the sweeper comes by.
@@ -278,7 +289,7 @@ func (s *Service) registerPurchase(ctx context.Context, tx *ent.Tx, a Actor, id 
 	if err = s.addressFree(ctx, tx, in.LocalPart, p.Domain, ""); err != nil {
 		return err
 	}
-	if err = s.room(ctx, tx, p.Domain, host.MaxAccounts, ""); err != nil {
+	if err = s.room(ctx, tx, host, ""); err != nil {
 		return err
 	}
 	return s.savePurchase(ctx, tx, a, tx.Purchase.Create().SetID(id).SetKind(purchase.KindNew).SetLocalPart(in.LocalPart).SetDomain(p.Domain), p, in.Years, amount)

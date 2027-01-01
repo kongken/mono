@@ -247,9 +247,14 @@ type Member struct {
 }
 
 // Domains manages users' own domains and what lies inside them. The operations on a domain itself
-// accept only domains this service registered, never a configured mail domain. There is no
+// accept only domains this service registered, never a hosted mail domain. There is no
 // operation that lists the domains of the customer.
 type Domains interface {
+	// CheckHosting looks whether the Workspace of adminSubject has the domain and lets this service
+	// manage accounts on it. It is for a domain that is not managed yet, and changes nothing.
+	// ErrNotReady means that there is no such administrator.
+	CheckHosting(ctx context.Context, name, adminSubject string) (Domain, error)
+
 	GetDomain(ctx context.Context, name string) (Domain, error)
 	AddDomain(ctx context.Context, name string) error
 	// VerificationToken is the public TXT value that proves control of the domain.

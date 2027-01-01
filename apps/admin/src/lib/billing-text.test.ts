@@ -75,5 +75,6 @@ test("codes have words; unknown ones are shown as they are, not invented", () =>
   assert.equal(closeText("something_new"), "something_new");
   assert.equal(resultText("something_new"), "something_new");
   assert.match(refundReasonText("address_taken"), /地址已被占用/);
+  for (const reason of ["hosted_domain_disabled", "domain_not_configured"]) assert.match(refundReasonText(reason), /^自动退款：域名已/);
   assert.equal(billingReasonText("something_new"), "");
 });

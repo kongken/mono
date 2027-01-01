@@ -196,7 +196,7 @@ filesrv 是唯一持有 S3 配置、凭据、S3 客户端、图片处理和物�
 
 `cmd/mail`（`internal/mail`）是唯一持有 Google 凭证的服务，通过内部 gRPC `mail.v1` 提供 `MailboxService`（邮箱列表、密码与自助设置）、`MessageService`（只读读信）、`ContentService`（附件与 .eml 的流式下载）、`DomainService`（自有域名、别名与群组）、`MailAdminService`（要求 `mail-admin`）、`PurchaseService`（用户的购买单）、`SettlementService` 与 `ReminderService`（只给 BFF 后台任务；其中 `GetRefundTerms` 要求 `billing-admin`）、`AccountCleanupService` 与 `SystemService`；HTTP 只有 `/ping`、`/readyz`（本地 18094，gRPC 18095）。需要自己的数据库（`migrations/mail`）和 Redis（只做限流与短期锁）。Google 不是就绪条件：它不可用时服务照常应答，改动留在 `provider_jobs` 里重试。
 
-- 启动时校验配置：每个域名必须有 `max_accounts`，缺失时拒绝启动（`config.mail.example.yaml`）。
+- 托管域名、委派管理员和账号上限保存在数据库，由控制台管理，改动立即对所有实例生效；没有任何域名时也能启动。配置里的 `domains[]` 是可选的旧格式，只在首次启动时导入一次，要导入的内容不合法时拒绝启动，导入之后不再读取（`config.mail.example.yaml`，见[升级说明](mail/operations.md#从配置迁移托管域名)）。
 - 修改 `internal/mail/ent/schema` 后运行 `make ent-mail` 与 `make mail-migration NAME=... DEV_DSN=...`。
 - 测试用 `internal/mail/fakegoogle`（本地假 Google）和 `TRIPMAP_TEST_POSTGRES_DSN`、`TRIPMAP_TEST_REDIS_ADDR`：`make test-integration-mail`。
 

@@ -1,71 +1,53 @@
-// Package managed knows the domains this service may touch in Workspace: the configured mail
-// domains, and the custom domains in its own database. It never asks Google which domains exist.
+// Package managed knows the domains this service may touch in Workspace: the hosted mail domains and
+// the custom domains, both in its own database. It never asks Google which domains exist.
+//
+// Nothing is cached: every operation looks the domain up, so a change an administrator makes counts
+// for the next operation of every instance.
 package managed
 
 import (
 	"context"
+	"errors"
 
-	"github.com/kongken/mono/internal/mail/config"
 	"github.com/kongken/mono/internal/mail/ent"
 	"github.com/kongken/mono/internal/mail/ent/domain"
+	"github.com/kongken/mono/internal/mail/ent/hosteddomain"
 	"github.com/kongken/mono/internal/mail/provider"
 )
 
-// Registry looks up the custom domains this service registered.
+// Registry looks the domains up. Both methods return provider.ErrUnmanaged for a name that is not
+// registered (any more).
 type Registry interface {
-	// CustomDomain returns the configured domain that hosts name and whether name was ever verified,
-	// or provider.ErrUnmanaged when it is not registered (any more).
+	// HostedDomain returns the administrator to act as on a hosted mail domain, enabled or not.
+	HostedDomain(ctx context.Context, name string) (adminSubject string, err error)
+	// CustomDomain returns the hosted domain whose Workspace has name, and whether name was ever
+	// verified.
 	CustomDomain(ctx context.Context, name string) (host string, verified bool, err error)
 }
 
 // Domains answers whether a domain is managed. It implements google.Authorizer. Every match is
 // exact: a subdomain of a managed domain is a different domain.
-type Domains struct {
-	configured map[string]config.Domain
-	order      []config.Domain
-	registry   Registry
-}
+type Domains struct{ registry Registry }
 
-// New builds the set; registry may be nil when there are no custom domains.
-func New(domains []config.Domain, registry Registry) *Domains {
-	m := &Domains{configured: map[string]config.Domain{}, order: domains, registry: registry}
-	for _, d := range domains {
-		m.configured[d.Domain] = d
-	}
-	return m
-}
+func New(registry Registry) *Domains { return &Domains{registry: registry} }
 
-// Configured returns the settings of a configured mail domain.
-func (m *Domains) Configured(name string) (config.Domain, bool) {
-	d, ok := m.configured[name]
-	return d, ok
-}
-
-// All lists the configured mail domains in configuration order.
-func (m *Domains) All() []config.Domain { return m.order }
-
-// custom returns the administrator of a registered custom domain. When the domain that hosts it
-// leaves the configuration, it is not managed any more either.
+// custom returns the administrator of a registered custom domain. When the domain that hosts it is
+// removed, it is not managed any more either.
 func (m *Domains) custom(ctx context.Context, name string) (admin string, verified bool, err error) {
-	if m.registry == nil {
-		return "", false, provider.ErrUnmanaged
-	}
 	host, verified, err := m.registry.CustomDomain(ctx, name)
 	if err != nil {
 		return "", false, err
 	}
-	d, ok := m.configured[host]
-	if !ok {
-		return "", false, provider.ErrUnmanaged
-	}
-	return d.AdminSubject, verified, nil
+	admin, err = m.registry.HostedDomain(ctx, host)
+	return admin, verified, err
 }
 
-// Authorize allows work on the accounts and groups of a domain: a configured one, or a custom one
+// Authorize allows work on the accounts and groups of a domain: a hosted one, or a custom one
 // whose owner has proved control of it.
 func (m *Domains) Authorize(ctx context.Context, name string) (string, error) {
-	if d, ok := m.configured[name]; ok {
-		return d.AdminSubject, nil
+	admin, err := m.registry.HostedDomain(ctx, name)
+	if !errors.Is(err, provider.ErrUnmanaged) {
+		return admin, err
 	}
 	admin, verified, err := m.custom(ctx, name)
 	if err != nil {
@@ -77,11 +59,14 @@ func (m *Domains) Authorize(ctx context.Context, name string) (string, error) {
 	return admin, nil
 }
 
-// AuthorizeDomain allows adding, verifying and deleting a custom domain itself. A configured mail
+// AuthorizeDomain allows adding, verifying and deleting a custom domain itself. A hosted mail
 // domain is never a target of these.
 func (m *Domains) AuthorizeDomain(ctx context.Context, name string) (string, error) {
-	if _, ok := m.configured[name]; ok {
+	switch _, err := m.registry.HostedDomain(ctx, name); {
+	case err == nil:
 		return "", provider.ErrUnmanaged
+	case !errors.Is(err, provider.ErrUnmanaged):
+		return "", err
 	}
 	admin, _, err := m.custom(ctx, name)
 	return admin, err
@@ -90,13 +75,27 @@ func (m *Domains) AuthorizeDomain(ctx context.Context, name string) (string, err
 // DB is the Registry on the mail database.
 type DB struct{ Client *ent.Client }
 
+func (r DB) HostedDomain(ctx context.Context, name string) (string, error) {
+	d, err := r.Client.HostedDomain.Query().Where(hosteddomain.ID(name), hosteddomain.StatusNEQ(hosteddomain.StatusUnmanaged)).Only(ctx)
+	if err != nil {
+		return "", lookup(err)
+	}
+	return d.AdminSubject, nil
+}
+
 func (r DB) CustomDomain(ctx context.Context, name string) (string, bool, error) {
 	d, err := r.Client.Domain.Query().Where(domain.Name(name), domain.ReleasedAtIsNil()).Only(ctx)
-	if ent.IsNotFound(err) {
-		return "", false, provider.ErrUnmanaged
-	}
 	if err != nil {
-		return "", false, provider.ErrTemporary
+		return "", false, lookup(err)
 	}
 	return d.HostDomain, d.VerifiedAt != nil, nil
+}
+
+// lookup turns a failed query into the answer of a Registry. A database that does not answer is no
+// proof that a domain is unmanaged: work on it waits instead of ending.
+func lookup(err error) error {
+	if ent.IsNotFound(err) {
+		return provider.ErrUnmanaged
+	}
+	return provider.ErrTemporary
 }

@@ -138,7 +138,7 @@ func TestExistingAccountIsNeverTakenOver(t *testing.T) {
 	}
 }
 
-// Scenario 4 for the lifecycle: a domain that is no longer configured is not touched any more.
+// Scenario 4 for the lifecycle: a domain that is no longer managed is not touched any more.
 func TestUnmanagedDomainIsRefusedWithoutARequest(t *testing.T) {
 	w := newWorld(t, 5)
 	p := w.plan(plan.KindMailbox, otherDomain)
@@ -148,8 +148,7 @@ func TestUnmanagedDomainIsRefusedWithoutARequest(t *testing.T) {
 	w.tick()
 	waiting, err := w.grantOn(p, user, "gina", 90*day)
 	w.must(err)
-	w.cfg = w.cfg[:1]
-	w.restart()
+	w.forget(otherDomain)
 	before := w.fake.Total()
 	_, err = w.core.SetPassword(w.ctx(), user, id, "correct horse battery")
 	w.refused(err, "unmanaged_domain")
@@ -484,8 +483,7 @@ func TestDomainLimit(t *testing.T) {
 	w.must(err)
 
 	// A lower limit changes nothing for existing mailboxes and stops new ones.
-	w.cfg[0].MaxAccounts = 1
-	w.restart()
+	w.must(w.configure(mainDomain, func(in *core.HostedDomainInput) { in.MaxAccounts = 1 }))
 	w.tick()
 	w.status(last, mailbox.StatusActive)
 	_, err = w.grantOn(p, uuid.NewString(), "later", 10*day)

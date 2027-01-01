@@ -79,7 +79,7 @@ func (s *Server) CutContent(cut bool) { s.mu.Lock(); s.cut = cut; s.mu.Unlock() 
 func (s *Server) owner(h func(w http.ResponseWriter, r *http.Request, email string), scopes ...string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		g, _ := r.Context().Value(grantKey{}).(grant)
-		if !slices.Contains(scopes, g.scope) || g.subject == AdminSubject {
+		if !slices.Contains(scopes, g.scope) || g.admin {
 			apiError(w, http.StatusForbidden, "insufficientPermissions")
 			return
 		}

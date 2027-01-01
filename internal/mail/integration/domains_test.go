@@ -602,16 +602,14 @@ func TestForeignDomainIsNotFound(t *testing.T) {
 	w.refused(w.core.DeleteDomainMailbox(w.ctx(), owner, id, elsewhere), "not_found")
 }
 
-// When the configured domain that hosts a custom one is taken out of the configuration, neither is
-// touched any more.
+// When the domain that hosts a custom one is not managed any more, neither is touched.
 func TestCustomDomainWithoutItsHostIsUnmanaged(t *testing.T) {
 	w := newWorld(t, 5)
 	user := uuid.NewString()
 	id := w.activeDomain(user, own, 90*day)
 	box := w.box(user, id, "a")
 	pending := w.grantDomain(user, "pending.example.test", 90*day)
-	w.cfg = w.cfg[1:]
-	w.restart()
+	w.forget(mainDomain)
 	before := w.fake.Total()
 	for name, err := range w.domainCalls(user, id, box, "g1") {
 		switch name {

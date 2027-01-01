@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -444,6 +445,22 @@ func mailAdminCalls(b *Browser, client bffmailv1connect.MailAdminServiceClient) 
 			_, err := client.ListAuditLogs(ctx, connect.NewRequest(&bffmailv1.ListAuditLogsRequest{}))
 			return err
 		},
+		"ListHostedDomains": func(ctx context.Context) error {
+			_, err := client.ListHostedDomains(ctx, connect.NewRequest(&bffmailv1.ListHostedDomainsRequest{}))
+			return err
+		},
+		"CreateHostedDomain": func(ctx context.Context) error {
+			_, err := client.CreateHostedDomain(ctx, mailWrite(b, &bffmailv1.CreateHostedDomainRequest{}))
+			return err
+		},
+		"UpdateHostedDomain": func(ctx context.Context) error {
+			_, err := client.UpdateHostedDomain(ctx, mailWrite(b, &bffmailv1.UpdateHostedDomainRequest{}))
+			return err
+		},
+		"RemoveHostedDomain": func(ctx context.Context) error {
+			_, err := client.RemoveHostedDomain(ctx, mailWrite(b, &bffmailv1.RemoveHostedDomainRequest{}))
+			return err
+		},
 	}
 }
 
@@ -503,6 +520,104 @@ func TestChainMailAdminNeedsRoleAndPerimeter(t *testing.T) {
 	_, err := direct.ListPlans(rpcauth.WithCall(ctx, rpcauth.Call{UserID: uuid.NewString(), Roles: []string{"ozid-admin"}}), &mailv1.ListPlansRequest{})
 	if status.Code(err) != codes.PermissionDenied {
 		t.Fatalf("direct call without the role: %v", err)
+	}
+}
+
+// An administrator adds a mail domain in the console, sells nothing on it yet but grants a mailbox there,
+// stops it and cannot remove it, all without a restart of the mail service. Every change needs the CSRF
+// token and a password that was confirmed a short while ago.
+func TestChainMailHostedDomains(t *testing.T) {
+	h := adminHarness(t, loopback, ChainMail{})
+	ctx := t.Context()
+	const added = "added.example.test"
+	h.Google.AddDomain(added, mailfake.WorkspaceDomain{Verified: true})
+	admin := mailAdmin(t, h)
+	create := &bffmailv1.CreateHostedDomainRequest{MutationId: "h-1", Domain: added, AdminSubject: mailfake.AdminSubject, MaxAccounts: 1}
+	if _, err := admin.MailAdmin.CreateHostedDomain(ctx, connect.NewRequest(create)); err == nil {
+		t.Fatal("a write without a CSRF token was accepted")
+	}
+	changes := map[string]func() error{
+		"create": func() error { _, err := admin.MailAdmin.CreateHostedDomain(ctx, mailWrite(admin, create)); return err },
+		"update": func() error {
+			_, err := admin.MailAdmin.UpdateHostedDomain(ctx, mailWrite(admin, &bffmailv1.UpdateHostedDomainRequest{Domain: mailDomain, ExpectedRevision: 2, AdminSubject: mailfake.AdminSubject, MaxAccounts: 9}))
+			return err
+		},
+		"remove": func() error {
+			_, err := admin.MailAdmin.RemoveHostedDomain(ctx, mailWrite(admin, &bffmailv1.RemoveHostedDomainRequest{Domain: mailDomain, ExpectedRevision: 2}))
+			return err
+		},
+	}
+	h.ageSession(admin, 16*time.Minute)
+	for name, change := range changes {
+		if err := change(); mailReason(err) != "reauth_required" {
+			t.Errorf("%s with an old password check: %v", name, err)
+		}
+	}
+	list := func() []*bffmailv1.HostedDomain {
+		t.Helper()
+		res, err := admin.MailAdmin.ListHostedDomains(ctx, connect.NewRequest(&bffmailv1.ListHostedDomainsRequest{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Msg.GetDomains()
+	}
+	// Reading needs no fresh password, and nothing had changed.
+	if got := list(); len(got) != 1 || got[0].GetDomain() != mailDomain || got[0].GetMaxAccounts() != 5 || got[0].GetStatus() != bffmailv1.HostedDomainStatus_HOSTED_DOMAIN_STATUS_ENABLED {
+		t.Fatalf("hosted domains %v", got)
+	}
+	if err := admin.Reauthenticate(ctx, E2EPassword); err != nil {
+		t.Fatal(err)
+	}
+	if err := changes["create"](); err != nil {
+		t.Fatal(err)
+	}
+	if err := changes["create"](); err != nil {
+		t.Fatalf("the same request again: %v", err)
+	}
+	plans, err := admin.MailAdmin.ListPlans(ctx, connect.NewRequest(&bffmailv1.ListPlansRequest{}))
+	if err != nil || !slices.Equal(plans.Msg.GetDomains(), []string{added, mailDomain}) {
+		t.Fatalf("domains for plans: %v %v", plans, err)
+	}
+	plan, err := admin.MailAdmin.CreatePlan(ctx, mailWrite(admin, &bffmailv1.CreatePlanRequest{MutationId: "h-plan", Kind: bffmailv1.PlanKind_PLAN_KIND_MAILBOX, Name: "新域名", Domain: added, Currency: "CNY"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := h.FreshBrowser()
+	userID, err := owner.Register(ctx, "hosted-owner", "", "Owner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	grant := func(local string) (*connect.Response[bffmailv1.GrantMailboxResponse], error) {
+		return admin.MailAdmin.GrantMailbox(ctx, mailWrite(admin, &bffmailv1.GrantMailboxRequest{MutationId: "h-" + local, UserId: userID, PlanId: plan.Msg.GetPlan().GetId(), LocalPart: local, ExpiresAt: inDays(30)}))
+	}
+	if _, err = grant("first"); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the new domain has the account", func() bool { _, ok := h.Google.UserByEmail("first@" + added); return ok })
+	if _, err = grant("second"); mailReason(err) != "domain_full" {
+		t.Fatalf("a grant over the limit: %v", err)
+	}
+	d := list()[0]
+	if d.GetDomain() != added || d.GetUsed() != 1 || d.GetActivePlans() != 1 || d.GetActiveOrders() != 1 {
+		t.Fatalf("the new domain in use: %v", d)
+	}
+	updated, err := admin.MailAdmin.UpdateHostedDomain(ctx, mailWrite(admin, &bffmailv1.UpdateHostedDomainRequest{Domain: added, ExpectedRevision: d.GetRevision(), AdminSubject: d.GetAdminSubject(), MaxAccounts: 3}))
+	if err != nil || updated.Msg.GetDomain().GetStatus() != bffmailv1.HostedDomainStatus_HOSTED_DOMAIN_STATUS_DISABLED {
+		t.Fatalf("disable: %v %v", updated, err)
+	}
+	if _, err = grant("third"); mailReason(err) != "hosted_domain_disabled" {
+		t.Fatalf("a grant on a disabled domain: %v", err)
+	}
+	_, err = admin.MailAdmin.RemoveHostedDomain(ctx, mailWrite(admin, &bffmailv1.RemoveHostedDomainRequest{Domain: added, ExpectedRevision: updated.Msg.GetDomain().GetRevision()}))
+	if mailReason(err) != "hosted_domain_in_use" {
+		t.Fatalf("removing a domain in use: %v", err)
+	}
+	logs, err := admin.MailAdmin.ListAuditLogs(ctx, connect.NewRequest(&bffmailv1.ListAuditLogsRequest{Target: "hosted_domain:" + added, Action: "hosted_domain.update"}))
+	if err != nil || len(logs.Msg.GetLogs()) != 1 || logs.Msg.GetLogs()[0].GetActorKind() != "admin" || uuid.Validate(logs.Msg.GetLogs()[0].GetActorId()) != nil {
+		t.Fatalf("audit: %v %v", logs, err)
+	}
+	if c := logs.Msg.GetLogs()[0].GetChanges(); len(c) != 2 || c[0].GetBefore() != "enabled" || c[0].GetAfter() != "disabled" || c[1].GetBefore() != "1" || c[1].GetAfter() != "3" {
+		t.Fatalf("audited changes: %v", c)
 	}
 }
 

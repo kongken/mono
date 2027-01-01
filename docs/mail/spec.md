@@ -1,8 +1,8 @@
 # OzMail（mail）规格
 
-OzMail 让用户用 OzID 账号获得一个由 Google Workspace 承载的邮箱。这里记录范围、数据、状态和安全规则；用户能看到的行为与验收场景见[功能描述](features.md)，配置、授权和部署见[运维说明](operations.md)。任务编号 MONO-1 到 MONO-5。
+OzMail 让用户用 OzID 账号获得一个由 Google Workspace 承载的邮箱。这里记录范围、数据、状态和安全规则；用户能看到的行为与验收场景见[功能描述](features.md)，配置、授权和部署见[运维说明](operations.md)。任务编号 MONO-1 到 MONO-5、MONO-8 到 MONO-10 和 MONO-27。
 
-仓库是公开的：示例邮箱域名只用保留名 `mail.example.test`，真实邮箱域名、管理员地址和凭证只写在部署配置或 Secret 里，测试夹具全部虚构。
+仓库是公开的：示例邮箱域名只用保留名 `mail.example.test`，真实邮箱域名和管理员地址只在数据库里，凭证只写在部署配置或 Secret 里，测试夹具全部虚构。
 
 ## 范围
 
@@ -13,16 +13,18 @@ OzMail 让用户用 OzID 账号获得一个由 Google Workspace 承载的邮箱�
 | P3（MONO-4） | 自助设置：改姓名、别名（只读）、转发、自动回复、两步验证状态、强制登出、第三方令牌、存储用量 | 已实现 |
 | P4（MONO-5） | 自有域名：域名发放与 DNS 验证、域名下的邮箱、别名、群组和成员 | 已实现 |
 | B2–B4（MONO-8 至 MONO-10） | 单个邮箱的自助购买和续费，见[购买与续费](#购买与续费)；收款由 [billing](../billing/spec.md) 负责 | 已实现 |
+| MONO-27 | 在控制台管理多个托管域名、委派管理员和账号上限，见[托管域名](#托管域名)；配置里的域名改为一次性导入 | 已实现 |
 
 不包含：网页发信、回复、转发邮件，标为已读、星标、归档、移入垃圾箱；自有域名的自助购买和续费、自动续费、升降级、余额、折扣和兑换码；历史数据迁移；管理员阅读用户邮件；组织单元、委派、群组策略等 Workspace 运维；邮件内容落库、全文索引和离线访问。
 
 ## 术语
 
-- **套餐（Plan）**：可发放的规格，`mailbox`（单个邮箱）或 `custom_domain`（自有域名）。`domain` 是一个配置里的邮箱域名：前者的邮箱开在它下面，后者的自有域名加到它所在的 Workspace。
+- **套餐（Plan）**：可发放的规格，`mailbox`（单个邮箱）或 `custom_domain`（自有域名）。`domain` 是一个托管域名：前者的邮箱开在它下面，后者的自有域名加到它所在的 Workspace。
 - **订单（Order）**：一次发放或购买，含有效期和当时的每年价格快照。
 - **购买单（Purchase）**：用户的一次新购或续费，含金额快照和预留。付款成功后才创建或延长订单。
 - **邮箱（Mailbox）**：一个 Workspace 账号，归属一个用户。
-- **托管域名**：配置里的邮箱域名，加上本服务自己登记的自有域名。其他域名即使在同一个 Workspace 客户里，本服务也不会碰。
+- **托管域名（Hosted Domain）**：平台提供的邮箱域名，由管理员在控制台添加。
+- **自有域名（Custom Domain）**：用户自己的域名，登记在某个托管域名所在的 Workspace 里。本服务只操作这两类域名，其他域名即使在同一个 Workspace 客户里也不会碰。
 
 ## 架构
 
@@ -42,15 +44,33 @@ OzMail 让用户用 OzID 账号获得一个由 Google Workspace 承载的邮箱�
 | `purchases` | 购买单；金额和年数创建后不变；`payment_id` 是 billing 的支付单编号；账号注销后 `user_id` 清空 |
 | `reminders` | 到期提醒：订单、当时的到期日和档位（30、7、1 天），三者唯一；没有地址 |
 | `mailboxes` | 邮箱；`email` 小写，未释放（`released_at` 为空）时唯一；`provider_user_id` 是 Workspace 账号的不变 ID；`auto_delete` 表示删除不需要再次确认 |
-| `domains` | 自有域名；`name` 小写，未释放时唯一；`host_domain` 是承载它的配置域名；`provider_claimed_at` 在加入 Workspace 之前写入，用来分辨域名是不是本服务添加的 |
+| `domains` | 自有域名；`name` 小写，未释放时唯一；`host_domain` 是承载它的托管域名；`provider_claimed_at` 在加入 Workspace 之前写入，用来分辨域名是不是本服务添加的 |
 | `provider_jobs` | 还没有同步到 Workspace 的改动；同一对象同一动作只有一行 |
-| `audit_logs` | 审计；`target` 是 `<类型>:<ID>`，不含地址 |
+| `audit_logs` | 审计；`target` 是 `<类型>:<ID>`，不含地址，托管域名的 ID 就是域名；`changes` 是托管域名各项设置修改前后的值 |
 | `mutation_receipts` | `mutation_id` 的回执，重复提交返回首次创建的记录 |
-| `hosted_domains` | 每个配置域名一行，只用来加行锁 |
+| `hosted_domains` | 托管域名的设置，也是生效设置的唯一来源：`admin_subject`、`max_accounts`、`status` 和 `revision`；它的行锁让计数、登记和修改设置依次进行。`unmanaged` 的行只是一个名字，不受管理 |
 
 不保存邮箱密码、邮件主题、正文或附件。金额是整数最小货币单位。
 
-**账号上限。** 所有仍占用 Workspace 账号的邮箱都计入（开通中、失败、停用、到期、已取消未删除），未付款购买单的预留也计入。计数与登记在同一事务内，由该域名的行锁串行化，所以并发发放不会超过上限；被拒绝时没有订单。调低上限只阻止新的发放。
+**账号上限。** 所有仍占用 Workspace 账号的邮箱都计入（开通中、失败、停用、到期、已取消未删除），未付款购买单的预留也计入。计数与登记在同一事务内，由该域名的行锁串行化，所以并发发放不会超过上限；被拒绝时没有订单。上限和状态都在取得行锁后读取，所以管理员的改动对所有实例的下一次发放生效。
+
+## 托管域名
+
+`mail-admin` 在控制台管理，改动不需要重启。每个操作开始时都查一次数据库，设置不缓存，所以改动对各实例的下一个操作生效。
+
+| 状态 | 含义 |
+| --- | --- |
+| `enabled` | 可以新增 |
+| `disabled` | 已停用：不能发放、购买、新建套餐和发放自有域名，也不在购买页出现 |
+| `unmanaged` | 已移除，或只是旧版本留下的名字；本服务不碰它，控制台不显示 |
+
+- **添加。** 先向 Google 核对再保存：用填写的委派管理员查这个域名，必须存在于该管理员的 Workspace 并已验证；再查一个地址，确认服务账号和管理员有权管理账号。两次都是只读请求，只用到 `admin.directory.domain` 和 `admin.directory.user`。其他 scope 是否授权、管理员能不能建号都不在核对范围内，要到第一次使用时才知道，控制台会提示先发放一个邮箱确认。同一个 Workspace 里的其他域名不会因此受管理。
+- **重叠。** 不能与任何未释放的自有域名相同，也不能是它的上级或子域名；反过来发放自有域名时也一样。两者互斥，同时提交只有一个成功。
+- **修改。** 委派管理员、上限（1 到 1000000）和启停，带 `expected_revision`。更换委派管理员或重新启用时要再向 Google 核对；停用和调整上限不需要，所以 Google 不可用时也能停用。
+- **停用或调低上限只限制新增。** 已有邮箱、续费、仍在预留时间内的付款、失败后的重试、已发放的自有域名（包括所有者在其中新建邮箱）都照常进行。预留过期之后才到账的付款要重新占名额，域名已停用时与名额已满一样，拒绝并退款（`hosted_domain_disabled`）。停用的域名上可以重新启用旧套餐，但域名恢复之前仍不能用它发放和购买。
+- **移除。** 还有下面任何一项时拒绝（`hosted_domain_in_use`）：可发放的套餐、未释放的邮箱、仍在预留的购买、有效的订单、未释放的自有域名。已停用的套餐、已结束的订单和已删除的邮箱是历史记录，不阻止移除。移除只清空设置，不调用 Google，不删除任何账号或域名。移除后不能重新启用它的旧套餐，除非重新添加。
+- **旧配置的导入。** 配置里的 `domains[]` 在首次启动时导入，只有一次，由 `mutation_receipts` 里的一行记录；多个实例同时启动也只导入一次。数据库里已经有托管域名时不导入。旧配置的上限没有最大值，超过 1000000 的按 1000000 导入，并记一行警告日志。之后配置怎么改都不再读取，所以控制台移除的域名不会在重启后回来。
+- **审计。** 添加、修改、移除和导入都记录操作者、时间、每项设置修改前后的值和结果；被拒绝的操作记录原因。`admin_subject` 是邮箱地址，只记首字符和域名（`w***@mail.example.test`）。
 
 ## 状态
 
@@ -112,7 +132,7 @@ OzMail 让用户用 OzID 账号获得一个由 Google Workspace 承载的邮箱�
 
 ## 自有域名
 
-域名由管理员用 `custom_domain` 套餐发放，发放时填写域名；用户没有自助申请的接口。域名加到套餐 `domain` 所在的 Workspace，使用它的 `admin_subject`。配置里的邮箱域名、它们的子域名和上级域名都不能作为自有域名。
+域名由管理员用 `custom_domain` 套餐发放，发放时填写域名；用户没有自助申请的接口。域名加到套餐 `domain` 所在的 Workspace，使用它的 `admin_subject`。托管域名、它们的子域名和上级域名都不能作为自有域名。
 
 | 状态 | 含义 | 可转到 |
 | --- | --- | --- |
@@ -133,7 +153,7 @@ OzMail 让用户用 OzID 账号获得一个由 Google Workspace 承载的邮箱�
 - **取消** 域名会取消其中全部邮箱（包括开通中的）。没有验证过的域名从未使用，取消后立即清理。
 - **确认删除** 要求域名和其中每个邮箱都停用满 30 天。先删除邮箱，再删除还留着的群组，最后移除域名。域名下如果有不是本服务创建的账号，不会删除它，Google 会拒绝移除域名，任务一直重试并在控制台显示，等管理员处理。
 - **账号注销** 时域名和其中的邮箱一起取消、解除归属，群组立即删除，其余满 30 天自动删除。
-- **邮箱** 由域名所有者新建和移除，数量上限是套餐当前的 `max_mailboxes`，计数方式与配置域名相同，在域名的行锁内完成。移除等同于取消，30 天后由管理员确认删除。
+- **邮箱** 由域名所有者新建和移除，数量上限是套餐当前的 `max_mailboxes`，计数方式与托管域名相同，在域名的行锁内完成。移除等同于取消，30 天后由管理员确认删除。
 - **别名、群组和成员** 只存在 Workspace 里，不落库。每个邮箱最多 30 个别名；每个域名最多 50 个群组，用 Redis 短锁防止并发超出。新地址只接受 @ 前面的部分，保留名见[实现时的选择](#实现时的选择)。群组和成员用 ID 操作，先核对群组在这个域名上。成员可以是任何邮箱地址。
 - 创建类请求都带 `mutation_id`。调用 Google 前先保存回执；响应丢失后重试会认出自己创建的对象，不会报冲突，也不会重复创建。
 
@@ -158,17 +178,17 @@ OzMail 让用户用 OzID 账号获得一个由 Google Workspace 承载的邮箱�
 
 ## 权限与安全
 
-- **托管域名限制。** 适配层的每个操作先用目标地址换取“托管域名许可”，请求函数只接受这个许可，所以不在托管域名上的目标不会产生任何请求，也不会去取令牌。域名必须完全相等，子域名是另一个域名。自有域名要通过验证后才能操作其中的账号和群组；添加、验证、移除域名本身是另一种许可，只对本服务登记的自有域名有效，永远不包括配置里的邮箱域名。承载它的配置域名被移除后，自有域名也不再托管。服务从不列举 Workspace 客户的域名。
+- **域名限制。** 适配层的每个操作先用目标地址换取“域名许可”，请求函数只接受这个许可。许可只发给托管域名和本服务登记的自有域名，其他目标不会产生任何请求，也不会去取令牌。域名必须完全相等，子域名是另一个域名。自有域名要通过验证后才能操作其中的账号和群组；添加、验证、移除域名本身是另一种许可，只对本服务登记的自有域名有效，永远不包括托管域名。查不到数据库时按暂时故障处理，任务会重试，不会当成不受管理。唯一的例外是添加托管域名前的核对（`CheckHosting`）：它针对还不受管理的域名，只发两个只读请求。服务从不列举 Workspace 客户的域名。
 - **按 ID 操作。** 接口只接受邮箱 ID，由服务端核对归属后取得地址。别人的邮箱、不存在的邮箱和已删除的邮箱都是同一个 `NOT_FOUND`。修改账号时用 `provider_user_id`，不用地址。发往 Google 的路径里，空的或只由点组成的 ID（如 `..`）一律在适配层拒绝，避免“撤销一个授权”被当成“删除账号”。
 - **角色。** 管理接口要求 `mail-admin`，BFF 和 mail 服务各检查一次，`ozid-admin` 不包含它；同时要求控制台的来源白名单和 `Origin`。这个角色只能由 `usersrv-admin` 授予。支付与退款是另一个角色 `billing-admin`，两者互不包含。
-- **重新认证。** 敏感操作要求 15 分钟内验证过 OzID 密码，由 BFF 检查，见[自助设置](#自助设置)。
+- **重新认证。** 敏感操作要求 15 分钟内验证过 OzID 密码，由 BFF 检查，见[自助设置](#自助设置)；管理端是添加、修改和移除托管域名。
 - **日志。** 不记录地址、密码、令牌、主题、正文、附件名和搜索词。Google 的错误只保留操作名、状态码和原因代码。
 
 ## 错误原因
 
 失败的业务调用带 `ErrorDetail.reason`：
 
-`domain_full`、`address_in_use`、`invalid_local_part`、`reserved_local_part`、`invalid_user_id`、`user_not_found`、`user_not_active`、`plan_not_found`、`plan_inactive`、`plan_kind_mismatch`、`domain_not_configured`、`invalid_expiry`、`invalid_plan_name`、`invalid_plan_kind`、`invalid_price`、`invalid_currency`、`invalid_max_mailboxes`、`invalid_state`、`order_expired`、`order_cancelled`、`retention_not_over`、`revision_conflict`（带 `current_revision`）、`mutation_reused`、`invalid_mutation_id`、`invalid_page_token`、`invalid_label`、`invalid_query`、`not_found`、`mailbox_not_active`、`invalid_password`、`password_rejected`、`invalid_name`、`invalid_forwarding_address`、`invalid_disposition`、`invalid_vacation`、`empty_vacation`、`invalid_period`、`app_not_found`、`rate_limited`、`reauth_required`、`unmanaged_domain`、`provider_unauthorized`、`provider_not_ready`、`provider_refused`、`provider_unavailable`、`invalid_domain`、`domain_reserved`、`domain_in_use`、`domain_not_active`、`dns_not_found`、`plan_not_sellable`、`plan_not_for_sale`、`not_renewable`、`purchase_pending`、`price_changed`、`term_too_long`、`invalid_years`、`invalid_purchase_kind`、`renewal_pending`、`too_many_aliases`、`too_many_groups`、`invalid_group_name`、`invalid_member`、`busy`、`ownership_mismatch`、`account_missing`、`too_large`、`unavailable`。
+`domain_full`、`address_in_use`、`invalid_local_part`、`reserved_local_part`、`invalid_user_id`、`user_not_found`、`user_not_active`、`plan_not_found`、`plan_inactive`、`plan_kind_mismatch`、`domain_not_configured`、`invalid_expiry`、`invalid_plan_name`、`invalid_plan_kind`、`invalid_price`、`invalid_currency`、`invalid_max_mailboxes`、`invalid_state`、`order_expired`、`order_cancelled`、`retention_not_over`、`revision_conflict`（带 `current_revision`）、`mutation_reused`、`invalid_mutation_id`、`invalid_page_token`、`invalid_label`、`invalid_query`、`not_found`、`mailbox_not_active`、`invalid_password`、`password_rejected`、`invalid_name`、`invalid_forwarding_address`、`invalid_disposition`、`invalid_vacation`、`empty_vacation`、`invalid_period`、`app_not_found`、`rate_limited`、`reauth_required`、`unmanaged_domain`、`provider_unauthorized`、`provider_not_ready`、`provider_refused`、`provider_unavailable`、`invalid_domain`、`domain_reserved`、`domain_in_use`、`domain_not_active`、`dns_not_found`、`plan_not_sellable`、`plan_not_for_sale`、`not_renewable`、`purchase_pending`、`price_changed`、`term_too_long`、`invalid_years`、`invalid_purchase_kind`、`renewal_pending`、`too_many_aliases`、`too_many_groups`、`invalid_group_name`、`invalid_member`、`busy`、`ownership_mismatch`、`account_missing`、`too_large`、`unavailable`、`hosted_domain_disabled`、`hosted_domain_exists`、`hosted_domain_removed`、`hosted_domain_overlap`、`hosted_domain_in_use`、`invalid_admin_subject`、`invalid_max_accounts`、`domain_not_in_workspace`、`domain_not_verified`、`admin_subject_not_found`、`workspace_unauthorized`、`workspace_unavailable`。
 
 ## 实现时的选择
 
