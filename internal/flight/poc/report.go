@@ -45,21 +45,48 @@ type RouteReport struct {
 	Reasons    []string        `json:"reasons"`
 	Coverage   *CoverageReport `json:"coverage"`
 
-	// FlightCount is the number of distinct operating flights inside the covered
-	// window (or all observed ones when no window is known).
-	FlightCount int `json:"flight_count"`
+	// ScheduleCount is the number of distinct operating flight numbers, and
+	// FlightCount the number of their instances: one flight number on one
+	// origin-local date. Both cover the covered window, or everything observed
+	// when no window is known.
+	ScheduleCount int `json:"schedule_count"`
+	FlightCount   int `json:"flight_count"`
 	// MergedDuplicateRows is how many extra rows (code-shares, repeats) were
 	// folded into those flights.
 	MergedDuplicateRows int `json:"merged_duplicate_rows"`
 	// OutsideCoverageFlights were valid but departed outside the covered dates
 	// and are not part of any metric.
 	OutsideCoverageFlights int `json:"outside_coverage_flights"`
+	// DepartureConflicts counts flights that rows gave more than one departure
+	// time on the same local date. The earliest one is used.
+	DepartureConflicts int `json:"departure_conflicts"`
 	// RejectedRecords counts rejected rows of this route; while there are any, the
 	// route cannot be confirmed exclusive.
 	RejectedRecords int `json:"rejected_records"`
 
 	OperatorCount int             `json:"operator_count"`
 	Operators     []OperatorShare `json:"operators"`
+
+	// GroupStatus is the exclusivity call for airline groups, with the same
+	// confidence levels as Status. One carrier is one group even when the group is
+	// not known by name; with several carriers an unknown group can hide either
+	// answer.
+	GroupStatus     string   `json:"group_status"`
+	GroupConfidence string   `json:"group_confidence"`
+	GroupReasons    []string `json:"group_reasons"`
+	// GroupCount is null when several carriers were observed and the group of at
+	// least one of them is unknown.
+	GroupCount *int `json:"group_count"`
+	// Groups lists the known groups only.
+	Groups               []GroupShare `json:"groups"`
+	GroupUnknownCarriers []string     `json:"group_unknown_carriers"`
+
+	// LCCShare is the share of the observed flights whose operating carrier is an
+	// LCC (Hybrid is not). It is null while any flight's operating model is
+	// unknown.
+	LCCShare                     *float64 `json:"lcc_share"`
+	LCCFlights                   int      `json:"lcc_flights"`
+	OperatingModelUnknownFlights int      `json:"operating_model_unknown_flights"`
 
 	FrequencyBasis  string   `json:"frequency_basis"`
 	DailyFrequency  *float64 `json:"daily_frequency"`
@@ -72,7 +99,8 @@ type RouteReport struct {
 	MaxFlightGapHours *float64 `json:"max_flight_gap_hours"`
 	AvgFlightGapHours *float64 `json:"avg_flight_gap_hours"`
 
-	Flights []FlightReport `json:"flights"`
+	Schedules []ScheduleReport `json:"schedules"`
+	Flights   []FlightReport   `json:"flights"`
 }
 
 // CoverageReport echoes the covered origin-local dates.
@@ -83,20 +111,45 @@ type CoverageReport struct {
 	Complete  bool   `json:"complete"`
 }
 
-// OperatorShare is one operating carrier's share of the route's flights.
+// OperatorShare is one operating carrier's share of the route's flights. Group is
+// null when unknown.
 type OperatorShare struct {
-	Carrier string  `json:"carrier"`
-	Flights int     `json:"flights"`
-	Share   float64 `json:"share"`
+	Carrier        string  `json:"carrier"`
+	Flights        int     `json:"flights"`
+	Share          float64 `json:"share"`
+	Group          *string `json:"group"`
+	OperatingModel string  `json:"operating_model"`
 }
 
-// FlightReport is one operating flight after code-share de-duplication.
-// MarketingFlightNo lists every marketing number seen for it, for manual review.
-type FlightReport struct {
+// GroupShare is one airline group's share of the route's flights.
+type GroupShare struct {
+	Group    string   `json:"group"`
+	Carriers []string `json:"carriers"`
+	Flights  int      `json:"flights"`
+	Share    float64  `json:"share"`
+}
+
+// ScheduleReport is one operating flight number with the origin-local dates and
+// departure times it was observed on. A date that is not listed was not observed;
+// that alone never means the flight does not operate then.
+type ScheduleReport struct {
 	OperatingCarrier  string   `json:"operating_carrier"`
 	OperatingFlightNo string   `json:"operating_flight_no"`
-	Departure         string   `json:"departure"`
-	MarketingFlightNo []string `json:"marketing_flight_no"`
+	Flights           int      `json:"flights"`
+	ObservedDates     []string `json:"observed_dates"`
+	LocalTimes        []string `json:"local_times"`
+}
+
+// FlightReport is one flight instance after code-share de-duplication.
+// MarketingFlightNo lists every marketing number seen for it, for manual review,
+// and ConflictingDepartures the other departure times rows gave for it.
+type FlightReport struct {
+	OperatingCarrier      string   `json:"operating_carrier"`
+	OperatingFlightNo     string   `json:"operating_flight_no"`
+	LocalDate             string   `json:"local_date"`
+	Departure             string   `json:"departure"`
+	ConflictingDepartures []string `json:"conflicting_departures"`
+	MarketingFlightNo     []string `json:"marketing_flight_no"`
 }
 
 // JSON renders the report as indented JSON with a trailing newline.
@@ -129,20 +182,45 @@ func (r Report) Text() string {
 		} else {
 			b.WriteString("  coverage: unknown\n")
 		}
-		fmt.Fprintf(&b, "  flights=%d operators=%d merged_rows=%d outside_coverage=%d rejected=%d\n",
-			rt.FlightCount, rt.OperatorCount, rt.MergedDuplicateRows, rt.OutsideCoverageFlights, rt.RejectedRecords)
+		fmt.Fprintf(&b, "  schedules=%d flights=%d operators=%d merged_rows=%d outside_coverage=%d departure_conflicts=%d rejected=%d\n",
+			rt.ScheduleCount, rt.FlightCount, rt.OperatorCount, rt.MergedDuplicateRows, rt.OutsideCoverageFlights, rt.DepartureConflicts, rt.RejectedRecords)
 		fmt.Fprintf(&b, "  daily=%s weekly=%s (%s) hhi=%s gap_max_h=%s gap_avg_h=%s\n",
 			num(rt.DailyFrequency), num(rt.WeeklyFrequency), rt.FrequencyBasis,
 			num(rt.MarketHHI), num(rt.MaxFlightGapHours), num(rt.AvgFlightGapHours))
 		if len(rt.Operators) > 0 {
 			parts := make([]string, len(rt.Operators))
 			for i, o := range rt.Operators {
-				parts[i] = fmt.Sprintf("%s %d (%s)", o.Carrier, o.Flights, strconv.FormatFloat(o.Share, 'f', -1, 64))
+				parts[i] = fmt.Sprintf("%s %d (%s) %s", o.Carrier, o.Flights, num(&o.Share), o.OperatingModel)
 			}
 			fmt.Fprintf(&b, "  operators: %s\n", strings.Join(parts, ", "))
 		}
+		groupCount := "-"
+		if rt.GroupCount != nil {
+			groupCount = strconv.Itoa(*rt.GroupCount)
+		}
+		fmt.Fprintf(&b, "  group_status=%s confidence=%s groups=%s\n", rt.GroupStatus, rt.GroupConfidence, groupCount)
+		fmt.Fprintf(&b, "  group reasons: %s\n", strings.Join(rt.GroupReasons, ", "))
+		if len(rt.Groups) > 0 {
+			parts := make([]string, len(rt.Groups))
+			for i, g := range rt.Groups {
+				parts[i] = fmt.Sprintf("%s [%s] %d (%s)", g.Group, strings.Join(g.Carriers, ","), g.Flights, num(&g.Share))
+			}
+			fmt.Fprintf(&b, "  groups: %s\n", strings.Join(parts, ", "))
+		}
+		if len(rt.GroupUnknownCarriers) > 0 {
+			fmt.Fprintf(&b, "  group unknown: %s\n", strings.Join(rt.GroupUnknownCarriers, ", "))
+		}
+		fmt.Fprintf(&b, "  lcc_share=%s lcc_flights=%d model_unknown_flights=%d\n",
+			num(rt.LCCShare), rt.LCCFlights, rt.OperatingModelUnknownFlights)
+		for _, s := range rt.Schedules {
+			fmt.Fprintf(&b, "  * %s at %s on %s\n", s.OperatingFlightNo, strings.Join(s.LocalTimes, ","), strings.Join(s.ObservedDates, ","))
+		}
 		for _, f := range rt.Flights {
-			fmt.Fprintf(&b, "  - %s %s marketing=%s\n", f.OperatingFlightNo, f.Departure, strings.Join(f.MarketingFlightNo, ","))
+			fmt.Fprintf(&b, "  - %s %s marketing=%s", f.OperatingFlightNo, f.Departure, strings.Join(f.MarketingFlightNo, ","))
+			if len(f.ConflictingDepartures) > 0 {
+				fmt.Fprintf(&b, " conflicting=%s", strings.Join(f.ConflictingDepartures, ","))
+			}
+			b.WriteString("\n")
 		}
 	}
 	if len(r.Rejected) > 0 {

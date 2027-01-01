@@ -1,8 +1,9 @@
 // Package poc is the offline route-resilience analysis of the flight business
 // (docs/flight/poc.md). It reads one JSON document of observed flights and the
 // date ranges the data source claims to cover, and reports, per directed airport
-// pair, how many operating carriers were seen, how frequent the service is and
-// how confident the "exclusive route" call is.
+// pair, how many operating carriers and airline groups were seen, how frequent
+// the service is, how much of it is low cost and how confident the "exclusive
+// route" and "exclusive group" calls are.
 //
 // The package uses only the standard library: no network, no clock, no other
 // business package. The same input always yields byte-identical output; the
@@ -28,6 +29,8 @@ type Input struct {
 	SchemaVersion int              `json:"schema_version"`
 	Coverage      []CoverageRecord `json:"coverage"`
 	Flights       []FlightRecord   `json:"flights"`
+	// Carriers is optional; see CarrierRecord.
+	Carriers []CarrierRecord `json:"carriers,omitempty"`
 }
 
 // CoverageRecord states which origin-local dates of one directed route the data
@@ -64,7 +67,8 @@ var (
 
 // ParseInput decodes and validates the structure of an input document: strict
 // JSON (unknown fields and trailing data are errors), the schema version, and
-// well-formed, non-duplicated coverage records. Flight rows are not judged here.
+// well-formed, non-duplicated coverage and carrier records. Flight rows are not
+// judged here.
 // Every returned problem is an input error (the CLI exits with 2).
 func ParseInput(data []byte) (Input, error) {
 	var in Input
@@ -109,6 +113,9 @@ func ParseInput(data []byte) (Input, error) {
 			return Input{}, fmt.Errorf("%s: duplicate coverage for %s->%s", where, c.Origin, c.Dest)
 		}
 		seen[k] = true
+	}
+	if err := normalizeCarriers(in.Carriers); err != nil {
+		return Input{}, err
 	}
 	return in, nil
 }

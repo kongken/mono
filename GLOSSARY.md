@@ -138,9 +138,12 @@
 | 适用日期（`as_of`）与复核日期（`reviewed_at`） | 证据里来源声明的适用日期（来源没给就是 `null`）和人工核对的日期（必填）；复核日期不得充当适用日期 |
 | 合成夹具 | `internal/flight/airlines/testdata/synthetic.json`：虚构航司，只用于测试规则，不是真实数据 |
 | 航线韧性 PoC | `internal/flight/poc` 与 `cmd/flight-poc`：离线读取手工提供的观测 JSON，按有向机场对（`origin→dest`）输出分析；只用标准库，不联网、不读时钟，不接 flight 服务、数据库、BFF 或 Web，没有综合评分 |
-| 实际承运航班 | PoC 里以 `origin, dest, operating_carrier, operating_flight_no` 与出发时刻为键去重后的一班；代码共享行合并进同一班，营销航班号保留为列表供人工核对 |
+| 航班计划（`schedules`） | PoC 里一条有向航线上的一个实际承运航班号，列出观测到它的当地日期与出发时间；没有列出的日期只表示未观测到，不说明停飞 |
+| 航班实例（`flights`） | 一个航班计划在某个出发地当地日期的一班，频次与份额都按它计算；代码共享行合并进同一班，营销航班号保留为列表供人工核对，同日不同出发时刻算作同一班并记为冲突 |
 | 覆盖窗口（`coverage`） | 数据源声明查询过的出发地当地日期范围，`complete` 表示窗口内列全了该航线所有承运人；不完整时“0 班”只表示未观测到 |
 | 班次份额 HHI（`market_hhi`） | 各实际承运航司班次份额的平方和（0–1）；只反映观测到的班次 |
 | 独飞判定（`status`） | `confirmed_exclusive`（覆盖完整且窗口足够长时只有一家）、`single_observed`（只观测到一家，不等于独飞）、`multi_operator`（观测到两家及以上）、`undetermined`（数据不足）；不生成风险分 |
+| 集团独飞判定（`group_status`） | 对航司集团作同样的判定，另有 `multi_group`（观测到两个及以上已知集团）；集团只取自输入，不从品牌或代码共享推断，集团未知而影响结论时为 `undetermined` |
+| 廉航班次占比（`lcc_share`） | `LCC` 航司的航班实例数占比，`Hybrid` 不算；任一实例的航司类型未知时为 `null`，不是 0 |
 
 详见 [试点机场目录导入](docs/flight/airport-catalog.md)、[试点航司目录种子](docs/flight/airline-catalog.md)、[flight 服务](docs/flight/service.md) 与 [航线韧性离线分析](docs/flight/poc.md)。

@@ -19,6 +19,10 @@ const (
 	// StatusMultiOperator: two or more operating carriers were observed. This
 	// is a fact even when coverage is incomplete; the count is then a lower bound.
 	StatusMultiOperator = "multi_operator"
+	// StatusMultiGroup: two or more airline groups were observed. Only
+	// group_status uses it; the other three statuses mean for groups what they
+	// mean for carriers.
+	StatusMultiGroup = "multi_group"
 	// StatusUndetermined: too little data to say anything about exclusivity.
 	StatusUndetermined = "undetermined"
 )
@@ -35,6 +39,10 @@ const (
 	ReasonRejectedRecords     = "rejected_records_present"
 	ReasonOperatorCountBound  = "operator_count_is_lower_bound"
 	ReasonSingleOperatorFound = "single_operator_observed"
+	ReasonMultipleGroups      = "multiple_groups_observed"
+	ReasonSingleGroupFound    = "single_group_observed"
+	ReasonGroupUnknown        = "group_unknown"
+	ReasonGroupCountBound     = "group_count_is_lower_bound"
 )
 
 // Confidence levels. There is deliberately no numeric risk score.
@@ -63,6 +71,9 @@ const MinConfirmWindowDays = 7
 // operator is reported as such; one flight alone says nothing about a route.
 const MinObservedFlights = 2
 
+// flightKey identifies rows of one departure. Rows that share it are one flight
+// whatever their marketing number; mergeInstances then folds departures of one
+// flight number on one local date into one instance.
 type flightKey struct {
 	origin, dest, carrier, number string
 	instant                       string // UTC, nanosecond precision
@@ -74,14 +85,24 @@ type flightAcc struct {
 	rendered        string
 	marketing       map[string]bool
 	rows            int
+	conflicts       []string // other departures given for the same instance
 }
+
+// localDate is the literal origin-local date of the rendered departure, and
+// localTime its wall clock.
+func (f *flightAcc) localDate() string { return f.rendered[:len(dateLayout)] }
+func (f *flightAcc) localTime() string { return f.rendered[len(dateLayout)+1:][:len("15:04")] }
+
+// instanceKey is a flight instance within its route: an operating flight number
+// on an origin-local date.
+type instanceKey struct{ number, date string }
 
 type routeAcc struct {
 	cov      *CoverageRecord
 	days     int
 	flights  map[flightKey]*flightAcc
 	rejected int
-	outside  map[flightKey]bool
+	outside  map[flightKey]instanceKey
 }
 
 // Analyze computes the report. It never fails: rows that cannot be analysed are
@@ -92,7 +113,7 @@ func Analyze(in Input) Report {
 	get := func(k routeKey) *routeAcc {
 		r := routes[k]
 		if r == nil {
-			r = &routeAcc{flights: map[flightKey]*flightAcc{}, outside: map[flightKey]bool{}}
+			r = &routeAcc{flights: map[flightKey]*flightAcc{}, outside: map[flightKey]instanceKey{}}
 			routes[k] = r
 		}
 		return r
@@ -129,7 +150,9 @@ func Analyze(in Input) Report {
 		if r.cov != nil {
 			local := nf.departure.Format(dateLayout) // literal origin-local date
 			if local < r.cov.StartDate || local > r.cov.EndDate {
-				r.outside[fk] = true
+				if prev, ok := r.outside[fk]; !ok || local < prev.date {
+					r.outside[fk] = instanceKey{nf.number, local}
+				}
 				continue
 			}
 		}
@@ -171,20 +194,59 @@ func Analyze(in Input) Report {
 	if rep.Rejected == nil {
 		rep.Rejected = []Rejection{}
 	}
+	profiles := carrierProfiles(in.Carriers)
 	for _, k := range keys {
-		rep.Routes = append(rep.Routes, analyzeRoute(k, routes[k]))
+		rep.Routes = append(rep.Routes, analyzeRoute(k, routes[k], profiles))
 	}
 	return rep
 }
 
-func analyzeRoute(k routeKey, r *routeAcc) RouteReport {
+// mergeInstances returns the flight instances in departure order. A flight number
+// flies a route once per local date, so a second departure on that date is a
+// conflict between rows, not another flight: the earliest is kept and the others
+// are listed.
+func mergeInstances(flights map[flightKey]*flightAcc) []*flightAcc {
+	sorted := make([]*flightAcc, 0, len(flights))
+	for _, f := range flights {
+		sorted = append(sorted, f)
+	}
+	sort.Slice(sorted, func(i, j int) bool {
+		a, b := sorted[i], sorted[j]
+		if !a.departure.Equal(b.departure) {
+			return a.departure.Before(b.departure)
+		}
+		return a.number < b.number
+	})
+	byKey := map[instanceKey]*flightAcc{}
+	out := sorted[:0]
+	for _, f := range sorted {
+		k := instanceKey{f.number, f.localDate()}
+		kept := byKey[k]
+		if kept == nil {
+			byKey[k] = f
+			out = append(out, f)
+			continue
+		}
+		kept.rows += f.rows
+		kept.conflicts = append(kept.conflicts, f.rendered)
+		for m := range f.marketing {
+			kept.marketing[m] = true
+		}
+	}
+	return out
+}
+
+func analyzeRoute(k routeKey, r *routeAcc, profiles map[string]carrierProfile) RouteReport {
 	rr := RouteReport{
-		Origin:          k.origin,
-		Dest:            k.dest,
-		RejectedRecords: r.rejected,
-		Operators:       []OperatorShare{},
-		Flights:         []FlightReport{},
-		Reasons:         []string{},
+		Origin:               k.origin,
+		Dest:                 k.dest,
+		RejectedRecords:      r.rejected,
+		Operators:            []OperatorShare{},
+		Groups:               []GroupShare{},
+		GroupUnknownCarriers: []string{},
+		Schedules:            []ScheduleReport{},
+		Flights:              []FlightReport{},
+		Reasons:              []string{},
 	}
 	complete := false
 	if r.cov != nil {
@@ -192,28 +254,22 @@ func analyzeRoute(k routeKey, r *routeAcc) RouteReport {
 		rr.Coverage = &CoverageReport{StartDate: r.cov.StartDate, EndDate: r.cov.EndDate, Days: r.days, Complete: r.cov.Complete}
 	}
 
-	for fk := range r.outside {
+	outside := map[instanceKey]bool{}
+	for fk, ik := range r.outside {
 		if r.flights[fk] == nil {
-			rr.OutsideCoverageFlights++
+			outside[ik] = true
 		}
 	}
+	rr.OutsideCoverageFlights = len(outside)
 
-	flights := make([]*flightAcc, 0, len(r.flights))
+	flights := mergeInstances(r.flights)
 	rows := 0
-	for _, f := range r.flights {
-		flights = append(flights, f)
+	for _, f := range flights {
 		rows += f.rows
+		if len(f.conflicts) > 0 {
+			rr.DepartureConflicts++
+		}
 	}
-	sort.Slice(flights, func(i, j int) bool {
-		a, b := flights[i], flights[j]
-		if !a.departure.Equal(b.departure) {
-			return a.departure.Before(b.departure)
-		}
-		if a.carrier != b.carrier {
-			return a.carrier < b.carrier
-		}
-		return a.number < b.number
-	})
 	n := len(flights)
 	rr.FlightCount = n
 	rr.MergedDuplicateRows = rows - n
@@ -227,12 +283,16 @@ func analyzeRoute(k routeKey, r *routeAcc) RouteReport {
 		}
 		sort.Strings(m)
 		rr.Flights = append(rr.Flights, FlightReport{
-			OperatingCarrier:  f.carrier,
-			OperatingFlightNo: f.number,
-			Departure:         f.rendered,
-			MarketingFlightNo: m,
+			OperatingCarrier:      f.carrier,
+			OperatingFlightNo:     f.number,
+			LocalDate:             f.localDate(),
+			Departure:             f.rendered,
+			ConflictingDepartures: append([]string{}, f.conflicts...),
+			MarketingFlightNo:     m,
 		})
 	}
+	rr.Schedules = schedulesOf(flights)
+	rr.ScheduleCount = len(rr.Schedules)
 	carriers := make([]string, 0, len(perCarrier))
 	for c := range perCarrier {
 		carriers = append(carriers, c)
@@ -243,7 +303,12 @@ func analyzeRoute(k routeKey, r *routeAcc) RouteReport {
 	for _, c := range carriers {
 		share := float64(perCarrier[c]) / float64(n)
 		hhi += share * share
-		rr.Operators = append(rr.Operators, OperatorShare{Carrier: c, Flights: perCarrier[c], Share: round4(share)})
+		p := profileOf(profiles, c)
+		o := OperatorShare{Carrier: c, Flights: perCarrier[c], Share: round4(share), OperatingModel: p.model}
+		if p.group != "" {
+			o.Group = &p.group
+		}
+		rr.Operators = append(rr.Operators, o)
 	}
 	if n > 0 {
 		v := round4(hhi)
@@ -318,7 +383,116 @@ func analyzeRoute(k routeKey, r *routeAcc) RouteReport {
 		rr.Reasons = append(rr.Reasons, notConfirmedReasons(r, complete)...)
 	}
 	rr.Reasons = dedupeStrings(rr.Reasons)
+	analyzeGroups(&rr, r, complete, confirmable, coverageReason)
+	analyzeLCC(&rr)
 	return rr
+}
+
+// schedulesOf groups flight instances by operating flight number, in number order.
+func schedulesOf(flights []*flightAcc) []ScheduleReport {
+	index := map[string]int{}
+	out := []ScheduleReport{}
+	for _, f := range flights {
+		i, ok := index[f.number]
+		if !ok {
+			i = len(out)
+			index[f.number] = i
+			out = append(out, ScheduleReport{OperatingCarrier: f.carrier, OperatingFlightNo: f.number})
+		}
+		out[i].Flights++
+		out[i].ObservedDates = append(out[i].ObservedDates, f.localDate())
+		out[i].LocalTimes = append(out[i].LocalTimes, f.localTime())
+	}
+	for i := range out {
+		sort.Strings(out[i].ObservedDates)
+		sort.Strings(out[i].LocalTimes)
+		out[i].LocalTimes = dedupeStrings(out[i].LocalTimes)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].OperatingFlightNo < out[j].OperatingFlightNo })
+	return out
+}
+
+// analyzeGroups fills the group fields from the operators and the route's own
+// verdict.
+func analyzeGroups(rr *RouteReport, r *routeAcc, complete, confirmable bool, coverageReason string) {
+	index := map[string]int{}
+	for _, o := range rr.Operators {
+		if o.Group == nil {
+			rr.GroupUnknownCarriers = append(rr.GroupUnknownCarriers, o.Carrier)
+			continue
+		}
+		i, ok := index[*o.Group]
+		if !ok {
+			i = len(rr.Groups)
+			index[*o.Group] = i
+			rr.Groups = append(rr.Groups, GroupShare{Group: *o.Group})
+		}
+		rr.Groups[i].Carriers = append(rr.Groups[i].Carriers, o.Carrier)
+		rr.Groups[i].Flights += o.Flights
+	}
+	for i := range rr.Groups {
+		rr.Groups[i].Share = round4(float64(rr.Groups[i].Flights) / float64(rr.FlightCount))
+	}
+	sort.Slice(rr.Groups, func(i, j int) bool { return rr.Groups[i].Group < rr.Groups[j].Group })
+
+	// No carrier or one: the carrier verdict is the group verdict, and the name of
+	// the group does not matter.
+	if rr.OperatorCount <= 1 {
+		n := rr.OperatorCount
+		rr.GroupCount = &n
+		rr.GroupStatus, rr.GroupConfidence = rr.Status, rr.Confidence
+		rr.GroupReasons = append([]string{}, rr.Reasons...)
+		return
+	}
+
+	known := len(rr.Groups)
+	allKnown := len(rr.GroupUnknownCarriers) == 0
+	if allKnown {
+		rr.GroupCount = &known
+	}
+	switch {
+	case known >= 2:
+		rr.GroupStatus = StatusMultiGroup
+		rr.GroupConfidence = ConfidenceHigh
+		rr.GroupReasons = []string{ReasonMultipleGroups, coverageReason}
+		if !allKnown {
+			rr.GroupConfidence = ConfidenceMedium
+			rr.GroupReasons = append(rr.GroupReasons, ReasonGroupUnknown)
+		}
+		if !complete {
+			rr.GroupConfidence = ConfidenceMedium
+			rr.GroupReasons = append(rr.GroupReasons, ReasonGroupCountBound)
+		}
+	case !allKnown:
+		rr.GroupStatus = StatusUndetermined
+		rr.GroupConfidence = ConfidenceNone
+		rr.GroupReasons = []string{ReasonGroupUnknown, coverageReason}
+	case confirmable:
+		rr.GroupStatus = StatusConfirmedExclusive
+		rr.GroupConfidence = ConfidenceHigh
+		rr.GroupReasons = []string{ReasonSingleGroupFound, coverageReason}
+	default:
+		// Two carriers are at least two flights, so MinObservedFlights holds.
+		rr.GroupStatus = StatusSingleObserved
+		rr.GroupConfidence = ConfidenceLow
+		rr.GroupReasons = append([]string{ReasonSingleGroupFound, coverageReason}, notConfirmedReasons(r, complete)...)
+	}
+}
+
+// analyzeLCC fills the low-cost share of the observed flights.
+func analyzeLCC(rr *RouteReport) {
+	for _, o := range rr.Operators {
+		switch o.OperatingModel {
+		case ModelLCC:
+			rr.LCCFlights += o.Flights
+		case ModelUnknown:
+			rr.OperatingModelUnknownFlights += o.Flights
+		}
+	}
+	if rr.FlightCount > 0 && rr.OperatingModelUnknownFlights == 0 {
+		v := round4(float64(rr.LCCFlights) / float64(rr.FlightCount))
+		rr.LCCShare = &v
+	}
 }
 
 // notConfirmedReasons lists why an exclusive route could not be confirmed,
