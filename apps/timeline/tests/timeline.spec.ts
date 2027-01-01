@@ -6,8 +6,7 @@ const pad = (value: number) => String(value).padStart(2, "0");
 const iso = (clock: Date) => `${clock.getFullYear()}-${pad(clock.getMonth() + 1)}-${pad(clock.getDate())}`;
 
 /** Today and yesterday in the page's own calendar, so the 今天 badge is what the design says it is. */
-function seed(): { today: string; yesterday: string; entries: EntryJson[] } {
-  const clock = new Date();
+function seed(clock = new Date()): { today: string; yesterday: string; entries: EntryJson[] } {
   const today = iso(clock);
   const back = new Date(clock);
   back.setDate(back.getDate() - 1);
@@ -39,7 +38,8 @@ test("the page is the design's page: rail, month and day rules, records with wha
   const year = Number(today.slice(0, 4));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("时间线");
   await expect(page.getByRole("banner").getByText(`${year}年 阳历记录本`)).toBeVisible();
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText(monthLabel(today.slice(0, 7)));
+  // One month rule, or two on the first of a month, when yesterday belongs to the month before.
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText([...new Set([today, yesterday].map((date) => monthLabel(date.slice(0, 7))))]);
   const todayHeading = page.getByRole("heading", { level: 3, name: dayLabel(today) });
   await expect(todayHeading).toBeVisible();
   await expect(page.locator("section", { has: todayHeading }).getByText("今天")).toBeVisible();
@@ -56,6 +56,21 @@ test("the page is the design's page: rail, month and day rules, records with wha
   await expect(page.getByText("12:30").first()).toBeVisible();
 
   await page.screenshot({ path: test.info().outputPath("timeline.png"), fullPage: true, animations: "disabled" });
+});
+
+test("on the first of a month, today and yesterday are under their own months", async ({ page }) => {
+  const clock = new Date(2027, 0, 1, 12);
+  await page.clock.setFixedTime(clock);
+  const { entries } = seed(clock);
+  await fakeBackend(page, { entries });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["2027 年 1 月", "2026 年 12 月"]);
+  const days = page.getByRole("heading", { level: 3 });
+  await expect(days).toHaveText([dayLabel("2027-01-01"), dayLabel("2026-12-31")].map((label) => new RegExp(label)));
+  await expect(page.getByText("今天", { exact: true })).toHaveCount(1);
+  await expect(page.locator("section", { has: days.first() }).getByText("今天", { exact: true })).toBeVisible();
+  // The notebook is the year of the day it is opened, whatever years its records are from.
+  await expect(page.getByRole("banner").getByText("2027年 阳历记录本")).toBeVisible();
 });
 
 test("搜索 narrows the list, the chip says what is in effect, 清除筛选 brings everything back", async ({ page }) => {
