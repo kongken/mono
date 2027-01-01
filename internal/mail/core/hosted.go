@@ -419,7 +419,7 @@ func (s *Service) ImportDomains(ctx context.Context, list []config.Domain) error
 	if len(list) == 0 {
 		return nil
 	}
-	imported := 0
+	imported, lowered := 0, 0
 	_, err := s.once(ctx, importer, "domains", "hosted_domain.import", requestHash("domains"), func(tx *ent.Tx, _ string) error {
 		rows, err := lockHosts(ctx, tx)
 		if err != nil {
@@ -434,8 +434,11 @@ func (s *Service) ImportDomains(ctx context.Context, list []config.Domain) error
 			return err
 		}
 		for _, d := range list {
-			// There was no upper bound in the configuration.
-			in := HostedDomainInput{AdminSubject: d.AdminSubject, MaxAccounts: min(d.MaxAccounts, config.MaxAccountsLimit), Enabled: true}
+			in := HostedDomainInput{AdminSubject: d.AdminSubject, MaxAccounts: d.MaxAccounts, Enabled: true}
+			if in.MaxAccounts > config.MaxAccountsLimit { // there was no upper bound in the configuration
+				in.MaxAccounts = config.MaxAccountsLimit
+				lowered++
+			}
 			if err = in.check(); err != nil {
 				return err
 			}
@@ -448,6 +451,9 @@ func (s *Service) ImportDomains(ctx context.Context, list []config.Domain) error
 	})
 	if err != nil {
 		return fmt.Errorf("import the configured mail domains: %w", err)
+	}
+	if lowered > 0 {
+		slog.Warn("mail: configured account limits above the highest possible one were lowered to it", "count", lowered, "limit", config.MaxAccountsLimit)
 	}
 	if imported > 0 {
 		slog.Info("mail: the configured mail domains are in the database now; change them in the admin console", "count", imported)

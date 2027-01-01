@@ -224,7 +224,9 @@ func TestCreateHostedDomainIsRepeatableAndChecked(t *testing.T) {
 	w.refused(err, "mutation_reused")
 
 	// A repetition answers with the domain as it is now, and says so when it is gone again.
-	repeat := func() (core.HostedDomain, error) { return w.core.CreateHostedDomain(w.ctx(), w.admin, "host-1", newDomain, in) }
+	repeat := func() (core.HostedDomain, error) {
+		return w.core.CreateHostedDomain(w.ctx(), w.admin, "host-1", newDomain, in)
+	}
 	w.must(w.configure(newDomain, func(in *core.HostedDomainInput) { in.MaxAccounts = 8 }))
 	if got, err := repeat(); err != nil || got.MaxAccounts != 8 {
 		t.Fatalf("repetition %+v, %v", got, err)
@@ -631,6 +633,61 @@ func TestRemovalAndNewWorkExcludeEachOther(t *testing.T) {
 			wg.Wait()
 			if worked == nil && removed == nil || worked != nil && removed != nil {
 				t.Fatalf("case %d: the work says %v, the removal %v", i, worked, removed)
+			}
+		}
+	}
+}
+
+// The same for what users pay for. A payment that arrives after its reservation ended needs the domain
+// like something new; one that arrives in time keeps its place, whatever the administrator tries.
+func TestRemovalAndPurchasesExcludeEachOther(t *testing.T) {
+	w := newWorld(t, 5)
+	p := w.forSale(mainDomain)
+	stop := func() { w.db.Plan.Update().SetActive(false).ExecX(w.ctx()) }
+	pay := func(bought *ent.Purchase) bool {
+		outcome, reason, err := w.core.SettlePurchase(w.ctx(), result(bought, core.PaymentPaid))
+		if err != nil || outcome == core.Rejected && reason != "domain_not_configured" {
+			t.Errorf("settling: %s (%s), %v", outcome, reason, err)
+		}
+		return outcome != core.Rejected
+	}
+	for _, kind := range []string{"purchase", "late payment", "payment in time"} {
+		for round := range 10 {
+			w.db.ProviderJob.Delete().ExecX(w.ctx())
+			w.db.Mailbox.Delete().ExecX(w.ctx())
+			w.db.Purchase.Delete().ExecX(w.ctx())
+			w.db.Order.Delete().ExecX(w.ctx())
+			if !slices.Contains(w.hostNames(), mainDomain) {
+				w.must(w.host(mainDomain, 5))
+			}
+			w.db.Plan.Update().SetActive(true).ExecX(w.ctx())
+			in := newBox(p, "n"+string(rune('a'+round)), 1)
+			// Buying needs an active plan, which alone keeps the domain. Somebody stops it in between.
+			work, before := func() bool {
+				_, err := w.core.CreatePurchase(w.ctx(), uuid.NewString(), uuid.NewString(), in)
+				return err == nil
+			}, stop
+			if kind != "purchase" {
+				bought := w.buy(uuid.NewString(), in)
+				stop()
+				if kind == "late payment" {
+					w.clock.advance(2 * day)
+				}
+				work, before = func() bool { return pay(bought) }, func() {}
+			}
+			revision := w.hosted(mainDomain).Revision
+			var worked bool
+			var removed error
+			var wg sync.WaitGroup
+			wg.Go(func() { worked = work() })
+			wg.Go(func() {
+				time.Sleep(time.Duration(round) * time.Millisecond / 2) // either one comes first now and then
+				before()
+				removed = w.core.RemoveHostedDomain(w.ctx(), w.admin, mainDomain, revision)
+			})
+			wg.Wait()
+			if worked == (removed == nil) || kind == "payment in time" && !worked {
+				t.Fatalf("%s: it worked: %v, the removal says %v", kind, worked, removed)
 			}
 		}
 	}

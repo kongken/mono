@@ -36,7 +36,7 @@ OzID 概览页有 OzMail 的入口。注销 OzID 账号前，注销页会说明�
 ### 购买与续费（`/plans`、`/plans/<ID>`、`/mailboxes/<ID>/renew`）
 
 - 没有配置付款服务时，导航里没有“购买”，也没有任何续费入口；管理员发放的邮箱照常使用。
-- 套餐页显示名称、每年价格（美元）和邮箱域名。名额已满时说明原因，不能购买。付款服务暂时不可用时仍显示套餐，但不能下单，并说明读信和设置不受影响。
+- 套餐页显示名称、每年价格（美元）和邮箱域名。名额已满时说明原因，不能购买；邮箱域名已停用的套餐不显示，恢复后重新出现。付款服务暂时不可用时仍显示套餐，但不能下单，并说明读信和设置不受影响。
 - 下单页填写地址名（续费不需要）并选择 1 到 3 年。付款前显示总价、到期日（续费显示现在的和新的到期日）和退款规则，并说明到期不会自动续费。
 - 价格在打开页面之后变了，提交时不会付款，页面显示新的金额供核对。
 - 每个用户同时只能有一笔未付款的新购，每个邮箱同时只能有一笔未付款的续费，页面会引导到购买记录。
@@ -91,7 +91,7 @@ OzID 概览页有 OzMail 的入口。注销 OzID 账号前，注销页会说明�
 | 1 | 管理员发放后用户看到“开通中”，成功后“可用”，设置密码后可以登录邮箱 | `TestChainMailGrantToFirstSignIn`、`TestGrantedMailboxBecomesUsable`、`apps/mail/tests/mailboxes.spec.ts` |
 | 2 | Google 暂时不可用时自动重试，重启后继续，不重复建号 | `TestProvisioningSurvivesOutageAndRestart`、`TestLeasedJobIsTakenOverAfterItsLease`、`TestProvisioningGivesUpAndCanBeRetried` |
 | 3 | 地址已存在时开通失败，原账号没有变化 | `TestExistingAccountIsNeverTakenOver` |
-| 4 | 非托管域名的操作都被拒绝，且没有发出请求 | `TestUnmanagedTargetsAreRefusedBeforeAnyRequest`（用反射检查适配层的每个方法）、`TestUnmanagedDomainIsRefusedWithoutARequest` |
+| 4 | 既不是托管域名、也不是已登记自有域名的目标都被拒绝，且没有发出请求 | `TestUnmanagedTargetsAreRefusedBeforeAnyRequest`（用反射检查适配层的每个方法，只有添加前的核对例外，见第 17 项）、`TestUnmanagedDomainIsRefusedWithoutARequest` |
 | 5 | 用别人的邮箱 ID 调用任一接口都是 `NOT_FOUND` | `TestChainMailForeignMailboxIsNotFoundEverywhere`（检查每个方法）、`TestForeignMailboxIsNotFound` |
 | 5（P3） | 设置类接口同样覆盖 | 同上，另有 `TestSettingsNeedAnActiveMailboxOfOnesOwn` |
 | 6 | 到期立即停用，延期自动恢复，管理员停用的保持停用 | `TestExpiryExtensionAndSuspension` |
@@ -108,7 +108,7 @@ OzID 概览页有 OzMail 的入口。注销 OzID 账号前，注销页会说明�
 | 17 | 域名不在管理员的 Workspace、没有验证、管理员不存在、账号不是管理员或缺少授权时都不能添加，且没有修改 Google | `TestHostingIsCheckedWithGoogle`、`TestCheckHostingOnlyReads` |
 | 18 | 停用或调低上限只阻止新增：续费、已占名额的付款、恢复和自有域名下的邮箱不受影响；预留过期后才到账的付款退款 | `TestDisabledDomainOnlyStopsWhatIsNew`、`TestReservedPlaceIsHonoured` |
 | 19 | 多个实例同时发放和购买不超过上限，改动立即对所有实例生效 | `TestLimitHoldsAcrossInstances` |
-| 20 | 仍有套餐、邮箱、预留、订单或自有域名时不能移除；移除不调用 Google，可以重新添加 | `TestRemovalWaitsForEverythingThatDepends`、`TestRemovalAndNewWorkExcludeEachOther` |
+| 20 | 仍有套餐、邮箱、预留、订单或自有域名时不能移除；移除与同时进行的新增、购买和到账付款互斥；移除不调用 Google，可以重新添加 | `TestRemovalWaitsForEverythingThatDepends`、`TestRemovalAndNewWorkExcludeEachOther`、`TestRemovalAndPurchasesExcludeEachOther` |
 | 21 | 空库可以启动并从控制台添加第一个域名；旧配置只导入一次，多个实例同时启动也一样，用量和关联不变 | `TestTheFirstDomainCanBeAddedInTheConsole`、`TestConfiguredDomainsAreImportedOnce`、`TestImportKeepsUseAndRunsOnceForAllInstances`、`TestUpgradeOfHostedDomains` |
 | 22 | 审计记录操作者、时间、修改前后和结果，不含完整的管理员地址 | `TestHostedDomainChangesAreAudited` |
 

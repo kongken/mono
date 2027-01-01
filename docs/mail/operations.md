@@ -37,7 +37,7 @@ usersrv 侧：可选的 `auth.apps.mail.origin` 是到期提醒邮件里的链�
 3. 更新 BFF 配置并重启，检查 `/readyz/mail`。
 4. 用自己的地址构建 `deploy/mail-web/Dockerfile`（`VITE_API_BASE_URL`、`VITE_OZID_ORIGIN`），运行时设置 `API_ORIGIN`。网页、BFF 与 OzID 必须在同一个站点下，全部使用 HTTPS。
 5. 授予管理员角色：`usersrv-admin grant-role -email <邮箱> -role mail-admin -operator <操作者> -reason <原因>`。
-6. 在控制台「邮箱 → 托管域名」添加域名，填写委派管理员（目录接口模拟的 Workspace 管理员）和账号上限。域名要先在 Google 管理控制台添加并验证。
+6. 在控制台「邮箱 → 托管域名」添加域名，填写委派管理员（目录接口模拟的 Workspace 管理员）和账号上限。域名要先在 Google 管理控制台添加并验证。核对只用到 `admin.directory.domain` 和 `admin.directory.user` 的读取，所以开放购买之前先发放一个邮箱，确认能建号、能读信：管理员没有建号权限时域名也能添加，用户付款后才会开通失败。
 
 Compose 示例里 `mail` 和 `mail-web` 在 `mail` profile 下，默认不启动。`deploy/reverse-proxy/Caddyfile.example` 没有包含 OzMail 的站点，参照其中的 Timeline 站点把网页转给 `mail-web:80` 即可。
 
@@ -48,7 +48,7 @@ Compose 示例里 `mail` 和 `mail-web` 在 `mail` profile 下，默认不启动
 升级前，托管域名在 mail 配置的 `domains[]` 里；升级后在数据库里。
 
 1. 备份 mail 数据库，应用 `20270101134037_hosted_domains.sql`。它只加列和约束，旧版本可以继续运行。
-2. 保留配置里的 `domains[]`，升级 mail 服务。第一个启动的实例把全部域名导入为“已启用”，日志是 `the configured mail domains are in the database now`。导入不向 Google 核对。
+2. 保留配置里的 `domains[]`，升级 mail 服务。第一个启动的实例把全部域名导入为“已启用”，日志是 `the configured mail domains are in the database now`。导入不向 Google 核对。超过 1000000 的上限按 1000000 导入，日志里有一行警告。
 3. **校验。** 与配置逐项比对，`mailboxes` 应当与升级前控制台显示的已用数量一致（不含等待付款的）：
 
    ```sql
@@ -69,7 +69,7 @@ Compose 示例里 `mail` 和 `mail-web` 在 `mail` profile 下，默认不启动
 4. 升级 BFF 和 `admin-web`。全部 mail 实例升级完成之前，不要在控制台修改托管域名：旧实例仍按配置执行。
 5. 之后可以从配置里删除 `domains[]`。留着也不会再读取，每次启动会记一行日志。
 
-**回滚。** 旧版本只认配置，所以先用上面第一个查询把当前的域名写回 `domains[]`，再回退 `admin-web`、BFF 和 mail 服务；只回退 mail 时，控制台的「托管域名」页不可用，也看不到用量。停用的域名也要写回，否则它的邮箱会不受管理。旧版本没有停用：把它的 `max_accounts` 设为 1，已用不少于 1 时就不能再发放和购买邮箱；自有域名不受上限约束，要先停用这个域名的自有域名套餐。迁移不需要撤销，新增的列对旧版本没有影响。再次升级时不会重新导入，回滚期间改过的配置要在控制台里补上。
+**回滚。** 旧版本只认配置，所以先用上面第一个查询把当前的域名写回 `domains[]`，再回退 `admin-web`、BFF 和 mail 服务；只回退 mail 时，控制台的「托管域名」页不可用，也看不到用量。停用的域名也要写回，否则它的邮箱会不受管理。旧版本没有停用：回退之前在控制台停用这个域名的全部套餐（单邮箱和自有域名），就不能再用它发放和购买，已有邮箱仍可续费；`max_accounts` 照实写回。只有预留已过期才到账的付款，在还有名额时仍会开通。迁移不需要撤销，新增的列对旧版本没有影响。再次升级时不会重新导入，回滚期间改过的配置要在控制台里补上。
 
 ## 日常处理
 

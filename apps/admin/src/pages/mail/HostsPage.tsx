@@ -108,14 +108,14 @@ function HostForm({ host, onDone }: { host?: HostedDomain; onDone: () => void })
         <DialogDescription>
           {host
             ? "停用或调低上限只影响新增，已有的邮箱、续费和已占名额的购买不受影响。"
-            : "域名要先在 Google Workspace 里添加并通过验证。保存时会向 Google 核对域名的归属和委派权限，不会修改 Workspace。"}
+            : "域名要先在 Google Workspace 里添加并通过验证。保存时会向 Google 核对域名的归属和读取账号的权限，不会修改 Workspace。能不能新建账号这时还不知道，开放购买之前请先发放一个邮箱确认。"}
         </DialogDescription>
       </DialogHeader>
       <form ref={form} className={FORM_CLASS} onSubmit={submit}>
         {host ? null : <TextField label="域名" hint="完整的邮箱域名，即地址里 @ 后面的部分。" value={f.domain} onChange={(e) => set({ domain: e.target.value })} {...text} />}
         <TextField
           label="委派管理员"
-          hint="这个域名所在 Workspace 的管理员地址，服务以这个身份管理邮箱账号。"
+          hint="这个域名所在 Workspace 的管理员地址，要有管理用户的权限。服务以这个身份管理邮箱账号。"
           type="email"
           value={f.admin}
           onChange={(e) => set({ admin: e.target.value })}
