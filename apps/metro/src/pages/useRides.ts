@@ -68,9 +68,21 @@ export function useRides() {
     }
   };
 
+  /** Marks several lines at once and returns how many were added; the ones that had a record keep it. */
+  const markMany = async (lineCodes: string[], year: number | undefined) => {
+    try {
+      const res = await write(() => rider.markLines({ lineCodes, riddenYear: year }));
+      setRecords((r) => new Map([...(r ?? []), ...res.lines.map((l) => [l.lineCode, l.riddenYear] as const)]));
+      return res.addedCount;
+    } catch (e) {
+      if (isUnauthenticated(e)) void refresh();
+      throw e;
+    }
+  };
+
   const codes = useMemo(() => new Set(records?.keys()), [records]);
   return {
-    codes, records, error, signedIn, editing, edit, save, remove,
+    codes, records, error, signedIn, editing, edit, save, remove, markMany,
     close: () => setEditing(undefined),
     retry: () => { setError(undefined); setAttempt((n) => n + 1); },
     ready: signedIn && records !== undefined,

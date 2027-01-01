@@ -24,6 +24,12 @@ service RiderService {
   // MarkLine records that the caller rode a line. Calling it again for the same
   // line only changes the year. Retired and planned lines cannot be newly marked.
   rpc MarkLine(MarkLineRequest) returns (MarkLineResponse);
+  // MarkLines records that the caller rode several lines, in one transaction: either
+  // every line is recorded or none is. A line the caller already recorded keeps its
+  // year, so unlike MarkLine it never changes a record, and repeating the call is
+  // safe. Only operating and suspended lines can be newly marked; the lines that
+  // cannot be are listed together in ValidationDetail as line_codes[i].
+  rpc MarkLines(MarkLinesRequest) returns (MarkLinesResponse);
   // UnmarkLine removes the record; a line that was never marked succeeds too.
   rpc UnmarkLine(UnmarkLineRequest) returns (UnmarkLineResponse);
 }
@@ -115,6 +121,19 @@ message MarkLineRequest {
   optional int32 ridden_year = 2;
 }
 message MarkLineResponse { RiddenLine line = 1; }
+
+message MarkLinesRequest {
+  // 1 to 100 codes; a code given twice counts once.
+  repeated string line_codes = 1;
+  // The year of the records this call adds: 1900 to the current year; absent means unknown.
+  optional int32 ridden_year = 2;
+}
+message MarkLinesResponse {
+  // Every requested line as it is recorded now, in the order requested.
+  repeated RiddenLine lines = 1;
+  // How many of them this call added.
+  int32 added_count = 2;
+}
 
 message UnmarkLineRequest { string line_code = 1; }
 message UnmarkLineResponse {}

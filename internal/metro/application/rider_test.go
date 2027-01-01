@@ -2,10 +2,14 @@ package application_test
 
 import (
 	"context"
+	"fmt"
+	"slices"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/kongken/mono/internal/metro/application"
+	"github.com/kongken/mono/internal/metro/ent/line"
 	"github.com/kongken/mono/internal/metro/ent/riderline"
 	"github.com/kongken/mono/internal/metro/testutil"
 	"github.com/kongken/mono/internal/platform/rpcauth"
@@ -114,6 +118,142 @@ func TestRetiredAndPlannedLinesCannotBeNewlyMarked(t *testing.T) {
 	}
 	if _, err := svc.UnmarkLine(as("a"), &metrov1.UnmarkLineRequest{LineCode: "sh-old"}); err != nil {
 		t.Fatalf("unmark a retired line: %v", err)
+	}
+}
+
+func TestMarkLinesAddsWhatIsMissingAndKeepsWhatIsThere(t *testing.T) {
+	db := testutil.DB(t)
+	s := seed{db}
+	c := s.city(t, "shanghai", "上海", 0)
+	for i, code := range []string{"sh-1", "sh-2", "sh-3", "sh-4"} {
+		s.line(t, c, code, lineOpts{number: i + 1, km: 10})
+	}
+	db.Line.Update().Where(line.Code("sh-4")).SetStatus(statusOf("suspended")).ExecX(context.Background())
+	svc := application.NewRiderService(db)
+	if _, err := svc.MarkLine(as("a"), &metrov1.MarkLineRequest{LineCode: "sh-2", RiddenYear: year(2019)}); err != nil {
+		t.Fatal(err)
+	}
+	before := db.RiderLine.Query().OnlyX(context.Background())
+
+	want := func(res *metrov1.MarkLinesResponse, added int32, years map[string]int32, order ...string) {
+		t.Helper()
+		if res.AddedCount != added || len(res.Lines) != len(order) {
+			t.Fatalf("added %d of %d lines, want %d of %d", res.AddedCount, len(res.Lines), added, len(order))
+		}
+		for i, code := range order {
+			if l := res.Lines[i]; l.LineCode != code || l.RiddenYear != years[code] {
+				t.Fatalf("line %d: %+v, want %s %d", i, l, code, years[code])
+			}
+		}
+	}
+	// The record of sh-2 keeps its year; a code given twice counts once; the order is the one asked in.
+	years := map[string]int32{"sh-4": 2024, "sh-2": 2019, "sh-1": 2024}
+	req := &metrov1.MarkLinesRequest{LineCodes: []string{"sh-4", "sh-2", "sh-1", "sh-4"}, RiddenYear: year(2024)}
+	res, err := svc.MarkLines(as("a"), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want(res, 2, years, "sh-4", "sh-2", "sh-1")
+	// The same call again, as after a lost answer, adds nothing and changes nothing.
+	if res, err = svc.MarkLines(as("a"), req); err != nil {
+		t.Fatal(err)
+	}
+	want(res, 0, years, "sh-4", "sh-2", "sh-1")
+	// Without a year the new record has none, and the others do not lose theirs, which MarkLine would do.
+	if res, err = svc.MarkLines(as("a"), &metrov1.MarkLinesRequest{LineCodes: []string{"sh-3", "sh-1"}}); err != nil {
+		t.Fatal(err)
+	}
+	want(res, 1, years, "sh-3", "sh-1")
+	if after := db.RiderLine.GetX(context.Background(), before.ID); !after.UpdatedAt.Equal(before.UpdatedAt) || *after.RiddenYear != 2019 {
+		t.Fatalf("the record that was there changed: %+v", after)
+	}
+	if n := db.RiderLine.Query().CountX(context.Background()); n != 4 {
+		t.Fatalf("%d records, want 4, all of them a's", n)
+	}
+}
+
+func TestMarkLinesIsAllOrNothing(t *testing.T) {
+	db := testutil.DB(t)
+	s := seed{db}
+	c := s.city(t, "shanghai", "上海", 0)
+	for i, st := range []string{"operating", "retired", "planned", "under_construction"} {
+		s.line(t, c, "sh-"+st[:3], lineOpts{number: i + 1, status: st})
+	}
+	svc := application.NewRiderService(db)
+	_, err := svc.MarkLines(as("a"), &metrov1.MarkLinesRequest{LineCodes: []string{"sh-ope", "sh-ret", "nope", "sh-pla", "sh-und"}})
+	if status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("a batch with lines nobody can ride: %v", err)
+	}
+	// Every line in the way is named at once, by where it was in the request.
+	var fields []string
+	for _, e := range detail(t, err, &metrov1.ValidationDetail{}).Errors {
+		fields = append(fields, e.Field)
+	}
+	if !slices.Equal(fields, []string{"line_codes[1]", "line_codes[2]", "line_codes[3]", "line_codes[4]"}) {
+		t.Fatalf("problems: %v", fields)
+	}
+	if n := db.RiderLine.Query().CountX(context.Background()); n != 0 {
+		t.Fatalf("%d records from a refused batch", n)
+	}
+
+	// A line retired after it was ridden is history, not a problem.
+	db.RiderLine.Create().SetUserID("a").SetLineID(db.Line.Query().Where(line.Code("sh-ret")).OnlyIDX(context.Background())).SetRiddenYear(2015).ExecX(context.Background())
+	res, err := svc.MarkLines(as("a"), &metrov1.MarkLinesRequest{LineCodes: []string{"sh-ret", "sh-ope"}, RiddenYear: year(2024)})
+	if err != nil || res.AddedCount != 1 || res.Lines[0].RiddenYear != 2015 || res.Lines[1].RiddenYear != 2024 {
+		t.Fatalf("with a recorded retired line: %+v %v", res, err)
+	}
+
+	next := int32(time.Now().Year() + 1)
+	many := make([]string, 101)
+	for i := range many {
+		many[i] = "sh-ope"
+	}
+	for name, req := range map[string]*metrov1.MarkLinesRequest{
+		"no line":     {},
+		"too many":    {LineCodes: many},
+		"future year": {LineCodes: []string{"sh-ope"}, RiddenYear: &next},
+	} {
+		if _, err = svc.MarkLines(as("b"), req); status.Code(err) != codes.InvalidArgument {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+	if _, err = svc.MarkLines(context.Background(), &metrov1.MarkLinesRequest{LineCodes: []string{"sh-ope"}}); status.Code(err) != codes.Unauthenticated {
+		t.Fatalf("no user: %v", err)
+	}
+}
+
+// Two tabs of one rider may save overlapping batches at once: both succeed, and each line is counted as added by
+// exactly one of them.
+func TestOverlappingMarkLinesDoNotBlockOrDoubleCount(t *testing.T) {
+	db := testutil.DB(t)
+	s := seed{db}
+	c := s.city(t, "shanghai", "上海", 0)
+	var forward []string
+	for i := range 20 {
+		code := fmt.Sprintf("sh-%d", i+1)
+		s.line(t, c, code, lineOpts{number: i + 1})
+		forward = append(forward, code)
+	}
+	backward := slices.Clone(forward)
+	slices.Reverse(backward)
+	svc := application.NewRiderService(db)
+	for round := range 10 {
+		user := fmt.Sprintf("u%d", round)
+		var wg sync.WaitGroup
+		var added [2]int32
+		var errs [2]error
+		for i, order := range [][]string{forward, backward} {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				res, err := svc.MarkLines(as(user), &metrov1.MarkLinesRequest{LineCodes: order, RiddenYear: year(int32(2020 + i))})
+				added[i], errs[i] = res.GetAddedCount(), err
+			}()
+		}
+		wg.Wait()
+		if errs[0] != nil || errs[1] != nil || added[0]+added[1] != 20 {
+			t.Fatalf("round %d: added %v, errors %v", round, added, errs)
+		}
 	}
 }
 

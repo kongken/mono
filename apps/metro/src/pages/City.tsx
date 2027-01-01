@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Code } from "@connectrpc/connect";
 import { catalog } from "@/lib/rpc";
-import { asConnectError, describeError } from "@/lib/errors";
+import { refusedLines, savedText, selectableLines } from "@/lib/batch";
+import { asConnectError, describeError, fieldProblems } from "@/lib/errors";
 import { formatKm, httpsOnly } from "@/lib/format";
 import { cityPosition } from "@/lib/city-map";
+import { markable } from "@/lib/status";
 import { useAsync } from "@/lib/useAsync";
 import { Link } from "@/lib/router";
 import { cn } from "@kongken/ui/utils";
@@ -12,6 +14,7 @@ import { Input } from "@kongken/ui/input";
 import { regionLabel } from "@kongken/metro-core/catalog";
 import { formations, matchesFormation, matchesLine, type Formation } from "@/lib/discovery";
 import { Alert, Eyebrow, Spinner, Stat } from "@/components/extras";
+import { BatchBar } from "@/components/BatchBar";
 import { container } from "@/components/Layout";
 import { LineCard } from "@/components/LineCard";
 import { RideEditor } from "@/components/RideEditor";
@@ -30,6 +33,13 @@ export default function CityPage({ slug }: { slug: string }) {
   const [query, setQuery] = useState("");
   // The line a reader picked on the map: its card is brought into view and the map keeps it highlighted.
   const [picked, setPicked] = useState<string | null>(null);
+  // The lines picked to be marked together, or null outside that mode. The page starts over for another account.
+  const [batch, setBatch] = useState<ReadonlySet<string> | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [batchError, setBatchError] = useState<string>();
+  const [saved, setSaved] = useState<string>();
+  const batchButton = useRef<HTMLButtonElement>(null);
+  const savedNote = useRef<HTMLParagraphElement>(null);
   if (res.status === "loading") return <div className={container}><Spinner /></div>;
   if (res.status === "error") {
     if (asConnectError(res.error).code === Code.NotFound) return <NotFound what="城市" />;
@@ -43,6 +53,36 @@ export default function CityPage({ slug }: { slug: string }) {
   // here sees the whole network at full strength, exactly as a visitor does, rather than a faded city.
   const mapRides = rides.ready && riddenHere > 0 ? rides.codes : null;
   const shown = lines.filter((l) => (filter === "all" || !rides.ready || rides.codes.has(l.code) === (filter === "ridden")) && matchesFormation(l, formation) && matchesLine(l, query));
+  // Lines that can be picked, of the whole city and of what the filters show. A pick that got its record some other way
+  // (the map's editor) is no longer one.
+  const selectable = rides.ready ? selectableLines(lines, rides.codes, markable) : [];
+  const shownSelectable = selectableLines(shown, rides.codes, markable);
+  const chosen = batch ? selectable.filter((l) => batch.has(l.code)).map((l) => l.code) : [];
+  const allShown = shownSelectable.length > 0 && shownSelectable.every((l) => batch?.has(l.code));
+  const toggle = (codes: string[], on: boolean) => setBatch((current) => {
+    const next = new Set(current);
+    for (const code of codes) if (on) next.add(code); else next.delete(code);
+    return next;
+  });
+  const startBatch = () => { setBatch(new Set()); setBatchError(undefined); setSaved(undefined); };
+  const leaveBatch = () => { setBatch(null); setBatchError(undefined); batchButton.current?.focus(); };
+  const saveBatch = async (year: number | undefined) => {
+    if (saving || chosen.length === 0) return;
+    setSaving(true);
+    setBatchError(undefined);
+    try {
+      const added = await rides.markMany(chosen, year);
+      setSaved(savedText(added, chosen.length));
+      setBatch(null);
+      // The bar goes with the mode, and the button that opened it may be gone too; the focus goes to what was done.
+      requestAnimationFrame(() => savedNote.current?.focus());
+    } catch (e) {
+      const refused = refusedLines(fieldProblems(e), chosen, lines);
+      setBatchError(refused.length > 0 ? `这些线路现在不能标记，整批都没有保存：${refused.join("、")}。取消选择它们后可以再试。` : `没有保存成功：${describeError(e)}`);
+    } finally {
+      setSaving(false);
+    }
+  };
   const filters: [Filter, string][] = [["all", "全部"], ["ridden", "已坐过"], ["todo", "未坐过"]];
   // A line picked on the map brings its card into view; picking it again (or closing the bar) lets it go. A card the
   // current filter hides is not scrolled to, because there is nothing there to show.
@@ -90,7 +130,12 @@ export default function CityPage({ slug }: { slug: string }) {
 
         {rides.error ? <Alert className="mb-4">{rides.error} <Button variant="outline" size="sm" onClick={rides.retry}>重新加载足迹</Button></Alert> : null}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-headline text-2xl font-bold text-ink">线路</h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="font-headline text-2xl font-bold text-ink">线路</h2>
+            {batch || selectable.length > 0 ? (
+              <Button ref={batchButton} variant="outline" className="min-h-11 rounded-full" disabled={saving} onClick={batch ? leaveBatch : startBatch}>{batch ? "退出批量标记" : "批量标记"}</Button>
+            ) : null}
+          </div>
           {rides.ready && lines.length > 0 ? (
             <div role="group" aria-label="筛选线路" className="flex gap-1 rounded-full bg-surface-high p-1">
               {filters.map(([key, label]) => (
@@ -116,7 +161,15 @@ export default function CityPage({ slug }: { slug: string }) {
             <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="例如：2号线、浦东国际机场" className="h-11 bg-surface-lowest text-base" />
           </label>
         </div>
-        <p role="status" className="mb-3 text-sm text-on-variant">显示 {shown.length} / {lines.length} 条线路</p>
+        {saved ? <p ref={savedNote} tabIndex={-1} className="mb-4 rounded-lg bg-brand-container px-3 py-2.5 text-sm font-semibold text-on-brand-container" data-testid="batch-saved">{saved}</p> : null}
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <p role="status" className="text-sm text-on-variant">显示 {shown.length} / {lines.length} 条线路</p>
+          {batch && shownSelectable.length > 0 ? (
+            <Button variant="outline" className="min-h-11 rounded-full" disabled={saving} onClick={() => toggle(shownSelectable.map((l) => l.code), !allShown)}>
+              {allShown ? `取消选择当前显示的 ${shownSelectable.length} 条` : `全选当前显示的 ${shownSelectable.length} 条`}
+            </Button>
+          ) : null}
+        </div>
         {lines.length === 0 ? (
           <p className="text-sm text-on-variant">这个城市暂时没有运营线路。</p>
         ) : shown.length === 0 ? (
@@ -133,12 +186,16 @@ export default function CityPage({ slug }: { slug: string }) {
                 ridden={rides.ready ? rides.codes.has(l.code) : undefined}
                 riddenYear={rides.records?.get(l.code)}
                 onEdit={rides.edit}
-                busy={rides.disabled}
+                busy={rides.disabled || saving}
                 selected={picked === l.code}
+                batch={batch ? { picked: chosen.includes(l.code), onToggle: () => toggle([l.code], !chosen.includes(l.code)) } : undefined}
               />
             ))}
           </ul>
         )}
+        {batch ? (
+          <BatchBar count={chosen.length} hidden={chosen.filter((code) => !shown.some((l) => l.code === code)).length} error={batchError} busy={saving} onSave={(year) => void saveBatch(year)} onCancel={leaveBatch} />
+        ) : null}
         <CityMaps
           key={city.slug}
           cityName={city.name}
