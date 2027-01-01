@@ -56,6 +56,14 @@ func (h *Handler) MarkLine(ctx context.Context, req *connect.Request[bffmetrov1.
 	return connect.NewResponse(res), nil
 }
 
+func (h *Handler) MarkLines(ctx context.Context, req *connect.Request[bffmetrov1.MarkLinesRequest]) (*connect.Response[bffmetrov1.MarkLinesResponse], error) {
+	in, res := &metrov1.MarkLinesRequest{}, &bffmetrov1.MarkLinesResponse{}
+	if err := relay.Call(ctx, req.Msg, in, func(ctx context.Context) (proto.Message, error) { return h.client.MarkLines(ctx, in) }, res); err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(res), nil
+}
+
 func (h *Handler) UnmarkLine(ctx context.Context, req *connect.Request[bffmetrov1.UnmarkLineRequest]) (*connect.Response[bffmetrov1.UnmarkLineResponse], error) {
 	in, res := &metrov1.UnmarkLineRequest{}, &bffmetrov1.UnmarkLineResponse{}
 	if err := relay.Call(ctx, req.Msg, in, func(ctx context.Context) (proto.Message, error) { return h.client.UnmarkLine(ctx, in) }, res); err != nil {

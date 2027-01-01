@@ -2,6 +2,7 @@ package e2e_test
 
 import (
 	"context"
+	"errors"
 	"sync/atomic"
 	"testing"
 
@@ -80,6 +81,28 @@ func TestChainMetroRiderProfileAndRecords(t *testing.T) {
 	// Writes need the CSRF token.
 	if _, err = bob.MetroRider.MarkLine(ctx, connect.NewRequest(&bffmetrov1.MarkLineRequest{LineCode: "sh-1"})); err == nil {
 		t.Fatal("a write without a CSRF token was accepted")
+	}
+	if _, err = bob.MetroRider.MarkLines(ctx, connect.NewRequest(&bffmetrov1.MarkLinesRequest{LineCodes: []string{"sh-1"}})); err == nil {
+		t.Fatal("a batch without a CSRF token was accepted")
+	}
+
+	// A batch adds what is missing and leaves the record that is there alone; what is in its way arrives as field errors.
+	if _, err = alice.MetroRider.MarkLines(ctx, riderWrite(alice, &bffmetrov1.MarkLinesRequest{LineCodes: []string{"sh-1", "nope"}})); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("a batch with an unknown line: %v", err)
+	}
+	var problem *connect.Error
+	if !errors.As(err, &problem) || len(problem.Details()) != 1 {
+		t.Fatalf("details of the refusal: %v", err)
+	}
+	if d, derr := problem.Details()[0].Value(); derr != nil || d.(*bffmetrov1.ValidationDetail).Errors[0].Field != "line_codes[1]" {
+		t.Fatalf("the line in the way: %v %v", d, derr)
+	}
+	later := int32(2024)
+	for user, want := range map[*Browser]struct{ added, year int32 }{alice: {0, 2020}, bob: {1, 2024}} {
+		batch, err := user.MetroRider.MarkLines(ctx, riderWrite(user, &bffmetrov1.MarkLinesRequest{LineCodes: []string{"sh-1"}, RiddenYear: &later}))
+		if err != nil || batch.Msg.AddedCount != want.added || batch.Msg.Lines[0].RiddenYear != want.year {
+			t.Fatalf("batch: %+v %v, want %+v", batch, err, want)
+		}
 	}
 }
 

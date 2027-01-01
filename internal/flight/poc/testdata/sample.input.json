@@ -7,7 +7,16 @@
     {"origin": "ZZC", "dest": "ZZA", "start_date": "2026-03-02", "end_date": "2026-03-08", "complete": true},
     {"origin": "ZZB", "dest": "ZZE", "start_date": "2026-03-02", "end_date": "2026-03-08", "complete": true},
     {"origin": "ZZE", "dest": "ZZB", "start_date": "2026-03-02", "end_date": "2026-03-04", "complete": true},
-    {"origin": "ZZD", "dest": "ZZA", "start_date": "2026-03-02", "end_date": "2026-03-08", "complete": false}
+    {"origin": "ZZD", "dest": "ZZA", "start_date": "2026-03-02", "end_date": "2026-03-08", "complete": false},
+    {"origin": "ZZF", "dest": "ZZA", "start_date": "2026-03-02", "end_date": "2026-03-08", "complete": true}
+  ],
+  "carriers": [
+    {"carrier": "Z1", "group": "Synthetic Group A", "operating_model": "FSC"},
+    {"carrier": "Z2", "group": "Synthetic Group A", "operating_model": "LCC"},
+    {"carrier": "Z3", "group": "Synthetic Group B", "operating_model": "LCC"},
+    {"carrier": "Z4", "group": "Synthetic Group C", "operating_model": "Hybrid"},
+    {"carrier": "Z5", "group": "Synthetic Group B", "operating_model": "LCC"},
+    {"carrier": "Z6", "group": null, "operating_model": "Unknown"}
   ],
   "flights": [
     {"origin": "ZZA", "dest": "ZZB", "operating_carrier": "Z1", "operating_flight_no": "Z1101", "departure": "2026-03-02T08:00:00+08:00"},
@@ -36,6 +45,11 @@
 
     {"origin": "ZZA", "dest": "ZZF", "operating_carrier": "Z7", "operating_flight_no": "701", "departure": "2026-03-02T12:00:00+08:00"},
 
-    {"origin": "ZZ", "dest": "ZZA", "operating_carrier": "Z1", "operating_flight_no": "101", "departure": "2026-03-02T12:00:00+08:00"}
+    {"origin": "ZZ", "dest": "ZZA", "operating_carrier": "Z1", "operating_flight_no": "101", "departure": "2026-03-02T12:00:00+08:00"},
+
+    {"origin": "ZZF", "dest": "ZZA", "operating_carrier": "Z3", "operating_flight_no": "302", "departure": "2026-03-02T09:20:00+08:00"},
+    {"origin": "ZZF", "dest": "ZZA", "operating_carrier": "Z3", "operating_flight_no": "302", "departure": "2026-03-02T09:00:00+08:00"},
+    {"origin": "ZZF", "dest": "ZZA", "operating_carrier": "Z3", "operating_flight_no": "302", "departure": "2026-03-04T09:00:00+08:00"},
+    {"origin": "ZZF", "dest": "ZZA", "operating_carrier": "Z4", "operating_flight_no": "402", "departure": "2026-03-05T09:00:00+08:00"}
   ]
 }

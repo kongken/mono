@@ -24,6 +24,7 @@ const (
 	RiderService_UpdateMyProfile_FullMethodName  = "/bff.metro.v1.RiderService/UpdateMyProfile"
 	RiderService_ListMyLines_FullMethodName      = "/bff.metro.v1.RiderService/ListMyLines"
 	RiderService_MarkLine_FullMethodName         = "/bff.metro.v1.RiderService/MarkLine"
+	RiderService_MarkLines_FullMethodName        = "/bff.metro.v1.RiderService/MarkLines"
 	RiderService_UnmarkLine_FullMethodName       = "/bff.metro.v1.RiderService/UnmarkLine"
 )
 
@@ -46,6 +47,12 @@ type RiderServiceClient interface {
 	// MarkLine records that the caller rode a line. Calling it again for the same
 	// line only changes the year. Retired and planned lines cannot be newly marked.
 	MarkLine(ctx context.Context, in *MarkLineRequest, opts ...grpc.CallOption) (*MarkLineResponse, error)
+	// MarkLines records that the caller rode several lines, in one transaction: either
+	// every line is recorded or none is. A line the caller already recorded keeps its
+	// year, so unlike MarkLine it never changes a record, and repeating the call is
+	// safe. Only operating and suspended lines can be newly marked; the lines that
+	// cannot be are listed together in ValidationDetail as line_codes[i].
+	MarkLines(ctx context.Context, in *MarkLinesRequest, opts ...grpc.CallOption) (*MarkLinesResponse, error)
 	// UnmarkLine removes the record; a line that was never marked succeeds too.
 	UnmarkLine(ctx context.Context, in *UnmarkLineRequest, opts ...grpc.CallOption) (*UnmarkLineResponse, error)
 }
@@ -108,6 +115,16 @@ func (c *riderServiceClient) MarkLine(ctx context.Context, in *MarkLineRequest, 
 	return out, nil
 }
 
+func (c *riderServiceClient) MarkLines(ctx context.Context, in *MarkLinesRequest, opts ...grpc.CallOption) (*MarkLinesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MarkLinesResponse)
+	err := c.cc.Invoke(ctx, RiderService_MarkLines_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *riderServiceClient) UnmarkLine(ctx context.Context, in *UnmarkLineRequest, opts ...grpc.CallOption) (*UnmarkLineResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(UnmarkLineResponse)
@@ -137,6 +154,12 @@ type RiderServiceServer interface {
 	// MarkLine records that the caller rode a line. Calling it again for the same
 	// line only changes the year. Retired and planned lines cannot be newly marked.
 	MarkLine(context.Context, *MarkLineRequest) (*MarkLineResponse, error)
+	// MarkLines records that the caller rode several lines, in one transaction: either
+	// every line is recorded or none is. A line the caller already recorded keeps its
+	// year, so unlike MarkLine it never changes a record, and repeating the call is
+	// safe. Only operating and suspended lines can be newly marked; the lines that
+	// cannot be are listed together in ValidationDetail as line_codes[i].
+	MarkLines(context.Context, *MarkLinesRequest) (*MarkLinesResponse, error)
 	// UnmarkLine removes the record; a line that was never marked succeeds too.
 	UnmarkLine(context.Context, *UnmarkLineRequest) (*UnmarkLineResponse, error)
 	mustEmbedUnimplementedRiderServiceServer()
@@ -163,6 +186,9 @@ func (UnimplementedRiderServiceServer) ListMyLines(context.Context, *ListMyLines
 }
 func (UnimplementedRiderServiceServer) MarkLine(context.Context, *MarkLineRequest) (*MarkLineResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method MarkLine not implemented")
+}
+func (UnimplementedRiderServiceServer) MarkLines(context.Context, *MarkLinesRequest) (*MarkLinesResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method MarkLines not implemented")
 }
 func (UnimplementedRiderServiceServer) UnmarkLine(context.Context, *UnmarkLineRequest) (*UnmarkLineResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method UnmarkLine not implemented")
@@ -278,6 +304,24 @@ func _RiderService_MarkLine_Handler(srv interface{}, ctx context.Context, dec fu
 	return interceptor(ctx, in, info, handler)
 }
 
+func _RiderService_MarkLines_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MarkLinesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(RiderServiceServer).MarkLines(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: RiderService_MarkLines_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(RiderServiceServer).MarkLines(ctx, req.(*MarkLinesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _RiderService_UnmarkLine_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(UnmarkLineRequest)
 	if err := dec(in); err != nil {
@@ -322,6 +366,10 @@ var RiderService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "MarkLine",
 			Handler:    _RiderService_MarkLine_Handler,
+		},
+		{
+			MethodName: "MarkLines",
+			Handler:    _RiderService_MarkLines_Handler,
 		},
 		{
 			MethodName: "UnmarkLine",

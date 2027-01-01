@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@kongken/ui/input";
 import { FloppyDisk, Trash, X } from "@phosphor-icons/react";
 import { describeError } from "@/lib/errors";
-import { formatKm, parseYear } from "@/lib/format";
+import { formatKm, parseYear, yearProblem } from "@/lib/format";
 import { Alert, Field, LineBadge } from "./extras";
 
 type RideTarget = Pick<Line, "code" | "name" | "color"> & Partial<Pick<Line, "cityName" | "lengthKm" | "stationNames">>;
@@ -70,7 +70,7 @@ export function RideEditor({ line, year, ridden, onSave, onRemove, onClose }: {
           e.preventDefault();
           const parsed = parseYear(value);
           if (Number.isNaN(parsed)) {
-            setProblem(`填写 1900 到 ${thisYear} 之间的整数年份，或留空。`);
+            setProblem(yearProblem());
             input.current?.focus();
             return;
           }

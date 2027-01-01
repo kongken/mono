@@ -692,7 +692,7 @@ BFF 的 `20261024161800_usersrv_sessions.sql` 给会话和管理令牌增加 `au
 | `metro.v1.SystemService` | `GetStatus` | 匿名（BFF 就绪探测） |
 | `metro.v1.CatalogService` | `ListCities`（`known_version` → `not_modified`；按运营线路总里程降序，同里程按线路数降序、再按 `slug` 升序）、`GetCity`、`ListLines`（默认只返回 `operating`）、`ListRollingStockTopics`、`GetRollingStockTopic` | 匿名 |
 | `metro.v1.AdminService` | 城市、车型、线路、车型专题各 `Create`/`Update`/`Delete`，`ListAdminCities`/`ListAdminRollingStocks`/`ListAdminLines`/`ListAdminRollingStockTopics`，`ImportCatalog`、`ExportCatalog`、`ListAuditLogs` | `required_role = "metro-admin"`，metro 自己再检查凭证里的角色 |
-| `metro.v1.RiderService` | `GetPublicProfile`；`GetMyProfile`、`UpdateMyProfile`、`ListMyLines`、`MarkLine`、`UnmarkLine` | 前者匿名，其余登录；用户只取自凭证 |
+| `metro.v1.RiderService` | `GetPublicProfile`；`GetMyProfile`、`UpdateMyProfile`、`ListMyLines`、`MarkLine`、`MarkLines`、`UnmarkLine` | 前者匿名，其余登录；用户只取自凭证 |
 | `metro.v1.AccountCleanupService` | `CleanupUserData` | 登录（凭证里的用户，`user_id` 若填必须一致） |
 
 **目录规则**（`internal/metro/application`）：
@@ -702,7 +702,7 @@ BFF 的 `20261024161800_usersrv_sessions.sql` 给会话和管理令牌增加 `au
 - 引用完整性：被线路引用的城市、车型不能删除；有乘坐记录的线路不能删除（`LineGuard`，应改为 `retired`）。`Line.code` 创建后不可改；线路可改城市。违反时返回 `FAILED_PRECONDITION` 加 `ReferencedDetail`（各引用数量）。数据库外键同为 `RESTRICT`。
 - 导入（`metro-catalog/1`）：按自然键 upsert，全有或全无，不删除；先做记录级校验，再检查引用能否在文件或库内解析；`dry_run` 返回新增/更新/无变化数量和逐条错误，不写入、不加版本、不写审计；真实导入有错误时整体拒绝；没有任何变化的导入不加版本、不写审计、不增加 revision；每条实际变化的记录写一行审计。单次最多 2000 条记录、1 MiB。非 dry-run 先锁 `catalog_state` 再规划。`ExportCatalog` 输出同一格式且顺序稳定，导出再导入全部“无变化”。
 - 审计（`admin_audit_logs`）：执行者、渠道（`web`/`mcp`，来自 BFF 下传的 `x-bff-channel`）、令牌 ID、请求 ID、`action`（如 `line.update`）、实体与 JSON 快照；只增不改，没有自动清理。账号删除不清除审计里的 `actor_user_id`。
-- 骑行者：资料行在第一次 `UpdateMyProfile` 时创建（读取不创建）；`handle` 小写化后须匹配 `^[a-z0-9_]{3,32}$` 且不在保留字表，冲突返回 `ALREADY_EXISTS`；公开前必须有 `handle`（数据库约束同样要求）；社交账号按平台校验用户名，或接受指向该平台域名的 https 链接；`GetPublicProfile` 对不存在、未公开、格式不对的 handle 返回同样的 `NOT_FOUND`。`MarkLine` 对同一用户同一线路 upsert（重复调用只改年份，不带年份即清空），`retired`/`planned` 线路不能新标记（已有记录可保留、改年份、取消）；`UnmarkLine` 对没标记过的线路也成功；线路不存在返回 `NOT_FOUND`；年份须在 1900 到当年之间。统计（城市数、线路数、总里程）在查询时计算。
+- 骑行者：资料行在第一次 `UpdateMyProfile` 时创建（读取不创建）；`handle` 小写化后须匹配 `^[a-z0-9_]{3,32}$` 且不在保留字表，冲突返回 `ALREADY_EXISTS`；公开前必须有 `handle`（数据库约束同样要求）；社交账号按平台校验用户名，或接受指向该平台域名的 https 链接；`GetPublicProfile` 对不存在、未公开、格式不对的 handle 返回同样的 `NOT_FOUND`。`MarkLine` 对同一用户同一线路 upsert（重复调用只改年份，不带年份即清空），`retired`/`planned` 线路不能新标记（已有记录可保留、改年份、取消）；`UnmarkLine` 对没标记过的线路也成功；线路不存在返回 `NOT_FOUND`；年份须在 1900 到当年之间。统计（城市数、线路数、总里程）在查询时计算。 `MarkLines` 在一个事务里新增最多 100 条记录，已有记录（包括并发写入的）用 `ON CONFLICT` 保持原样，按线路 ID 排序写入以避免同一用户的两个批次互相死锁；它没有数据库变更，升级顺序是 metro、BFF、metro-web，旧 BFF 不认识这个方法，所以前端最后发布。
 
 **配置**：`config.metro.example.yaml` 复制为被忽略的 `config.metro.yaml`：`db_store`（metro 独占的 PostgreSQL 库，例如 `createdb metro`）、可选 `redis_store`、`auto_migrate`（本地建表；生产关闭并执行 `migrations/metro/`）、`grpc.*`（与 tripmap 相同的 tls/h2c 规则）、`internal_auth`（`audience: metro`，只放 BFF 公钥）。HTTP 端口只有 `/ping` 与 `/readyz`，内网使用。`make dev-metro` 以 18084（HTTP）与 18085（gRPC）启动。
 

@@ -38,7 +38,7 @@
 - `Update` 提交的值与已存值相同时不写入（revision、版本、审计都不动）；`status` 未指定按 `operating`；车型专题必须至少给出 `rolling_stock_codes` 或 `cars` 之一（避免“无条件”专题匹配所有线路）；`ExtendedOn` 不得早于 `CommencedOn`。
 - 没有任何变化的导入不加 `catalog_state.version`、不写审计；`ExportCatalog` 也登记为 25 秒重任务。导入文档里车型专题的键是 `topics`（与 6.3 示例一致）。
 - 内部契约与浏览器契约的管理、骑行者消息逐字段同形，BFF 经 protobuf 线格式转换，由 `TestContractsStayWireCompatible` 守住一致性；目录读取契约仍是手写映射。
-- 骑行者 `handle` 先小写化再校验；`GetMyProfile` 在资料不存在时返回默认值而不创建；`MarkLine` 不带年份会清空年份。
+- 骑行者 `handle` 先小写化再校验；`GetMyProfile` 在资料不存在时返回默认值而不创建；`MarkLine` 不带年份会清空年份；批量的 `MarkLines` 只新增，从不改动已有记录。
 - 待决问题 5（Logto 角色声明）：已按 Logto 核心源码核实 `roles` scope 在 userinfo 中返回 `roles`（角色名即 Logto 角色名）；**未对真实租户验证**，部署前仍需确认。
 
 ## 1. 背景与目标
@@ -223,6 +223,7 @@ PostgreSQL，Ent 定义。所有目录实体带 `revision`（从 1 起，每次�
 | `RiderService.GetMyProfile` / `UpdateMyProfile` | 登录 | 读写自己的资料；`handle` 冲突返回 `ALREADY_EXISTS` |
 | `RiderService.ListMyLines` | 登录 | 自己的乘坐记录 |
 | `RiderService.MarkLine` / `UnmarkLine` | 登录 | 按 `line_code`；`MarkLine` 重复调用更新年份；`UnmarkLine` 对未标记的线路也成功；线路不存在返回 `NOT_FOUND`；`retired` 和 `planned` 线路不能新标记（已有记录可保留、可取消） |
+| `RiderService.MarkLines` | 登录 | 一次 1–100 个 `line_code`（重复的算一个）和一个可选年份，在一个事务里全部写入或全部不写；已有记录保持原样，因此重复调用是安全的；只有 `operating` 和 `suspended` 线路能新标记；不存在或不能标记的线路一起以 `INVALID_ARGUMENT` 加 `ValidationDetail`（`line_codes[i]`）返回；响应给出所选线路现在的记录和新增条数 |
 
 旧接口的 `PUT /mark_line?action=unmark` 拆成两个 RPC，不再用查询参数区分动作。
 

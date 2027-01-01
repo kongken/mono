@@ -32,6 +32,7 @@ export function LineCard({
   riddenYear,
   showCity,
   selected,
+  batch,
 }: {
   line: Line;
   /** undefined hides the toggle's state (not signed in). */
@@ -42,6 +43,8 @@ export function LineCard({
   showCity?: boolean;
   /** The line the map has picked: the card is marked, so the list and the map agree on what is selected. */
   selected?: boolean;
+  /** Set while several lines are being marked at once: the card is picked instead of edited. */
+  batch?: { picked: boolean; onToggle: () => void };
 }) {
   const stock = stockOf(line);
   const year = yearOf(line.commencedOn);
@@ -50,7 +53,7 @@ export function LineCard({
     <li
       className={cn(
         "group relative flex flex-col overflow-hidden rounded-xl bg-surface-lowest shadow-card transition-shadow hover:shadow-float",
-        selected && "ring-2 ring-brand ring-offset-2 ring-offset-surface",
+        (selected || batch?.picked) && "ring-2 ring-brand ring-offset-2 ring-offset-surface",
       )}
       data-testid={`line-${line.code}`}
       data-selected={selected ? "true" : undefined}
@@ -76,7 +79,15 @@ export function LineCard({
           <Fact label="开通">{year ? `${year} 年` : "—"}</Fact>
         </dl>
         {ridden ? <p className="text-sm font-semibold text-brand">已坐过{riddenYear ? ` · ${riddenYear} 年` : " · 年份未记录"}</p> : null}
-        {onEdit && canMark ? (
+        {batch ? (
+          canMark && ridden === false ? (
+            // The label reaches over the whole card, so the card is the target. The margin keeps a focused box clear of the bar.
+            <label className="mt-auto flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-outline-variant px-3 text-sm font-semibold text-ink after:absolute after:inset-0 after:content-['']">
+              <input type="checkbox" className="relative z-10 size-5 shrink-0 cursor-pointer scroll-mb-72 accent-brand" checked={batch.picked} disabled={busy} onChange={batch.onToggle} />
+              <span>选择<span className="sr-only"> {line.name}</span></span>
+            </label>
+          ) : null
+        ) : onEdit && canMark ? (
           <Button
             size="sm"
             variant={ridden ? "default" : "outline"}

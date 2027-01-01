@@ -260,6 +260,16 @@ test("a ride saved in the editor repaints the network without reading the packag
   expect(host.counts.city).toBe(1);
 });
 
+test("lines marked together are repainted together", async ({ page }) => {
+  await openCity(page, { signedIn: true });
+  await tab(page, "地图").click();
+  await drawn(page);
+  await page.getByRole("button", { name: "批量标记", exact: true }).click();
+  await page.getByRole("button", { name: "全选当前显示的 2 条" }).click();
+  await page.getByTestId("batch-bar").getByRole("button", { name: "保存" }).click();
+  await expect.poll(async () => [(await bands(page)).get("sh-1")?.tier, (await bands(page)).get("sh-2")?.tier]).toEqual(["ridden", "ridden"]);
+});
+
 test("a package that fails falls back to the plain base map, and the retry draws the network", async ({ page }) => {
   const { host } = await openCity(page, { geo: { manifest: "missing" } });
   await tab(page, "地图").click();

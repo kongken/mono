@@ -45,3 +45,6 @@ export function parseYear(input: string): number | undefined {
   const n = Number(t);
   return Number.isInteger(n) && n >= 1900 && n <= new Date().getFullYear() ? n : NaN;
 }
+
+/** What to say about a year `parseYear` does not take. */
+export const yearProblem = () => `填写 1900 到 ${new Date().getFullYear()} 之间的整数年份，或留空。`;
