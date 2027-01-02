@@ -137,6 +137,30 @@ test("opening photos from the editor keeps the unsaved draft and returns to it",
   await expect.poll(() => backend.state.trips.get("legacy-330100")?.note).toBe("还没保存的备注");
 });
 
+// The editor leaves with an animation when the photos open. It comes back whole whether that is still running, just
+// ending or long over when the photos close.
+for (const open of [100, 150, 200, 250, 600]) {
+  test(`photos closed after ${open} ms give the editor back, in front and with the focus on their button`, async ({ page }) => {
+    const backend = fakeBackend(page, { visits: [hangzhou()], trips: [spring] });
+    await backend.install();
+    await emptyMedia(page);
+    await login(page);
+    await signedIn(page);
+    await openCity(page);
+    await card(page, "2026-10-01").locator("textarea").fill("还没保存的备注");
+    const photos = card(page, "2026-10-01").getByRole("button", { name: /这次旅行的照片与附件/ });
+    await photos.click();
+    const media = page.getByRole("dialog", { name: "照片与附件" });
+    await expect(media).toBeVisible();
+    await page.waitForTimeout(open);
+    await page.keyboard.press("Escape");
+    await expect(media).toHaveCount(0);
+    await expect(photos).toBeFocused();
+    await editor(page).getByRole("button", { name: "保存足迹" }).click();
+    await expect.poll(() => backend.state.trips.get("legacy-330100")?.note).toBe("还没保存的备注");
+  });
+}
+
 test("trips on the same day or without a date have distinguishable photo labels", async ({ page }) => {
   const backend = fakeBackend(page, {
     visits: [hangzhou({ date: "2026-03-01", note: "第一天" })],

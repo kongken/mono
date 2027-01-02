@@ -729,6 +729,7 @@ function App() {
   const searchTripTarget = useRef("");
   const openEditor = (p: string, city = "", tripId = "") => {
     searchTripTarget.current = tripId;
+    mediaOpener.current = null;
     const active = document.activeElement;
     editorOpener.current =
       active instanceof HTMLElement && active !== document.body ? active : null;
@@ -876,16 +877,25 @@ function App() {
     setMediaTarget({ region: draftCity, tripId });
   };
   // After the media window closes over the editor, focus goes back to the button
-  // that opened it. An effect, because the editor may be mid-way through its exit
-  // animation and then never remounts (so it would not autofocus again).
-  useEffect(() => {
-    if (!editor || mediaTarget || mediaOpener.current === null) return;
+  // that opened it. Says whether there was such a button to focus.
+  const focusMediaOpener = () => {
     const id = mediaOpener.current;
+    if (id === null) return false;
     mediaOpener.current = null;
     const button = document.querySelector<HTMLButtonElement>(
       `.editor-dialog [data-media-opener="${CSS.escape(id)}"]`,
     );
-    if (button && !button.disabled) button.focus();
+    if (!button || button.disabled) return false;
+    button.focus();
+    return true;
+  };
+  // An editor that was still in its exit animation never remounts, so it does not
+  // autofocus again: focus the button here. One that was gone is not in the page
+  // yet; it takes the focus when it opens (onOpenAutoFocus).
+  useEffect(() => {
+    if (!editor || mediaTarget || !document.querySelector(".editor-dialog"))
+      return;
+    focusMediaOpener();
   }, [editor, mediaTarget]);
   const mediaOpen = cloud.enabled && !!cloud.user && mediaTarget !== null;
   const closeMedia = () => {
@@ -2575,6 +2585,10 @@ function App() {
             }
           }}
           onOpenAutoFocus={(e) => {
+            if (focusMediaOpener()) {
+              e.preventDefault();
+              return;
+            }
             const id = searchTripTarget.current;
             searchTripTarget.current = "";
             if (!id) return;
