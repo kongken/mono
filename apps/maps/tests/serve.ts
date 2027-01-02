@@ -1,4 +1,4 @@
-import type { BrowserContext, Route } from "@playwright/test";
+import { expect, type BrowserContext, type Page, type Route } from "@playwright/test";
 import { buildingTile, type Building } from "./mvt.ts";
 
 /** The reserved example host the e2e build points its style address at. */
@@ -43,6 +43,20 @@ const FOOTPRINTS: Record<Exclude<Buildings, "none">, Building[]> = {
   flat: [{ x: 400, y: 400, size: 3000, properties: { render_min_height: 0 } }],
 };
 export type Net = { style: number; tilejson: number; tiles: number; other: string[] };
+
+/**
+ * Wait until more than `seen` tiles have been asked for and no further one is for half a second. Call it before
+ * counting requests: a map that has just been opened or moved still asks for the tiles of its view.
+ */
+export async function tilesSettled(page: Page, net: Net, seen = 0): Promise<void> {
+  await expect
+    .poll(async () => {
+      const before = net.tiles;
+      await page.waitForTimeout(500);
+      return before > seen && net.tiles === before;
+    }, { timeout: 15000 })
+    .toBe(true);
+}
 
 /** Answer the tile host and record who asked for what; anything outside the app's own origin is logged in `other`. */
 export async function serve(context: BrowserContext, options: { style?: Behaviour; tiles?: Behaviour; buildings?: Buildings } = {}): Promise<Net> {

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { serve, TILE_HOST } from "./serve.ts";
+import { serve, TILE_HOST, tilesSettled } from "./serve.ts";
 
 const EXAMPLE = "#map=3.53/26.35/119.96";
 
@@ -497,7 +497,7 @@ test("typing never sends the text or a position anywhere, and choosing a Chinese
   });
   await page.goto(`/${EXAMPLE}`);
   await ready(page);
-  await page.waitForTimeout(500);
+  await tilesSettled(page, net);
   const requests = await watch(page);
   await search(page).click();
   // The scope is written on the box before anything is typed.

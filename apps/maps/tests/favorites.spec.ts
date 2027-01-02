@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { serve } from "./serve.ts";
+import { serve, tilesSettled } from "./serve.ts";
 
 // Saved places. Every test runs on the desktop project and on the phone project (touch taps there).
 const EXAMPLE = "#map=3.53/26.35/119.96";
@@ -261,7 +261,11 @@ test("saving needs no network and nothing leaves the page: no request, no addres
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto(`/${EXAMPLE}`);
   await ready(page);
+  await tilesSettled(page, net);
+  const opened = net.tiles;
   await pickCity(page, "上海", "上海");
+  // The map has moved there: its tiles are the last thing asked for before the place is saved.
+  await tilesSettled(page, net, opened);
   const before = await hash(page);
   const requests: string[] = [];
   page.on("request", (request) => requests.push(request.url()));
