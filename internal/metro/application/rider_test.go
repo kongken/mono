@@ -89,18 +89,34 @@ func TestMarkLineIsIdempotentAndUpdatesTheYear(t *testing.T) {
 	}
 }
 
-func TestRetiredAndPlannedLinesCannotBeNewlyMarked(t *testing.T) {
+func TestOnlyOperatingAndSuspendedLinesCanBeNewlyMarked(t *testing.T) {
 	db := testutil.DB(t)
 	s := seed{db}
 	c := s.city(t, "shanghai", "上海", 0)
 	s.line(t, c, "sh-old", lineOpts{number: 1, status: "operating", km: 10})
 	s.line(t, c, "sh-plan", lineOpts{number: 2, status: "planned"})
+	s.line(t, c, "sh-build", lineOpts{number: 3, status: "under_construction"})
+	s.line(t, c, "sh-pause", lineOpts{number: 4, status: "suspended"})
 	svc := application.NewRiderService(db)
 	if _, err := svc.MarkLine(as("a"), &metrov1.MarkLineRequest{LineCode: "sh-old"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.MarkLine(as("a"), &metrov1.MarkLineRequest{LineCode: "sh-plan"}); status.Code(err) != codes.FailedPrecondition {
-		t.Fatalf("planned: %v", err)
+	for _, code := range []string{"sh-plan", "sh-build"} {
+		if _, err := svc.MarkLine(as("a"), &metrov1.MarkLineRequest{LineCode: code}); status.Code(err) != codes.FailedPrecondition {
+			t.Fatalf("new mark of %s: %v", code, err)
+		}
+	}
+	if _, err := svc.MarkLine(as("c"), &metrov1.MarkLineRequest{LineCode: "sh-pause"}); err != nil {
+		t.Fatalf("suspended: %v", err)
+	}
+
+	// A record from before the rule covered lines under construction stays the rider's to re-date and remove.
+	db.RiderLine.Create().SetUserID("d").SetLineID(db.Line.Query().Where(line.Code("sh-build")).OnlyIDX(context.Background())).ExecX(context.Background())
+	if res, err := svc.MarkLine(as("d"), &metrov1.MarkLineRequest{LineCode: "sh-build", RiddenYear: year(2020)}); err != nil || res.Line.RiddenYear != 2020 {
+		t.Fatalf("re-dating a recorded line under construction: %+v %v", res, err)
+	}
+	if _, err := svc.UnmarkLine(as("d"), &metrov1.UnmarkLineRequest{LineCode: "sh-build"}); err != nil {
+		t.Fatalf("unmark a line under construction: %v", err)
 	}
 
 	// The line is retired after a rode it: the record stays, can be re-dated and
