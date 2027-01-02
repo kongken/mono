@@ -1,8 +1,8 @@
 # usersrv 自建用户系统规格
 
-> **第三方登录扩展（基础层已实现，完整流程待实现）：** S1 的 [ADR 0001](../adr/0001-third-party-auth-contract.md) 已通过复审；KON-38（S2）加入可空密码、`password_set_at`、外部身份表/双唯一约束/级联删除、增量迁移、独立 provider 配置校验、内部 `has_password` 字段与基础身份消息/错误映射。NULL 哈希的密码认证中性失败，现有邮箱 reset 可首次设密；新注册/改密/reset 写入设密时间，历史账号不回填假时间。Google/GitHub adapter 的后续实现见下方 S3a/S3b 登记；KON-41 的 usersrv 挑战/事务/通知见下方 S3c 登记，BFF S4 已实现、待复审，OzID UI 仍待后续阶段实现。两 provider 默认关闭，默认配置不提供第三方登录或公网创建无密码账号，未部署或进行真实厂商冒烟。下述 P1–P6 为原邮箱＋密码阶段登记。
+> **第三方登录扩展（usersrv、BFF 与 OzID 页面已实现，默认关闭）：** S1 的 [ADR 0001](../adr/0001-third-party-auth-contract.md) 已通过复审；KON-38（S2）加入可空密码、`password_set_at`、外部身份表/双唯一约束/级联删除、增量迁移、独立 provider 配置校验、内部 `has_password` 字段与基础身份消息/错误映射。NULL 哈希的密码认证中性失败，现有邮箱 reset 可首次设密；新注册/改密/reset 写入设密时间，历史账号不回填假时间。Google/GitHub adapter 的后续实现见下方 S3a/S3b 登记；KON-41 的 usersrv 挑战/事务/通知见下方 S3c 登记，BFF S4 见下方登记，OzID 的登录、注册、绑定管理与邮件确认页面已接入，见 [OzID 功能描述](../ozid/features.md)。两 provider 默认关闭，默认配置不提供第三方登录或公网创建无密码账号，未部署或进行真实厂商冒烟。下述 P1–P6 为原邮箱＋密码阶段登记。
 
-> 扩展复用独立的 `auth.registration_enabled`（现有默认 `true`），关闭仅禁止新建账号，已有身份登录与已有账号主动绑定仍可用；外部全局/provider 开关默认 `false`。Start/Complete/Link 行为矩阵、错误映射及最终建号事务再次检查见 [ADR 0001 §6](../adr/0001-third-party-auth-contract.md#6-配置与发布边界)，usersrv 核心和 BFF S4 已实现当前服务端部分，完整 OzID UI/操作面仍待后续。
+> 扩展复用独立的 `auth.registration_enabled`（现有默认 `true`），关闭仅禁止新建账号，已有身份登录与已有账号主动绑定仍可用；外部全局/provider 开关默认 `false`。Start/Complete/Link 行为矩阵、错误映射及最终建号事务再次检查见 [ADR 0001 §6](../adr/0001-third-party-auth-contract.md#6-配置与发布边界)，usersrv 核心、BFF S4 与 OzID 页面均已实现。
 
 > S2 迁移为 `migrations/usersrv/20261102170537_external_identity_foundation.sql`；保留原 UUID、邮箱、哈希、角色、状态、版本及业务归属。兼容版本可读 NULL；有首个无密码账号后禁止回退只接受非空哈希的旧版本、恢复 NOT NULL 或补随机密码。升级/回滚边界以 ADR §7–8 为准，实施配置与接口见[后端说明](../backend.md#usersrv-服务账号核心p1)。
 
@@ -18,7 +18,7 @@
 
 > **usersrv 安全核心（KON-41，S3c）已实现并通过独立复审：** 新增 auth challenge/操作回执/通知事件表及 Ent 生成物、前向迁移、内部 `ExternalIdentityService` 和 Go/Connect/TypeScript 生成物。实现短事务 code 抢占、加密最小证明、用途/flow/context/会话/版本绑定、邮件交接及撤销旧证明、原浏览器最终注册/绑定/解绑、最后凭据保护、auth_version、幂等回执和原子审计/通知 outbox；首次设密复用 reset，新增安全通知。无密码注销需本操作邮件和“注销”确认词，旧 BeginDeletion 不能绕过。邮件确认和 Get 均不直接修改账号或签发会话；注册门禁在最终事务复核，关闭等待已准入事务排空。内部 RPC 均经过 BFF 方法绑定签名，用户只取 sub，不接受请求体用户 ID。
 
-> S3c 证据与限制：隔离 PostgreSQL 17.11/Redis 7.2.5、本地 TLS 假 GitHub/邮件及真实签名 gRPC 验证了原子性、并发锁序、重放、邮件交接、故障回滚与限流；测试明细、两份迁移、CHECK 扩展和回滚边界见[后端说明](../backend.md#usersrv-服务账号核心p1)。两 provider 仍默认关闭；BFF OAuth state/callback/会话建立与浏览器验证由下方 KON-42 登记；OzID 页面和完整操作面仍待后续票，A04–A14/A17–A18 仅覆盖当前 usersrv 层，不宣称整条验收已完成。未部署、未做真实厂商冒烟，S3c 已通过复审；S4 完成后仍须独立审查再继续。
+> S3c 证据与限制：隔离 PostgreSQL 17.11/Redis 7.2.5、本地 TLS 假 GitHub/邮件及真实签名 gRPC 验证了原子性、并发锁序、重放、邮件交接、故障回滚与限流；测试明细、两份迁移、CHECK 扩展和回滚边界见[后端说明](../backend.md#usersrv-服务账号核心p1)。两 provider 仍默认关闭；BFF OAuth state/callback/会话建立与浏览器验证由下方 KON-42 登记；OzID 页面在之后接入，见 [OzID 功能描述](../ozid/features.md)；本阶段的 A04–A14/A17–A18 证据仅覆盖 usersrv 层，不宣称整条验收已完成。未部署、未做真实厂商冒烟，S3c 已通过复审；S4 完成后仍须独立审查再继续。
 
 > **后续扩展（部分已实现）：** [OzID 与统一管理控制台规格](../ozid/spec.md) 在本版 usersrv 基础上增加独立用户中心、独立统一管理前端、`ozid-admin` 与受限网页用户管理、集中邮件/导航及管理 IP 防护。其中 T1–T5 已实现（`ozid-admin`、`UserAdminService`、平台管理员的注销保护、管理周界、普通账号状态与 `metro-admin` 的受限修改，见[控制台功能描述](../admin/features.md)）；OzID 网页注销页、产品入口收敛与集中账号写的来源收紧（T12）也已实现，见[整体验收](../ozid/acceptance.md)。本文“首版不做”的独立前端与网页管理是历史范围，不限制后续扩展；P1–P6 已实现状态保持不变。OIDC、MFA 和修改邮箱仍不在新规格首版范围内。
 
@@ -26,7 +26,7 @@
 >
 > 规格与评审：[GitHub Issue #75](https://github.com/kongken/mono/issues/75)。本文是实现规格的仓库副本，评审修改同步到该 Issue。具体安全参数、流程细节及交付拆分是本规格提出的工程默认值，不代表用户逐项确认；第 1 节单列已确认要求。实现后同步各产品的当前行为文档，并在本文逐阶段登记状态。
 
-> **BFF S4（KON-42）已实现、待独立复审：** 原浏览器独立 flow/HttpOnly Cookie、加密 PKCE/nonce、固定 callback、单次 state CAS、login/link 意图与会话代次绑定、注册邮件交接/最终提交及无密码会话已接入签名 usersrv RPC。已有身份用稳定 UUID 登录；pending/邮件确认不建号，同邮箱不合并，注册最终事务再次检查开关。创建回执重试不签发会话；外部登录的近期密码时间为空，管理门槛保持。新邮件 fragment 携带非凭据 challenge ID 以支持另一设备显式确认；不改变原 token purpose。配置、BFF 迁移、真实库/Chromium 测试和限制见 [BFF S4](../bff.md#第三方浏览器流程kon-42--s4)。默认关闭、无真实厂商/部署冒烟；完整绑定解绑操作面和 OzID UI 尚待后续，不宣称全部 A01–A21 已验收。
+> **BFF S4（KON-42）已实现、待独立复审：** 原浏览器独立 flow/HttpOnly Cookie、加密 PKCE/nonce、固定 callback、单次 state CAS、login/link 意图与会话代次绑定、注册邮件交接/最终提交及无密码会话已接入签名 usersrv RPC。已有身份用稳定 UUID 登录；pending/邮件确认不建号，同邮箱不合并，注册最终事务再次检查开关。创建回执重试不签发会话；外部登录的近期密码时间为空，管理门槛保持。新邮件 fragment 携带非凭据 challenge ID 以支持另一设备显式确认；不改变原 token purpose。配置、BFF 迁移、真实库/Chromium 测试和限制见 [BFF S4](../bff.md#第三方浏览器流程kon-42--s4)。默认关闭、无真实厂商/部署冒烟；绑定解绑操作面和 OzID 页面在之后接入，见 [OzID 功能描述](../ozid/features.md)；不宣称全部 A01–A21 已验收。
 
 ## 实现状态登记
 
