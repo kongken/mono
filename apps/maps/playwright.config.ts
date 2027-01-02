@@ -12,8 +12,10 @@ const styleUrl = "https://tiles.example.test/styles/liberty";
 export default defineConfig({
   testDir: "tests",
   timeout: 45000,
-  fullyParallel: false,
-  workers: 1,
+  // Every test opens a page of its own and shares nothing, so they run in any order: CI runs them as several jobs
+  // (BROWSER_PARTS in scripts/ci-scope.mjs), each with a share of the tests and two at a time.
+  fullyParallel: true,
+  workers: 2,
   use: {
     baseURL,
     trace: "retain-on-failure",

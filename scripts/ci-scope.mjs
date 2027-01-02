@@ -52,7 +52,7 @@ export const JOBS = {
 };
 
 // The applications whose browser tests run as several jobs, with the number of jobs; every other one is a single job.
-export const BROWSER_PARTS = { "trip-map": 2 };
+export const BROWSER_PARTS = { maps: 2, "trip-map": 2 };
 
 // The matrix of ci.yml's frontend job: one entry per application and part of its browser tests.
 export const frontendMatrix = apps =>

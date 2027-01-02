@@ -137,18 +137,21 @@ test("internal/e2e runs in the parts of backend-e2e and nowhere else, every part
 });
 
 test("an application's browser tests are divided into parts that add up to all of them", () => {
-  assert.deepEqual(frontendMatrix(["maps"]), [{ app: "maps", part: 1, parts: 1, label: "maps" }]);
-  const parts = frontendMatrix(["metro", "trip-map"]).filter(({ app }) => app === "trip-map");
-  assert.deepEqual(parts.map(({ part, parts }) => `${part}/${parts}`), parts.map((_, i) => `${i + 1}/${BROWSER_PARTS["trip-map"]}`));
-  assert.equal(parts.length, BROWSER_PARTS["trip-map"]);
-  for (const app of Object.keys(BROWSER_PARTS)) {
+  assert.deepEqual(frontendMatrix(["metro"]), [{ app: "metro", part: 1, parts: 1, label: "metro" }]);
+  for (const [app, count] of Object.entries(BROWSER_PARTS)) {
     assert.ok(app in repo.apps, app);
+    const parts = frontendMatrix(["metro", app]).filter(entry => entry.app === app);
+    assert.deepEqual(parts.map(({ part, parts }) => `${part}/${parts}`), Array.from({ length: count }, (_, i) => `${i + 1}/${count}`));
     // Without it a part is a set of whole files, and the parts are as uneven as the files.
     assert.match(read(`apps/${app}/playwright.config.ts`), /^ {2}fullyParallel: true,$/m, app);
   }
   const { frontend } = workflowJobs(".github/workflows/ci.yml");
   assert.match(frontend, /SHARD: \$\{\{ matrix\.part \}\}\/\$\{\{ matrix\.parts \}\}\n/);
   assert.match(frontend, /npm run test:e2e -w "@kongken\/\$APP" -- --shard="\$SHARD"/);
+  // A step of one application alone is not repeated by its other parts.
+  for (const [, condition, app] of frontend.matchAll(/^ {8}if: (matrix\.app == '([a-z-]+)'.*)$/gm)) {
+    if (app in BROWSER_PARTS) assert.match(condition, /&& matrix\.part == 1$/, condition);
+  }
 });
 
 test("a frontend application has a build of its own in ci.yml", () => {

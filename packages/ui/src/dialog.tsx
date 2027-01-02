@@ -65,16 +65,30 @@ function DialogContent({
   showCloseButton = true,
   onCloseAutoFocus,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Content> & {
+}: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
 }) {
   // Dialogs here are controlled, without a DialogTrigger, and Radix only returns
   // focus to a trigger: send it back to the element that opened the dialog instead.
   const opener = React.useRef<HTMLElement | null>(null)
+  // The overlay and the content are portals of their own, each added at the end of
+  // the body and gone when its own exit animation ends. A dialog opened again when
+  // only its overlay is gone gets a new one after the content, and so on top of it,
+  // where it would take every click: put it back underneath.
+  const content = React.useRef<HTMLDivElement | null>(null)
+  const keepUnderContent = React.useCallback((overlay: HTMLElement | null) => {
+    const above = content.current
+    if (!overlay || !above?.isConnected) return
+    if (
+      above.compareDocumentPosition(overlay) & Node.DOCUMENT_POSITION_FOLLOWING
+    )
+      above.before(overlay)
+  }, [])
   return (
     <DialogPortal data-slot="dialog-portal">
-      <DialogOverlay />
+      <DialogOverlay ref={keepUnderContent} />
       <DialogPrimitive.Content
+        ref={content}
         data-slot="dialog-content"
         className={cn(
           "fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border bg-background p-6 shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:max-w-lg",

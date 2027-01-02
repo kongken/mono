@@ -565,7 +565,7 @@ jobs:
       # The style address of a static map application is a build-time setting with a public default; a value that
       # cannot be used fails the build and names its variable.
       - name: Maps build gate refuses an unusable style address (required)
-        if: matrix.app == 'maps'
+        if: matrix.app == 'maps' && matrix.part == 1
         shell: bash
         run: |
           for bad in "liberty" "ftp://tiles.example.com/s" "https://tiles.example.com/s?key=abc"; do

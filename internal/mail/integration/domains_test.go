@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -406,12 +407,11 @@ func TestClosingAnAccountWithADomain(t *testing.T) {
 		w.must(err)
 	}
 	// Google fails after the first group: the account is closed all the same, the rest follows.
-	failing := false
+	var failing atomic.Bool // the jobs of a tick call Google at the same time
 	w.fake.FailWith(func(r fakegoogle.Request) int {
-		if r.Method == http.MethodDelete && failing {
+		if r.Method == http.MethodDelete && failing.Swap(true) {
 			return http.StatusServiceUnavailable
 		}
-		failing = failing || r.Method == http.MethodDelete
 		return 0
 	})
 	w.must(w.core.CloseAccount(w.ctx(), user))
@@ -428,10 +428,13 @@ func TestClosingAnAccountWithADomain(t *testing.T) {
 	if d := w.domain(id, domain.StatusCancelled); d.UserID != nil || !d.AutoDelete || w.get(a).UserID != nil || !w.account("a@"+own).Suspended {
 		t.Fatalf("domain %+v", d.Domain)
 	}
-	w.clock.advance(30*day - time.Minute)
+	w.clock.advance(30*day - 2*time.Minute) // a minute before the end of the retention
 	w.tick()
+	w.status(a, mailbox.StatusCancelled)
 	w.domain(id, domain.StatusCancelled)
-	for range 3 {
+	// The mailbox and the domain are due together and deleted at the same time: the domain goes with the mailbox when
+	// that is quick enough, and waits for a later attempt otherwise.
+	for range 4 {
 		w.clock.advance(20 * time.Minute)
 		w.tick()
 	}
