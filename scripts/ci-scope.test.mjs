@@ -17,6 +17,7 @@ const scope = (...files) => {
 };
 const all = { jobs: Object.keys(JOBS), apps: Object.keys(repo.apps), images: repo.images.map(({ image }) => image) };
 const nothing = { jobs: [], apps: [], images: [] };
+const backend = ["backend", "backend-e2e", "backend-required"]; // the Go tests, always together
 
 test("documentation needs the repository checks only", () => {
   assert.deepEqual(scope("docs/metro/features.md", "README.md", "AGENTS.md", "GLOSSARY.md"), nothing);
@@ -36,9 +37,9 @@ test("a product's page runs its tests, its real-browser chains and its image", (
 });
 
 test("a service runs the Go tests, the chains that start it and its image", () => {
-  assert.deepEqual(scope("internal/mail/application/mailbox.go"), { jobs: ["backend"], apps: [], images: ["mail"] });
+  assert.deepEqual(scope("internal/mail/application/mailbox.go"), { jobs: backend, apps: [], images: ["mail"] });
   assert.deepEqual(scope("internal/flight/app/app.go").images, ["flight"]);
-  assert.deepEqual(scope("cmd/flight-poc/main.go").jobs, ["backend", "flight-db", "flight-browser", "flight-preview"]);
+  assert.deepEqual(scope("cmd/flight-poc/main.go").jobs, [...backend, "flight-db", "flight-browser", "flight-preview"]);
   assert.ok(scope("migrations/timeline/1.sql").jobs.includes("timeline-db"));
   assert.ok(scope("migrations/tripmap/1.sql").jobs.includes("timeline-db"), "the shared plan holds Tripmap's migrations");
 });
@@ -46,7 +47,7 @@ test("a service runs the Go tests, the chains that start it and its image", () =
 test("shared Go code runs every Go job", () => {
   for (const file of ["internal/platform/grpcx/server.go", "pkg/proto/bff/v1/auth.pb.go", "go.sum"]) {
     const { jobs, images } = scope(file);
-    for (const job of ["backend", "timeline-db", "flight-db", "ozid-browser", "admin-browser", "tripmap-browser", "metro-browser", "gateway-browser", "flight-browser", "flight-preview"]) assert.ok(jobs.includes(job), `${file}: ${job}`);
+    for (const job of [...backend, "timeline-db", "flight-db", "ozid-browser", "admin-browser", "tripmap-browser", "metro-browser", "gateway-browser", "flight-browser", "flight-preview"]) assert.ok(jobs.includes(job), `${file}: ${job}`);
     for (const image of ["bff", "usersrv", "filesrv", "tripmap", "timeline", "flight", "mail", "billing", "metro"]) assert.ok(images.includes(image), `${file}: ${image}`);
   }
 });
@@ -67,9 +68,10 @@ test("the data both sides hold a copy of runs both sides", () => {
 
 test("the gateway and image templates run the chains that use them", () => {
   assert.ok(scope("deploy/reverse-proxy/Caddyfile.example").jobs.includes("gateway-browser"));
-  assert.deepEqual(scope("deploy/admin-web/19-admin-access.sh"), { jobs: ["backend", "admin-browser", "gateway-browser", "admin-web-image"], apps: ["admin"], images: ["admin-web"] });
+  assert.deepEqual(scope("deploy/admin-web/19-admin-access.sh"), { jobs: [...backend, "admin-browser", "gateway-browser", "admin-web-image"], apps: ["admin"], images: ["admin-web"] });
   assert.deepEqual(scope("deploy/mail-web/default.conf.template").apps, ["mail"], "the page's tests read its policy");
   assert.deepEqual(scope("scripts/ozid-web-smoke.sh").jobs, ["ozid-web-image"]);
+  assert.deepEqual(scope("scripts/go-test-shard.sh").jobs, ["backend-e2e"]);
 });
 
 test("the workflows run what they describe", () => {
@@ -111,7 +113,7 @@ test("the image matrix carries the build arguments as text", () => {
 function workflowJobs(file) {
   const text = read(file);
   const body = text.slice(text.indexOf("\njobs:\n") + "\njobs:\n".length);
-  const starts = [...body.matchAll(/^ {2}([a-z-]+):$/gm)];
+  const starts = [...body.matchAll(/^ {2}([a-z0-9-]+):$/gm)];
   return Object.fromEntries(starts.map((m, i) => [m[1], body.slice(m.index, starts[i + 1]?.index)]));
 }
 
@@ -126,6 +128,12 @@ test("ci.yml and the scope name the same jobs, and each job asks the scope", () 
     assert.match(text, /^ {4}needs: scope$/m, job);
     assert.ok(text.includes(`\n    if: contains(fromJSON(needs.scope.outputs.jobs), '${job}')\n`), job);
   }
+});
+
+test("internal/e2e runs in the parts of backend-e2e and nowhere else, every part counted by the matrix itself", () => {
+  const { backend: rest, "backend-e2e": parts } = workflowJobs(".github/workflows/ci.yml");
+  assert.match(rest, /grep -vx 'github\.com\/kongken\/mono\/internal\/e2e'/);
+  assert.match(parts, /PART: \$\{\{ strategy\.job-index \}\}\n +PARTS: \$\{\{ strategy\.job-total \}\}\n +run: scripts\/go-test-shard\.sh \.\/internal\/e2e "\$\(\(PART \+ 1\)\)" "\$PARTS"/);
 });
 
 test("a frontend application has a build of its own in ci.yml", () => {

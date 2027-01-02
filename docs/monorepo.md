@@ -149,10 +149,22 @@ Timeline 是单屏应用、没有前端路由，Pages 不需要额外的 SPA 回
 - **不认识的路径运行全部**。新目录忘了登记只会多跑，不会漏跑；`scripts/ci-scope.test.mjs` 要求仓库里每个文件都有归属，因此新增服务或目录时测试会提示登记。
 - **仓库检查（`repo-checks`）每次都运行**，只改文档也一样：范围脚本自己的测试、镜像清单、Timeline 发布示例，以及全仓库的真实域名、凭据与旧入口扫描（`internal/e2e/legacy_entries_test.go`）。
 - **前端**：`frontend` 每个应用一个并行任务。应用自己、它直接或间接使用的 `packages/`（从各 `package.json` 读取）或根 `package*.json` 变化时运行。带测试的共享包另在 `shared-packages` 里测试。
-- **后端**：任何 Go 代码、迁移、配置示例、部署示例或 Go 测试读取的共享数据（`packages/geo-data`、`packages/fixtures`）变化时，`backend` 运行整个 `go test ./...`，不按服务拆分。`internal/platform`、`pkg`、`proto` 与 `go.mod` 影响所有 Go 任务。
+- **后端**：任何 Go 代码、迁移、配置示例、部署示例或 Go 测试读取的共享数据（`packages/geo-data`、`packages/fixtures`）变化时，运行全部 Go 测试，不按服务挑选，分成并行的三个任务，各有自己的 PostgreSQL、Redis 与 S3：`backend` 用 `-race` 测试 `internal/e2e` 以外的所有包；`backend-e2e` 把 `internal/e2e` 分成几份，每份一个任务（见[分片](#internale2e-的分片)）；`backend-required` 运行 `go vet` 与必须逐个看到通过的场景（真实 S3、filesrv 迁移、MCP 来源周界）。`internal/platform`、`pkg`、`proto` 与 `go.mod` 影响所有 Go 任务。
 - **真实浏览器链路**：启动到的服务或应用变化时运行。账号链路启动 BFF、usersrv、tripmap、metro 与 filesrv，机场链路启动 BFF 与 flight。
 - **镜像**：输入从 Dockerfile 的 `COPY` 读取，不另外维护。
 - 改 `ci.yml` 运行全部 CI 任务；改 `docker-publish.yml` 或镜像清单构建全部镜像；改范围脚本两者都运行。
+
+### `internal/e2e` 的分片
+
+同一个包里的测试逐个运行，所以这个包单独占了后端测试一半以上的时间，多核也帮不上。`scripts/go-test-shard.sh` 编译一次测试程序，按它列出的顺序轮流把测试分给各份，并要求分到的每个测试都报告了结果；新增测试不需要登记。份数就是 `ci.yml` 里 `backend-e2e` 的 `part` 列表长度，加一项就多一份。每份日志末尾列出最慢的 10 个测试。本地运行其中一份（数据库变量同 `make test-integration`）：
+
+```bash
+scripts/go-test-shard.sh ./internal/e2e 1 3
+```
+
+`-race` 的编译结果与普通编译不能共用，所以这几个任务不用 `setup-go` 自带的缓存，而是按编译方式各有一份（`go-race-…`、`go-plain-…`），只由 main 写入，每周以及 `go.mod`、`go.sum` 变化时更新。
+
+### 查看与登记
 
 本地查看某些文件会触发什么：
 

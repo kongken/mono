@@ -31,6 +31,8 @@ const FLIGHT_STACK = ["go-shared", "e2e", "service:bff", "service:flight"];
 // Every job of ci.yml that can be skipped, with the areas that need it.
 export const JOBS = {
   backend: ["go"],
+  "backend-e2e": ["go", "script:go-test-shard"],
+  "backend-required": ["go"],
   "timeline-db": ["go-shared", "service:timeline", "shared-migrations"],
   "flight-db": ["go-shared", "service:flight"],
   "shared-packages": ["packages"],
@@ -140,6 +142,7 @@ export function areasOf(file, repo) {
       if (/^(flight-image|[a-z-]+-web)-smoke\.sh$/.test(second)) return [`script:${second.slice(0, -".sh".length)}`];
       if (/^flight-preview-(acceptance|catalog)\.sh$/.test(second)) return ["go", "script:flight-preview"];
       if (["real-mail-stack.sh", "test-external-browser.mjs"].includes(second)) return ["go"];
+      if (second === "go-test-shard.sh") return ["script:go-test-shard"];
       if (["check-doc-links.sh", "normalize-generated-api.mjs"].includes(second)) return [];
       return null;
     case ".github":

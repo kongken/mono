@@ -88,12 +88,18 @@ jobs:
             grep -q -- "^--- PASS: $t " /tmp/repo-scans.log || { echo "$t did not run and pass"; exit 1; }
           done
 
+  # The Go tests, as three jobs beside each other, each with databases of its own. The chains of internal/e2e took more
+  # than half of the time and, as one package, ran on one core after another: they are dealt out over several jobs.
+  #
+  # A build under the race detector shares nothing with an ordinary one, and setup-go keeps one cache for all jobs,
+  # written by whichever ends first (never these), so each kind of build has a cache here. main writes it, once a week
+  # and when the dependencies change: a newer copy for every push would push the other caches out of the limit.
   backend:
     name: Backend tests
     needs: scope
     if: contains(fromJSON(needs.scope.outputs.jobs), 'backend')
     runs-on: ubuntu-latest
-    services:
+    services: &backend-services
       postgres:
         image: postgres:17-alpine
         env:
@@ -115,7 +121,7 @@ jobs:
           RUSTFS_SECRET_KEY: tripmap-ci-secret
           RUSTFS_VOLUMES: /data
         ports: ["9000:9000"]
-    env:
+    env: &backend-env
       # filesrv is the only service that talks to S3, so these are the only S3 settings of the suite.
       FILESRV_TEST_S3_ENDPOINT: http://127.0.0.1:9000
       FILESRV_TEST_S3_ACCESS_KEY: tripmap-ci
@@ -139,6 +145,131 @@ jobs:
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
+          cache: false # the build cache of this kind of build, below
+      - name: Week of the build cache
+        id: week
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      - name: Restore the build cache
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-race-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}-${{ steps.week.outputs.week }}
+          restore-keys: |
+            go-race-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}-
+            go-race-${{ runner.os }}-
+      - name: Prepare isolated S3 test bucket
+        run: |
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          s=Path('config.filesrv.example.yaml').read_text().replace('tripmap-local-secret','tripmap-ci-secret').replace('tripmap-local','tripmap-ci').replace('127.0.0.1:19000','127.0.0.1:9000')
+          Path('/tmp/filesrv-ci.yaml').write_text(s)
+          PYCODE
+          go run ./cmd/storage-init -config /tmp/filesrv-ci.yaml -media-cors-origins "$FILESRV_TEST_S3_CORS_ORIGIN"
+      # Every package but internal/e2e, which backend-e2e runs. Includes the PostgreSQL/Redis-backed auth and
+      # footprint tests, which are skipped when the TRIPMAP_TEST_* variables are absent.
+      - name: Test
+        shell: bash
+        run: |
+          set -euo pipefail
+          all=$(go list ./...)
+          packages=$(grep -vx 'github.com/kongken/mono/internal/e2e' <<<"$all")
+          test $(($(wc -l <<<"$all") - 1)) -eq "$(wc -l <<<"$packages")" || { echo "internal/e2e is not where this job expects it"; exit 1; }
+          go test -race $packages
+      - name: Save the build cache
+        if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+  # The parts are equal shares of the test list, taken by position (scripts/go-test-shard.sh): one more entry in the
+  # matrix is one more part, and no test is registered anywhere.
+  backend-e2e:
+    name: Backend chains (${{ matrix.part }})
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'backend-e2e')
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    services: *backend-services
+    env: *backend-env
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false # the build cache of this kind of build, below
+      - name: Week of the build cache
+        id: week
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      - name: Restore the build cache
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-race-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}-${{ steps.week.outputs.week }}
+          restore-keys: |
+            go-race-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}-
+            go-race-${{ runner.os }}-
+      - name: Prepare isolated S3 test bucket
+        run: |
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          s=Path('config.filesrv.example.yaml').read_text().replace('tripmap-local-secret','tripmap-ci-secret').replace('tripmap-local','tripmap-ci').replace('127.0.0.1:19000','127.0.0.1:9000')
+          Path('/tmp/filesrv-ci.yaml').write_text(s)
+          PYCODE
+          go run ./cmd/storage-init -config /tmp/filesrv-ci.yaml -media-cors-origins "$FILESRV_TEST_S3_CORS_ORIGIN"
+      - name: Test
+        env:
+          PART: ${{ strategy.job-index }}
+          PARTS: ${{ strategy.job-total }}
+        run: scripts/go-test-shard.sh ./internal/e2e "$((PART + 1))" "$PARTS"
+
+  # Static analysis, and the scenarios that must be seen to run: on their own, by name, never skipped.
+  backend-required:
+    name: Backend vet and required scenarios
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'backend-required')
+    runs-on: ubuntu-latest
+    services: *backend-services
+    env: *backend-env
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false # the build cache of this kind of build, below
+      - name: Week of the build cache
+        id: week
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      - name: Restore the build cache
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-plain-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}-${{ steps.week.outputs.week }}
+          restore-keys: |
+            go-plain-${{ runner.os }}-${{ hashFiles('go.mod', 'go.sum') }}-
+            go-plain-${{ runner.os }}-
       - name: Prepare isolated S3 test bucket
         run: |
           python3 - <<'PYCODE'
@@ -149,10 +280,6 @@ jobs:
           go run ./cmd/storage-init -config /tmp/filesrv-ci.yaml -media-cors-origins "$FILESRV_TEST_S3_CORS_ORIGIN"
       - name: Vet
         run: go vet ./...
-      # Includes the PostgreSQL/Redis-backed auth and footprint tests, which are
-      # skipped when the TRIPMAP_TEST_* variables are absent.
-      - name: Test
-        run: go test -race ./...
       # The filesrv scenarios against the real S3 service above, on their own: the signed PUT/GET with the
       # headers PrepareUpload returns, the refusal of a PUT that overrides the signed Content-Type, the
       # removal of every object once the last claim is released, and account deletion through the whole
@@ -190,7 +317,7 @@ jobs:
           done
           ! grep -q -- '--- SKIP' /tmp/filesrv-db.log || { echo "a filesrv migration scenario was skipped"; exit 1; }
       # The MCP source-perimeter scenarios (T9), on their own and verbosely, so that the log itself shows each of
-      # them ran and passed: the plain `go test -race ./...` above prints no test names, and the PostgreSQL/Redis
+      # them ran and passed: the whole suites above print no such proof, and the PostgreSQL/Redis
       # backed chains skip when their variables are missing. This job already provides those variables. Required:
       # the independent allowlist, the empty allowlist (closes MCP only), the protocol refusals before any
       # parsing or business, the independence from the browser allowlist, the token and scope checks after an
@@ -216,6 +343,14 @@ jobs:
           done
           ! grep -q -- '--- SKIP' /tmp/mcp-unit.log /tmp/mcp-chain.log || { echo "an MCP perimeter scenario was skipped"; exit 1; }
           ! grep -q -- '--- FAIL' /tmp/mcp-unit.log /tmp/mcp-chain.log || { echo "an MCP perimeter scenario failed"; exit 1; }
+      - name: Save the build cache
+        if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ steps.cache.outputs.cache-primary-key }}
 
   # The Timeline migrations and the database rules they add, executed against a real PostgreSQL.
   # `migrations/timeline/*.sql` is applied by hand at deployment time, and in development the service
