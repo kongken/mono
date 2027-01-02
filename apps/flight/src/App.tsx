@@ -1,16 +1,18 @@
-import { Airplane, Flask } from "@phosphor-icons/react";
-import { useCallback } from "react";
+import { Flask } from "@phosphor-icons/react";
+import { useCallback, type ReactNode } from "react";
 import { AirlinePage } from "@/components/AirlinePage";
 import { AirlineSearchPage } from "@/components/AirlineSearchPage";
 import { AirlinesNotConfigured } from "@/components/AirlineParts";
-import { Disc, Loading, ValueStrip } from "@/components/parts";
+import { ClosingBand, SearchBand } from "@/components/Band";
+import { Loading } from "@/components/parts";
 import { AirportPage } from "@/components/AirportPage";
 import { DirectoryRecordClosed, PilotScopeNotice } from "@/components/PilotScope";
 import { SearchPage } from "@/components/SearchPage";
+import { SiteFooter, SiteHeader } from "@/components/SiteChrome";
 import type { DirectoryInfo } from "@/lib/directory";
 import { addressFilters, addressForm } from "@/lib/directory-search";
 import type { DirectoryQuery } from "@/lib/query";
-import { searchEntryBefore, useRoute } from "@/lib/route";
+import { isDetail, routeUrl, searchEntryBefore, useRoute } from "@/lib/route";
 import { usesSyntheticData } from "@/lib/source";
 import { useAirportQuery } from "@/lib/useAirportQuery";
 import { useAirlineQuery } from "@/lib/useAirlineQuery";
@@ -18,7 +20,6 @@ import { useDirectory, type DirectoryAnswered, type DirectorySetup } from "@/lib
 import { useDirectoryView } from "@/lib/useDirectoryView";
 import { useEntryForm } from "@/lib/useEntryForm";
 import { usePilotIndex } from "@/lib/usePilotIndex";
-import type { View } from "@/lib/route";
 
 // The airport entry has two possible sources, never both at once and never two tabs: the global directory when the BFF
 // says at run time that it is open (useDirectory; the page ships no data and has no build switch for it), and the
@@ -72,51 +73,37 @@ export default function App() {
           : null;
   const DirectoryView = view.state.status === "done" ? view.state.value : null;
 
+  // One slate band per page, always around the next lookup: the head of a browse page (its search card sits on the
+  // band's lower edge), or the foot of a detail page. Its light crosses again whenever the address changes.
+  const detail = isDetail(route);
+  const address = routeUrl(route);
+
   return (
-    <div className="min-h-dvh bg-pm-canvas text-pm-ink">
-      <header className="mx-auto max-w-(--pm-content-width) px-(--pm-margin) pt-8">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <a
-              href={window.location.pathname}
-              onClick={(e) => {
-                e.preventDefault();
-                go({});
-              }}
-              className="block rounded-chip text-display font-semibold text-pm-slate no-underline"
-            >
-              机场查询
-            </a>
-            <p className="mt-1 text-meta text-pm-secondary">只读目录 · 无需登录</p>
-          </div>
-          <Disc className="mt-1">
-            <Airplane className="size-5" weight="fill" aria-hidden />
-          </Disc>
-        </div>
-        <div className="mt-4">
-          <ValueStrip />
-        </div>
-        <nav aria-label="查询类型" className="mt-4 flex gap-1 rounded-segment border border-pm-hairline bg-pm-surface p-1">
-          <NavTab view="airports" current={route.view} label="机场" go={go} />
-          <NavTab view="airlines" current={route.view} label="航司" go={go} />
-        </nav>
-        {usesSyntheticData ? (
+    <div className="flex min-h-dvh flex-col bg-pm-canvas text-pm-ink">
+      <SiteHeader view={route.view} go={go} />
+      {usesSyntheticData ? (
+        <div className="mx-auto w-full max-w-(--pm-shell-width) px-(--pm-margin) pb-4">
           <div
             role="note"
             data-testid="test-mode-banner"
-            className="mt-4 flex items-start gap-2 rounded-tile border border-pm-caution-border bg-pm-caution-surface px-4 py-3 text-meta text-pm-caution-ink"
+            className="flex items-start gap-2 rounded-tile border border-pm-caution-border bg-pm-caution-surface px-4 py-3 text-meta text-pm-caution-ink"
           >
             <Flask className="mt-0.5 size-4 shrink-0" aria-hidden />
             <span>测试模式：下面的机场和航司是合成数据，尚未接入真实服务，不是已核对的资料。</span>
           </div>
-        ) : null}
-      </header>
-      <main className="mx-auto max-w-(--pm-content-width) px-(--pm-margin) pt-6 pb-12">
+        </div>
+      ) : null}
+      {detail ? null : <SearchBand view={route.view} signal={address} />}
+      <main className={`relative mx-auto w-full max-w-(--pm-shell-width) flex-1 px-(--pm-margin) pb-16 ${detail ? "" : "-mt-(--pm-band-overlap)"}`}>
         {route.view === "airlines" ? (
           airlineSetup.status === "loading" ? (
-            <Loading label="正在准备航司查询…" />
+            <Narrow>
+              <Loading label="正在准备航司查询…" />
+            </Narrow>
           ) : airlineSetup.status === "not-configured" ? (
-            <AirlinesNotConfigured />
+            <Narrow>
+              <AirlinesNotConfigured />
+            </Narrow>
           ) : route.airline ? (
             <AirlinePage key={route.airline} query={airlineSetup.query} code={route.airline} back={back} canonical={canonicalAirline} />
           ) : (
@@ -132,15 +119,22 @@ export default function App() {
         ) : closed && directoryRecord ? (
           // A directory record lives in the global directory: while it is not open the page says which of the reasons
           // applies instead of showing the pilot's "no such airport".
-          <DirectoryRecordClosed setup={closed} sourceId={directoryRecord} go={go} />
+          <Narrow>
+            <DirectoryRecordClosed setup={closed} sourceId={directoryRecord} go={go} />
+          </Narrow>
         ) : closed ? (
           setup.status === "loading" ? null : setup.status === "not-configured" ? (
             <NotConfigured />
           ) : (
-            <>
-              <PilotScopeNotice setup={closed} filters={asked.conditions} />
-              <SearchPage query={setup.query} q={asked.text} text={entry.form.text} setText={entry.setText} search={search} open={openAirport} />
-            </>
+            <SearchPage
+              query={setup.query}
+              q={asked.text}
+              text={entry.form.text}
+              setText={entry.setText}
+              search={search}
+              open={openAirport}
+              notice={<PilotScopeNotice setup={closed} filters={asked.conditions} />}
+            />
           )
         ) : directoryReady && DirectoryView ? (
           <DirectoryView
@@ -157,19 +151,30 @@ export default function App() {
         ) : (
           // The list and a directory record wait for the probe and the view's script, each bounded by PROBE_TIMEOUT_MS:
           // one stable loading state, never the pilot first and the directory a moment later.
-          <Loading label={directoryRecord ? "正在读取机场资料…" : "正在准备机场查询…"} />
+          <Narrow>
+            <Loading label={directoryRecord ? "正在读取机场资料…" : "正在准备机场查询…"} />
+          </Narrow>
         )}
       </main>
+      {detail ? <ClosingBand view={route.view} signal={address} go={go} /> : null}
+      <SiteFooter go={go} />
     </div>
   );
 }
 
+/** One column of content in the wide page: a single card, a loading state, a notice. */
+function Narrow({ children }: { children: ReactNode }) {
+  return <div className="mx-auto max-w-(--pm-content-width)">{children}</div>;
+}
+
 function NotConfigured() {
   return (
-    <div role="alert" data-testid="not-configured" className="pm-paper border-pm-danger-border bg-pm-danger-surface">
-      <div className="text-card-title font-semibold text-pm-danger">这个版本没有配置机场服务</div>
-      <p className="mt-2 text-body text-pm-secondary">页面不会用其他数据代替。请使用接入了真实机场服务的构建。</p>
-    </div>
+    <Narrow>
+      <div role="alert" data-testid="not-configured" className="pm-paper border-pm-danger-border bg-pm-danger-surface">
+        <div className="text-card-title font-semibold text-pm-danger">这个版本没有配置机场服务</div>
+        <p className="mt-2 text-body text-pm-secondary">页面不会用其他数据代替。请使用接入了真实机场服务的构建。</p>
+      </div>
+    </Narrow>
   );
 }
 
@@ -177,25 +182,4 @@ function NotConfigured() {
 function readyDirectory(setup: DirectorySetup): { query: DirectoryQuery; info: DirectoryInfo } | null {
   if (setup.status !== "ready" || setup.availability.kind !== "ready") return null;
   return { query: setup.query, info: setup.availability.info };
-}
-
-function NavTab({ view, current, label, go }: { view: View; current: View; label: string; go: ReturnType<typeof useRoute>["go"] }) {
-  const active = view === current;
-  const href = view === "airlines" ? `${window.location.pathname}?view=airlines` : window.location.pathname;
-  return (
-    <a
-      href={href}
-      aria-current={active ? "page" : undefined}
-      data-testid={`nav-${view}`}
-      onClick={(event) => {
-        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-        event.preventDefault();
-        // The tab you are on opens its own browse page; the other tab opens the other list.
-        go({ view });
-      }}
-      className={`flex min-h-11 flex-1 items-center justify-center rounded-segment-item px-4 text-tab font-medium no-underline ${active ? "bg-pm-tonal-deep text-pm-slate-deep" : "text-pm-secondary hover:bg-pm-tonal hover:text-pm-slate-deep"}`}
-    >
-      {label}
-    </a>
-  );
 }

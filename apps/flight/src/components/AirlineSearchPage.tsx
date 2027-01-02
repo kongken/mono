@@ -26,7 +26,7 @@ export function AirlineSearchPage({ query, q, search, open }: { query: AirlineQu
         maxLength={MAX_QUERY_LENGTH}
         onSubmit={() => search(normalizeQuery(text))}
       />
-      <div className="mt-6">
+      <div className="mt-8">
         <AirlineResults query={query} q={q} open={open} onClear={() => search("")} />
       </div>
     </div>

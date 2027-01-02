@@ -137,7 +137,7 @@ export function DirectoryResults({
           代码“{filters.code}”对应 {page.totalMatches} 个不同的机场，全部列在下面，没有替你选其中一个。请按名称、城市或国家确认。
         </p>
       ) : null}
-      <ul className="mt-3 grid gap-(--pm-card-gap)">
+      <ul className="mt-3 grid gap-(--pm-card-gap) md:grid-cols-2">
         {airports.map((airport) => (
           <li key={airport.sourceId}>
             <DirectoryCard airport={airport} open={open} openPilot={openPilot} pilotIata={pilotLinkFor(airport, pilotBySourceId)?.iataCode} />

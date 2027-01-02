@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowSquareOut, Airplane } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowSquareOut } from "@phosphor-icons/react";
 import { useEffect } from "react";
 import { countryName, dateOrUnknown, formatLatitude, formatLongitude } from "@/lib/format";
 import { isUsableZone } from "@/lib/local-time";
@@ -7,7 +7,7 @@ import { failureOf, type AirportQuery } from "@/lib/query";
 import { classifyCode, normalizeQuery } from "@/lib/search";
 import { useAsync } from "@/lib/useAsync";
 import type { AirportAnswer, CatalogInfo } from "@/lib/airport";
-import { Chip, Disc, Fact, LINK_CLASS, Loading, NoMatch, QuietButton, SecondaryButton, Unavailable } from "./parts";
+import { Chip, DetailHeader, Fact, FactList, LINK_CLASS, Loading, NoMatch, PrimaryButton, QuietButton, Unavailable } from "./parts";
 import { LocalClock } from "./LocalClock";
 import { AirportMapSlot } from "./map/AirportMapSlot";
 import { PeerAirports } from "./PeerAirports";
@@ -68,73 +68,75 @@ function Detail({ answer, query, open }: { answer: AirportAnswer; query: Airport
   const zoneKnown = isUsableZone(airport.timezone);
   const link = officialDeparturesFor(airport.iataCode);
   return (
-    <article className="pm-paper p-5 sm:p-6" data-testid="airport-detail" data-iata={airport.iataCode}>
-      <header>
-        <div className="flex flex-wrap items-center gap-2">
-          <Disc>
-            <Airplane className="size-5" weight="fill" aria-hidden />
-          </Disc>
-          <Chip label="IATA 代码">{airport.iataCode}</Chip>
-          <Chip label="ICAO 代码">{airport.icaoCode}</Chip>
-        </div>
-        <h1 className="mt-4 text-title font-semibold break-words text-pm-slate" data-testid="airport-name">
-          {airport.name}
-        </h1>
-      </header>
+    <article data-testid="airport-detail" data-iata={airport.iataCode}>
+      <DetailHeader name={airport.name} nameTestId="airport-name">
+        <Chip label="IATA 代码">{airport.iataCode}</Chip>
+        <Chip label="ICAO 代码">{airport.icaoCode}</Chip>
+      </DetailHeader>
 
-      <dl className="mt-4 divide-y divide-pm-hairline">
-        <Fact label="服务城市" unknown={!airport.serviceCity} testId="fact-city">
-          {airport.serviceCity || "未提供"}
-        </Fact>
-        <Fact label="国家或地区" testId="fact-country">
-          {countryName(airport.countryCode)}
-        </Fact>
-        <Fact label="位置" testId="fact-position">
-          <span className="num">
-            {formatLatitude(airport.latitudeDeg)}，{formatLongitude(airport.longitudeDeg)}
-          </span>
-        </Fact>
-        <Fact label="时区" unknown={!zoneKnown} testId="fact-timezone">
-          {zoneKnown ? (
-            <>
-              <span className="font-mono text-code">{airport.timezone}</span>
-              <span className="block text-meta text-pm-secondary">{timezoneSource(catalog)}</span>
-            </>
-          ) : (
-            "未知。目录没有核对到这个机场的时区，不按国家或坐标推断。"
-          )}
-        </Fact>
-        <Fact label="当地时间" unknown={!zoneKnown} testId="fact-local-time">
-          {zoneKnown ? <LocalClock zone={airport.timezone} /> : "未知"}
-        </Fact>
-      </dl>
-
-      <AirportMapSlot key={airport.iataCode} airport={airport} />
-
-      <PeerAirports query={query} airport={airport} open={open} />
-
-      <Source catalog={catalog} />
-
-      <section className="mt-6" aria-label="官方出港板">
-        <h2 className="text-section font-medium text-pm-secondary">官方出港板</h2>
-        {link ? (
-          <div data-testid="official-link">
-            <SecondaryButton asChild className="mt-3 h-auto min-h-(--pm-button-height) max-w-full py-2 text-center whitespace-normal no-underline">
-              <a href={link.url} target="_blank" rel="noopener noreferrer">
-                {link.label}
-                <ArrowSquareOut className="size-4" aria-hidden />
-              </a>
-            </SecondaryButton>
-            <p className="mt-3 text-meta text-pm-secondary">
-              打开 {link.operator} 的官方网站（新窗口）。本站只提供入口，不抓取、不嵌入官网，也不显示实时航班；链接最近一次人工核对于 {link.checkedOn}。
-            </p>
+      {/* Wide: what is known about this airport and where it comes from on the left, where to go next on the right.
+          Narrow: one column in the order written here, which is also the reading order. */}
+      <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_var(--pm-aside-width)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-6">
+        <div className="grid min-w-0 gap-4">
+          <div className="pm-paper py-2">
+            <FactList>
+              <Fact label="服务城市" unknown={!airport.serviceCity} testId="fact-city">
+                {airport.serviceCity || "未提供"}
+              </Fact>
+              <Fact label="国家或地区" testId="fact-country">
+                {countryName(airport.countryCode)}
+              </Fact>
+              <Fact label="位置" testId="fact-position">
+                <span className="num">
+                  {formatLatitude(airport.latitudeDeg)}，{formatLongitude(airport.longitudeDeg)}
+                </span>
+              </Fact>
+              <Fact label="时区" unknown={!zoneKnown} testId="fact-timezone">
+                {zoneKnown ? (
+                  <>
+                    <span className="font-mono text-code">{airport.timezone}</span>
+                    <span className="block text-meta text-pm-secondary">{timezoneSource(catalog)}</span>
+                  </>
+                ) : (
+                  "未知。目录没有核对到这个机场的时区，不按国家或坐标推断。"
+                )}
+              </Fact>
+              <Fact label="当地时间" unknown={!zoneKnown} testId="fact-local-time">
+                {zoneKnown ? <LocalClock zone={airport.timezone} /> : "未知"}
+              </Fact>
+            </FactList>
           </div>
-        ) : (
-          <p className="mt-2 text-body text-pm-secondary" data-testid="no-official-link">
-            这个机场还没有人工核对过的官方出港板链接，所以不显示。
-          </p>
-        )}
-      </section>
+
+          <AirportMapSlot key={airport.iataCode} airport={airport} />
+        </div>
+
+        <div className="grid min-w-0 gap-4 lg:col-start-2 lg:row-span-2">
+          <section className={link ? "pm-tonal" : "pm-paper"} aria-label="官方出港板">
+            <h2 className="text-section font-medium text-pm-secondary">官方出港板</h2>
+            {link ? (
+              <div data-testid="official-link">
+                <PrimaryButton asChild className="mt-3 h-auto min-h-(--pm-button-height) w-full px-4 py-2 text-center leading-snug whitespace-normal no-underline">
+                  <a href={link.url} target="_blank" rel="noopener noreferrer">
+                    {link.label}
+                    <ArrowSquareOut className="size-4" aria-hidden />
+                  </a>
+                </PrimaryButton>
+                <p className="mt-3 text-meta text-pm-secondary">
+                  打开 {link.operator} 的官方网站（新窗口）。本站只提供入口，不抓取、不嵌入官网，也不显示实时航班；链接最近一次人工核对于 {link.checkedOn}。
+                </p>
+              </div>
+            ) : (
+              <p className="mt-2 text-body text-pm-secondary" data-testid="no-official-link">
+                这个机场还没有人工核对过的官方出港板链接，所以不显示。
+              </p>
+            )}
+          </section>
+
+          <PeerAirports query={query} airport={airport} open={open} />
+        </div>
+
+        <Source catalog={catalog} />
+      </div>
     </article>
   );
 }
@@ -150,9 +152,9 @@ function Source({ catalog }: { catalog: CatalogInfo }) {
   const hasSource = catalog.sourceName !== "";
   const safeUrl = /^https:\/\//.test(catalog.sourceUrl) ? catalog.sourceUrl : "";
   return (
-    <section className="pm-inset mt-6" aria-label="资料来源" data-testid="source">
+    <section className="pm-paper min-w-0 lg:col-start-1" aria-label="资料来源" data-testid="source">
       <h2 className="text-section font-medium text-pm-secondary">资料来源</h2>
-      <dl className="mt-1 divide-y divide-pm-hairline">
+      <FactList className="mt-1">
         <Fact label="来源" unknown={!hasSource} testId="source-name">
           {hasSource ? (
             <>
@@ -180,7 +182,7 @@ function Source({ catalog }: { catalog: CatalogInfo }) {
           <span className="num">{dateOrUnknown(catalog.retrievedAt)}</span>
           {catalog.retrievedAt ? <span className="block text-meta text-pm-secondary">文件下载的日期，不是机场资料的生效日期</span> : null}
         </Fact>
-      </dl>
+      </FactList>
     </section>
   );
 }

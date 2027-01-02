@@ -63,7 +63,7 @@ export function AirportResults({ query, q, open, onClear }: { query: AirportQuer
           共 {list.totalMatches} 个匹配，这里只显示前 {list.airports.length} 个。输入更具体的名称或城市可以缩小范围。
         </p>
       ) : null}
-      <ul className="mt-3 grid gap-(--pm-card-gap)">
+      <ul className="mt-3 grid gap-(--pm-card-gap) md:grid-cols-2">
         {list.airports.map((airport) => (
           <li key={airport.iataCode}>
             <AirportCard airport={airport} open={open} />
@@ -87,7 +87,7 @@ function AirportCard({ airport, open }: { airport: Airport; open: (iata: string,
       }}
       data-testid="airport-card"
       data-iata={airport.iataCode}
-      className="pm-paper pm-pressable flex items-center gap-3 no-underline transition-colors hover:bg-pm-tonal"
+      className="pm-paper pm-pressable flex h-full items-center gap-3 no-underline transition-colors hover:bg-pm-tonal"
     >
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">

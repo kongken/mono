@@ -132,3 +132,80 @@ test.describe("Pigment Mist surface", () => {
     expect(session.requests.filter((url) => !url.startsWith(origin))).toEqual([]);
   });
 });
+
+// The slate band (components/Band.tsx): one per page, always around the next lookup, with a light that crosses its bars.
+test.describe("the slate band", () => {
+  const crossings = async (page: import("@playwright/test").Page, id: string) => Number(await page.getByTestId(id).getAttribute("data-crossings"));
+  const beams = (page: import("@playwright/test").Page) =>
+    page.evaluate(() =>
+      document
+        .getAnimations()
+        .filter((a) => (a as CSSAnimation).animationName === "pm-beam")
+        .map((a) => {
+          const timing = a.effect!.getComputedTiming();
+          return { iterations: timing.iterations, endTime: Number(timing.endTime) };
+        }),
+    );
+
+  test("heads every browse page and closes every detail page, never both", async ({ page }) => {
+    await open(page, "/");
+    await expect(page.getByTestId("search-band").getByRole("heading", { level: 1 })).toContainText("机场");
+    await expect(page.getByTestId("closing-band")).toHaveCount(0);
+    await page.goto("/?view=airlines");
+    await expect(page.getByTestId("search-band").getByRole("heading", { level: 1 })).toContainText("航司");
+    for (const [path, detail] of [["/?airport=HKG", "airport-detail"], ["/?airline=ZL", "airline-detail"], ["/?dir=26535", "directory-detail"]] as const) {
+      await page.goto(path);
+      await expect(page.getByTestId(detail)).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+      await expect(page.getByTestId("closing-band")).toHaveCount(1);
+      await expect(page.getByTestId("search-band")).toHaveCount(0);
+    }
+  });
+
+  test("the search card sits on the band's edge without covering its words", async ({ page }) => {
+    for (const fake of [{}, { directory: "not_configured" }] as const) {
+      await open(page, "/", fake);
+      await expect(page.locator(".pm-tonal")).toBeVisible();
+      const card = (await page.locator(".pm-tonal").boundingBox())!;
+      const band = (await page.getByTestId("search-band").boundingBox())!;
+      const words = (await page.getByTestId("search-band").locator("p").last().boundingBox())!;
+      expect(card.y).toBeGreaterThan(words.y + words.height);
+      expect(card.y).toBeLessThan(band.y + band.height);
+      expect(card.x).toBeGreaterThanOrEqual(band.x);
+      expect(card.x + card.width).toBeLessThanOrEqual(band.x + band.width);
+    }
+  });
+
+  test("the light crosses once when the band is seen and once per search, under five seconds, and never loops", async ({ page }) => {
+    await open(page, "/", { directory: "not_configured" });
+    await expect.poll(() => crossings(page, "search-band")).toBe(1);
+    const running = await beams(page);
+    expect(running.length).toBeGreaterThan(20);
+    for (const beam of running) {
+      expect(beam.iterations).toBe(1);
+      expect(beam.endTime).toBeLessThanOrEqual(5000);
+    }
+    await search(page, "Synthetic");
+    await expect.poll(() => crossings(page, "search-band")).toBeGreaterThanOrEqual(2);
+  });
+
+  test("with reduced motion the bars stay at rest", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page, "/", { directory: "not_configured" });
+    await expect(page.getByTestId("airport-card")).toHaveCount(6);
+    await expect(page.getByTestId("bar-field").locator(".pm-beam").first()).toHaveCSS("opacity", "0");
+    expect(await beams(page)).toEqual([]);
+  });
+
+  test("the way on from a detail page opens the lookup at its top, and so does a card far down a list", async ({ page }) => {
+    await open(page, "/?airport=HKG", { directory: "not_configured" });
+    await expect(page.getByTestId("airport-detail")).toBeVisible();
+    await page.getByTestId("closing-band").getByRole("link", { name: "查航司" }).click();
+    await expect(page).toHaveURL(/\?view=airlines$/);
+    await expect(page.getByTestId("airline-card")).toHaveCount(6);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await page.getByTestId("airline-card").last().click();
+    await expect(page.getByTestId("airline-detail")).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+});

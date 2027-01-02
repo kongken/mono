@@ -1,11 +1,10 @@
-import { MagnifyingGlass } from "@phosphor-icons/react";
 import type { FormEvent } from "react";
 import { Input } from "@kongken/ui/input";
-import { Disc, PrimaryButton } from "./parts";
+import { PrimaryButton } from "./parts";
 
 /**
- * The tonal primary card of the airport entry (DESIGN.md: one per screen): an icon disc, a title with a one-line
- * description, and the search box with its button. The box is controlled by the entry, so what was typed survives
+ * The tonal primary card of a browse page (DESIGN.md: one per screen), sitting on the lower edge of the slate band: a
+ * title with a one-line description, and the search box with its button. The box is controlled by the entry, so what was typed survives
  * the entry switching between the pilot and the global directory (a re-check) without being cleared or overwritten.
  */
 export function EntrySearchCard({
@@ -36,17 +35,12 @@ export function EntrySearchCard({
     onSubmit();
   };
   return (
-    <div className="pm-tonal">
-      <div className="flex items-center gap-3">
-        <Disc className="size-12">
-          <MagnifyingGlass className="size-6" aria-hidden />
-        </Disc>
-        <div className="min-w-0">
-          <div className="text-card-title font-semibold text-pm-slate">{title}</div>
-          <div className="text-meta text-pm-secondary">{description}</div>
-        </div>
+    <div className="pm-tonal mx-auto max-w-(--pm-content-width) sm:p-5">
+      <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+        <span className="text-card-title font-semibold text-pm-slate">{title}</span>
+        <span className="text-meta text-pm-secondary">{description}</span>
       </div>
-      <form onSubmit={submit} role="search" aria-label={formLabel} className="mt-4 flex flex-col gap-2.5 sm:flex-row">
+      <form onSubmit={submit} role="search" aria-label={formLabel} className="mt-3 flex flex-col gap-2.5 sm:flex-row">
         <Input
           value={text}
           onChange={(event) => setText(event.target.value)}

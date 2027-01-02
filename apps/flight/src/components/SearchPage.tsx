@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { AirportQuery } from "@/lib/query";
 import { MAX_QUERY_LENGTH } from "@/lib/search";
 import { AirportResults } from "./AirportResults";
@@ -14,6 +15,7 @@ export function SearchPage({
   setText,
   search,
   open,
+  notice,
 }: {
   query: AirportQuery;
   q: string;
@@ -21,6 +23,8 @@ export function SearchPage({
   setText: (text: string) => void;
   search: (text: string) => void;
   open: (iata: string, replace: boolean) => void;
+  /** Why the pilot answers and not the directory: read between the question and its answer. */
+  notice: ReactNode;
 }) {
   return (
     <div>
@@ -34,7 +38,8 @@ export function SearchPage({
         maxLength={MAX_QUERY_LENGTH}
         onSubmit={() => search(text.trim().replace(/\s+/g, " "))}
       />
-      <div className="mt-6">
+      {notice}
+      <div className="mt-8">
         <AirportResults query={query} q={q} open={open} onClear={() => search("")} />
       </div>
     </div>
