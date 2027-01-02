@@ -21,7 +21,7 @@
 | `ghcr.io/kongken/mono-admin-web` | `deploy/admin-web/Dockerfile` | Nginx 提供 `apps/admin` 静态文件（统一管理控制台），80 端口，**不转发任何请求**，页面/资源/SPA fallback 全部在来源白名单之后；构建参数 `VITE_API_BASE_URL` 与 `VITE_OZID_ORIGIN` 必填（无默认值），运行时 `API_ORIGIN`、`ADMIN_HOST`、`ADMIN_ALLOWED_CIDRS` 必填（空值或全开的白名单使容器拒绝启动），`ADMIN_TRUSTED_PROXIES`、`ADMIN_REAL_IP_HEADER` 可选；发布的镜像按保留示例地址构建，只是构建检查，不是可部署产物，详见 [控制台功能描述](admin/features.md) |
 | `ghcr.io/kongken/mono-metro-web` | `deploy/metro-web/Dockerfile` | Nginx 提供 `apps/metro` 静态文件，80 端口，只把 `/mcp/metro`、`/ping`、`/readyz` 转发给 BFF（T11 起没有同源 `/api/`，返回 404）；必须有构建参数 `VITE_API_BASE_URL`（BFF 的绝对公开 API 地址）与 `VITE_OZID_ORIGIN`，缺少或不合法时构建失败 |
 
-`.github/workflows/docker-publish.yml` 使用官方 Checkout、Buildx、GHCR 登录、metadata 和 build-push actions，按已核对的 commit SHA 固定版本。构建 linux/amd64 镜像，BuildKit 缓存存放在 GHCR 的 registry cache（见下文），不占用 GitHub Actions cache。
+`.github/workflows/docker-publish.yml` 使用官方 Checkout、Buildx、GHCR 登录、metadata 和 build-push actions，按已核对的 commit SHA 固定版本。要构建的镜像登记在 `.github/docker-images.json`（名称、后缀、Dockerfile、构建参数与说明），由 `scripts/ci-scope.mjs` 读取后作为构建矩阵；`internal/release` 的 `TestDockerPublishMatrix` 核对清单，并要求工作流没有另外的矩阵。构建 linux/amd64 镜像，BuildKit 缓存存放在 GHCR 的 registry cache（见下文），不占用 GitHub Actions cache。
 
 ## 触发与标签
 
@@ -30,12 +30,16 @@
 | 推送 main | `main`、`sha-<短提交ID>` | 发布全部镜像 |
 | 推送其他分支 | 无 | 不触发；开 PR 后自动构建检查，需要发布时手动运行 |
 | 推送 `vX.Y.Z` | `X.Y.Z`、`X.Y`、`X`、`latest`、SHA 标签 | 发布全部版本镜像 |
-| 面向 main 的 PR | `pr-<编号>`、SHA 标签 | 只构建，不登录或发布到 GHCR |
+| 面向 main 的 PR | `pr-<编号>`、SHA 标签 | 只构建受影响的镜像，不发布到 GHCR |
 | 手动运行 main | `main`、SHA 标签 | 发布全部镜像 |
 | 手动运行其他分支 | `nightly`、SHA 标签 | 发布全部镜像，nightly 指向最后一次完成的手动分支构建 |
 | 手动运行版本 tag | 按所选 tag 生成版本标签，至少包含 SHA 标签 | 发布全部镜像 |
 
-CI 与 Docker images 都只在 main 推送和面向 main 的 PR 上自动运行，避免同一分支更新同时触发 push 和 PR 两套检查。未开 PR 的普通分支推送不会自动验证。版本 tag 仍会触发 Docker 发布。需要分支 nightly 时，在 Actions → Docker images → Run workflow 中选择对应分支，或运行：
+CI 与 Docker images 都只在 main 推送和面向 main 的 PR 上自动运行，避免同一分支更新同时触发 push 和 PR 两套检查。未开 PR 的普通分支推送不会自动验证。CI 另外每晚全量运行一次，也可以手动运行。版本 tag 仍会触发 Docker 发布。
+
+PR 只构建 Dockerfile、它 `COPY` 的路径或 `.dockerignore` 有变化的镜像，没有受影响的镜像时跳过构建。main、版本 tag 与手动运行始终构建并发布全部镜像，因此同一提交的镜像都有相同的 `sha-*` 标签。CI 各任务的运行范围见 [CI 的运行范围](monorepo.md#ci-的运行范围)。
+
+需要分支 nightly 时，在 Actions → Docker images → Run workflow 中选择对应分支，或运行：
 
 ```bash
 gh workflow run docker-publish.yml --repo kongken/mono --ref <分支名>

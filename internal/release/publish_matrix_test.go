@@ -1,6 +1,7 @@
 package release_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -16,13 +17,15 @@ import (
 // images it happened to build worked. On 2026-11-08 the Timeline change added its two matrix entries
 // by replacing the BFF entry instead of appending, so the workflow stayed green while `mono-bff` was
 // no longer built or published at all. `matrixProblems` below is the structural regression: it reads
-// the real `jobs.build.strategy.matrix.include` from the workflow file (a `bff` string in a comment or
-// a build arg does not count), and this test runs the same check over the file's actual matrix plus
-// mutations of it that must fail, so the guard cannot pass by agreeing with itself.
+// the real list, .github/docker-images.json (a `bff` string in a note or a build arg does not count),
+// and this test runs the same check over the file's actual entries plus mutations of them that must
+// fail, so the guard cannot pass by agreeing with itself. The workflow builds what scripts/ci-scope.mjs
+// takes out of that list (all of it, except on a pull request): that it has no list of its own is
+// checked here, and what the script selects in scripts/ci-scope.test.mjs.
 
 // publishedMatrix is every image the monorepo publishes: each backend service and each application,
 // with the registry suffix and Dockerfile the workflow must use. A new image is a deliberate change to
-// this list; a matrix entry that is missing from it (or an unexpected one in the file) fails.
+// this list; an entry of the file that is missing from it (or an unexpected one in the file) fails.
 var publishedMatrix = []matrixEntry{
 	{Image: "tripmap", Suffix: "-tripmap", Dockerfile: "deploy/tripmap/Dockerfile"},
 	{Image: "usersrv", Suffix: "-usersrv", Dockerfile: "deploy/usersrv/Dockerfile"},
@@ -42,40 +45,64 @@ var publishedMatrix = []matrixEntry{
 	{Image: "admin-web", Suffix: "-admin-web", Dockerfile: "deploy/admin-web/Dockerfile"},
 }
 
-// matrixEntry is one `include:` item. Fields this check does not review (build_args) are ignored.
+// matrixEntry is one image of the list. Fields this check does not review (note, build_args) are ignored.
 type matrixEntry struct {
-	Image      string `yaml:"image"`
-	Suffix     string `yaml:"suffix"`
-	Dockerfile string `yaml:"dockerfile"`
-	BuildArgs  string `yaml:"build_args"`
+	Image      string `json:"image"`
+	Suffix     string `json:"suffix"`
+	Dockerfile string `json:"dockerfile"`
 }
 
-type dockerWorkflow struct {
-	Jobs map[string]struct {
-		Strategy struct {
-			Matrix struct {
-				Include []matrixEntry `yaml:"include"`
-			} `yaml:"matrix"`
-		} `yaml:"strategy"`
-	} `yaml:"jobs"`
-}
-
-// unmarshalMatrix reads the publication matrix out of a workflow document. It returns an error rather
-// than a test failure so the negative cases can reuse it on documents that are wrong on purpose.
+// unmarshalMatrix reads the publication matrix out of the image list. It returns an error rather than a
+// test failure so the negative cases can reuse it on documents that are wrong on purpose.
 func unmarshalMatrix(src []byte) ([]matrixEntry, error) {
-	var wf dockerWorkflow
+	var list struct {
+		Images []matrixEntry `json:"images"`
+	}
+	if err := json.Unmarshal(src, &list); err != nil {
+		return nil, fmt.Errorf("parse the image list: %w", err)
+	}
+	if len(list.Images) == 0 {
+		return nil, fmt.Errorf("the image list has no images")
+	}
+	return list.Images, nil
+}
+
+// workflowProblem reports a docker-publish workflow whose build job does not take its matrix from the
+// scope job, or whose scope job does not take it from the script that reads the image list.
+func workflowProblem(src []byte) error {
+	var wf struct {
+		Jobs map[string]struct {
+			If       string            `yaml:"if"`
+			Needs    string            `yaml:"needs"`
+			Outputs  map[string]string `yaml:"outputs"`
+			Strategy struct {
+				Matrix map[string]yaml.Node `yaml:"matrix"`
+			} `yaml:"strategy"`
+			Steps []struct {
+				ID  string `yaml:"id"`
+				Run string `yaml:"run"`
+			} `yaml:"steps"`
+		} `yaml:"jobs"`
+	}
 	if err := yaml.Unmarshal(src, &wf); err != nil {
-		return nil, fmt.Errorf("parse docker-publish workflow: %w", err)
+		return fmt.Errorf("parse docker-publish workflow: %w", err)
 	}
-	job, ok := wf.Jobs["build"]
-	if !ok {
-		return nil, fmt.Errorf("docker-publish workflow has no build job")
+	build, scope := wf.Jobs["build"], wf.Jobs["scope"]
+	if got, want := build.Strategy.Matrix["include"].Value, "${{ fromJSON(needs.scope.outputs.images) }}"; got != want || len(build.Strategy.Matrix) != 1 {
+		return fmt.Errorf("the build job must take its whole matrix from the scope job, got include %q of %d key(s)", got, len(build.Strategy.Matrix))
 	}
-	entries := job.Strategy.Matrix.Include
-	if len(entries) == 0 {
-		return nil, fmt.Errorf("build job has no strategy.matrix.include entries")
+	if build.Needs != "scope" || build.If != "needs.scope.outputs.images != '[]'" {
+		return fmt.Errorf("the build job may be skipped only when no image is selected, got needs %q, if %q", build.Needs, build.If)
 	}
-	return entries, nil
+	if got, want := scope.Outputs["images"], "${{ steps.scope.outputs.images }}"; got != want {
+		return fmt.Errorf("the scope job must output the script's images, got %q", got)
+	}
+	for _, step := range scope.Steps {
+		if step.ID == "scope" && step.Run == "node scripts/ci-scope.mjs images" {
+			return nil
+		}
+	}
+	return fmt.Errorf("the scope job does not run scripts/ci-scope.mjs")
 }
 
 // matrixProblems reports every way the matrix differs from publishedMatrix: a missing, repeated or
@@ -150,9 +177,9 @@ func matrixProblems(entries []matrixEntry, dockerfileExists func(string) bool) [
 
 func TestDockerPublishMatrix(t *testing.T) {
 	root := moduleRoot(t)
-	src, err := os.ReadFile(filepath.Join(root, ".github/workflows/docker-publish.yml"))
+	src, err := os.ReadFile(filepath.Join(root, ".github/docker-images.json"))
 	if err != nil {
-		t.Fatalf("read docker-publish workflow: %v", err)
+		t.Fatalf("read the image list: %v", err)
 	}
 	dockerfileExists := func(rel string) bool {
 		info, err := os.Stat(filepath.Join(root, rel))
@@ -163,12 +190,32 @@ func TestDockerPublishMatrix(t *testing.T) {
 		t.Fatalf("read the publication matrix: %v", err)
 	}
 
-	t.Run("the real workflow publishes every image once and includes bff", func(t *testing.T) {
+	t.Run("the workflow builds the images of the list and no others", func(t *testing.T) {
+		workflow, err := os.ReadFile(filepath.Join(root, ".github/workflows/docker-publish.yml"))
+		if err != nil {
+			t.Fatalf("read docker-publish workflow: %v", err)
+		}
+		if err := workflowProblem(workflow); err != nil {
+			t.Fatal(err)
+		}
+		for name, change := range map[string][2]string{
+			"a matrix of its own":        {"${{ fromJSON(needs.scope.outputs.images) }}", "[{image: bff}]"},
+			"another condition":          {"needs.scope.outputs.images != '[]'", "github.ref_type == 'tag'"},
+			"another source of the list": {"node scripts/ci-scope.mjs images", "echo 'images=[]' >> $GITHUB_OUTPUT"},
+		} {
+			changed := strings.ReplaceAll(string(workflow), change[0], change[1])
+			if changed == string(workflow) || workflowProblem([]byte(changed)) == nil {
+				t.Errorf("%s must fail", name)
+			}
+		}
+	})
+
+	t.Run("the real list publishes every image once and includes bff", func(t *testing.T) {
 		if got, want := len(entries), len(publishedMatrix); got != want {
 			t.Errorf("matrix has %d images (%v), want %d", got, images(entries), want)
 		}
 		if problems := matrixProblems(entries, dockerfileExists); len(problems) > 0 {
-			t.Fatalf("docker-publish matrix is not the reviewed set:\n  %s", strings.Join(problems, "\n  "))
+			t.Fatalf("the image list is not the reviewed set:\n  %s", strings.Join(problems, "\n  "))
 		}
 	})
 
@@ -259,35 +306,24 @@ func TestDockerPublishMatrix(t *testing.T) {
 		requireProblem(t, problems, `image "bff" builds "deploy/ghost/Dockerfile", which is not in the repository`)
 	})
 
-	// The matrix is parsed as YAML structure, never searched as text: a `bff:` line in a comment or a
-	// build argument is not an image.
-	t.Run("bff only in a comment is not an entry", func(t *testing.T) {
-		commented := []byte(`
-jobs:
-  build:
-    strategy:
-      matrix:
-        include:
-          # - image: bff
-          #   suffix: '-bff'
-          #   dockerfile: deploy/bff/Dockerfile
-          - image: tripmap
-            suffix: '-tripmap'
-            dockerfile: deploy/tripmap/Dockerfile
-            build_args: |
-              BFF_SUFFIX=-bff
-`)
-		parsed, err := unmarshalMatrix(commented)
+	// The list is parsed as structure, never searched as text: a bff in a note or a build argument is not an
+	// image.
+	t.Run("bff only in a note is not an entry", func(t *testing.T) {
+		noted := []byte(`{"images": [{"image": "tripmap", "note": "image: bff, suffix: -bff, dockerfile: deploy/bff/Dockerfile",
+			"suffix": "-tripmap", "dockerfile": "deploy/tripmap/Dockerfile", "build_args": ["BFF_SUFFIX=-bff"]}]}`)
+		parsed, err := unmarshalMatrix(noted)
 		if err != nil {
-			t.Fatalf("parse the commented workflow: %v", err)
+			t.Fatalf("parse the noted list: %v", err)
 		}
 		problems := matrixProblems(parsed, func(rel string) bool { return true })
 		requireProblem(t, problems, "BFF publication regression: expected exactly one bff image, found 0")
 	})
 
-	t.Run("a workflow without a matrix fails to parse", func(t *testing.T) {
-		if _, err := unmarshalMatrix([]byte("jobs:\n  build:\n    runs-on: ubuntu-latest\n")); err == nil {
-			t.Fatal("a build job without strategy.matrix.include must be an error, not an empty pass")
+	t.Run("a list without images fails to parse", func(t *testing.T) {
+		for _, src := range []string{`{}`, `{"images": []}`, `[]`, ``} {
+			if _, err := unmarshalMatrix([]byte(src)); err == nil {
+				t.Fatalf("%q must be an error, not an empty pass", src)
+			}
 		}
 	})
 }

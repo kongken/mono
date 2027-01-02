@@ -9,7 +9,7 @@
 | 文件 | 作用 |
 | --- | --- |
 | `deploy/flight/Dockerfile` | 独立 `flight` 服务镜像（`ghcr.io/kongken/mono-flight`）。只复制 `cmd/flight`、`internal/flight`、`internal/platform`、`pkg` 与共享迁移目录比对所需的 SQL 文件，构建阶段运行 `internal/flight`、`internal/platform`、`cmd/flight` 的测试，越界 import 会使构建失败；最终镜像是 distroless nonroot，只有 `/flight` 一个文件，**不含任何机场数据、配置或密钥** |
-| `.github/workflows/docker-publish.yml` | 矩阵登记 `flight`（发布检查）；`internal/release` 的 `publishedMatrix` 同步登记，漏登记或登记错会使测试失败 |
+| `.github/docker-images.json` | 镜像清单登记 `flight`（发布检查）；`internal/release` 的 `publishedMatrix` 同步登记，漏登记或登记错会使测试失败 |
 | `deploy/flight/config.flight.preview.example.yaml` | flight 的预览配置示例：目录在 `/catalog/`（只读挂载）、gRPC 默认 TLS、只信任 BFF 公钥 |
 | `deploy/flight/config.bff.flight-preview.example.yaml` | BFF **叠加片段**：只含 flight 的 HTTP 探针上游、TLS gRPC 服务、一个保留既有信任根的 `ca_file`（用已受信 CA 签发时不需要）和一个精确来源；合并进私有 `config.bff.yaml` 才启用 flight |
 | `deploy/flight/compose.preview.example.yaml` | 叠加在 `deploy/compose.stack.example.yaml` 之上的 opt-in 示例：`flight`（不发布端口）、`flight-web`（按绝对 BFF 地址就地构建）、BFF 多挂一个 CA |
@@ -29,7 +29,7 @@ docker build -f deploy/flight/Dockerfile -t flight:preview .
 - **依赖边界**：构建阶段只有 flight 自己与 `internal/platform`，所以 flight 一旦 import 其他业务或 BFF，`go build`/`go test` 就找不到包，镜像构建失败（与 tripmap、metro、timeline 镜像同一做法）。`internal/release` 的 `TestFlightImageIsBuiltFromFlightAndPlatformOnly` 另用 `go list -deps -test` 在不依赖 Docker 的情况下检查同一件事：编译与测试用到的每个本仓库包都在 Dockerfile 的 `COPY` 范围内，没有复制其他业务代码、`apps`、`packages`、密钥或名为 `airports*` 的文件，最终阶段只复制二进制，且没有 `ARG`（不会把地址或 Secret 烘进镜像）。
 - **不含供应商数据与凭据**：导入器的合成夹具（`internal/flight/catalog/testdata`）只留在构建阶段，不进入最终镜像；机场目录 JSON 是运行时挂载的文件，不是镜像内容。
 - **端口**：镜像声明 `18092`（HTTP：`/ping`、`/readyz`）与 `18093`（签名 gRPC）。**两个都只给内网**：Compose 叠加只 `expose`，不写 `ports`；其他环境用网络策略/Service 范围限制（HTTP 由 Butterfly 监听 `*:PORT`，见 [flight 服务](service.md#http-监听范围)）。
-- **发布检查**：`docker-publish.yml` 在每个 PR 上按矩阵构建，推送到 main 或打标签时才发布；`flight-web` 条目沿用保留示例地址，是构建检查，不是可部署产物（见下节）。
+- **发布检查**：`docker-publish.yml` 在影响到镜像的 PR 上构建，推送到 main 或打标签时才发布；`flight-web` 条目沿用保留示例地址，是构建检查，不是可部署产物（见下节）。
 
 ## 生成预览目录（官方开放数据）
 
@@ -167,7 +167,7 @@ scripts/flight-preview-acceptance.sh [目录]    # 需要 go、node（npm ci）�
 | 停掉 `flight` | 只让机场查询提示“暂不可用”（不是“没有匹配”，重试仍诚实）；BFF 全局 `/readyz` 仍为 200，`/readyz/flight` 为 503，既有产品（tripmap 状态）仍可调用 |
 | 恢复演练 | 目录被换成非法文件后 flight 拒绝启动（进程非零退出、不就绪），BFF 与既有产品照常；恢复先前验证过的文件并重启后 `/readyz/flight` 恢复，同一机场查询返回同样的来源摘要；禁用 flight 上游后机场路由与 `/readyz/flight` 为 404，全局就绪与既有产品不变 |
 
-镜像本身的验证在 CI：`docker-publish.yml` 的 `flight` 与 `flight-web` 矩阵条目构建镜像；`scripts/flight-image-smoke.sh`（CI 的 `flight-images` 任务）把两个镜像作为容器运行并检查。其余守卫是 `go test ./internal/release`（镜像依赖边界与矩阵）、`make check-import-boundaries`。
+镜像本身的验证在 CI：`docker-publish.yml` 按镜像清单构建 `flight` 与 `flight-web`；`scripts/flight-image-smoke.sh`（CI 的 `flight-images` 任务）把两个镜像作为容器运行并检查。其余守卫是 `go test ./internal/release`（镜像依赖边界与矩阵）、`make check-import-boundaries`。
 
 ## 换目录、重启、首次就绪检查与回滚
 

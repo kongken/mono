@@ -1,0 +1,111 @@
+{
+  "images": [
+    {
+      "image": "tripmap",
+      "suffix": "-tripmap",
+      "dockerfile": "deploy/tripmap/Dockerfile"
+    },
+    {
+      "image": "usersrv",
+      "suffix": "-usersrv",
+      "dockerfile": "deploy/usersrv/Dockerfile"
+    },
+    {
+      "image": "filesrv",
+      "suffix": "-filesrv",
+      "dockerfile": "deploy/filesrv/Dockerfile"
+    },
+    {
+      "image": "trip-map-web",
+      "suffix": "-trip-map-web",
+      "dockerfile": "deploy/trip-map-web/Dockerfile"
+    },
+    {
+      "image": "bff",
+      "suffix": "-bff",
+      "dockerfile": "deploy/bff/Dockerfile"
+    },
+    {
+      "image": "timeline",
+      "suffix": "-timeline",
+      "dockerfile": "deploy/timeline/Dockerfile"
+    },
+    {
+      "image": "timeline-web",
+      "suffix": "-timeline-web",
+      "dockerfile": "deploy/timeline-web/Dockerfile",
+      "build_args": [
+        "VITE_API_BASE_URL=https://api.example.com/api",
+        "VITE_OZID_ORIGIN=https://id.example.com"
+      ]
+    },
+    {
+      "image": "flight",
+      "note": "The internal airport-catalogue service (opt-in preview, docs/flight/preview.md). The image carries no airport data or credentials: the catalogue is mounted read-only at run time. The isolated build runs the service's own tests, so an import of another business or of the BFF fails here.",
+      "suffix": "-flight",
+      "dockerfile": "deploy/flight/Dockerfile"
+    },
+    {
+      "image": "flight-web",
+      "note": "The anonymous airport lookup (first phase, not deployed): the page calls the BFF's canonical address, so the build needs it and has no default. Built for a reserved example address, it is a build check, not a deployable.",
+      "suffix": "-flight-web",
+      "dockerfile": "deploy/flight-web/Dockerfile",
+      "build_args": [
+        "VITE_API_BASE_URL=https://api.example.com/api"
+      ]
+    },
+    {
+      "image": "mail",
+      "note": "OzMail's backend, the only service with a Google service account: the key and the configuration are mounted at run time, the image holds neither.",
+      "suffix": "-mail",
+      "dockerfile": "deploy/mail/Dockerfile"
+    },
+    {
+      "image": "billing",
+      "note": "The only service with Stripe keys: they are mounted at run time, the image holds none.",
+      "suffix": "-billing",
+      "dockerfile": "deploy/billing/Dockerfile"
+    },
+    {
+      "image": "mail-web",
+      "note": "Like metro-web below: built for reserved example addresses, a build check and not a deployable.",
+      "suffix": "-mail-web",
+      "dockerfile": "deploy/mail-web/Dockerfile",
+      "build_args": [
+        "VITE_API_BASE_URL=https://api.example.com/api",
+        "VITE_OZID_ORIGIN=https://id.example.com"
+      ]
+    },
+    {
+      "image": "metro",
+      "suffix": "-metro",
+      "dockerfile": "deploy/metro/Dockerfile"
+    },
+    {
+      "image": "metro-web",
+      "note": "Like ozid-web: the browser calls the BFF's canonical address and sends account steps to OzID, so the build needs both (no defaults). The published image is built for reserved example addresses and is a build check, not a deployable.",
+      "suffix": "-metro-web",
+      "dockerfile": "deploy/metro-web/Dockerfile",
+      "build_args": [
+        "VITE_API_BASE_URL=https://api.example.com/api",
+        "VITE_OZID_ORIGIN=https://id.example.com"
+      ]
+    },
+    {
+      "image": "ozid-web",
+      "note": "The API base defaults to \"/\" (the page's own origin; leave API_ORIGIN empty at run time). Pass the VITE_API_BASE_URL build arg from a private pipeline to target an API on its own host.",
+      "suffix": "-ozid-web",
+      "dockerfile": "deploy/ozid-web/Dockerfile"
+    },
+    {
+      "image": "admin-web",
+      "note": "The unified management console: the same kind of build check. It also needs the OzID origin at build time, and at run time ADMIN_HOST, ADMIN_ALLOWED_CIDRS and API_ORIGIN (the container refuses to start without a usable allowlist).",
+      "suffix": "-admin-web",
+      "dockerfile": "deploy/admin-web/Dockerfile",
+      "build_args": [
+        "VITE_API_BASE_URL=https://api.example.com/api",
+        "VITE_OZID_ORIGIN=https://id.example.com"
+      ]
+    }
+  ]
+}
