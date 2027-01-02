@@ -69,7 +69,7 @@ export function AirlineResults({ query, q, open, onClear }: { query: AirlineQuer
               共 {list.totalMatches} 家匹配，这里只显示前 {list.airlines.length} 家。输入更具体的名称或代码可以缩小范围。
             </p>
           ) : null}
-          <ul className="mt-3 grid gap-(--pm-card-gap)">
+          <ul className="mt-3 grid gap-(--pm-card-gap) md:grid-cols-2">
             {list.airlines.map((airline) => (
               <li key={airline.wikidataId}>
                 <AirlineCard airline={airline} open={open} />
@@ -105,7 +105,7 @@ function AirlineCard({ airline, open }: { airline: Airline; open: (code: string,
       {address ? <CaretRight className="size-4 shrink-0 text-pm-slate" aria-hidden /> : null}
     </>
   );
-  const common = "pm-paper flex items-center gap-3 no-underline";
+  const common = "pm-paper flex h-full items-center gap-3 no-underline";
   // An airline with neither designator has no address to open; it is listed as it is.
   if (!address) {
     return (

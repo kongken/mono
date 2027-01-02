@@ -86,11 +86,15 @@ export function useRoute() {
   }, []);
   const go = useCallback<Go>((next, mode = "push") => {
     const url = routeUrl(next);
+    const left = parseRoute(window.location.search);
     // A replacement is still the same history entry (an IATA address replacing the ICAO one the reader typed), so
     // it keeps what the entry knew about where it came from; a push starts a new entry that remembers the page it left.
     if (mode === "replace") window.history.replaceState(window.history.state, "", url);
     else window.history.pushState({ from: currentUrl() } satisfies EntryState, "", url);
-    setRoute(parseRoute(window.location.search));
+    const opened = parseRoute(window.location.search);
+    // Another page starts at its top. A new search on the same page stays where the reader is, next to its results.
+    if (mode === "push" && (isDetail(opened) || isDetail(left) || opened.view !== left.view)) window.scrollTo(0, 0);
+    setRoute(opened);
   }, []);
   return { route, go };
 }

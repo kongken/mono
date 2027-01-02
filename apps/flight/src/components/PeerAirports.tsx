@@ -94,7 +94,7 @@ function GroupPeers({
           同组的其他机场目前都不在这个目录里，所以没有可显示的对照。这不代表它们不存在。
         </p>
       ) : (
-        <ul className="mt-3 grid gap-3" data-testid="peer-list">
+        <ul className="mt-3 grid gap-3 @xl:grid-cols-2" data-testid="peer-list">
           {peers.map((peer) => (
             <li key={peer.airport.iataCode}>
               <PeerCard peer={peer} open={open} />
@@ -113,7 +113,7 @@ function GroupPeers({
 
 function Shell({ children, groupId }: { children: ReactNode; groupId?: string }) {
   return (
-    <section className="pm-inset mt-6" aria-label="同城 / 区域机场" data-testid="peer-airports" data-group={groupId}>
+    <section className="pm-paper @container" aria-label="同城 / 区域机场" data-testid="peer-airports" data-group={groupId}>
       <h2 className="text-section font-medium text-pm-secondary">同城 / 区域机场</h2>
       {children}
     </section>
@@ -133,7 +133,7 @@ function PeerCard({ peer, open }: { peer: Peer; open: (iata: string) => void }) 
       }}
       data-testid="peer-card"
       data-peer-iata={airport.iataCode}
-      className="pm-pressable flex items-center gap-3 rounded-tile border border-pm-hairline bg-pm-surface px-4 py-3 no-underline transition-colors hover:bg-pm-tonal"
+      className="pm-pressable flex h-full items-center gap-3 rounded-tile border border-pm-hairline bg-pm-canvas px-4 py-3 no-underline transition-colors hover:bg-pm-tonal"
     >
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">

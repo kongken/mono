@@ -60,19 +60,21 @@ export function PilotScopeNotice({ setup, filters }: { setup: DirectoryAnswered;
       role="status"
       data-testid="pilot-scope"
       data-reason={reason.key}
-      className="mb-4 flex items-start gap-2 rounded-tile border border-pm-caution-border bg-pm-caution-surface px-4 py-3 text-body text-pm-caution-ink"
+      className="mx-auto mt-4 flex max-w-(--pm-content-width) items-start gap-2 rounded-tile border border-pm-caution-border bg-pm-caution-surface px-4 py-3 text-body sm:items-center text-pm-caution-ink"
     >
-      <WarningCircle className="mt-0.5 size-5 shrink-0" weight="fill" aria-hidden />
-      <div className="min-w-0">
-        <p>
-          <span className="font-semibold">{reason.text}。</span>当前查询范围：20 站试点机场。
-        </p>
-        {skipped.length > 0 ? (
-          <p className="mt-1 text-meta" data-testid="pilot-scope-skipped">
-            地址里的{skipped.join("、")}只有全球目录支持，试点查询没有使用这些条件。
+      <WarningCircle className="mt-0.5 size-5 shrink-0 sm:mt-0" weight="fill" aria-hidden />
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <p>
+            <span className="font-semibold">{reason.text}。</span>当前查询范围：20 站试点机场。
           </p>
-        ) : null}
-        <SecondaryButton className="mt-3" onClick={setup.recheck} disabled={setup.busy} data-testid="pilot-scope-recheck">
+          {skipped.length > 0 ? (
+            <p className="mt-1 text-meta" data-testid="pilot-scope-skipped">
+              地址里的{skipped.join("、")}只有全球目录支持，试点查询没有使用这些条件。
+            </p>
+          ) : null}
+        </div>
+        <SecondaryButton onClick={setup.recheck} disabled={setup.busy} data-testid="pilot-scope-recheck">
           <ArrowClockwise aria-hidden /> {setup.busy ? "正在检查…" : "重新检查"}
         </SecondaryButton>
       </div>

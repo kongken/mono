@@ -126,10 +126,27 @@ export function Chip({ children, label }: { children: ReactNode; label: string }
   );
 }
 
+/** The facts of a record. Each row is laid out by the room this list has (a wide column or a narrow aside), not by the window. */
+export function FactList({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <dl className={`@container divide-y divide-pm-hairline ${className}`}>{children}</dl>;
+}
+
+/** The head of a detail page: what kind of record and which codes, then its name as the page's own title. */
+export function DetailHeader({ name, nameTestId, children }: { name: string; nameTestId: string; children: ReactNode }) {
+  return (
+    <header>
+      <div className="flex flex-wrap items-center gap-2">{children}</div>
+      <h1 className="mt-3 text-display font-semibold break-words text-pm-slate" data-testid={nameTestId}>
+        {name}
+      </h1>
+    </header>
+  );
+}
+
 /** One labelled fact. An unknown value is written out as such (class `unknown`), never left blank. */
 export function Fact({ label, children, unknown = false, testId }: { label: string; children: ReactNode; unknown?: boolean; testId?: string }) {
   return (
-    <div className="grid gap-1 py-3 sm:grid-cols-[9rem_1fr] sm:gap-4" data-testid={testId}>
+    <div className="grid gap-1 py-3 @md:grid-cols-[9rem_1fr] @md:gap-4" data-testid={testId}>
       <dt className="text-meta text-pm-secondary">{label}</dt>
       <dd className={unknown ? "text-body text-pm-secondary italic" : "text-body text-pm-ink"} data-unknown={unknown ? "true" : undefined}>
         {children}

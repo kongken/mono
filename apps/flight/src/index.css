@@ -22,6 +22,16 @@
   --color-pm-secondary: var(--pm-secondary);
   --color-pm-tertiary: var(--pm-tertiary);
   --color-pm-on-slate: var(--pm-on-slate);
+  --color-pm-band: var(--pm-band);
+  --color-pm-band-bar-1: var(--pm-band-bar-1);
+  --color-pm-band-bar-2: var(--pm-band-bar-2);
+  --color-pm-band-bar-3: var(--pm-band-bar-3);
+  --color-pm-band-lit: var(--pm-band-lit);
+  --color-pm-band-ink: var(--pm-band-ink);
+  --color-pm-band-soft: var(--pm-band-soft);
+  --color-pm-band-tint: var(--pm-band-tint);
+  --color-pm-band-action: var(--pm-band-action);
+  --color-pm-band-on-action: var(--pm-band-on-action);
   --color-pm-snackbar: var(--pm-snackbar);
   --color-pm-snackbar-action: var(--pm-snackbar-action);
   --color-pm-accent: var(--pm-accent);
@@ -62,11 +72,14 @@
   --font-sans: var(--pm-font-sans);
   --font-mono: var(--pm-font-mono);
 
+  --text-hero: var(--pm-fs-hero);
+  --text-hero--line-height: var(--pm-lh-hero);
+  --text-hero--letter-spacing: var(--pm-ls-hero);
+  --text-nav-title: var(--pm-fs-nav-title);
+  --text-nav-title--line-height: var(--pm-lh-nav-title);
   --text-display: var(--pm-fs-display);
   --text-display--line-height: var(--pm-lh-display);
   --text-display--letter-spacing: var(--pm-ls-display);
-  --text-title: var(--pm-fs-title);
-  --text-title--line-height: var(--pm-lh-title);
   --text-card-title: var(--pm-fs-card-title);
   --text-card-title--line-height: var(--pm-lh-card-title);
   --text-figure: var(--pm-fs-figure);
@@ -137,6 +150,7 @@
     line-height: var(--pm-lh-body);
   }
   a { color: inherit; }
+  h1, h2 { text-wrap: balance; }
   ::selection { background: var(--pm-tonal-deep); color: var(--pm-slate-deep); }
   :focus-visible { outline: 3px solid var(--pm-focus-ring); outline-offset: 2px; }
 }
@@ -158,13 +172,49 @@
     border-radius: var(--pm-radius-card);
     padding: var(--pm-card-padding);
   }
-  .pm-inset {
-    background: var(--pm-canvas);
-    border: var(--pm-border-width) solid var(--pm-hairline);
-    border-radius: var(--pm-radius-tile);
-    padding: var(--pm-card-padding);
-  }
   .pm-pressable:active { opacity: var(--pm-pressed-opacity); }
+
+  /* The slate band. The slate focus ring cannot be seen on slate, so focus is drawn in the band's own ink. */
+  .pm-band {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--pm-radius-card);
+    background: var(--pm-band);
+    color: var(--pm-band-ink);
+  }
+  .pm-band :focus-visible { outline-color: var(--pm-band-ink); }
+
+  /* One beam of the bar field (lib/bar-field.ts): dark at rest, lit once as the light passes. --beam-at is its place
+     in the crossing, 0 to 1. The animation exists only for readers who have not asked for less motion. */
+  .pm-beam {
+    fill: var(--pm-band-lit);
+    opacity: 0;
+    @media (prefers-reduced-motion: no-preference) {
+      animation: pm-beam var(--pm-sweep-pulse) ease-in-out calc(var(--beam-at) * var(--pm-sweep-travel));
+    }
+  }
+
+  /* The oversized name at the foot of the page: four square glyphs across the full width, cut by the page's edge. */
+  .pm-wordmark {
+    container-type: inline-size;
+    overflow: hidden;
+    color: var(--pm-tonal);
+    user-select: none;
+  }
+  .pm-wordmark > span {
+    display: block;
+    height: 0.86em;
+    font-size: 24.9cqi;
+    font-weight: 600;
+    line-height: 1;
+    text-align: center;
+    white-space: nowrap;
+  }
+}
+
+@keyframes pm-beam {
+  0%, 100% { opacity: 0; }
+  38% { opacity: 1; }
 }
 
 @layer utilities {

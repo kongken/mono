@@ -95,7 +95,7 @@ export function DirectoryCard({
       data-testid="directory-card"
       data-source-id={airport.sourceId}
       data-closed={closed ? "true" : undefined}
-      className={`pm-paper transition-colors hover:bg-pm-tonal ${closed ? "border-pm-danger-border" : ""}`}
+      className={`pm-paper h-full transition-colors hover:bg-pm-tonal ${closed ? "border-pm-danger-border" : ""}`}
     >
       <a
         href={href}

@@ -29,7 +29,7 @@ export function MapAttribution() {
  */
 export function MapSection({ airport, state, children }: { airport: Airport; state: MapState; children: ReactNode }) {
   return (
-    <section className="mt-6" aria-label="机场参考点地图" data-testid="airport-map" data-map-state={state}>
+    <section className="pm-paper" aria-label="机场参考点地图" data-testid="airport-map" data-map-state={state}>
       <h2 className="text-section font-medium text-pm-secondary">地图</h2>
       <div className="mt-3 overflow-hidden rounded-card border border-pm-outline bg-pm-tonal" data-testid="airport-map-frame">
         <div role="group" aria-label={mapAriaLabel(airport)} aria-describedby="airport-map-help" className="relative h-(--pm-map-height) w-full">

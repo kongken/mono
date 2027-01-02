@@ -1,4 +1,3 @@
-import { MagnifyingGlass } from "@phosphor-icons/react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Input } from "@kongken/ui/input";
 import {
@@ -17,7 +16,7 @@ import { formFilters } from "@/lib/directory-search";
 import type { DirectoryQuery } from "@/lib/query";
 import type { EntryFormState } from "@/lib/useEntryForm";
 import { DirectoryResults } from "./DirectoryResults";
-import { Disc, PrimaryButton } from "./parts";
+import { PrimaryButton } from "./parts";
 
 const FIELD_CLASS =
   "h-(--pm-button-height) w-full rounded-(--pm-radius-button) border border-pm-outline bg-pm-surface px-4 text-body text-pm-ink shadow-none placeholder:text-pm-secondary focus-visible:border-pm-slate focus-visible:ring-pm-slate/30 focus-visible:outline-none focus-visible:ring-3";
@@ -69,20 +68,15 @@ export function DirectorySearchPage({
 
   return (
     <div>
-      <div className="pm-tonal">
-        <div className="flex items-center gap-3">
-          <Disc className="size-12">
-            <MagnifyingGlass className="size-6" aria-hidden />
-          </Disc>
-          <div className="min-w-0">
-            <div className="text-card-title font-semibold text-pm-slate">查找全球机场</div>
-            <div className="text-meta text-pm-secondary">
-              全球开放数据快照，共 {total} 条记录，默认民航范围 {passenger} 个
-            </div>
-          </div>
+      <div className="pm-tonal mx-auto max-w-(--pm-form-width) sm:p-5">
+        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+          <span className="text-card-title font-semibold text-pm-slate">查找全球机场</span>
+          <span className="text-meta text-pm-secondary">
+            全球开放数据快照，共 {total} 条记录，默认民航范围 {passenger} 个
+          </span>
         </div>
-        <form onSubmit={submit} role="search" aria-label="全球机场查询" className="mt-4 grid gap-3" noValidate>
-          <Labelled label="名称或城市">
+        <form onSubmit={submit} role="search" aria-label="全球机场查询" className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-6 lg:items-end" noValidate>
+          <Labelled label="名称或城市" className="sm:col-span-2 lg:col-span-3">
             <Input
               value={form.text}
               onChange={(e) => setText(e.target.value)}
@@ -96,51 +90,45 @@ export function DirectorySearchPage({
               spellCheck={false}
             />
           </Labelled>
-          <div className="grid gap-3 sm:grid-cols-[1fr_9rem]">
-            <Labelled label="机场代码">
-              <Input value={draft.code} onChange={(e) => setConditions({ code: e.target.value })} maxLength={20} className={FIELD_CLASS} placeholder="例如 HND、RJTT" aria-label="机场代码" autoCapitalize="characters" autoCorrect="off" spellCheck={false} />
-            </Labelled>
-            <Labelled label="代码类型">
-              <select value={draft.field} onChange={(e) => setConditions({ field: e.target.value as DirectoryCodeField })} className={FIELD_CLASS} aria-label="代码类型">
-                <option value="any">IATA 或 ICAO</option>
-                <option value="iata">仅 IATA</option>
-                <option value="icao">仅 ICAO</option>
-              </select>
-            </Labelled>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Labelled label="国家或地区代码">
-              <Input value={draft.country} onChange={(e) => setConditions({ country: e.target.value })} maxLength={2} className={FIELD_CLASS} placeholder="两个字母，例如 JP" aria-label="国家或地区代码" autoCapitalize="characters" autoCorrect="off" spellCheck={false} />
-            </Labelled>
-            <Labelled label="行政区代码">
-              <Input value={draft.region} onChange={(e) => setConditions({ region: e.target.value })} maxLength={20} className={FIELD_CLASS} placeholder="例如 JP-13、US-CA" aria-label="行政区代码" autoCapitalize="characters" autoCorrect="off" spellCheck={false} />
-            </Labelled>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Labelled label="机场类型">
-              <select value={draft.type} onChange={(e) => setConditions({ type: e.target.value })} className={FIELD_CLASS} aria-label="机场类型">
-                <option value="">不限类型</option>
-                {types.map((t) => (
-                  <option key={t} value={t}>
-                    {typeLabel(t)}
-                  </option>
-                ))}
-              </select>
-            </Labelled>
-            <fieldset className="grid gap-1.5">
-              <legend className="text-meta text-pm-secondary">范围</legend>
-              <div className="flex h-(--pm-button-height) rounded-segment border border-pm-hairline bg-pm-surface p-1" role="radiogroup" aria-label="查询范围">
-                <ScopeOption checked={draft.scope === "passenger"} value="passenger" label="默认民航" onChange={() => setConditions({ scope: "passenger", type: DEFAULT_SCOPE_TYPES.includes(draft.type) ? draft.type : "" })} />
-                <ScopeOption checked={draft.scope === "all"} value="all" label="全部类型" onChange={() => setConditions({ scope: "all" })} />
-              </div>
-            </fieldset>
-          </div>
+          <Labelled label="机场代码" className="lg:col-span-2">
+            <Input value={draft.code} onChange={(e) => setConditions({ code: e.target.value })} maxLength={20} className={FIELD_CLASS} placeholder="例如 HND、RJTT" aria-label="机场代码" autoCapitalize="characters" autoCorrect="off" spellCheck={false} />
+          </Labelled>
+          <Labelled label="代码类型">
+            <select value={draft.field} onChange={(e) => setConditions({ field: e.target.value as DirectoryCodeField })} className={FIELD_CLASS} aria-label="代码类型">
+              <option value="any">IATA 或 ICAO</option>
+              <option value="iata">仅 IATA</option>
+              <option value="icao">仅 ICAO</option>
+            </select>
+          </Labelled>
+          <Labelled label="国家或地区代码">
+            <Input value={draft.country} onChange={(e) => setConditions({ country: e.target.value })} maxLength={2} className={FIELD_CLASS} placeholder="例如 JP" aria-label="国家或地区代码" autoCapitalize="characters" autoCorrect="off" spellCheck={false} />
+          </Labelled>
+          <Labelled label="行政区代码">
+            <Input value={draft.region} onChange={(e) => setConditions({ region: e.target.value })} maxLength={20} className={FIELD_CLASS} placeholder="例如 JP-13" aria-label="行政区代码" autoCapitalize="characters" autoCorrect="off" spellCheck={false} />
+          </Labelled>
+          <Labelled label="机场类型">
+            <select value={draft.type} onChange={(e) => setConditions({ type: e.target.value })} className={FIELD_CLASS} aria-label="机场类型">
+              <option value="">不限类型</option>
+              {types.map((t) => (
+                <option key={t} value={t}>
+                  {typeLabel(t)}
+                </option>
+              ))}
+            </select>
+          </Labelled>
+          <fieldset className="lg:col-span-2">
+            <legend className="mb-1.5 text-meta text-pm-secondary">范围</legend>
+            <div className="flex h-(--pm-button-height) rounded-segment border border-pm-hairline bg-pm-surface p-1" role="radiogroup" aria-label="查询范围">
+              <ScopeOption checked={draft.scope === "passenger"} value="passenger" label="默认民航" onChange={() => setConditions({ scope: "passenger", type: DEFAULT_SCOPE_TYPES.includes(draft.type) ? draft.type : "" })} />
+              <ScopeOption checked={draft.scope === "all"} value="all" label="全部类型" onChange={() => setConditions({ scope: "all" })} />
+            </div>
+          </fieldset>
           {touched && problem ? (
-            <p role="alert" data-testid="directory-problem" className="text-body text-pm-danger">
+            <p role="alert" data-testid="directory-problem" className="col-span-full text-body text-pm-danger">
               {problem}
             </p>
           ) : null}
-          <PrimaryButton type="submit" className="sm:w-32">
+          <PrimaryButton type="submit" className="sm:col-span-2 lg:col-span-1">
             查找
           </PrimaryButton>
         </form>
@@ -148,7 +136,7 @@ export function DirectorySearchPage({
           所有条件同时生效。默认只查数据源标注有定期航班的大、中、小型机场；“全部类型”才会包含关闭机场、直升机场、水上机场和没有代码的记录。这是开放数据，不代表有航线或班次。
         </p>
       </div>
-      <div className="mt-6">
+      <div className="mt-8">
         <DirectoryResults
           key={filtersKey(filters)}
           query={query}
@@ -165,9 +153,9 @@ export function DirectorySearchPage({
   );
 }
 
-function Labelled({ label, children }: { label: string; children: ReactNode }) {
+function Labelled({ label, children, className = "" }: { label: string; children: ReactNode; className?: string }) {
   return (
-    <label className="grid gap-1.5">
+    <label className={`grid gap-1.5 ${className}`}>
       <span className="text-meta text-pm-secondary">{label}</span>
       {children}
     </label>
