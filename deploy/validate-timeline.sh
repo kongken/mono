@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 # Checks the Timeline release examples: the service's own config, the two image contexts, the compose
 # stack, the Caddy site and the publish matrix's build arguments. None of them is compiled, so this
-# script is their only check (the backend job runs it). It needs nothing but POSIX sh and grep.
+# script is their only check (CI's repository checks run it). It needs nothing but POSIX sh and grep.
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 required="config.timeline.example.yaml deploy/timeline/Dockerfile deploy/timeline-web/Dockerfile deploy/timeline-web/default.conf.template deploy/compose.stack.example.yaml deploy/reverse-proxy/Caddyfile.example"
@@ -48,7 +48,7 @@ if grep -nE '\{[[:space:]]+[^}]*\}[[:space:]]*$' "$caddyfile"; then
 	exit 1
 fi
 
-publish=$root/.github/workflows/docker-publish.yml
+publish=$root/.github/docker-images.json
 grep -qF 'VITE_API_BASE_URL=https://api.example.com/api' "$publish"
 grep -qF 'VITE_OZID_ORIGIN=https://id.example.com' "$publish"
 

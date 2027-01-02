@@ -163,7 +163,7 @@ trip-map-web、BFF、usersrv、tripmap 与可选的 metro、metro-web、mail、m
 | mail-web | `deploy/mail-web/Dockerfile` |
 | billing | `deploy/billing/Dockerfile` |
 
-GitHub Actions 按矩阵构建并发布各镜像，镜像名由当前 GitHub 仓库名加组件后缀生成（`-tripmap`、`-trip-map-web`、`-bff`、`-usersrv`、`-metro`、`-metro-web`、`-mail`、`-mail-web`、`-billing`）；PR 仅构建。前端容器提供静态资源并把 API 与分享页请求转发到 BFF，业务服务只在内网暴露。部署拓扑、配置挂载与发布流程见 [部署与发布](docs/deployment.md) 和 [Docker 镜像与 Actions](docs/docker-images.md)。
+GitHub Actions 按镜像清单构建并发布各镜像，镜像名由当前 GitHub 仓库名加组件后缀生成（`-tripmap`、`-trip-map-web`、`-bff`、`-usersrv`、`-metro`、`-metro-web`、`-mail`、`-mail-web`、`-billing`）；PR 只构建受影响的镜像，不发布。CI 也只运行与改动有关的任务，并在每晚全量运行一次（见 [CI 的运行范围](docs/monorepo.md#ci-的运行范围)）。前端容器提供静态资源并把 API 与分享页请求转发到 BFF，业务服务只在内网暴露。部署拓扑、配置挂载与发布流程见 [部署与发布](docs/deployment.md) 和 [Docker 镜像与 Actions](docs/docker-images.md)。
 
 usersrv 是唯一账号来源，运行时已没有 Logto，旧的 Logto 账号与测试账号不迁移。手动清理的对象、目标库、执行顺序及限制见 [Logto 退役与手动清理](docs/usersrv/retirement.md) 与 [自建用户系统的数据迁移](docs/deployment.md#自建用户系统的数据迁移)；脚本不会自动执行。
 

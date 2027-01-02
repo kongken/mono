@@ -103,6 +103,7 @@ Go 探测证明的是**哪一层**拒绝：网关拒绝的请求不得出现在 
 - **T8（[#86](https://github.com/kongken/mono/issues/86) 控制台迁入 metro 管理）的 CI 失败**：`395b73e` 之后，按钮缺 `type=button` 让表单被误提交，`dc0512c` 修复；`cf3e6d7` 之后，一个真实栈断言过早读取公共目录，`8238040` 修复。
 - **T11（[#89](https://github.com/kongken/mono/issues/89) metro 入口）的 CI 失败**：`dc3f121` 上，真实栈用例给 `ResolveNavigation` 加的失败规则是页面级的，页面跳到 OzID 后也拦住了 OzID 自己的同名请求，`376437d` 改为只让来自 metro origin 的那次请求失败。
 - 本阶段：启用来源策略后许多链路测试得到 `permission_denied: request rejected`（测试以产品或默认 Origin 调账号写；已按真实调用者改为 OzID Origin，或明确走产品 Origin 以验证被拒）；`TestLegitimatePayloadLimitsAreConsistent` 在产品镜像不再代理 `/api/` 后失败（原先它检查产品 Nginx 的 `client_max_body_size`，现改为检查唯一承载同步批量的 API 站点的 `max_size ≥ 16 MiB`，并检查产品镜像对 `/api/` 返回 404）；网关场景首次运行的失败都是断言写错或页面状态理解有误（`/auth` 无尾斜线本就落到 SPA、Caddy 对不匹配的 Host 返回空 200、浏览器对无 CORS 头的 403 只报告请求失败），已改成与真实行为一致且不放宽拒绝的断言。
+- **`gateway-browser` 偶发的 `tls: internal error`**（[#198](https://github.com/kongken/mono/pull/198) 的 CI 上出现一次）：Caddy 先打开端口、随后才逐个域名签发证书，测试只等端口就发请求，最后启动的实例还没有控制台域名的证书。`startCaddy` 改为等每个域名都能完成 TLS 握手（`waitCertificates`，回归测试 `TestWaitCertificatesOutlastsAnOpenPortWithoutCertificates`）；用同版本 Caddy 复现，改动前只等端口时 12 次启动全部失败，改动后全部通过。
 - 要求账号服务必须有注册表后，原先不带注册表的测试装配会启动失败，已改为默认带注册表（`withAccountRegistry` 与链路装配的默认注册表）。
 
 ### 未定位的偶发失败（没有当作已修复）

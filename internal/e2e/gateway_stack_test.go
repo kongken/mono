@@ -43,6 +43,15 @@ type gwSet struct {
 func (s gwSet) host(label string) string   { return label + "." + s.site }
 func (s gwSet) origin(label string) string { return "https://" + s.host(label) }
 
+// hosts are the names the gateway serves.
+func (s gwSet) hosts() []string {
+	var names []string
+	for _, label := range []string{s.id, s.api, s.trip, s.metro, s.timeline, s.admin} {
+		names = append(names, s.host(label))
+	}
+	return names
+}
+
 // The two sets share nothing: a different site, and different labels, so that no part of the code,
 // the examples or the configuration can depend on "id", "api" or the first set's names.
 var gatewaySets = []gwSet{
@@ -113,6 +122,29 @@ func waitPort(t *testing.T, port int, what string, logFile string) {
 	}
 	logs, _ := os.ReadFile(logFile)
 	t.Fatalf("%s did not listen on %d:\n%s", what, port, logs)
+}
+
+// waitCertificates waits until the TLS listener completes a handshake for every host. Caddy opens its port
+// first and issues its certificates after that, one host at a time: until then a request is answered with
+// "tls: internal error", so an open port alone does not mean the gateway is ready. It sends no request.
+func waitCertificates(t *testing.T, port int, hosts []string, what string, logFile string) {
+	t.Helper()
+	deadline := time.Now().Add(30 * time.Second)
+	for _, host := range hosts {
+		for {
+			c, err := tls.DialWithDialer(&net.Dialer{Timeout: 5 * time.Second}, "tcp", fmt.Sprintf("127.0.0.1:%d", port),
+				&tls.Config{InsecureSkipVerify: true, ServerName: host}) //nolint:gosec // the scenario's own internal CA
+			if err == nil {
+				_ = c.Close()
+				break
+			}
+			if time.Now().After(deadline) {
+				logs, _ := os.ReadFile(logFile)
+				t.Fatalf("%s has no certificate for %s on %d: %v\n%s", what, host, port, err, logs)
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+	}
 }
 
 // startProcess starts a child that is stopped (only that child) when the test ends.
@@ -348,8 +380,9 @@ func renderCaddyfile(t *testing.T, root string, set gwSet, up gwUpstreams, mode 
 	return global + src
 }
 
-// startCaddy runs one real Caddy with the rendered example, on its own HTTPS port.
-func startCaddy(t *testing.T, bins gwBinaries, caddyfile string, httpsPort int) {
+// startCaddy runs one real Caddy with the rendered example, on its own HTTPS port, and returns when it
+// answers for every host.
+func startCaddy(t *testing.T, bins gwBinaries, caddyfile string, httpsPort int, hosts []string) {
 	t.Helper()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "Caddyfile")
@@ -362,6 +395,7 @@ func startCaddy(t *testing.T, bins gwBinaries, caddyfile string, httpsPort int) 
 	}
 	logPath := startProcess(t, "caddy", dir, env, bins.caddy, "run", "--config", path, "--adapter", "caddyfile")
 	waitPort(t, httpsPort, "caddy", logPath)
+	waitCertificates(t, httpsPort, hosts, "caddy", logPath)
 }
 
 // ---- clients ----------------------------------------------------------------------------------

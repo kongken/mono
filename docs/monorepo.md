@@ -61,7 +61,7 @@ deploy/                 Dockerfile、Nginx 与 Compose/K8s/反代示例（deploy
 1. 建 `apps/<名称>/`，带 `package.json`（`name` 取 `@kongken/<名称>`，依赖用到的 `@kongken/*` 包，版本写 `*`）。
 2. 复制 `apps/trip-map` 的 Vite、TypeScript 配置，在 CSS 入口加 `@source "…/packages/ui/src"`。
 3. 在根 `package.json` 增加按应用命名的转发脚本（`dev:<名称>`、`build:<名称>`、`test:<名称>` 等），或直接使用 `npm run <脚本> -w @kongken/<名称>`；根 `test` 会自动覆盖所有应用；根 `build` 只构建 trip-map（本地模式可无后端），metro、OzID 与控制台必须带绝对地址单独构建（`npm run build:metro`、`build:ozid`、`build:admin`；机场查询是 `build:flight`，只需绝对 `VITE_API_BASE_URL`，没有 OzID 地址）。
-4. 新增 `deploy/<名称>-web/Dockerfile`（镜像后缀 `-<名称>-web`），先复制各 workspace 的 `package.json` 再 `npm ci`，并在 `.github/workflows/docker-publish.yml` 的矩阵中登记、在 `internal/release/publish_matrix_test.go` 的 `publishedMatrix` 中列出（该测试会拒绝缺失、重复或被替换的矩阵项）；`.github/workflows/ci.yml` 增加对应测试。
+4. 新增 `deploy/<名称>-web/Dockerfile`（镜像后缀 `-<名称>-web`），先复制各 workspace 的 `package.json` 再 `npm ci`，并在镜像清单 `.github/docker-images.json` 中登记、在 `internal/release/publish_matrix_test.go` 的 `publishedMatrix` 中列出（该测试会拒绝缺失、重复或被替换的镜像）；在 `.github/workflows/ci.yml` 的 `frontend` 任务的 `Build` 步骤里登记应用和它构建需要的地址（单元测试与浏览器测试自动按根脚本 `test:e2e:<名称>` 运行），其余专用任务见 [CI 的运行范围](#ci-的运行范围)。
 5. 如需访问后端，在 BFF 路由表登记浏览器请求头（见 [BFF](bff.md)），应用只使用 `@kongken/api-client`。
 
 ## Cloudflare Pages 构建设置
@@ -122,8 +122,49 @@ Pages 的变量是项目的**构建时**变量（Settings → Environment variab
 
 Timeline 是单屏应用、没有前端路由，Pages 不需要额外的 SPA 回退规则。页面直接跨站点调用 BFF：`cors_allowed_origins` 必须包含该 Pages 域名，`navigation.apps.timeline` 用同一个 origin 登记（见 [Timeline 的部署](deployment.md#timeline-的部署)）。
 
+### 构建监听路径
+
+默认情况下，每次推送都会让所有 Pages 项目各构建一次，不论改了哪个应用。在每个项目的 Settings → Build → Build watch paths 里把 Include paths 设成下面的值，就只在相关文件变化时构建（Exclude paths 留空；`*` 也匹配下级目录，语法见 Cloudflare Pages 文档的 “Build watch paths”）：
+
+| 应用 | Include paths |
+| --- | --- |
+| `homepage`、`maps`（不用 `packages/`） | `apps/<应用>/*`、`package.json`、`package-lock.json` |
+| 其他应用 | `apps/<应用>/*`、`packages/*`、`package.json`、`package-lock.json` |
+
+这是 dashboard 里的设置，仓库不管理它，也无法从仓库确认各项目是否已经设置。
+
+## CI 的运行范围
+
+`ci.yml` 与 `docker-publish.yml` 的第一个任务 `scope` 运行 `scripts/ci-scope.mjs`，根据改动的文件决定后面运行什么；每次运行的 Summary 列出范围和跳过的任务。
+
+| 触发 | CI（`ci.yml`） | 镜像（`docker-publish.yml`） |
+| --- | --- | --- |
+| 面向 main 的 PR | 整个 PR 相对 main 的改动所需的任务；新推送取消旧的运行 | 只构建受影响的镜像，不发布 |
+| 推送 main | 这次推送的改动所需的任务；不取消之前提交的运行，否则那次改动没有检查 | 构建并发布全部镜像 |
+| 每晚 03:17（UTC+8） | 全部 | — |
+| 手动运行 | 全部：`gh workflow run ci.yml --ref <分支>` | 全部，见 [Docker 镜像与 Actions](docker-images.md#触发与标签) |
+
+规则：
+
+- **不认识的路径运行全部**。新目录忘了登记只会多跑，不会漏跑；`scripts/ci-scope.test.mjs` 要求仓库里每个文件都有归属，因此新增服务或目录时测试会提示登记。
+- **仓库检查（`repo-checks`）每次都运行**，只改文档也一样：范围脚本自己的测试、镜像清单、Timeline 发布示例，以及全仓库的真实域名、凭据与旧入口扫描（`internal/e2e/legacy_entries_test.go`）。
+- **前端**：`frontend` 每个应用一个并行任务。应用自己、它直接或间接使用的 `packages/`（从各 `package.json` 读取）或根 `package*.json` 变化时运行。带测试的共享包另在 `shared-packages` 里测试。
+- **后端**：任何 Go 代码、迁移、配置示例、部署示例或 Go 测试读取的共享数据（`packages/geo-data`、`packages/fixtures`）变化时，`backend` 运行整个 `go test ./...`，不按服务拆分。`internal/platform`、`pkg`、`proto` 与 `go.mod` 影响所有 Go 任务。
+- **真实浏览器链路**：启动到的服务或应用变化时运行。账号链路启动 BFF、usersrv、tripmap、metro 与 filesrv，机场链路启动 BFF 与 flight。
+- **镜像**：输入从 Dockerfile 的 `COPY` 读取，不另外维护。
+- 改 `ci.yml` 运行全部 CI 任务；改 `docker-publish.yml` 或镜像清单构建全部镜像；改范围脚本两者都运行。
+
+本地查看某些文件会触发什么：
+
+```bash
+node scripts/ci-scope.mjs explain apps/metro/src/App.tsx internal/metro/app/app.go
+```
+
+给 `ci.yml` 增加任务时，在脚本的 `JOBS` 里登记它依赖的范围，并写上 `needs: scope` 与对应的 `if`；测试会比较两边。
+
+限制：按范围运行依赖登记的依赖关系。测试新读取了别处的文件而规则没有跟上时，PR 可能漏跑，要到每晚的全量运行才发现；给测试增加跨目录读取时同步改规则。main 上某次推送失败后，下一次推送只检查自己的改动，绿色不代表前一次的失败已经修复。
+
 ## 当前限制
 
 - 每个前端镜像的 Dockerfile 都要在 `npm ci` 之前复制本应用和它直接或间接依赖的 `packages/*` 的 `package.json`；给应用增加 `packages/` 依赖时同步改它的 Dockerfile。不相关的应用不必复制。
-- CI 对前后端每次都全量运行，没有按路径过滤；应用增多后再考虑按路径触发或任务图工具。
 - `packages/ui` 只含现在用到的三个组件；新增 shadcn 组件时通过官方 CLI 加到 `packages/ui/src/` 并在其 `exports` 中登记（`apps/trip-map/components.json` 里的别名需要随之调整）。

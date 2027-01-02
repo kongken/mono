@@ -190,9 +190,9 @@ FLIGHT_BROWSER_E2E=1 go test ./internal/e2e -run '^TestFlightBrowserChain$' -cou
 
 ## 构建与发布模板
 
-- `deploy/flight-web/Dockerfile` 与 `default.conf.template`：静态站点镜像，必须传 `VITE_API_BASE_URL` 构建参数（没有默认值，缺失或不合格则构建失败）；Nginx 只提供静态文件，没有 `/api` 代理。`docker-publish.yml` 用保留示例地址把它作为“构建检查”登记（`flight-web`，与 metro-web 等同类），`internal/release/publish_matrix_test.go` 的 `publishedMatrix` 同步登记。**没有**加入 `compose.stack.example.yaml`、K8s 示例或反向代理示例，也不启用任何线上部署；opt-in 的预览叠加示例（`deploy/flight/compose.preview.example.yaml`，按绝对 BFF 地址就地构建页面、不发布端口）、独立 `flight` 服务镜像与端到端验收见 [机场查询预览](preview.md)。真实部署必须以目标环境 BFF 的绝对地址重新构建，不能直接使用发布的示例镜像。`scripts/flight-image-smoke.sh`（CI 的 `flight-images`）把页面镜像作为容器运行并检查：缺地址、相对路径与非回环 `http` 的构建失败，包内有示例地址且没有合成数据，页面与详情地址可访问，没有同源 `/api`。
+- `deploy/flight-web/Dockerfile` 与 `default.conf.template`：静态站点镜像，必须传 `VITE_API_BASE_URL` 构建参数（没有默认值，缺失或不合格则构建失败）；Nginx 只提供静态文件，没有 `/api` 代理。镜像清单 `.github/docker-images.json` 用保留示例地址把它作为“构建检查”登记（`flight-web`，与 metro-web 等同类），`internal/release/publish_matrix_test.go` 的 `publishedMatrix` 同步登记。**没有**加入 `compose.stack.example.yaml`、K8s 示例或反向代理示例，也不启用任何线上部署；opt-in 的预览叠加示例（`deploy/flight/compose.preview.example.yaml`，按绝对 BFF 地址就地构建页面、不发布端口）、独立 `flight` 服务镜像与端到端验收见 [机场查询预览](preview.md)。真实部署必须以目标环境 BFF 的绝对地址重新构建，不能直接使用发布的示例镜像。`scripts/flight-image-smoke.sh`（CI 的 `flight-images`）把页面镜像作为容器运行并检查：缺地址、相对路径与非回环 `http` 的构建失败，包内有示例地址且没有合成数据，页面与详情地址可访问，没有同源 `/api`。
 - Cloudflare Pages 配方与其他静态应用相同：根目录留空、构建命令 `npm run build:flight`、输出目录 `apps/flight/dist`、`NODE_VERSION=24`；构建时变量 `VITE_API_BASE_URL` 填 BFF 的绝对公开地址，页面所在 origin 要被 BFF 的 `cors_allowed_origins` 接受。本变更不改任何 Pages 项目或线上配置。
-- CI：`frontend` 任务运行单元测试（含 `packages/map-core`）与 `map-core` 类型检查、BFF 构建（及产物不含合成数据）、构建门断言、地图构建门（未设置时产物不含地图代码，合法地址能构建，非法地址使构建失败并点名变量）和 mock E2E（无地图与保留名样式主机两份）；`flight-browser` 任务运行真实链路冒烟（不启用地图）。`flight-web` 镜像是示例构建检查，不带地图变量，因此没有地图代码。
+- CI：`frontend` 的 `flight` 任务（只在本应用或它使用的包变化时运行，见 [CI 的运行范围](../monorepo.md#ci-的运行范围)；`packages/map-core` 的单元测试与类型检查在 `shared-packages` 任务）运行单元测试、BFF 构建（及产物不含合成数据）、构建门断言、地图构建门（未设置时产物不含地图代码，合法地址能构建，非法地址使构建失败并点名变量）和 mock E2E（无地图与保留名样式主机两份）；`flight-browser` 任务运行真实链路冒烟（不启用地图）。`flight-web` 镜像是示例构建检查，不带地图变量，因此没有地图代码。
 
 ## 当前限制
 

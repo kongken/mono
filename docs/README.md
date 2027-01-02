@@ -8,7 +8,7 @@
 | [数据与地图说明](trip-map/data-and-maps.md) | 足迹结构、本地保存、备份格式、地图来源、区域索引、世界地图数据及世界数据结构与存储 | 存储、备份或地图数据发生变化时 |
 | [世界视图规格](trip-map/world-spec.md) | 已实现（W1–W7）：国家/地区着色与海外城市点位的范围、数据模型 v1、点亮与统计口径、存储键、云端并发模型、地图数据要求、分阶段交付与验收追踪；当前行为以[功能描述](trip-map/features.md)和[数据与地图说明](trip-map/data-and-maps.md)为准 | 世界视图的规格、范围或决策变化时 |
 | [公开分享页与预览图](trip-map/sharing.md) | F6 的快照模型、公开接口、隐私规则、预览图资源、部署配置、限制和测试覆盖 | 分享功能、配置或限制变化时 |
-| [前后端 monorepo 布局](monorepo.md) | 前端 workspaces（`apps/`、`packages/`）与 Go 服务的目录约定、共享包职责、新增应用步骤、Cloudflare Pages 构建设置 | 目录结构、workspace 包或静态托管构建设置变化时 |
+| [前后端 monorepo 布局](monorepo.md) | 前端 workspaces（`apps/`、`packages/`）与 Go 服务的目录约定、共享包职责、新增应用步骤、Cloudflare Pages 构建设置、CI 的运行范围 | 目录结构、workspace 包、静态托管构建设置或 CI 任务变化时 |
 | [Timeline 文字记录](timeline/features.md) | 账号隔离的记录字段、排序筛选、回收站、revision/mutation 幂等和网页书签校验边界 | Timeline 记录行为、接口或限制变化时 |
 | [OzMail 规格](mail/spec.md) | 范围与阶段、数据、邮箱状态与生命周期、托管域名限制、权限与安全、错误原因 | OzMail 的规则、状态、数据或安全约束变化时 |
 | [OzMail 功能描述](mail/features.md) | 用户端页面、验收场景与自动化测试的对照、当前限制 | OzMail 用户可见行为变化时 |

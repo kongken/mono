@@ -5,17 +5,93 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # Everything, once a night (03:17 in Shanghai): what a change's own scope leaves out is still run within a day.
+  schedule:
+    - cron: '17 19 * * *'
+  # Everything, on any branch: gh workflow run ci.yml --ref <branch>
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+# A new push to a pull request replaces its running checks. A push to main never does: its run covers only the
+# commits of that push, so a cancelled one would leave them unchecked.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # What the change needs (scripts/ci-scope.mjs; docs/monorepo.md, "CI 的运行范围"): the jobs below and the
+  # applications of `frontend`. The run's summary says what was skipped. The nightly and manual runs, and a path the
+  # script does not know, run everything. A job added here is registered there (its test compares the two).
+  scope:
+    name: Scope of the change
+    runs-on: ubuntu-latest
+    outputs:
+      jobs: ${{ steps.scope.outputs.jobs }}
+      apps: ${{ steps.scope.outputs.apps }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the previous commit of a push, or the base of the pull request's merge commit
+      - name: Decide which jobs and applications run
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: node scripts/ci-scope.mjs ci
+
+  # Checks that read the whole repository (documentation, pages, examples, workflows) and take seconds. They run on
+  # every change, a documentation change included, so no scope can leave them out.
+  repo-checks:
+    name: Repository checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: Scope rules of this workflow
+        run: node --test scripts/ci-scope.test.mjs
+      # The matrix is data no Go build compiles: this check reads the real list of docker-publish.yml
+      # (.github/docker-images.json) and fails when an image is missing, substituted, duplicated or mapped
+      # to another suffix/Dockerfile, or when the workflow takes its matrix from anywhere else. The BFF was
+      # silently dropped from the matrix once while this workflow stayed green (kongken/mono#113), so the
+      # step is named and verbose: a green run shows every image, the BFF included, is in the publication set.
+      - name: Docker publish matrix (required, never skipped)
+        shell: bash
+        run: |
+          set -o pipefail
+          go test ./internal/release -count=1 -v -run '^TestDockerPublishMatrix$' | tee /tmp/docker-publish-matrix.log
+          grep -q -- '--- PASS: TestDockerPublishMatrix ' /tmp/docker-publish-matrix.log || { echo "the publish matrix check did not run and pass"; exit 1; }
+      # The Timeline release examples (its own config, the two image contexts, the compose stack, the
+      # Caddy site and the publish matrix's build arguments) are compiled nowhere, so this script is
+      # their check. It also rejects a Caddy block written on one line, which Caddy refuses to adapt:
+      # that shape broke the two-domain-set acceptance once, and the guard names the line.
+      - name: Timeline release examples (required)
+        run: ./deploy/validate-timeline.sh
+      # No retired account entry, no real-looking domain, address or credential in any public file, documentation
+      # included (internal/e2e/legacy_entries_test.go). They need no database or service.
+      - name: Repository-wide scans (required, never skipped)
+        shell: bash
+        run: |
+          set -o pipefail
+          scans='TestNoOldAccountFormsOrManagementUIInProducts TestNoRetiredLoginEntryRemains TestProductGatewaysDoNotProxyTheBrowserAPI TestHomepageFeatureDocsUseReservedStorePlaceholder TestPublicFilesUseOnlyReservedNamesAndNoCredentials'
+          go test ./internal/e2e -count=1 -v -run "^(${scans// /|})\$" | tee /tmp/repo-scans.log
+          for t in $scans; do
+            grep -q -- "^--- PASS: $t " /tmp/repo-scans.log || { echo "$t did not run and pass"; exit 1; }
+          done
+
   backend:
     name: Backend tests
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'backend')
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -73,23 +149,6 @@ jobs:
           go run ./cmd/storage-init -config /tmp/filesrv-ci.yaml -media-cors-origins "$FILESRV_TEST_S3_CORS_ORIGIN"
       - name: Vet
         run: go vet ./...
-      # The matrix is data no Go build compiles: this check reads the real
-      # jobs.build.strategy.matrix.include from docker-publish.yml and fails when an image is missing,
-      # substituted, duplicated or mapped to another suffix/Dockerfile. The BFF was silently dropped
-      # from the matrix once while this workflow stayed green (kongken/mono#113), so the step is named
-      # and verbose: a green run shows every image, the BFF included, is in the publication set.
-      - name: Docker publish matrix (required, never skipped)
-        shell: bash
-        run: |
-          set -o pipefail
-          go test ./internal/release -count=1 -v -run '^TestDockerPublishMatrix$' | tee /tmp/docker-publish-matrix.log
-          grep -q -- '--- PASS: TestDockerPublishMatrix ' /tmp/docker-publish-matrix.log || { echo "the publish matrix check did not run and pass"; exit 1; }
-      # The Timeline release examples (its own config, the two image contexts, the compose stack, the
-      # Caddy site and the publish matrix's build arguments) are compiled nowhere, so this script is
-      # their check. It also rejects a Caddy block written on one line, which Caddy refuses to adapt:
-      # that shape broke the two-domain-set acceptance once, and the guard names the line.
-      - name: Timeline release examples (required)
-        run: ./deploy/validate-timeline.sh
       # Includes the PostgreSQL/Redis-backed auth and footprint tests, which are
       # skipped when the TRIPMAP_TEST_* variables are absent.
       - name: Test
@@ -167,6 +226,8 @@ jobs:
   # test is skipped, so a database that did not come up is a failure rather than a silent pass.
   timeline-db:
     name: Timeline migrations and receipts on PostgreSQL
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'timeline-db')
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -214,6 +275,8 @@ jobs:
   # Every scenario is required: a database that did not come up is a failure, not a skip.
   flight-db:
     name: Flight airport directory on PostgreSQL
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'flight-db')
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -249,9 +312,19 @@ jobs:
           # by design: it needs the official OurAirports files).
           ! grep -q 'set FLIGHT_TEST_POSTGRES_DSN' /tmp/flight-db.log || { echo "a flight database scenario was skipped"; exit 1; }
 
+  # One leg per application, so that an application runs only when it (or a package it uses) changes, the legs run side
+  # by side, and a failed one is run again alone.
   frontend:
-    name: Frontend tests
+    name: Frontend tests (${{ matrix.app }})
+    needs: scope
+    if: needs.scope.outputs.apps != '[]'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.scope.outputs.apps) }}
+    env:
+      APP: ${{ matrix.app }}
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -263,47 +336,33 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm test
-      # packages/map-core is plain TypeScript with no build of its own: its types are checked here.
-      - name: map-core types
-        run: npm run typecheck:map-core
-      - run: npm run check:maps
-      # metro (like trip-map) calls the BFF at its canonical public origin and sends every account page to
-      # OzID, so the build needs both addresses and has no same-origin /api proxy (reserved example names).
-      - run: npm run build:metro
-        env:
-          VITE_API_BASE_URL: https://api.example.com/api
-          VITE_OZID_ORIGIN: https://id.example.com
-      # trip-map calls the BFF at its canonical public origin (a same-origin /api proxy cannot share the
-      # session Cookie, which belongs to the API host) and sends every account page to OzID, so the build
-      # needs both addresses (reserved example names: nothing is deployed from CI).
-      - run: npm run build:trip-map
-        env:
-          VITE_API_BASE_URL: https://api.example.com/api
-          VITE_OZID_ORIGIN: https://id.example.com
-      # OzID calls the BFF at its own public origin (absolute https only, no default). The
-      # address is a reserved example name: nothing is deployed from CI.
-      - run: npm run build:ozid
-        env:
-          VITE_API_BASE_URL: https://api.example.com/api
-      # OzMail needs both public addresses like the other products (reserved example names).
-      - run: npm run build:mail
-        env:
-          VITE_API_BASE_URL: https://api.example.com/api
-          VITE_OZID_ORIGIN: https://id.example.com
-      - run: npm run build:homepage
-      # Timeline is the KON-90 application: it calls the BFF at the public origin like trip-map and
-      # metro, and sends every account page to OzID, so it needs both reserved example addresses
-      # (nothing is deployed from CI).
-      - run: npm run build:timeline
-        env:
-          VITE_API_BASE_URL: https://api.example.com/api
-          VITE_OZID_ORIGIN: https://id.example.com
+      - name: Unit tests
+        run: npm test -w "@kongken/$APP" --if-present
+      - name: Map data
+        if: matrix.app == 'trip-map'
+        run: npm run check:maps
+      # The products call the BFF at its canonical public origin (absolute https only: a same-origin /api proxy cannot
+      # share the session Cookie, which belongs to the API host) and send every account page to OzID, so their builds
+      # need both addresses. OzID needs the API alone, and so does flight, which is anonymous. The others are static:
+      # no backend, account or API key. Reserved example names: nothing is deployed from CI.
+      - name: Build
+        shell: bash
+        run: |
+          api=https://api.example.com/api ozid=https://id.example.com
+          case "$APP" in
+            admin|mail|metro|timeline|trip-map) export VITE_API_BASE_URL=$api VITE_OZID_ORIGIN=$ozid ;;
+            flight|ozid) export VITE_API_BASE_URL=$api ;;
+            city-operator|homepage|maps|pulsegrid) ;;
+            *) echo "apps/$APP has no build here: add it with the addresses it needs"; exit 1 ;;
+          esac
+          npm run "build:$APP"
+          test -f "apps/$APP/dist/index.html"
       # The build gate is the point of the Pages recipe (root directory blank, `npm run build:timeline`,
       # output apps/timeline/dist, both addresses in the project's variables): without the two public
       # addresses the build must fail rather than ship a page that cannot reach its API. A green build
       # above does not show that, so the refusal is asserted here.
       - name: Timeline build gate refuses a build without its addresses (required)
+        if: matrix.app == 'timeline'
         shell: bash
         run: |
           for missing in VITE_API_BASE_URL VITE_OZID_ORIGIN; do
@@ -313,36 +372,11 @@ jobs:
             grep -q "$missing" /tmp/gate.log || { echo "the refusal does not name $missing"; cat /tmp/gate.log; exit 1; }
           done
           test -f apps/timeline/dist/index.html
-          test -f apps/homepage/dist/index.html
-      # The console needs two public addresses and has no defaults (reserved example names).
-      - run: npm run build:admin
-        env:
-          VITE_API_BASE_URL: https://api.example.com/api
-          VITE_OZID_ORIGIN: https://id.example.com
-      - name: Browser acceptance (mocked BFF, no real mail)
-        run: |
-          npx playwright install --with-deps chromium
-          npm run test:e2e:trip-map
-      - name: Browser acceptance for metro (mocked BFF, no real mail)
-        run: npm run test:e2e:metro
-      - name: Browser acceptance for OzID (mocked BFF)
-        run: npm run test:e2e:ozid
-      - name: Browser acceptance for the admin console (mocked BFF)
-        run: npm run test:e2e:admin
-      - name: Browser acceptance for OzMail (mocked BFF)
-        run: npm run test:e2e:mail
-      # The design's own screens, driven against a fake RecordService: the rail, the month and day
-      # rules, 检索/筛选, the 记一笔 drawer (including the refusal of an empty title) and 回收站.
-      - name: Browser acceptance for Timeline (mocked BFF, the design's screen)
-        run: npm run test:e2e:timeline
-      # apps/flight (kongken/mono#141) calls the BFF's anonymous airport methods at its canonical public origin
-      # (no session, so no OzID address). A build must name a valid https API base and never falls back to
-      # synthetic airports by itself; the synthetic source exists only for the browser tests and has to be asked
-      # for by name. The bundle for the BFF must not contain it.
-      - run: npm run build:flight
-        env:
-          VITE_API_BASE_URL: https://api.example.com/api
+      # A flight build must name a valid https API base and never falls back to synthetic airports by itself; the
+      # synthetic source exists only for the browser tests and has to be asked for by name. The bundle for the BFF
+      # must not contain it (kongken/mono#141).
       - name: Flight bundle for the BFF holds no synthetic airports and no test hooks (required)
+        if: matrix.app == 'flight'
         shell: bash
         run: |
           grep -q "api.example.com/api" apps/flight/dist/assets/*.js
@@ -350,6 +384,7 @@ jobs:
             echo "the BFF bundle of apps/flight contains synthetic data or test hooks"; exit 1
           fi
       - name: Flight build gate refuses a build without a valid BFF address (required)
+        if: matrix.app == 'flight'
         shell: bash
         run: |
           for bad in "" "/api" "http://api.example.com/api" "api.example.com/api"; do
@@ -362,6 +397,7 @@ jobs:
       # default. Without it the bundle holds no map code and no style address; with an unusable value the build
       # fails. Only the reserved example tile host is ever written down.
       - name: Flight bundle without VITE_FLIGHT_MAP_STYLE_URL holds no map code (required)
+        if: matrix.app == 'flight'
         shell: bash
         run: |
           env -u VITE_FLIGHT_MAP_STYLE_URL VITE_API_BASE_URL=https://api.example.com/api npm run build:flight
@@ -369,6 +405,7 @@ jobs:
             echo "the default bundle of apps/flight contains map code or a style address"; exit 1
           fi
       - name: Flight build with a valid map style address (required)
+        if: matrix.app == 'flight'
         shell: bash
         run: |
           FLIGHT_OUT_DIR=dist-map VITE_FLIGHT_MAP_STYLE_URL=https://tiles.example.test/styles/liberty VITE_API_BASE_URL=https://api.example.com/api npm run build:flight
@@ -378,6 +415,7 @@ jobs:
             echo "the entry bundle names the style address"; exit 1
           fi
       - name: Flight build gate refuses an unusable map style address (required)
+        if: matrix.app == 'flight'
         shell: bash
         run: |
           for bad in "liberty" "ftp://tiles.example.test/s" "https://tiles.example.test/s?key=abc" "https://user:pass@tiles.example.test/s"; do
@@ -386,14 +424,10 @@ jobs:
             fi
             grep -q VITE_FLIGHT_MAP_STYLE_URL /tmp/flight-map-gate.log || { echo "the refusal does not name VITE_FLIGHT_MAP_STYLE_URL"; cat /tmp/flight-map-gate.log; exit 1; }
           done
-      - name: Browser acceptance for flight (synthetic airports, not the real BFF; with and without the mocked map)
-        run: npm run test:e2e:flight
-      # apps/maps is static: no backend, account or API key. Its style address is a build-time setting with a
-      # public default; a value that cannot be used fails the build. The default build is checked here, and the
-      # browser specs build their own copy against a reserved example tile host and answer its requests
-      # themselves, so no spec reaches a real map server.
-      - run: npm run build:maps
+      # The style address of a static map application is a build-time setting with a public default; a value that
+      # cannot be used fails the build and names its variable.
       - name: Maps build gate refuses an unusable style address (required)
+        if: matrix.app == 'maps'
         shell: bash
         run: |
           for bad in "liberty" "ftp://tiles.example.com/s" "https://tiles.example.com/s?key=abc"; do
@@ -402,11 +436,8 @@ jobs:
             fi
             grep -q VITE_MAPS_STYLE_URL /tmp/maps-gate.log || { echo "the refusal does not name VITE_MAPS_STYLE_URL"; cat /tmp/maps-gate.log; exit 1; }
           done
-      - name: Browser acceptance for maps (reserved example tile host, no real map server)
-        run: npm run test:e2e:maps
-      # apps/city-operator is static as well (no backend, account or API key) and has the same kind of style setting.
-      - run: npm run build:city-operator
       - name: City Operator build gate refuses an unusable style address (required)
+        if: matrix.app == 'city-operator'
         shell: bash
         run: |
           for bad in "liberty" "ftp://tiles.example.com/s" "https://tiles.example.com/s?key=abc"; do
@@ -415,13 +446,8 @@ jobs:
             fi
             grep -q VITE_CITY_OPERATOR_STYLE_URL /tmp/city-operator-gate.log || { echo "the refusal does not name VITE_CITY_OPERATOR_STYLE_URL"; cat /tmp/city-operator-gate.log; exit 1; }
           done
-      - name: Browser acceptance for city-operator (reserved example tile host, no real map server)
-        run: npm run test:e2e:city-operator
-      # apps/pulsegrid is the same kind of static app (no backend, account or API key): the default build is
-      # checked here, a style address that cannot be used must fail the build and name its variable, and the
-      # browser specs answer a reserved example tile host themselves.
-      - run: npm run build:pulsegrid
       - name: PulseGrid build gate refuses an unusable style address (required)
+        if: matrix.app == 'pulsegrid'
         shell: bash
         run: |
           for bad in "liberty" "ftp://tiles.example.com/s" "https://tiles.example.com/s?key=abc"; do
@@ -430,14 +456,42 @@ jobs:
             fi
             grep -q VITE_PULSEGRID_STYLE_URL /tmp/pulsegrid-gate.log || { echo "the refusal does not name VITE_PULSEGRID_STYLE_URL"; cat /tmp/pulsegrid-gate.log; exit 1; }
           done
-      - name: Browser acceptance for pulsegrid (reserved example tile host, no real map server)
-        run: npm run test:e2e:pulsegrid
+      # Against a mocked BFF, no real mail; the map applications answer a reserved example tile host themselves, so no
+      # spec reaches a real map server, and flight runs on synthetic airports with and without its mocked map.
+      # homepage has no browser tests.
+      - name: Browser acceptance
+        if: matrix.app != 'homepage'
+        run: |
+          npx playwright install --with-deps chromium
+          npm run "test:e2e:$APP"
+
+  # The packages with tests of their own. map-core is plain TypeScript with no build: its types are checked here.
+  shared-packages:
+    name: Shared packages
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'shared-packages')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test -w @kongken/account -w @kongken/map-core -w @kongken/metro-core
+      - run: npm run typecheck:map-core
 
   # OzID in a real browser against the real BFF and usersrv: HTTPS, sibling sub-domains of a
   # reserved test site, the host-only Cookie, exact CORS/CSRF/Origin checks. It builds the OzID
   # bundle for the addresses of the scenario itself (see internal/e2e/ozid_browser_test.go).
   ozid-browser:
     name: OzID real-browser acceptance
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'ozid-browser')
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -485,6 +539,8 @@ jobs:
   # console bundles for the addresses of the scenario itself (see internal/e2e/admin_browser_test.go).
   admin-browser:
     name: Admin console real-browser acceptance
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'admin-browser')
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -550,6 +606,8 @@ jobs:
   # scenario itself (see internal/e2e/tripmap_browser_test.go) and uses seeded accounts of its own.
   tripmap-browser:
     name: trip-map account entry real-browser acceptance
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'tripmap-browser')
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -621,6 +679,8 @@ jobs:
   # or OzID is involved. Nothing is deployed from it.
   flight-browser:
     name: flight airport lookup real-browser acceptance
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'flight-browser')
     runs-on: ubuntu-latest
     env:
       FLIGHT_BROWSER_E2E: "1"
@@ -671,6 +731,8 @@ jobs:
   # deployed from it and no DNS, Cloudflare, bucket or secret is touched.
   flight-preview:
     name: flight preview acceptance on the open airport data
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'flight-preview')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -703,6 +765,8 @@ jobs:
 
   metro-browser:
     name: metro account entry real-browser acceptance
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'metro-browser')
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -782,6 +846,8 @@ jobs:
   # number of scenarios that ran, twice (once per set).
   gateway-browser:
     name: Two-domain-set real-gateway and real-browser acceptance
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'gateway-browser')
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -873,6 +939,8 @@ jobs:
   # the importer's synthetic fixture only (scripts/flight-image-smoke.sh). Nothing is published.
   flight-images:
     name: flight and flight-web image acceptance
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'flight-images')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -888,6 +956,8 @@ jobs:
 
   metro-web-image:
     name: metro-web image, addresses and failing half configurations
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'metro-web-image')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -903,6 +973,8 @@ jobs:
   # (scripts/trip-map-web-smoke.sh). Nothing is published.
   trip-map-web-image:
     name: trip-map-web image, local and backend modes
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'trip-map-web-image')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -917,6 +989,8 @@ jobs:
   # starting. Reserved example addresses only (scripts/ozid-web-smoke.sh). Nothing is published.
   ozid-web-image:
     name: ozid-web container acceptance
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'ozid-web-image')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -930,6 +1004,8 @@ jobs:
   # Content-Security-Policy keeps the script of a mail from running (scripts/mail-web-smoke.sh).
   mail-web-image:
     name: mail-web container acceptance
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'mail-web-image')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -945,6 +1021,8 @@ jobs:
   # addresses only (scripts/admin-web-smoke.sh). Nothing is published.
   admin-web-image:
     name: admin-web container acceptance
+    needs: scope
+    if: contains(fromJSON(needs.scope.outputs.jobs), 'admin-web-image')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

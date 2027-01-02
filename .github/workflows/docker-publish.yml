@@ -16,8 +16,33 @@ concurrency:
   cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
+  # The images to build, out of .github/docker-images.json (every image the repository publishes, with its notes; the
+  # Go test TestDockerPublishMatrix reviews the list). main, tags and manual runs build and publish all of them, so a
+  # commit's images share its tags. A pull request builds those whose Dockerfile or copied paths it changes
+  # (scripts/ci-scope.mjs).
+  scope:
+    name: Images to build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      images: ${{ steps.scope.outputs.images }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # a pull request's merge commit and its base
+      - name: Decide which images are built
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+        run: node scripts/ci-scope.mjs images
+
   build:
     name: Build ${{ matrix.image }}
+    needs: scope
+    if: needs.scope.outputs.images != '[]'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -25,87 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - image: tripmap
-            suffix: '-tripmap'
-            dockerfile: deploy/tripmap/Dockerfile
-          - image: usersrv
-            suffix: '-usersrv'
-            dockerfile: deploy/usersrv/Dockerfile
-          - image: filesrv
-            suffix: '-filesrv'
-            dockerfile: deploy/filesrv/Dockerfile
-          - image: trip-map-web
-            suffix: '-trip-map-web'
-            dockerfile: deploy/trip-map-web/Dockerfile
-          - image: bff
-            suffix: '-bff'
-            dockerfile: deploy/bff/Dockerfile
-          - image: timeline
-            suffix: '-timeline'
-            dockerfile: deploy/timeline/Dockerfile
-          - image: timeline-web
-            suffix: '-timeline-web'
-            dockerfile: deploy/timeline-web/Dockerfile
-            build_args: |
-              VITE_API_BASE_URL=https://api.example.com/api
-              VITE_OZID_ORIGIN=https://id.example.com
-          # The internal airport-catalogue service (opt-in preview, docs/flight/preview.md). The image carries no airport
-          # data or credentials: the catalogue is mounted read-only at run time. The isolated build runs the service's
-          # own tests, so an import of another business or of the BFF fails here.
-          - image: flight
-            suffix: '-flight'
-            dockerfile: deploy/flight/Dockerfile
-          # The anonymous airport lookup (first phase, not deployed): the page calls the BFF's canonical address, so
-          # the build needs it and has no default. Built for a reserved example address, it is a build check, not
-          # a deployable.
-          - image: flight-web
-            suffix: '-flight-web'
-            dockerfile: deploy/flight-web/Dockerfile
-            build_args: |
-              VITE_API_BASE_URL=https://api.example.com/api
-          # OzMail's backend, the only service with a Google service account: the key and the configuration are
-          # mounted at run time, the image holds neither.
-          - image: mail
-            suffix: '-mail'
-            dockerfile: deploy/mail/Dockerfile
-          # The only service with Stripe keys: they are mounted at run time, the image holds none.
-          - image: billing
-            suffix: '-billing'
-            dockerfile: deploy/billing/Dockerfile
-          # Like metro-web below: built for reserved example addresses, a build check and not a deployable.
-          - image: mail-web
-            suffix: '-mail-web'
-            dockerfile: deploy/mail-web/Dockerfile
-            build_args: |
-              VITE_API_BASE_URL=https://api.example.com/api
-              VITE_OZID_ORIGIN=https://id.example.com
-          - image: metro
-            suffix: '-metro'
-            dockerfile: deploy/metro/Dockerfile
-          # Like ozid-web: the browser calls the BFF's canonical address and sends account steps to OzID,
-          # so the build needs both (no defaults). The published image is built for reserved example
-          # addresses and is a build check, not a deployable.
-          - image: metro-web
-            suffix: '-metro-web'
-            dockerfile: deploy/metro-web/Dockerfile
-            build_args: |
-              VITE_API_BASE_URL=https://api.example.com/api
-              VITE_OZID_ORIGIN=https://id.example.com
-          # The API base defaults to "/" (the page's own origin; leave API_ORIGIN empty at run time).
-          # Pass the VITE_API_BASE_URL build arg from a private pipeline to target an API on its own host.
-          - image: ozid-web
-            suffix: '-ozid-web'
-            dockerfile: deploy/ozid-web/Dockerfile
-          # The unified management console: the same kind of build check. It also needs the OzID
-          # origin at build time, and at run time ADMIN_HOST, ADMIN_ALLOWED_CIDRS and API_ORIGIN
-          # (the container refuses to start without a usable allowlist).
-          - image: admin-web
-            suffix: '-admin-web'
-            dockerfile: deploy/admin-web/Dockerfile
-            build_args: |
-              VITE_API_BASE_URL=https://api.example.com/api
-              VITE_OZID_ORIGIN=https://id.example.com
+        include: ${{ fromJSON(needs.scope.outputs.images) }}
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6

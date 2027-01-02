@@ -60,6 +60,7 @@
 - 修改 metro 的 OSM 映射表或地理包抽取器后运行 `go test ./internal/metro/osmgeo`，并用真实省级 PBF 与一份 `metro-catalog/1` 导出跑一次 `make metro-osm-geo`（见 [地理包说明](docs/metro/osm-geo.md)）；生成的包是 ODbL 衍生数据，只发布到外部静态桶，不提交进仓库，也不写入 `mono_metro` 数据库。
 - 修改 metro 的城市地图、地理线网叠加或其构建开关后运行 `npm run test:metro`、`npm run test:map-core`、`npm run typecheck:map-core`，用示例地址构建 `npm run build:metro`，并运行 `npm run test:e2e:metro`（含无地图、只有底图、底图加线网三份构建，保留名 `tiles.example.test` 与 `geo.example.test`；需要 Chromium 与 WebGL）；改动 `deploy/metro-web` 后运行 `scripts/metro-web-smoke.sh`。线网叠加只读地理包，不写 metro 数据库，也不改 `bindings.json`。
 - 用户交互改变后，在浏览器验证对应功能场景；布局改变后检查桌面及手机尺寸，清理自行创建的测试足迹。
+- CI 只运行与改动有关的任务（`scripts/ci-scope.mjs`，见 [CI 的运行范围](docs/monorepo.md#ci-的运行范围)）。新增服务、目录、`ci.yml` 任务或让测试读取别处的文件时，同步更新该脚本的规则；镜像登记在 `.github/docker-images.json`。改动其中任何一处后运行 `node --test scripts/ci-scope.test.mjs` 与 `go test ./internal/release`。
 - 仅文档变更时检查路径、链接和描述与实现是否一致，无需为此重新构建应用。
 - 完成时说明功能与文档的变化、验证结果及仍存在的限制。
 
