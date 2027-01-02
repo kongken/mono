@@ -78,8 +78,10 @@ export default defineConfig({
   // The real-stack specs have their own config and are started by internal/e2e TestTripMapBrowserChain.
   testIgnore: "real-stack/**",
   timeout: 30000,
-  fullyParallel: false,
-  workers: 1,
+  // Every test opens a page of its own and shares nothing, so they run in any order: CI runs them as several jobs
+  // (BROWSER_PARTS in scripts/ci-scope.mjs), each with a share of the tests and two at a time.
+  fullyParallel: true,
+  workers: 2,
   use: { baseURL, trace: "retain-on-failure" },
   projects: [
     { name: "desktop", use: { viewport: { width: 1280, height: 960 } } },

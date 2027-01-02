@@ -448,16 +448,17 @@ jobs:
           ! grep -q 'set FLIGHT_TEST_POSTGRES_DSN' /tmp/flight-db.log || { echo "a flight database scenario was skipped"; exit 1; }
 
   # One leg per application, so that an application runs only when it (or a package it uses) changes, the legs run side
-  # by side, and a failed one is run again alone.
+  # by side, and a failed one is run again alone. An application with long browser tests is several legs, each with a
+  # share of them (BROWSER_PARTS in scripts/ci-scope.mjs); the first one runs everything else.
   frontend:
-    name: Frontend tests (${{ matrix.app }})
+    name: Frontend tests (${{ matrix.label }})
     needs: scope
     if: needs.scope.outputs.apps != '[]'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        app: ${{ fromJSON(needs.scope.outputs.apps) }}
+        include: ${{ fromJSON(needs.scope.outputs.apps) }}
     env:
       APP: ${{ matrix.app }}
     steps:
@@ -472,15 +473,17 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Unit tests
+        if: matrix.part == 1
         run: npm test -w "@kongken/$APP" --if-present
       - name: Map data
-        if: matrix.app == 'trip-map'
+        if: matrix.app == 'trip-map' && matrix.part == 1
         run: npm run check:maps
       # The products call the BFF at its canonical public origin (absolute https only: a same-origin /api proxy cannot
       # share the session Cookie, which belongs to the API host) and send every account page to OzID, so their builds
       # need both addresses. OzID needs the API alone, and so does flight, which is anonymous. The others are static:
       # no backend, account or API key. Reserved example names: nothing is deployed from CI.
       - name: Build
+        if: matrix.part == 1
         shell: bash
         run: |
           api=https://api.example.com/api ozid=https://id.example.com
@@ -596,9 +599,11 @@ jobs:
       # homepage has no browser tests.
       - name: Browser acceptance
         if: matrix.app != 'homepage'
+        env:
+          SHARD: ${{ matrix.part }}/${{ matrix.parts }}
         run: |
           npx playwright install --with-deps chromium
-          npm run "test:e2e:$APP"
+          npm run test:e2e -w "@kongken/$APP" -- --shard="$SHARD"
 
   # The packages with tests of their own. map-core is plain TypeScript with no build: its types are checked here.
   shared-packages:
