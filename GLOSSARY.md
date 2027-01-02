@@ -52,9 +52,9 @@
 
 详见 [billing 规格](docs/billing/spec.md)。
 
-## 第三方登录（待实现）
+## 第三方登录（已实现，默认关闭）
 
-以下术语对应 [ADR 0001](docs/adr/0001-third-party-auth-contract.md) 的已确认范围；KON-38 已加入基础模型与内部能力消息，KON-39/KON-40 已加入独立 Google/GitHub 身份校验 adapter；KON-41 已加入 usersrv 持久挑战、邮件交接、注册/身份事务、回执和通知；BFF/OzID 完整流程仍待实现。
+以下术语对应 [ADR 0001](docs/adr/0001-third-party-auth-contract.md) 的已确认范围；KON-38 已加入基础模型与内部能力消息，KON-39/KON-40 已加入独立 Google/GitHub 身份校验 adapter；KON-41 已加入 usersrv 持久挑战、邮件交接、注册/身份事务、回执和通知；BFF 浏览器流程和 OzID 页面也已接入（见 [OzID 功能描述](docs/ozid/features.md)）。两个 provider 默认关闭，还没有用真实厂商验证过。
 
 | 术语 | 含义 |
 | --- | --- |
@@ -133,7 +133,7 @@
 | 输入摘要（`input_sha256`） | 实际读入的 `airports.csv` 字节的 SHA-256，用来确认复跑使用同一份快照 |
 | flight 服务 | `cmd/flight`：启动时校验并加载试点机场目录 JSON，建立内存索引，只经内部 gRPC（`flight.v1`）回答 `GetAirport` / `ListAirports`；没有数据库、对象存储、公网路径或打分，默认不部署 |
 | 目录快照 | flight 服务加载的那一份机场 JSON；响应里的 `CatalogInfo`（来源、许可、版本/日期、`input_sha256`）描述它，未提供的元数据保持未设置 |
-| 试点航司目录种子 | `internal/flight/airlines/seed/airlines.pilot.json`：小型、人工维护的航司目录，目前是“香港机场官方目录中核对过的航司查询样本”（三家，不代表航班、航线、完整清单或实际承运）；名称和 IATA/ICAO 取自 Wikidata（CC0）作线索，分类、集团、枢纽只在有官方证据时填写，否则 `Unknown`/`null`/`[]`；不代表航线或承运关系 |
+| 试点航司目录种子 | `internal/flight/airlines/seed/airlines.pilot.json`：小型、人工维护的航司目录，目前是 23 家“东亚与东南亚试点机场所在国家和地区的知名航司查询样本”，逐家对照过香港机场官方目录（不代表航班、航线、完整清单或实际承运）；名称和 IATA/ICAO 取自 Wikidata（CC0）作线索，分类、集团、枢纽只在有官方证据时填写，否则 `Unknown`/`null`/`[]`；不代表航线或承运关系 |
 | 航司范围声明（`scope`） | 种子里的 `undetermined`/`explicit`：没有已核对的名单时为 `undetermined`，此时不得列出任何航司，避免合成名单冒充覆盖；有航司时为 `explicit` 并写明名单来源与不代表什么 |
 | 适用日期（`as_of`）与复核日期（`reviewed_at`） | 证据里来源声明的适用日期（来源没给就是 `null`）和人工核对的日期（必填）；复核日期不得充当适用日期 |
 | 合成夹具 | `internal/flight/airlines/testdata/synthetic.json`：虚构航司，只用于测试规则，不是真实数据 |

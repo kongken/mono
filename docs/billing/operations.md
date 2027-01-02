@@ -33,13 +33,16 @@ BFF 侧：`upstreams.billing`、`grpc.services.billing`；如果显式写了 `au
 
 ## 部署
 
-1. 建库，应用 `migrations/billing/`。
-2. 部署 billing 服务（`deploy/billing/Dockerfile`，HTTP 18096、gRPC 18097）。只在内网暴露，出站只需要访问 Stripe。
-3. 更新 BFF 配置并重启，检查 `/readyz/billing`。
-4. 在 Stripe 登记回调端点，发送一个测试事件，确认返回 200。
-5. usersrv 应用 `20261229181000_billing_admin_and_reminders.sql`，再授予管理员角色：`usersrv-admin grant-role -email <邮箱> -role billing-admin -operator <操作者> -reason <原因>`。
-6. BFF 的 `navigation.apps.admin.paths` 加上 `/billing` 和 `/billing/*`，否则验证密码后回不到支付页面。
-7. 手动验证之后，由 `mail-admin` 在控制台的“套餐”里打开销售开关。
+1. usersrv 应用 `20261229181000_billing_admin_and_reminders.sql`（允许 `billing-admin` 角色和到期提醒邮件；部署 OzMail 时已经应用过就跳过），再升级 usersrv。这一步要在更新 BFF 之前完成。
+2. 在 Stripe 登记[回调端点](#stripe)，取得签名密钥并写进 billing 配置。没有签名密钥 billing 不能启动；端点要到第 5 步之后才能用。
+3. 建库，应用 `migrations/billing/`。
+4. 部署 billing 服务（`deploy/billing/Dockerfile`，HTTP 18096、gRPC 18097）。只在内网暴露，出站只需要访问 Stripe。
+5. 更新 BFF 配置并重启，检查 `/readyz/billing`。除了上面的 `upstreams` 与 `grpc.services`，还要登记返回路径：
+   - `navigation.apps.admin.paths` 加上 `/billing` 和 `/billing/*`，否则验证密码后回不到支付页面。
+   - `navigation.apps.mail.paths` 加上 `/plans`、`/plans/*`、`/purchases` 和 `/purchases/*`。收银页要回到 `/purchases/*`，同时配置了 mail 与 billing 而没有允许它时，BFF 拒绝启动；缺少其余路径时，登录后回不到套餐和购买记录页面。
+6. 从 Stripe 发送一个测试事件，确认返回 200。
+7. 授予管理员角色：`usersrv-admin grant-role -email <邮箱> -role billing-admin -operator <操作者> -reason <原因>`。
+8. 手动验证之后，由 `mail-admin` 在控制台的“套餐”里打开销售开关。
 
 Compose 示例里 `billing` 在 `billing` profile 下，默认不启动。
 
