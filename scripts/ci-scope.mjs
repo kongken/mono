@@ -51,6 +51,16 @@ export const JOBS = {
   "admin-web-image": ["image:admin-web", "script:admin-web-smoke"],
 };
 
+// The applications whose browser tests run as several jobs, with the number of jobs; every other one is a single job.
+export const BROWSER_PARTS = { "trip-map": 2 };
+
+// The matrix of ci.yml's frontend job: one entry per application and part of its browser tests.
+export const frontendMatrix = apps =>
+  apps.flatMap(app => {
+    const parts = BROWSER_PARTS[app] ?? 1;
+    return Array.from({ length: parts }, (_, i) => ({ app, part: i + 1, parts, label: parts === 1 ? app : `${app} ${i + 1}/${parts}` }));
+  });
+
 // What the rules need to know about the repository, read from it: the applications with the workspace packages they
 // use (directly or through another package), and the images with the paths their Dockerfile copies.
 export function readRepository(root = ROOT) {
@@ -232,7 +242,7 @@ function main([mode, ...args]) {
   const files = mode === "images" && event !== "pull_request" ? null : changedFiles({ event, before });
   const scope = scopeOf(files, repo);
   const list = names => names.join(", ") || "none";
-  const outputs = mode === "ci" ? { jobs: scope.jobs, apps: scope.apps } : { images: imageMatrix(scope.images) };
+  const outputs = mode === "ci" ? { jobs: scope.jobs, apps: frontendMatrix(scope.apps) } : { images: imageMatrix(scope.images) };
   const report =
     mode === "ci"
       ? [`Scope: ${scope.reason}.`, `Frontend applications: ${list(scope.apps)}.`, `Jobs: ${list(scope.jobs)}.`, `Skipped: ${list(Object.keys(JOBS).filter(job => !scope.jobs.includes(job)))}.`]

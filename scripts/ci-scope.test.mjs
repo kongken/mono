@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { JOBS, areasOf, changedFiles, copiedPaths, imageMatrix, readRepository, scopeOf } from "./ci-scope.mjs";
+import { BROWSER_PARTS, JOBS, areasOf, changedFiles, copiedPaths, frontendMatrix, imageMatrix, readRepository, scopeOf } from "./ci-scope.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const read = file => readFileSync(join(root, file), "utf8");
@@ -122,7 +122,7 @@ test("ci.yml and the scope name the same jobs, and each job asks the scope", () 
   assert.match(decide, /node scripts\/ci-scope\.mjs ci/);
   assert.doesNotMatch(always, /^ {4}(if|needs):/m, "the repository checks run on every change");
   assert.match(frontend, /^ {4}needs: scope$/m);
-  assert.match(frontend, /^ {8}app: \$\{\{ fromJSON\(needs\.scope\.outputs\.apps\) \}\}$/m);
+  assert.match(frontend, /^ {8}include: \$\{\{ fromJSON\(needs\.scope\.outputs\.apps\) \}\}$/m);
   assert.deepEqual(Object.keys(jobs).sort(), Object.keys(JOBS).sort());
   for (const [job, text] of Object.entries(jobs)) {
     assert.match(text, /^ {4}needs: scope$/m, job);
@@ -134,6 +134,21 @@ test("internal/e2e runs in the parts of backend-e2e and nowhere else, every part
   const { backend: rest, "backend-e2e": parts } = workflowJobs(".github/workflows/ci.yml");
   assert.match(rest, /grep -vx 'github\.com\/kongken\/mono\/internal\/e2e'/);
   assert.match(parts, /PART: \$\{\{ strategy\.job-index \}\}\n +PARTS: \$\{\{ strategy\.job-total \}\}\n +run: scripts\/go-test-shard\.sh \.\/internal\/e2e "\$\(\(PART \+ 1\)\)" "\$PARTS"/);
+});
+
+test("an application's browser tests are divided into parts that add up to all of them", () => {
+  assert.deepEqual(frontendMatrix(["maps"]), [{ app: "maps", part: 1, parts: 1, label: "maps" }]);
+  const parts = frontendMatrix(["metro", "trip-map"]).filter(({ app }) => app === "trip-map");
+  assert.deepEqual(parts.map(({ part, parts }) => `${part}/${parts}`), parts.map((_, i) => `${i + 1}/${BROWSER_PARTS["trip-map"]}`));
+  assert.equal(parts.length, BROWSER_PARTS["trip-map"]);
+  for (const app of Object.keys(BROWSER_PARTS)) {
+    assert.ok(app in repo.apps, app);
+    // Without it a part is a set of whole files, and the parts are as uneven as the files.
+    assert.match(read(`apps/${app}/playwright.config.ts`), /^ {2}fullyParallel: true,$/m, app);
+  }
+  const { frontend } = workflowJobs(".github/workflows/ci.yml");
+  assert.match(frontend, /SHARD: \$\{\{ matrix\.part \}\}\/\$\{\{ matrix\.parts \}\}\n/);
+  assert.match(frontend, /npm run test:e2e -w "@kongken\/\$APP" -- --shard="\$SHARD"/);
 });
 
 test("a frontend application has a build of its own in ci.yml", () => {
