@@ -128,11 +128,19 @@ export default function OsmProvinceMap({
   const tileFailed = useRef(false);
   const bounds = useRef<L.LatLngBounds | null>(null);
   const fit = useCallback(() => {
-    if (bounds.current?.isValid())
-      leaflet.current?.fitBounds(bounds.current, {
-        paddingTopLeft: [28, 56],
-        paddingBottomRight: [28, 28],
-      });
+    const instance = leaflet.current;
+    if (!instance) return;
+    const go = () => {
+      if (bounds.current?.isValid())
+        instance.fitBounds(bounds.current, {
+          paddingTopLeft: [28, 56],
+          paddingBottomRight: [28, 28],
+        });
+    };
+    // Leaflet ignores a change of view while a zoom is animated: go once it has ended.
+    if (instance.getPane("mapPane")?.classList.contains("leaflet-zoom-anim"))
+      instance.once("zoomend", go);
+    else go();
   }, []);
 
   useEffect(() => {

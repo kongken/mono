@@ -70,6 +70,21 @@ const enterGuangdong = async (page: Page) => {
   await expect(page.locator(".map-heading h2")).toContainText("广东");
 };
 const shenzhen = (page: Page) => page.locator("path.leaflet-interactive[aria-label^='深圳']");
+/**
+ * Tap 深圳 once the map has stopped: it glides for a moment after a zoom or a change of view, and a forced click does
+ * not wait for that and may land beside the city.
+ */
+const tapShenzhen = async (page: Page) => {
+  let last = "";
+  await expect
+    .poll(async () => {
+      const before = last;
+      last = JSON.stringify(await shenzhen(page).boundingBox());
+      return last === before && (await page.locator(".osm-map .leaflet-zoom-anim").count()) === 0;
+    }, { intervals: [300] })
+    .toBe(true);
+  await shenzhen(page).click({ force: true });
+};
 const vectorCanvas = (page: Page) => page.locator(".osm-map .leaflet-gl-layer canvas");
 const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 const credits = (page: Page) => page.locator(".osm-map .leaflet-control-attribution");
@@ -121,11 +136,37 @@ test("on: the vector basemap draws under the borders; zoom, tap and credits work
   expect(net.vector.length).toBeGreaterThan(seen);
   await page.getByRole("button", { name: "回到全省视图" }).click();
   // Tapping a city marks it, with the same colour and list state as on the SVG map.
-  await shenzhen(page).click({ force: true });
+  await tapShenzhen(page);
   await expect(shenzhen(page)).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "深圳市，取消去过" }).first()).toBeVisible();
   expect(await noOverflow(page)).toBe(true);
   await expect(page.getByText("加载失败")).toHaveCount(0);
+});
+
+test("the whole province comes back even when it is asked for while the map is still zooming", async ({ page, context }) => {
+  await serve(context);
+  await open(page, null);
+  await enterGuangdong(page);
+  await toggle(page).click();
+  await expect(vectorCanvas(page)).toBeVisible();
+  await expect(shenzhen(page)).toHaveCount(1);
+  const width = async () => Math.round((await shenzhen(page).boundingBox())!.width);
+  const whole = await width();
+  // In the page, so that the second button is pressed within the animation of the first.
+  const zoomed = await page.evaluate(async () => {
+    const press = (name: string) => document.querySelector<HTMLButtonElement>(`.map-controls button[aria-label="${name}"]`)!.click();
+    press("放大地图");
+    for (let i = 0; i < 60; i++) {
+      await new Promise((next) => requestAnimationFrame(next));
+      if (!document.querySelector(".osm-map .leaflet-zoom-anim")) continue;
+      press("回到全省视图");
+      return true;
+    }
+    return false;
+  });
+  expect(zoomed).toBe(true);
+  await expect(page.locator(".osm-map .leaflet-zoom-anim")).toHaveCount(0);
+  await expect.poll(width).toBe(whole);
 });
 
 test("the national view uses the vector basemap too, and turning it off restores the SVG map", async ({ page, context }) => {
@@ -154,7 +195,7 @@ test("the style is unavailable: the PNG basemap takes over, with its own credits
   await expect(vectorCanvas(page)).toHaveCount(0);
   await expect(credits(page)).toContainText("OpenStreetMap");
   await expect(credits(page)).not.toContainText("OpenFreeMap");
-  await shenzhen(page).click({ force: true });
+  await tapShenzhen(page);
   await expect(shenzhen(page)).toHaveAttribute("aria-pressed", "true");
   // The failure is remembered for the page session: no new style request on the next province.
   const asked = net.vector.length;
