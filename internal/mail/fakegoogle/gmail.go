@@ -1,7 +1,10 @@
 package fakegoogle
 
 import (
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/gob"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"net/http"
@@ -70,6 +73,16 @@ func (s *Server) Mailbox(email string) []Mail {
 		out[i].Labels = slices.Clone(out[i].Labels)
 	}
 	return out
+}
+
+// Fingerprint changes when anything in a mailbox does, attachments included. Printing a mailbox with a large
+// attachment to compare it formats every byte by reflection, which takes half a minute under -race.
+func (s *Server) Fingerprint(email string) string {
+	sum := sha256.New()
+	if err := gob.NewEncoder(sum).Encode(s.Mailbox(email)); err != nil {
+		panic(err) // plain data: it cannot fail
+	}
+	return hex.EncodeToString(sum.Sum(nil))
 }
 
 // CutContent ends attachment and raw answers in the middle of the content.

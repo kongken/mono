@@ -40,7 +40,7 @@ func TestChainMailReading(t *testing.T) {
 	for i := range 25 {
 		h.Google.Deliver(box.GetEmail(), mailfake.Mail{ID: fmt.Sprintf("x%d", i), Thread: fmt.Sprintf("x%d", i), Labels: []string{"INBOX"}, From: "bob@example.com", Subject: "filler", Date: at.Add(time.Minute), Text: "filler"})
 	}
-	before := fmt.Sprint(h.Google.Mailbox(box.GetEmail()))
+	before := h.Google.Fingerprint(box.GetEmail())
 	id := box.GetId()
 
 	labels, err := owner.Messages.ListLabels(ctx, connect.NewRequest(&bffmailv1.ListLabelsRequest{MailboxId: id}))
@@ -92,7 +92,7 @@ func TestChainMailReading(t *testing.T) {
 		t.Fatalf("eml: %d %v", eml.status, eml.header)
 	}
 
-	if after := fmt.Sprint(h.Google.Mailbox(box.GetEmail())); after != before {
+	if after := h.Google.Fingerprint(box.GetEmail()); after != before {
 		t.Fatal("reading changed the mailbox")
 	}
 	for _, r := range h.Google.Requests() {

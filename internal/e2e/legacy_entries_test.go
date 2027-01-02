@@ -94,8 +94,19 @@ var (
 	// The account procedures as the browser clients name them. The products and the console may only use
 	// the ones that are open to every registered application (me, issueCSRFToken, resolveNavigation, logout).
 	accountStepCall = regexp.MustCompile(`\b(?:auth|account|accountApi|authClient|users)\s*\.\s*(loginWithEmail|requestRegistration|completeRegistration|requestPasswordReset|resetPassword|reauthenticate|changePassword|revokeSession|revokeOtherSessions|deleteAccount|retryAccountDeletion|updateMyProfile|listSessions|getAccountDeletion)\b`)
-	retiredLogin    = regexp.MustCompile(`(?i)logto|/auth/login|/auth/callback|oauth_apps|oauth_providers`)
 )
+
+// namesRetiredLogin reports a retired login entry in any case. Plain searches, not a regular expression: this
+// runs over every public source file, and under -race the expression alone took a fifth of a minute.
+func namesRetiredLogin(s string) bool {
+	s = strings.ToLower(s)
+	for _, name := range []string{"logto", "/auth/login", "/auth/callback", "oauth_apps", "oauth_providers"} {
+		if strings.Contains(s, name) {
+			return true
+		}
+	}
+	return false
+}
 
 func findPasswordInput(src string) bool { return passwordInput.MatchString(src) }
 func findAccountCall(src string) bool   { return accountStepCall.MatchString(src) }
@@ -159,7 +170,7 @@ func TestNoOldAccountFormsOrManagementUIInProducts(t *testing.T) {
 
 func TestNoRetiredLoginEntryRemains(t *testing.T) {
 	root := repoRoot(t)
-	if !retiredLogin.MatchString("location /auth/login {") {
+	if !namesRetiredLogin("location /auth/login {") || !namesRetiredLogin("LOGTO_ENDPOINT") || namesRetiredLogin("location /auth {") {
 		t.Fatal("the retired-entry scan does not match")
 	}
 	// Files that may name the retired entries: the 404 stubs, the tests that prove they are gone, the docs
@@ -175,11 +186,11 @@ func TestNoRetiredLoginEntryRemains(t *testing.T) {
 			continue
 		}
 		src, ok := readText(t, root, f)
-		if !ok {
+		if !ok || !namesRetiredLogin(src) {
 			continue
 		}
 		for n, line := range strings.Split(src, "\n") {
-			if !retiredLogin.MatchString(line) {
+			if !namesRetiredLogin(line) {
 				continue
 			}
 			// The nginx stubs answer the retired paths with 404 so the single-page fallback cannot; a stub is fine.
