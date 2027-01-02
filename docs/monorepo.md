@@ -166,7 +166,7 @@ scripts/go-test-shard.sh ./internal/e2e 1 3
 
 ### 浏览器测试的分份
 
-`scripts/ci-scope.mjs` 的 `BROWSER_PARTS` 登记哪些应用的浏览器测试分成几个任务，目前只有 `trip-map`（2 份）。每份用 Playwright 的 `--shard` 运行一部分测试，合起来是全部；单元测试、地图数据检查与构建只在第一份运行。登记的应用要在 `playwright.config.ts` 里设 `fullyParallel: true`，否则只能按整个文件分配。它的测试因此会以任意顺序、同时运行（trip-map 每份 2 个 worker）：每个测试只用自己打开的页面，不依赖其他测试留下的状态，也不在模块里保存可变数据。本地运行其中一份：
+`scripts/ci-scope.mjs` 的 `BROWSER_PARTS` 登记哪些应用的浏览器测试分成几个任务，目前是 `maps` 与 `trip-map`（各 2 份）。每份用 Playwright 的 `--shard` 运行一部分测试，合起来是全部；单元测试、地图数据检查、构建与构建拒绝检查只在第一份运行。登记的应用要在 `playwright.config.ts` 里设 `fullyParallel: true`，否则只能按整个文件分配。它的测试因此会以任意顺序、同时运行（每份 2 个 worker）：每个测试只用自己打开的页面，不依赖其他测试留下的状态，也不在模块里保存可变数据；断言“没有发出请求”之前先等地图要完当前视野的瓦片（maps 的 `tilesSettled`），不要用固定的等待时间。本地运行其中一份：
 
 ```bash
 npm run test:e2e -w @kongken/trip-map -- --shard=1/2
