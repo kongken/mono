@@ -228,6 +228,15 @@ func (s *RiderService) riddenYear(given *int32) (*int, error) {
 	return &y, nil
 }
 
+// markable says whether a line can get a new ride record: one in service, or only suspended.
+func markable(l *ent.Line) bool {
+	return l.Status == line.StatusOperating || l.Status == line.StatusSuspended
+}
+
+func notMarkable(l *ent.Line) string {
+	return fmt.Sprintf("a %s line cannot be marked as ridden", strings.ReplaceAll(string(l.Status), "_", " "))
+}
+
 func (s *RiderService) MarkLine(ctx context.Context, req *metrov1.MarkLineRequest) (*metrov1.MarkLineResponse, error) {
 	user, err := caller(ctx)
 	if err != nil {
@@ -247,8 +256,8 @@ func (s *RiderService) MarkLine(ctx context.Context, req *metrov1.MarkLineReques
 	}
 	// A record that already exists may be kept and re-dated; only new records are
 	// refused for lines nobody can ride (yet or any more).
-	if !existing && (l.Status == line.StatusRetired || l.Status == line.StatusPlanned) {
-		return nil, status.Errorf(codes.FailedPrecondition, "a %s line cannot be marked as ridden", strings.ReplaceAll(string(l.Status), "_", " "))
+	if !existing && !markable(l) {
+		return nil, status.Error(codes.FailedPrecondition, notMarkable(l))
 	}
 	err = s.db.RiderLine.Create().SetUserID(user).SetLineID(l.ID).SetNillableRiddenYear(year).
 		OnConflictColumns(riderline.FieldUserID, riderline.FieldLineID).
@@ -332,9 +341,8 @@ func (s *RiderService) MarkLines(ctx context.Context, req *metrov1.MarkLinesRequ
 			problems = append(problems, &metrov1.FieldError{Field: fmt.Sprintf("line_codes[%d]", i), Reason: "line not found"})
 			continue
 		case before[l.ID] != nil:
-		case l.Status != line.StatusOperating && l.Status != line.StatusSuspended:
-			problems = append(problems, &metrov1.FieldError{Field: fmt.Sprintf("line_codes[%d]", i),
-				Reason: fmt.Sprintf("a %s line cannot be marked as ridden", strings.ReplaceAll(string(l.Status), "_", " "))})
+		case !markable(l):
+			problems = append(problems, &metrov1.FieldError{Field: fmt.Sprintf("line_codes[%d]", i), Reason: notMarkable(l)})
 			continue
 		default:
 			missing = append(missing, l)

@@ -222,7 +222,7 @@ PostgreSQL，Ent 定义。所有目录实体带 `revision`（从 1 起，每次�
 | `RiderService.GetPublicProfile` | 匿名 | 按 `handle`；资料不存在或 `is_public=false` 一律 `NOT_FOUND`，不泄露是否存在。返回资料、乘坐记录（按城市分组并带线路颜色）和统计 |
 | `RiderService.GetMyProfile` / `UpdateMyProfile` | 登录 | 读写自己的资料；`handle` 冲突返回 `ALREADY_EXISTS` |
 | `RiderService.ListMyLines` | 登录 | 自己的乘坐记录 |
-| `RiderService.MarkLine` / `UnmarkLine` | 登录 | 按 `line_code`；`MarkLine` 重复调用更新年份；`UnmarkLine` 对未标记的线路也成功；线路不存在返回 `NOT_FOUND`；`retired` 和 `planned` 线路不能新标记（已有记录可保留、可取消） |
+| `RiderService.MarkLine` / `UnmarkLine` | 登录 | 按 `line_code`；`MarkLine` 重复调用更新年份；`UnmarkLine` 对未标记的线路也成功；线路不存在返回 `NOT_FOUND`；只有 `operating` 和 `suspended` 线路能新标记（已有记录可保留、改年份、取消） |
 | `RiderService.MarkLines` | 登录 | 一次 1–100 个 `line_code`（重复的算一个）和一个可选年份，在一个事务里全部写入或全部不写；已有记录保持原样，因此重复调用是安全的；只有 `operating` 和 `suspended` 线路能新标记；不存在或不能标记的线路一起以 `INVALID_ARGUMENT` 加 `ValidationDetail`（`line_codes[i]`）返回；响应给出所选线路现在的记录和新增条数 |
 
 旧接口的 `PUT /mark_line?action=unmark` 拆成两个 RPC，不再用查询参数区分动作。
