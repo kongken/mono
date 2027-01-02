@@ -137,23 +137,34 @@ test("opening photos from the editor keeps the unsaved draft and returns to it",
   await expect.poll(() => backend.state.trips.get("legacy-330100")?.note).toBe("还没保存的备注");
 });
 
-// The editor leaves with an animation when the photos open. It comes back whole whether that is still running, just
-// ending or long over when the photos close.
-for (const open of [100, 150, 200, 250, 600]) {
-  test(`photos closed after ${open} ms give the editor back, in front and with the focus on their button`, async ({ page }) => {
+// The editor leaves with an animation when the photos open, its overlay and its content each on their own. It comes
+// back whole wherever that animation is when the photos close; the delays stand in for a slow device.
+const leaving = [
+  { now: "is still leaving", overlay: 20000, content: 20000, editors: 1, overlays: 2 },
+  { now: "has lost its overlay but not its content", overlay: 1, content: 20000, editors: 1, overlays: 1 },
+  { now: "has lost its content but not its overlay", overlay: 20000, content: 1, editors: 0, overlays: 2 },
+  { now: "is gone", overlay: 1, content: 1, editors: 0, overlays: 1 },
+];
+for (const { now, overlay, content, editors, overlays } of leaving) {
+  test(`photos closed when the editor ${now} give it back, in front and with the focus on their button`, async ({ page }) => {
     const backend = fakeBackend(page, { visits: [hangzhou()], trips: [spring] });
     await backend.install();
     await emptyMedia(page);
     await login(page);
     await signedIn(page);
     await openCity(page);
+    await page.addStyleTag({
+      content: `[data-slot="dialog-overlay"][data-state="closed"] { animation-duration: ${overlay}ms !important }
+        [data-slot="dialog-content"][data-state="closed"] { animation-duration: ${content}ms !important }`,
+    });
     await card(page, "2026-10-01").locator("textarea").fill("还没保存的备注");
     const photos = card(page, "2026-10-01").getByRole("button", { name: /这次旅行的照片与附件/ });
     await photos.click();
     const media = page.getByRole("dialog", { name: "照片与附件" });
     await expect(media).toBeVisible();
-    await page.waitForTimeout(open);
-    await page.keyboard.press("Escape");
+    await expect(page.locator(".editor-dialog")).toHaveCount(editors);
+    await expect(page.locator('[data-slot="dialog-overlay"]')).toHaveCount(overlays);
+    await media.getByRole("button", { name: "关闭", exact: true }).first().click();
     await expect(media).toHaveCount(0);
     await expect(photos).toBeFocused();
     await editor(page).getByRole("button", { name: "保存足迹" }).click();
